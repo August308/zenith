@@ -19,6 +19,10 @@ import glob, os, re, sys
 
 GOC = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'Zenith.Web')
 CSS = os.path.join(GOC, 'wwwroot', 'css', 'zenith-ui.css')
+# 🆕 (2026-10-29, đợt 34) Hai tệp CSS của dự án ngoài zenith-ui.css: lớp giao diện điện ảnh (nạp mọi trang) và trang
+# chủ. Kiểm chung với zenith-ui.css — cùng luật !important / ngoặc nhọn, và lớp định nghĩa ở đó được tính là "có kiểu".
+# Thiếu dòng này thì 89 lớp lp-c-* / cz-* bị báo "không có kiểu" và CI đỏ dù trang hiện đúng.
+CSS_THEM = [os.path.join(GOC, 'wwwroot', 'css', t) for t in ('cinema.css', 'landing.css')]
 CU = ('zenith.css', 'thien-dinh.css', 'thien-dinh-moi.css', 'hien-dai.css')
 
 # Lớp dùng trong mã nhưng CỐ Ý không có kiểu: móc cho JS (querySelector), tên ngữ nghĩa, hoặc
@@ -40,25 +44,30 @@ if not os.path.exists(CSS):
     print('Không thấy', CSS); sys.exit(1)
 nguon = open(CSS, encoding='utf-8').read()
 bo_chu_thich = re.sub(r'/\*.*?\*/', '', nguon, flags=re.S)
+# Mỗi tệp kiểm ngoặc riêng (lệch ngoặc ở tệp này không được "bù" bởi tệp kia); dò lớp thì dùng phần ghép.
+cac_tep = [(CSS, bo_chu_thich)] + [(f, re.sub(r'/\*.*?\*/', '', open(f, encoding='utf-8').read(), flags=re.S))
+                                    for f in CSS_THEM if os.path.exists(f)]
 
 print('== !important')
-for i, dong in enumerate(bo_chu_thich.split('\n'), 1):
-    if '!important' in dong.replace(' ', '').lower() or re.search(r'!\s*important', dong, re.I):
-        bao(f'dòng ~{i}: {dong.strip()[:90]}')
+for tep, noi_dung in cac_tep:
+    for i, dong in enumerate(noi_dung.split('\n'), 1):
+        if '!important' in dong.replace(' ', '').lower() or re.search(r'!\s*important', dong, re.I):
+            bao(f'{os.path.basename(tep)} dòng ~{i}: {dong.strip()[:90]}')
 
 print('== cân ngoặc nhọn')
-sau = 0; trong_chuoi = None
-for i, ch in enumerate(bo_chu_thich):
-    if trong_chuoi:
-        if ch == trong_chuoi and bo_chu_thich[i - 1] != '\\': trong_chuoi = None
-        continue
-    if ch in '"\'': trong_chuoi = ch
-    elif ch == '{': sau += 1
-    elif ch == '}':
-        sau -= 1
-        if sau < 0:
-            bao(f'thừa "}}" ở dòng {bo_chu_thich[:i].count(chr(10)) + 1}'); sau = 0
-if sau: bao(f'thiếu {sau} dấu "}}" — mọi quy tắc sau chỗ lệch sẽ bị trình duyệt bỏ')
+for tep, noi_dung in cac_tep:
+    sau = 0; trong_chuoi = None
+    for i, ch in enumerate(noi_dung):
+        if trong_chuoi:
+            if ch == trong_chuoi and noi_dung[i - 1] != '\\': trong_chuoi = None
+            continue
+        if ch in '"\'': trong_chuoi = ch
+        elif ch == '{': sau += 1
+        elif ch == '}':
+            sau -= 1
+            if sau < 0:
+                bao(f'{os.path.basename(tep)}: thừa "}}" ở dòng {noi_dung[:i].count(chr(10)) + 1}'); sau = 0
+    if sau: bao(f'{os.path.basename(tep)}: thiếu {sau} dấu "}}" — mọi quy tắc sau chỗ lệch sẽ bị trình duyệt bỏ')
 
 print('== [hidden] thắng mọi lớp')
 # Thiếu dòng này thì <button class="btn" hidden> vẫn hiện (xem chú thích tại chỗ trong zenith-ui.css mục 2).
@@ -74,7 +83,7 @@ for f in glob.glob(GOC + '/Views/**/*.cshtml', recursive=True) + [os.path.join(G
             bao(f'{os.path.relpath(f, GOC)} còn nạp {ten}')
 
 print('== lớp dùng mà không có kiểu')
-dinh_nghia = set(re.findall(r'\.([a-zA-Z][\w-]*)', bo_chu_thich))
+dinh_nghia = set(re.findall(r'\.([a-zA-Z][\w-]*)', '\n'.join(n for _, n in cac_tep)))
 dung = {}
 for f in (glob.glob(GOC + '/Views/**/*.cshtml', recursive=True) + glob.glob(GOC + '/wwwroot/js/*.js')
           + glob.glob(GOC + '/Helpers/*.cs')):

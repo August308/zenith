@@ -1585,6 +1585,17 @@ lỗi mà bộ cũ không bắt được:
   `tools/kiem-tra/smoke_test.py` mở khoảng 30 trang (đăng ký thật qua token CSRF, các trang sinh viên, đăng nhập Admin
   do AdminSeeder tạo, các trang quản trị).
 
+### 6q.5 VIỆC ĐỂ SAU — gửi email thật (August chốt 29/10: làm sau)
+Hiện trên Render `Email__Username` / `Email__Password` = `placeholder`, nên Zenith bỏ qua gửi thư ngay lập tức. Hệ quả:
+không có thư chào mừng, "Quên mật khẩu" không gửi được thư (Admin đặt lại mật khẩu hộ). Trên máy cá nhân cũng đang là
+`placeholder` từ trước. Khi làm lại, có hai đường:
+1. **Brevo API qua HTTPS** (đã chọn là hướng ưu tiên): miễn phí khoảng 300 thư/ngày, không cần tên miền riêng (xác minh
+   một địa chỉ Gmail làm người gửi). Chạy được trên Render **Free** vì đi cổng 443, không đi SMTP. Cần sửa
+   `EmailService`: có `Email:BrevoApiKey` thì gửi qua `POST https://api.brevo.com/v3/smtp/email`, không có thì vẫn dùng
+   SMTP như cũ. Thêm biến vào `render.yaml`.
+2. **Gmail SMTP + App Password**, không sửa code, nhưng dịch vụ Render phải lên gói **Starter** (khoảng 7 USD/tháng)
+   vì gói Free chặn cổng 25/465/587.
+
 ### 6q.4 Đã kiểm / CHƯA kiểm
 - **Đã kiểm:**
   - `check_all.sh` sạch (chỉ còn cảnh báo giả đã biết).

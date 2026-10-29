@@ -1,554 +1,1016 @@
 @{
-    Layout = null;  // Trang chủ không dùng khung sidebar của phần ứng dụng
+    Layout = null;  // Trang chủ không dùng khung thanh trên của phần ứng dụng
     ViewData["Title"] = "Zenith — Học thông minh hơn với AI cá nhân hoá";
+    // 🔧 (2026-10-29, đợt 34) Trang chủ nay mở được cả khi đã đăng nhập (xem HomeController.Index) ⇒ mọi nút kêu gọi
+    // đổi theo trạng thái: chưa đăng nhập thì "Đăng ký / Đăng nhập", đã đăng nhập thì "Vào bảng điều khiển".
+    var daVao = User.Identity?.IsAuthenticated == true;
 }
 @*
-    🔧 (2026-09-09, đợt 8) VIẾT LẠI TOÀN BỘ TRANG CHỦ.
+    🔧 (2026-10-29, đợt 34) VIẾT LẠI TOÀN BỘ TRANG CHỦ — ngôn ngữ "điện ảnh".
 
-    ━━ VÌ SAO ĐÁNG LÀM LẠI TỪ ĐẦU ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-    Đây là màn hình DUY NHẤT người chưa đăng nhập nhìn thấy, và là màn hình đầu tiên hội
-    đồng thấy khi mở demo. Bản cũ có đúng ba khối (nav / hero / 6 thẻ tính năng) và mọi
-    kiểu dáng viết thẳng bằng thuộc tính style nội tuyến — tức là nó vừa mỏng vừa đi
-    ngược lại chính việc đợt 6 vừa làm (dịch 296 chỗ style nội tuyến thành lớp).
+    ━━ VÌ SAO ĐỔI HƯỚNG ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    Bản đợt 8 đúng nội dung nhưng trông như mọi trang SaaS khác: thẻ bo góc, lưới bento, nút gradient.
+    Bản này lấy nhịp từ các trang portfolio thiết kế: nền đen tuyền xen giấy kem, chữ hẹp in hoa cỡ rất
+    lớn làm "hình ảnh" chính, lưới kẻ dọc chạy suốt trang, và từng thuật toán được trình bày như MỘT DỰ ÁN
+    khổ lớn thay vì một ô nhỏ trong lưới. Nội dung, con số và liên kết GIỮ NGUYÊN từ đợt 8.
 
-    Nội dung bản cũ cũng chỉ LIỆT KÊ tính năng. Người đọc không có lý do nào để tin, vì
-    không nhìn thấy sản phẩm và không thấy phần thông minh nằm ở đâu.
-
-    ━━ BỐN THAY ĐỔI CÓ CHỦ ĐÍCH ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-    ① Ảnh xem trước sản phẩm dựng bằng HTML THẬT ngay cạnh hero — người đọc thấy sản
-       phẩm trước khi phải đăng ký. Không dùng ảnh chụp: ảnh sẽ lỗi thời và không tự đổi
-       theo chế độ sáng/tối, còn bản dựng bằng token màu thì luôn khớp với sản phẩm.
-    ② Mục "Bên trong có gì" vẽ ĐƯỜNG CONG QUÊN của FSRS và ĐƯỜNG HỘI TỤ năng lực của
-       IRT bằng SVG nội tuyến. Đây là phần khó nhất của đồ án và trước nay hoàn toàn vô
-       hình; hội đồng chấm "có AI thật không" bằng thứ họ nhìn thấy được.
-    ③ Ba bước "tải lên → hỏi → ôn" đặt trước danh sách tính năng: người ta cần hiểu MÌNH
-       PHẢI LÀM GÌ trước khi quan tâm hệ thống làm được gì.
-    ④ Toàn bộ kiểu dáng chuyển sang lớp có tiền tố `lp-` (nay trong zenith-ui.css, mục 7.20). Không còn
-       thuộc tính style nội tuyến nào, trừ chiều cao các cột biểu đồ mẫu — thứ duy nhất
-       thực sự là DỮ LIỆU chứ không phải kiểu dáng.
-
-    ━━ VÌ SAO KHÔNG THÊM THƯ VIỆN ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-    Hiệu ứng hiện dần dùng IntersectionObserver có sẵn trong trình duyệt, biểu đồ vẽ tay
-    bằng SVG. Thêm AOS/GSAP/Chart.js vào riêng trang này sẽ phải mở thêm nguồn ngoài
-    trong CSP và làm chậm đúng trang cần nhanh nhất.
+    ━━ NHỮNG QUYẾT ĐỊNH CÓ CHỦ ĐÍCH ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    ① Quả cầu ở hero dựng bằng THREE.JS (r128, tự lưu ở wwwroot/lib/three — August cho phép thêm thư viện ngoài
+       từ đợt 34 để giống trang mẫu nhất): hành tinh đêm với "ánh đèn" là các chủ đề, quầng khí quyển, nền sao 3D.
+       Bề mặt hành tinh SINH BẰNG MÃ (nhiễu 3D) chứ không tải ảnh: không thêm ảnh nặng, không vướng CSP img-src.
+       Không có WebGL / thư viện tải hỏng ⇒ rơi về bản Canvas 2D tự viết của đợt 34 (veBauTroi) — vẫn có quả cầu.
+       Cuộn mượt bằng LENIS (tự lưu ở wwwroot/lib/lenis) — chỉ trang này; trang ứng dụng có nhiều vùng cuộn lồng
+       nhau (khung chat, trình đọc) mà Lenis sẽ giành mất cú cuộn.
+    ② Chữ "I" trong ZENITH thay bằng dấu sao — tên sản phẩm và logo là một.
+    ③ Mọi con số ở mục số liệu vẫn là HẰNG SỐ TRONG MÃ (21 tham số FSRS-6, ngưỡng 90%, 2 nhánh tìm kiếm,
+       8 mẫu hành vi). Không bịa "10.000 người dùng" hay giải thưởng — hội đồng hỏi thì chỉ vào tệp nguồn.
+    ④ Hai lớp hoà trộn "difference" (thanh trên, lưới kẻ dọc) để cùng một lớp tự đổi trắng↔đen khi cuộn
+       qua mục nền kem — không phải viết JS đổi màu theo vị trí cuộn.
+    ⑤ Kiểu dáng ở css/landing.css (tiền tố lp-c-), phông Barlow Condensed tự lưu ở css/fonts.css.
 *@
 <!DOCTYPE html>
 <html lang="vi" data-theme="dark">
 <head>
     @await Html.PartialAsync("_HeadCommon")
+    <link rel="preload" href="~/fonts/barlow-condensed-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="~/fonts/barlow-condensed-vietnamese-700-normal.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="~/css/landing.css" asp-append-version="true" />
     <title>@ViewData["Title"]</title>
     <meta name="description" content="Zenith — nền tảng học tập cá nhân hoá bằng AI: hỏi đáp trực tiếp với tài liệu của bạn, tự sinh quiz, ôn flashcard theo lịch FSRS-6 và phân tích điểm yếu." />
+    <meta name="theme-color" content="#07080B" />
 </head>
-<body>
-@* 🔧 (2026-09-03, đợt 5) NHÚNG SPRITE ICON.
-   Trang này đặt Layout = null nên KHÔNG đi qua _Layout.cshtml — nơi duy nhất nhúng
-   _IconSprite. Thiếu nó thì mọi @@Icon.Show(...) trên trang render ra <svg><use
-   href="#i-..."> trỏ vào một id KHÔNG TỒN TẠI: trình duyệt không báo lỗi, không ghi
-   gì ra console, chỉ hiện một ô trống. *@
+<body class="lp-c-body">
+@* Sprite icon: trang Layout = null không đi qua _Layout, mà nút đổi giao diện cần #i-moon / #i-sun. *@
 @await Html.PartialAsync("_IconSprite")
 
-<div class="lp">
+@* Dấu sao dùng lại ở bốn chỗ (thanh trên, màn chờ, chữ I của hero, chân trang) — khai báo MỘT lần bằng <symbol>. *@
+<svg width="0" height="0" style="position:absolute;overflow:hidden" aria-hidden="true" focusable="false">
+    <symbol id="lpc-star" viewBox="0 0 26 26">
+        <circle cx="13" cy="13" r="12" fill="none" stroke="currentColor" stroke-opacity=".35" />
+        <path d="M13 3 L15 11 L23 13 L15 15 L13 23 L11 15 L3 13 L11 11 Z" fill="currentColor" />
+    </symbol>
+    <symbol id="lpc-star-tall" viewBox="0 0 20 30">
+        <path d="M10 0 L12.7 12.3 L20 15 L12.7 17.7 L10 30 L7.3 17.7 L0 15 L7.3 12.3 Z" fill="currentColor" />
+    </symbol>
+    <symbol id="lpc-arrow" viewBox="0 0 24 24">
+        <path d="M4 12h15M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square" />
+    </symbol>
+</svg>
 
-    @* ══ THANH ĐIỀU HƯỚNG ═══════════════════════════════════════════════════════ *@
-    <nav class="lp-nav" id="lpNav">
-        <div class="lp-nav-inner">
-            <a href="/" class="lp-logo">
-                @* 🔧 (2026-10-26, đợt 30) Cùng dấu sao với thanh trên và trang đăng nhập — trước là ô chữ "Z" riêng của trang chủ. *@
-                <svg width="28" height="28" viewBox="0 0 26 26" aria-hidden="true"><circle cx="13" cy="13" r="12" fill="none" stroke="var(--border-strong)"/><path d="M13 3 L15 11 L23 13 L15 15 L13 23 L11 15 L3 13 L11 11 Z" fill="var(--accent)"/></svg>
-                <span>Zenith</span>
+<div class="lp-c" id="lpc">
+
+    @* ══ MÀN CHỜ ═════════════════════════════════════════════════════════════════════════════════════ *@
+    <div class="lp-c-loader" id="lpcLoader" aria-hidden="true">
+        <svg><use href="#lpc-star" /></svg>
+        <span class="lp-c-label">Đang tải</span>
+    </div>
+
+    @* ══ LƯỚI KẺ DỌC (trang trí, cố định theo màn hình) ═════════════════════════════════════════════ *@
+    <div class="lp-c-grid" aria-hidden="true"><div class="lp-c-wrap"><span></span><span></span><span></span><span></span></div></div>
+
+    @* ══ THANH TRÊN ══════════════════════════════════════════════════════════════════════════════════ *@
+    <header class="lp-c-top">
+        <div class="lp-c-wrap">
+            <a href="/" class="lp-c-mark" aria-label="Zenith — về đầu trang">
+                <svg aria-hidden="true"><use href="#lpc-star" /></svg>
+                <span class="lp-c-mark-text">Zenith</span>
             </a>
-            <div class="lp-nav-links">
-                <a href="#cach-dung"   class="lp-nav-link">Cách dùng</a>
-                <a href="#tinh-nang"   class="lp-nav-link">Tính năng</a>
-                <a href="#ben-trong"   class="lp-nav-link">Bên trong</a>
-            </div>
-            <div class="fx-1"></div>
-            <button class="theme-toggle u-mr-sm" data-act="toggleTheme" title="Đổi giao diện sáng/tối">
-                <span id="theme-icon">@Icon.Show("moon")</span>
+            <button type="button" class="lp-c-menu-btn" id="lpcMenuBtn" aria-expanded="false" aria-controls="lpcMenu">
+                <span id="lpcMenuLabel">Menu</span>
+                <span class="lp-c-burger" aria-hidden="true"><i></i></span>
             </button>
-            <a href="/auth/login" class="lp-nav-link u-mr-sm">Đăng nhập</a>
-            <a href="/auth/register" class="lp-btn lp-btn-primary">Bắt đầu miễn phí</a>
-        </div>
-    </nav>
-
-    @* ══ HERO ═══════════════════════════════════════════════════════════════════ *@
-    <header class="lp-hero lp-paper">
-        <div class="lp-aura" aria-hidden="true"></div>
-        <div class="lp-wrap">
-            <div class="lp-hero-grid">
-
-                <div>
-                    <span class="lp-eyebrow">
-                        <span class="lp-eyebrow-tag">MỚI</span>
-                        Đề cương ôn tập tự động từ ghi chú của bạn
-                    </span>
-
-                    <h1 class="lp-h1">Tài liệu của bạn,<br /><em>trở thành gia sư riêng</em></h1>
-
-                    <p class="lp-lead">
-                        Tải giáo trình lên một lần. Zenith đọc hiểu, trả lời câu hỏi có trích dẫn
-                        nguồn, tự sinh đề kiểm tra và nhắc bạn ôn đúng lúc sắp quên.
-                    </p>
-
-                    <div class="lp-cta">
-                        <a href="/auth/register" class="lp-btn lp-btn-primary">
-                            Bắt đầu miễn phí @Icon.Show("arrow-right")
-                        </a>
-                        <a href="#ben-trong" class="lp-btn lp-btn-ghost">
-                            @Icon.Show("sparkle") Xem cách nó hoạt động
-                        </a>
-                    </div>
-
-                    @* Ba lời cam kết thay cho con số người dùng bịa ra. Một sản phẩm đồ án
-                       chưa có người dùng thật thì mọi con số "10.000 sinh viên tin dùng" đều
-                       là nói dối, và hội đồng sẽ hỏi lấy đâu ra. Nói thứ kiểm chứng được. *@
-                    <div class="lp-assure">
-                        <span>@Icon.Show("check") Không cần thẻ tín dụng</span>
-                        <span>@Icon.Show("check") Tài liệu chỉ mình bạn đọc được</span>
-                        <span>@Icon.Show("check") Hỗ trợ PDF, DOCX và PPTX tiếng Việt</span>
-                    </div>
-                </div>
-
-                @* ── Ảnh xem trước: HTML thật, không phải ảnh chụp ─────────────────── *@
-                <div class="lp-preview" aria-hidden="true">
-                    <div class="lp-preview-bar">
-                        <span class="lp-dot"></span><span class="lp-dot"></span><span class="lp-dot"></span>
-                        <span class="lp-preview-title">Zenith · Bảng điều khiển</span>
-                    </div>
-                    <div class="lp-preview-body">
-                        <div class="lp-mini-row">
-                            <div class="lp-mini">
-                                <div class="lp-mini-label">Chuỗi ngày</div>
-                                <div class="lp-mini-value c-warning">12</div>
-                            </div>
-                            <div class="lp-mini">
-                                <div class="lp-mini-label">Thẻ cần ôn</div>
-                                <div class="lp-mini-value c-accent">27</div>
-                            </div>
-                            <div class="lp-mini">
-                                <div class="lp-mini-label">Điểm quiz</div>
-                                <div class="lp-mini-value c-success">86%</div>
-                            </div>
-                        </div>
-
-                        <div class="lp-mini-wide">
-                            <div class="lp-mini-label">Tiến bộ 12 tuần gần đây</div>
-                            @* Chiều cao từng cột là DỮ LIỆU của biểu đồ, nên nó ở lại trong
-                               thuộc tính style. Đưa 12 giá trị này thành 12 lớp CSS sẽ là
-                               nhét dữ liệu vào bảng kiểu dáng — đúng thứ khiến bảng kiểu
-                               phình ra và không ai dám sửa. *@
-                            <div class="lp-bars">
-                                <div class="lp-bar" style="height:32%"></div>
-                                <div class="lp-bar" style="height:48%"></div>
-                                <div class="lp-bar" style="height:41%"></div>
-                                <div class="lp-bar" style="height:62%"></div>
-                                <div class="lp-bar" style="height:55%"></div>
-                                <div class="lp-bar" style="height:74%"></div>
-                                <div class="lp-bar" style="height:68%"></div>
-                                <div class="lp-bar" style="height:85%"></div>
-                                <div class="lp-bar" style="height:79%"></div>
-                                <div class="lp-bar" style="height:92%"></div>
-                                <div class="lp-bar" style="height:88%"></div>
-                                <div class="lp-bar" style="height:100%"></div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-            </div>
         </div>
     </header>
 
-    @* ══ DẢI CÔNG NGHỆ ══════════════════════════════════════════════════════════ *@
-    <div class="lp-strip">
-        <div class="lp-wrap lp-strip-inner">
-            <span class="lp-strip-label">Chạy trên</span>
-            <span class="lp-chip">ASP.NET Core 8</span>
-            <span class="lp-chip">SQL Server</span>
-            <span class="lp-chip">Qdrant</span>
-            <span class="lp-chip">Cohere embed-v4</span>
-            <span class="lp-chip">Gemini Flash</span>
-            <span class="lp-chip">SignalR</span>
-        </div>
-    </div>
-
-    @* ══ BA BƯỚC ════════════════════════════════════════════════════════════════ *@
-    <section class="lp-section lp-paper" id="cach-dung">
-        <div class="lp-wrap">
-            <div class="lp-head">
-                <div class="lp-kicker">Cách dùng</div>
-                <h2 class="lp-h2">Ba bước, không cần cài gì</h2>
-                <p class="lp-sub">Từ lúc mở trình duyệt tới lúc có bộ thẻ ôn đầu tiên mất chưa tới năm phút.</p>
-            </div>
-
-            <div class="lp-steps">
-                <div class="lp-step">
-                    <h3>Tải giáo trình lên</h3>
-                    <p>
-                        Kéo thả tệp PDF, DOCX hoặc PPTX. Zenith tự cắt theo tiêu đề chương mục, dựng
-                        mục lục và lập chỉ mục ngữ nghĩa cho toàn bộ nội dung.
-                    </p>
-                </div>
-                <div class="lp-step">
-                    <h3>Hỏi và làm bài</h3>
-                    <p>
-                        Hỏi bất cứ điều gì, câu trả lời luôn kèm đoạn trích được lấy làm căn cứ.
-                        Bấm một nút là có ngay đề kiểm tra sinh từ chính tài liệu đó.
-                    </p>
-                </div>
-                <div class="lp-step">
-                    <h3>Ôn đúng lúc sắp quên</h3>
-                    <p>
-                        Mỗi thẻ được hẹn lại theo trí nhớ thật của riêng bạn. Không ôn thừa thứ
-                        đã thuộc, không bỏ sót thứ sắp rơi.
-                    </p>
-                </div>
+    @* ══ TRÌNH ĐƠN TOÀN MÀN HÌNH ════════════════════════════════════════════════════════════════════ *@
+    <nav class="lp-c-menu" id="lpcMenu" aria-label="Điều hướng trang chủ">
+        <div class="lp-c-wrap">
+            <ul class="lp-c-menu-list">
+                <li><a href="#tinh-nang" data-lpc-close>Tính năng <small>/01</small></a></li>
+                <li><a href="#cach-dung" data-lpc-close>Cách dùng <small>/02</small></a></li>
+                <li><a href="#ben-trong" data-lpc-close>Bên trong <small>/03</small></a></li>
+                @if (daVao)
+                {
+                    <li><a href="/dashboard">Bảng điều khiển <small>/04</small></a></li>
+                    <li><a href="/document">Tài liệu của tôi <small>/05</small></a></li>
+                }
+                else
+                {
+                    <li><a href="/auth/login">Đăng nhập <small>/04</small></a></li>
+                    <li><a href="/auth/register">Đăng ký <small>/05</small></a></li>
+                }
+            </ul>
+            <div class="lp-c-menu-foot">
+                <a href="@(daVao ? "/dashboard" : "/auth/register")" class="lp-c-btn is-solid">@(daVao ? "Vào bảng điều khiển" : "Bắt đầu miễn phí") <svg aria-hidden="true"><use href="#lpc-arrow" /></svg></a>
+                @* Đổi giao diện của PHẦN ỨNG DỤNG (sau đăng nhập). #theme-icon là chỗ zenith.js đổi biểu tượng trăng/mặt trời. *@
+                <button type="button" class="theme-toggle lp-c-pill" data-act="toggleTheme" title="Đổi giao diện sáng/tối cho phần ứng dụng">
+                    <span id="theme-icon">@Icon.Show("moon")</span> Giao diện ứng dụng
+                </button>
             </div>
         </div>
-    </section>
+    </nav>
 
-    @* ══ TÍNH NĂNG ══════════════════════════════════════════════════════════════ *@
-    <section class="lp-section lp-section-alt" id="tinh-nang">
-        <div class="lp-wrap">
-            <div class="lp-head">
-                <div class="lp-kicker">Tính năng</div>
-                <h2 class="lp-h2">Một nơi cho cả chu trình học</h2>
-                <p class="lp-sub">Đọc, hỏi, kiểm tra, ôn lại và biết mình đang yếu ở đâu — không phải nhảy qua sáu ứng dụng khác nhau.</p>
-            </div>
+    <main>
+        @* ══ HERO ════════════════════════════════════════════════════════════════════════════════════ *@
+        <section class="lp-c-hero" id="dau-trang">
+            <canvas class="lp-c-sky" id="lpcSky" aria-hidden="true"></canvas>
+            <div class="lp-c-wrap lp-c-hero-inner">
+                <h1 class="lp-c-hero-title" aria-label="Zenith — Thiên đỉnh">
+                    <span class="lp-c-line" aria-hidden="true"><span>Zen<span class="lp-c-star-i"><svg><use href="#lpc-star-tall" /></svg></span>th</span></span>
+                    <span class="lp-c-line" aria-hidden="true"><span>Thiên đỉnh</span></span>
+                </h1>
 
-            <div class="lp-bento">
-                @* Ô RỘNG GẤP ĐÔI, bố cục ngang. Đây là tính năng bán được sản phẩm nên nó
-                   phải to hơn năm ô còn lại — lưới sáu ô đều tăm tắp nói rằng sáu thứ này
-                   quan trọng ngang nhau, mà điều đó không đúng. *@
-                <div class="lp-feat is-wide">
-                    <div class="lp-feat-icon lp-t-accent">@Icon.Show("chat")</div>
-                    <h3>Hỏi đáp có trích dẫn</h3>
-                    <p>Mỗi câu trả lời chỉ rõ lấy từ đoạn nào trong tài liệu của bạn, bấm vào là nhảy thẳng tới chỗ đọc.</p>
-                    <span class="lp-feat-tag">RRF + rerank</span>
+                <div class="lp-c-hero-tag">
+                    <div>
+                        <div class="lp-c-label">Tài liệu của bạn — gia sư riêng của bạn</div>
+                        <p>
+                            Tải giáo trình lên một lần. Zenith đọc hiểu, trả lời có trích dẫn nguồn,
+                            tự sinh đề kiểm tra và nhắc bạn ôn đúng lúc sắp quên.
+                        </p>
+                    </div>
+                    <div class="lp-c-hero-cta">
+                        <a href="@(daVao ? "/dashboard" : "/auth/register")" class="lp-c-btn is-solid">@(daVao ? "Vào bảng điều khiển" : "Bắt đầu miễn phí") <svg aria-hidden="true"><use href="#lpc-arrow" /></svg></a>
+                        <a href="#ben-trong" class="lp-c-btn">Xem bên trong</a>
+                    </div>
                 </div>
-                <div class="lp-feat">
-                    <div class="lp-feat-icon lp-t-accent-2">@Icon.Show("quiz")</div>
-                    <h3>Đề kiểm tra tự sinh</h3>
-                    <p>Câu hỏi rút từ chính nội dung bạn vừa đọc. Chế độ thích ứng chọn câu kế tiếp theo đúng trình độ hiện tại.</p>
-                    <span class="lp-feat-tag">IRT / Rasch</span>
-                </div>
-                <div class="lp-feat">
-                    <div class="lp-feat-icon lp-t-warning">@Icon.Show("cards")</div>
-                    <h3>Lịch ôn theo trí nhớ</h3>
-                    <p>Thuật toán lặp lại ngắt quãng thế hệ 6 ước lượng riêng độ bền trí nhớ — và cả tốc độ quên — của bạn cho từng thẻ.</p>
-                    <span class="lp-feat-tag">FSRS-6 · 21 tham số</span>
-                </div>
-                <div class="lp-feat">
-                    <div class="lp-feat-icon lp-t-success">@Icon.Show("chart")</div>
-                    <h3>Chỉ ra chỗ đang hổng</h3>
-                    <p>Phát hiện đoán mò, chủ đề yếu và giai đoạn chững lại, kèm việc cụ thể nên làm tiếp theo.</p>
-                    <span class="lp-feat-tag">8 mẫu nhận dạng</span>
-                </div>
-                <div class="lp-feat">
-                    <div class="lp-feat-icon lp-t-accent">@Icon.Show("note")</div>
-                    <h3>Ghi chú thành đề cương</h3>
-                    <p>Bôi đen khi đọc, tới kỳ thi xuất ra một bản đề cương sắp theo mục lục, có sẵn phần trăm đúng từng mục.</p>
-                    <span class="lp-feat-tag">Xuất Markdown</span>
-                </div>
-                @* Thẻ khép lưới: chiếm trọn chiều ngang thay vì span 4 — nếu để span 4 thì
-                   hàng cuối hở mất 2 cột, một khoảng trống không có lý do nào. *@
-                <div class="lp-feat is-wide is-full">
-                    <div class="lp-feat-icon lp-t-danger">@Icon.Show("shield")</div>
-                    <h3>Tài liệu là của riêng bạn</h3>
-                    <p>Mật khẩu băm bằng BCrypt, phiên đăng nhập giữ trong cookie HttpOnly. Không ai khác đọc được tài liệu bạn tải lên.</p>
-                    <span class="lp-feat-tag">JWT · BCrypt wf 12</span>
+
+                <div class="lp-c-badges">
+                    <div class="lp-c-badge">
+                        <span class="lp-c-badge-ico"><svg aria-hidden="true"><use href="#lpc-star" /></svg></span>
+                        <span><b>Đồ án chuyên ngành</b><small>HUTECH · 2026</small></span>
+                    </div>
+                    <div class="lp-c-badge">
+                        <span class="lp-c-badge-ico">
+                            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 15 C6 15 7 5 10 5 S14 15 17 15" fill="none" stroke="currentColor" stroke-width="1.4" /></svg>
+                        </span>
+                        <span><b>RAG · FSRS-6 · IRT</b><small>Thuật toán chạy trên máy chủ</small></span>
+                    </div>
+                    <div class="lp-c-badge">
+                        <span class="lp-c-badge-ico">
+                            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 3h7l3 3v11H5z M12 3v3h3" fill="none" stroke="currentColor" stroke-width="1.4" /></svg>
+                        </span>
+                        <span><b>PDF · DOCX · PPTX</b><small>Tài liệu tiếng Việt</small></span>
+                    </div>
+                    <span class="lp-c-scroll lp-c-label"><i aria-hidden="true"></i> Cuộn xuống</span>
                 </div>
             </div>
-        </div>
-    </section>
+        </section>
 
-    @* ══ SỐ LIỆU KHỔ LỚN ════════════════════════════════════════════════════════
-       Điểm dừng cho mắt giữa hai mục dày chữ, và là chỗ bốn con số đáng nhớ nhất của đồ
-       án được nói to. Mọi con số ở đây đều là HẰNG SỐ TRONG MÃ hoặc kết quả đếm được,
-       không phải chỉ số marketing bịa ra — hội đồng hỏi thì chỉ thẳng vào tệp nguồn. *@
-    <section class="lp-section">
-        <div class="lp-wrap">
-            <div class="lp-stats">
-                <div class="lp-stat">
-                    <span class="lp-stat-num">21</span>
-                    <span class="lp-stat-cap">tham số FSRS-6<br />huấn luyện theo từng người</span>
-                </div>
-                <div class="lp-stat">
-                    <span class="lp-stat-num alt">90%</span>
-                    <span class="lp-stat-cap">ngưỡng nhớ lại<br />quyết định ngày ôn kế tiếp</span>
-                </div>
-                <div class="lp-stat">
-                    <span class="lp-stat-num">2</span>
-                    <span class="lp-stat-cap">cách tìm chạy song song<br />vector và BM25, rồi hợp nhất</span>
-                </div>
-                <div class="lp-stat">
-                    <span class="lp-stat-num alt">8</span>
-                    <span class="lp-stat-cap">mẫu hành vi<br />hệ thống tự nhận ra</span>
-                </div>
-            </div>
-        </div>
-    </section>
-
-    @* ══ BÊN TRONG CÓ GÌ ════════════════════════════════════════════════════════ *@
-    <section class="lp-section lp-invert" id="ben-trong">
-        <div class="lp-wrap">
-            <div class="lp-head">
-                <div class="lp-kicker">Bên trong</div>
-                <h2 class="lp-h2">Không phải một lớp vỏ gọi API</h2>
-                <p class="lp-sub">
-                    Phần quyết định chất lượng nằm ở những thuật toán chạy trên máy chủ của Zenith,
-                    không nằm ở lời nhắc gửi cho mô hình ngôn ngữ.
-                </p>
-            </div>
-
-            @* ── ① FSRS ───────────────────────────────────────────────────────────── *@
-            <div class="lp-algo">
-                <div>
-                    <div class="lp-kicker">Lịch ôn tập</div>
-                    <h3>Hẹn ôn đúng lúc trí nhớ sắp rơi</h3>
-                    <p>
-                        Mỗi lần bạn đánh giá một thẻ, Zenith cập nhật lại hai đại lượng: độ khó của
-                        thẻ và độ bền trí nhớ hiện tại của bạn với nó. Lần ôn sau được hẹn vào đúng
-                        thời điểm xác suất nhớ lại rơi xuống 90%.
-                    </p>
-                    <ul class="lp-facts">
-                        <li>@Icon.Show("check") <span><b>21 tham số</b> của FSRS-6, huấn luyện lại theo lịch sử ôn của riêng bạn</span></li>
-                        <li>@Icon.Show("check") <span>Ôn sớm quá thì <b>phí thời gian</b>, muộn quá thì <b>phải học lại từ đầu</b></span></li>
-                        <li>@Icon.Show("check") <span>Thuật toán là hàm thuần, <b>có kiểm thử đơn vị</b>, không phụ thuộc đồng hồ máy</span></li>
-                    </ul>
+        @* ══ SỐ LIỆU + TÍNH NĂNG (nền kem) ═══════════════════════════════════════════════════════════
+           Hai khối chung một nền kem: cú chuyển tối → sáng ngay sau hero là nhịp mạnh nhất của trang. *@
+        <section class="lp-c-section lp-c-paper" id="tinh-nang">
+            <div class="lp-c-wrap">
+                <div class="lp-c-stats">
+                    <div class="lp-c-stat">
+                        <div class="lp-c-label">Tham số trí nhớ</div>
+                        <span class="lp-c-stat-num" data-count="21">21</span>
+                        <p>FSRS-6 huấn luyện lại theo lịch sử ôn của riêng bạn — không có hai người dùng chung một lịch.</p>
+                    </div>
+                    <div class="lp-c-stat">
+                        <div class="lp-c-label">Ngưỡng nhớ lại</div>
+                        <span class="lp-c-stat-num"><span data-count="90">90</span><sup>%</sup></span>
+                        <p>Lần ôn kế tiếp được hẹn đúng lúc xác suất nhớ lại của bạn rơi xuống mức này.</p>
+                    </div>
+                    <div class="lp-c-stat">
+                        <div class="lp-c-label">Nhánh tìm kiếm song song</div>
+                        <span class="lp-c-stat-num" data-count="2">2</span>
+                        <p>Theo nghĩa (vector) và theo chữ (BM25), hợp nhất thứ hạng rồi xếp hạng lại.</p>
+                    </div>
+                    <div class="lp-c-stat">
+                        <div class="lp-c-label">Mẫu hành vi tự nhận ra</div>
+                        <span class="lp-c-stat-num" data-count="8">8</span>
+                        <p>Đoán mò, chủ đề yếu, chững lại… kèm việc cụ thể nên làm tiếp theo.</p>
+                    </div>
                 </div>
 
-                @* SVG vẽ tay: hai đường cong quên. Vẽ bằng đường thẳng nối các điểm tính sẵn
-                   theo R = 0.9^(t/S) với S khác nhau — không cần thư viện, và mọi màu đều là
-                   biến của hệ thống nên tự đổi khi chuyển sáng/tối. *@
-                <div class="lp-algo-art">
-                    <svg viewBox="0 0 420 230" role="img" aria-label="Đồ thị đường cong quên: ôn lại đúng lúc giúp trí nhớ bền hơn">
-                        <line x1="42" y1="186" x2="404" y2="186" stroke="var(--border-strong)" stroke-width="1.5" />
-                        <line x1="42" y1="16"  x2="42"  y2="186" stroke="var(--border-strong)" stroke-width="1.5" />
-                        <line x1="42" y1="118" x2="404" y2="118" stroke="var(--border)" stroke-width="1" stroke-dasharray="4 5" />
-                        <text x="48" y="112" fill="var(--text-secondary)" font-size="11">ngưỡng nhớ lại 90%</text>
+                <div class="lp-c-services-head">
+                    <span class="lp-c-label lp-c-kicker">Tính năng</span>
+                    <h2 class="lp-c-h2">Học theo cách<br />trí nhớ vận hành.</h2>
+                    <p class="lp-c-lead">Đọc, hỏi, kiểm tra, ôn lại và biết mình đang hổng ở đâu — một chu trình, một nơi.</p>
+                </div>
 
-                        <path d="M42,26 C 78,44 104,86 130,140 C 146,170 158,180 176,184"
-                              fill="none" stroke="var(--danger)" stroke-width="2.5" stroke-linecap="round" opacity=".85" />
-                        <text x="150" y="204" fill="var(--danger)" font-size="11.5" font-weight="700">không ôn lại</text>
+                <ul class="lp-c-svc">
+                    <li>
+                        <span class="lp-c-svc-no">/01</span>
+                        <h3>Hỏi đáp có trích dẫn</h3>
+                        <p>Mỗi câu trả lời chỉ rõ lấy từ đoạn nào trong tài liệu của bạn; bấm vào là nhảy thẳng tới chỗ đọc.</p>
+                        <span class="lp-c-svc-tag">RRF + rerank</span>
+                    </li>
+                    <li>
+                        <span class="lp-c-svc-no">/02</span>
+                        <h3>Đề kiểm tra tự sinh</h3>
+                        <p>Câu hỏi rút từ chính nội dung bạn vừa đọc; chế độ thích ứng chọn câu kế tiếp theo đúng trình độ.</p>
+                        <span class="lp-c-svc-tag">IRT / Rasch</span>
+                    </li>
+                    <li>
+                        <span class="lp-c-svc-no">/03</span>
+                        <h3>Lịch ôn theo trí nhớ</h3>
+                        <p>Ước lượng riêng độ bền trí nhớ — và cả tốc độ quên — của bạn cho từng thẻ.</p>
+                        <span class="lp-c-svc-tag">FSRS-6</span>
+                    </li>
+                    <li>
+                        <span class="lp-c-svc-no">/04</span>
+                        <h3>Chỉ ra chỗ đang hổng</h3>
+                        <p>Phát hiện đoán mò, chủ đề yếu và giai đoạn chững lại, kèm việc nên làm tiếp theo.</p>
+                        <span class="lp-c-svc-tag">8 mẫu nhận dạng</span>
+                    </li>
+                    <li>
+                        <span class="lp-c-svc-no">/05</span>
+                        <h3>Ghi chú thành đề cương</h3>
+                        <p>Bôi đen khi đọc, tới kỳ thi xuất một bản đề cương sắp theo mục lục, kèm phần trăm đúng từng mục.</p>
+                        <span class="lp-c-svc-tag">Xuất Markdown</span>
+                    </li>
+                    <li>
+                        <span class="lp-c-svc-no">/06</span>
+                        <h3>Tài liệu là của riêng bạn</h3>
+                        <p>Mật khẩu băm bằng BCrypt, phiên đăng nhập giữ trong cookie HttpOnly. Không ai khác đọc được.</p>
+                        <span class="lp-c-svc-tag">JWT · BCrypt</span>
+                    </li>
+                </ul>
 
-                        <path d="M42,26 C 66,40 84,78 106,118"
-                              fill="none" stroke="var(--accent)" stroke-width="3" stroke-linecap="round" />
-                        <path d="M106,26 C 146,46 176,92 214,118"
-                              fill="none" stroke="var(--accent)" stroke-width="3" stroke-linecap="round" />
-                        <path d="M214,26 C 276,52 330,96 396,118"
-                              fill="none" stroke="var(--accent)" stroke-width="3" stroke-linecap="round" />
-
-                        <circle cx="106" cy="118" r="5" fill="var(--accent)" />
-                        <circle cx="214" cy="118" r="5" fill="var(--accent)" />
-                        <circle cx="396" cy="118" r="5" fill="var(--accent)" />
-                        <text x="396" y="42" fill="var(--accent-text)" font-size="11.5" font-weight="700" text-anchor="end">khoảng cách giãn dần</text>
-
-                        <text x="42"  y="212" fill="var(--text-secondary)" font-size="11">hôm nay</text>
-                        <text x="352" y="212" fill="var(--text-secondary)" font-size="11">2 tháng</text>
-                    </svg>
+                <div class="lp-c-svc-cta">
+                    <a href="@(daVao ? "/dashboard" : "/auth/register")" class="lp-c-btn">@(daVao ? "Vào học tiếp" : "Bắt đầu ngay") <svg aria-hidden="true"><use href="#lpc-arrow" /></svg></a>
                 </div>
             </div>
+        </section>
 
-            @* ── ② IRT ────────────────────────────────────────────────────────────── *@
-            <div class="lp-algo is-flipped">
-                <div>
-                    <div class="lp-kicker">Bài kiểm tra thích ứng</div>
-                    <h3>Ước lượng trình độ, không chỉ đếm câu đúng</h3>
-                    <p>
-                        Trả lời đúng một câu dễ và trả lời đúng một câu khó nói lên hai điều khác
-                        hẳn nhau. Zenith ước lượng năng lực theo mô hình Rasch và luôn chọn câu hỏi
-                        mang lại nhiều thông tin nhất về trình độ hiện tại của bạn.
-                    </p>
-                    <ul class="lp-facts">
-                        <li>@Icon.Show("check") <span>Ước lượng <b>hậu nghiệm cực đại</b> với tiên nghiệm chuẩn, giải bằng Newton–Raphson</span></li>
-                        <li>@Icon.Show("check") <span>Chọn câu kế tiếp theo <b>lượng thông tin Fisher</b> — hội tụ nhanh hơn hẳn hỏi ngẫu nhiên</span></li>
-                        <li>@Icon.Show("check") <span>Chưa đủ dữ liệu hiệu chỉnh thì <b>tự lui về</b> cách chọn theo độ khó đã gán</span></li>
-                    </ul>
-                </div>
+        @* ══ CÁCH DÙNG (nền tối) ═════════════════════════════════════════════════════════════════════ *@
+        <section class="lp-c-section lp-c-dark" id="cach-dung">
+            <div class="lp-c-wrap">
+                <span class="lp-c-label lp-c-kicker">Cách dùng</span>
+                <h2 class="lp-c-h2">Ba bước.<br />Không cần cài gì.</h2>
+                <p class="lp-c-lead">Từ lúc mở trình duyệt tới lúc có bộ thẻ ôn đầu tiên mất chưa tới năm phút.</p>
 
-                <div class="lp-algo-art">
-                    <svg viewBox="0 0 420 230" role="img" aria-label="Đồ thị ước lượng năng lực hội tụ dần về trình độ thật sau mỗi câu trả lời">
-                        <line x1="42" y1="196" x2="404" y2="196" stroke="var(--border-strong)" stroke-width="1.5" />
-                        <line x1="42" y1="16"  x2="42"  y2="196" stroke="var(--border-strong)" stroke-width="1.5" />
-
-                        <path d="M42,150 L404,150" stroke="var(--success)" stroke-width="2" stroke-dasharray="6 6" />
-                        <text x="400" y="166" fill="var(--success)" font-size="11.5" font-weight="700" text-anchor="end">trình độ thật</text>
-
-                        <path d="M42,150 L94,150 L94,88 L146,88 L146,124 L198,124 L198,104 L250,104
-                                 L250,140 L302,140 L302,132 L354,132 L354,148 L404,148"
-                              fill="none" stroke="var(--accent-2)" stroke-width="2.5" stroke-linejoin="round" />
-
-                        <circle cx="94"  cy="88"  r="4" fill="var(--accent-2)" />
-                        <circle cx="146" cy="124" r="4" fill="var(--accent-2)" />
-                        <circle cx="198" cy="104" r="4" fill="var(--accent-2)" />
-                        <circle cx="250" cy="140" r="4" fill="var(--accent-2)" />
-                        <circle cx="302" cy="132" r="4" fill="var(--accent-2)" />
-                        <circle cx="354" cy="148" r="4" fill="var(--accent-2)" />
-
-                        <text x="52" y="46" fill="var(--accent-2-text)" font-size="11.5" font-weight="700">dao động mạnh lúc đầu…</text>
-                        <text x="404" y="112" fill="var(--accent-2-text)" font-size="11.5" font-weight="700" text-anchor="end">…rồi ổn định</text>
-
-                        <text x="42"  y="218" fill="var(--text-secondary)" font-size="11">câu 1</text>
-                        <text x="366" y="218" fill="var(--text-secondary)" font-size="11">câu 12</text>
-                    </svg>
+                <div class="lp-c-steps">
+                    <div class="lp-c-step">
+                        <span class="lp-c-step-no">01</span>
+                        <h3>Tải giáo trình lên</h3>
+                        <p>Kéo thả PDF, DOCX hoặc PPTX. Zenith tự cắt theo chương mục, dựng mục lục và lập chỉ mục ngữ nghĩa.</p>
+                    </div>
+                    <div class="lp-c-step">
+                        <span class="lp-c-step-no">02</span>
+                        <h3>Hỏi và làm bài</h3>
+                        <p>Hỏi bất cứ điều gì — câu trả lời luôn kèm đoạn trích làm căn cứ. Một nút là có đề kiểm tra.</p>
+                    </div>
+                    <div class="lp-c-step">
+                        <span class="lp-c-step-no">03</span>
+                        <h3>Ôn đúng lúc sắp quên</h3>
+                        <p>Mỗi thẻ được hẹn lại theo trí nhớ thật của bạn. Không ôn thừa thứ đã thuộc, không sót thứ sắp rơi.</p>
+                    </div>
                 </div>
             </div>
+        </section>
 
-            @* ── ③ RAG ────────────────────────────────────────────────────────────── *@
-            <div class="lp-algo">
-                <div>
-                    <div class="lp-kicker">Tìm kiếm lai</div>
-                    <h3>Tìm bằng nghĩa và bằng chữ, rồi trộn lại</h3>
-                    <p>
-                        Tìm theo ngữ nghĩa bắt được câu hỏi diễn đạt khác đi, tìm theo từ khoá bắt
-                        được thuật ngữ và tên riêng. Zenith chạy cả hai rồi hợp nhất thứ hạng, cuối
-                        cùng cho một mô hình xếp hạng lại chọn ra đoạn thật sự trả lời được.
-                    </p>
-                    <ul class="lp-facts">
-                        <li>@Icon.Show("check") <span>Viết lại câu hỏi theo ngữ cảnh hội thoại trước khi đi tìm</span></li>
-                        <li>@Icon.Show("check") <span>Hợp nhất thứ hạng nghịch đảo giữa <b>vector</b> và <b>BM25</b></span></li>
-                        <li>@Icon.Show("check") <span>Bộ nhớ đệm ngữ nghĩa: câu hỏi lặp lại <b>không tốn thêm một lượt gọi nào</b></span></li>
-                    </ul>
+        @* ══ BÊN TRONG — mỗi thuật toán là một "dự án" khổ lớn ═══════════════════════════════════════
+           SVG vẽ tay lại theo bảng màu đơn sắc của trang (trắng + một chút xanh trời) để bốn khung hình đọc
+           như cùng một bộ ảnh. Màu viết thẳng trong SVG vì trang này không đổi theo sáng/tối. *@
+        <section class="lp-c-section lp-c-dark" id="ben-trong">
+            <div class="lp-c-wrap">
+                <div class="lp-c-work-head">
+                    <div>
+                        <span class="lp-c-label lp-c-kicker">Bên trong</span>
+                        <h2 class="lp-c-h2">Không phải<br />lớp vỏ gọi API.</h2>
+                    </div>
+                    <p class="lp-c-lead">Phần quyết định chất lượng nằm ở các thuật toán chạy trên máy chủ của Zenith, không nằm ở lời nhắc gửi cho mô hình ngôn ngữ.</p>
                 </div>
 
-                <div class="lp-algo-art">
-                    <svg viewBox="0 0 420 230" role="img" aria-label="Sơ đồ luồng tìm kiếm lai: câu hỏi đi qua tìm theo nghĩa và theo từ khoá, hợp nhất rồi xếp hạng lại">
-                        <rect x="8" y="96" width="92" height="38" rx="9" fill="var(--bg-tertiary)" stroke="var(--border-strong)" />
-                        <text x="54" y="120" fill="var(--text-primary)" font-size="12.5" font-weight="700" text-anchor="middle">Câu hỏi</text>
+                <div class="lp-c-filters" role="group" aria-label="Lọc theo nhóm">
+                    <button type="button" class="lp-c-filter is-on" data-filter="all" aria-pressed="true">Tất cả</button>
+                    <button type="button" class="lp-c-filter" data-filter="nho" aria-pressed="false">Trí nhớ</button>
+                    <button type="button" class="lp-c-filter" data-filter="danhgia" aria-pressed="false">Đánh giá</button>
+                    <button type="button" class="lp-c-filter" data-filter="timkiem" aria-pressed="false">Tìm kiếm</button>
+                    <button type="button" class="lp-c-filter" data-filter="sanpham" aria-pressed="false">Sản phẩm</button>
+                </div>
 
-                        <path d="M100,110 C 122,110 122,58 144,58" fill="none" stroke="var(--accent)" stroke-width="2" />
-                        <path d="M100,120 C 122,120 122,172 144,172" fill="none" stroke="var(--accent-2)" stroke-width="2" />
+                <div class="lp-c-cases">
 
-                        <rect x="144" y="38" width="104" height="40" rx="9" fill="var(--accent-light)" stroke="var(--accent)" />
-                        <text x="196" y="56" fill="var(--accent-text)" font-size="12" font-weight="700" text-anchor="middle">Theo nghĩa</text>
-                        <text x="196" y="70" fill="var(--accent-text)" font-size="10.5" text-anchor="middle">vector · Qdrant</text>
+                    @* ── ① FSRS ─────────────────────────────────────────────────────────────────────── *@
+                    <article class="lp-c-case" data-cat="nho">
+                        <div class="lp-c-case-media">
+                            <svg viewBox="0 0 1000 540" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Đồ thị đường cong quên: ôn lại đúng lúc làm khoảng cách giữa các lần ôn giãn dần">
+                                <g stroke="rgba(255,255,255,.18)" stroke-width="1">
+                                    <line x1="110" y1="440" x2="900" y2="440" />
+                                    <line x1="110" y1="90" x2="110" y2="440" />
+                                </g>
+                                <line x1="110" y1="250" x2="900" y2="250" stroke="rgba(255,255,255,.28)" stroke-dasharray="6 8" />
+                                <text x="120" y="238" fill="#8E939C" font-size="17" letter-spacing="3">NGƯỠNG NHỚ LẠI 90%</text>
+                                <path d="M110,110 C 190,150 240,250 300,370 C 330,420 360,436 400,438" fill="none" stroke="rgba(255,255,255,.28)" stroke-width="2" stroke-dasharray="3 6" />
+                                <text x="330" y="472" fill="#8E939C" font-size="17" letter-spacing="3">KHÔNG ÔN LẠI</text>
+                                <g fill="none" stroke="#ECECEC" stroke-width="3" stroke-linecap="round">
+                                    <path d="M110,110 C 160,140 200,200 240,250" />
+                                    <path d="M240,110 C 320,150 380,220 440,250" />
+                                    <path d="M440,110 C 580,160 700,220 880,250" />
+                                </g>
+                                <g fill="#5CC4FF">
+                                    <circle cx="240" cy="250" r="7" /><circle cx="440" cy="250" r="7" /><circle cx="880" cy="250" r="7" />
+                                </g>
+                                <g fill="none" stroke="#5CC4FF" stroke-opacity=".35">
+                                    <circle cx="240" cy="250" r="16" /><circle cx="440" cy="250" r="16" /><circle cx="880" cy="250" r="16" />
+                                </g>
+                                <text x="880" y="140" fill="#ECECEC" font-size="20" font-weight="600" letter-spacing="3" text-anchor="end">KHOẢNG CÁCH GIÃN DẦN →</text>
+                                <text x="110" y="472" fill="#8E939C" font-size="16" letter-spacing="2">HÔM NAY</text>
+                                <text x="900" y="472" fill="#8E939C" font-size="16" letter-spacing="2" text-anchor="end">2 THÁNG</text>
+                            </svg>
+                        </div>
+                        <div class="lp-c-case-meta">
+                            <span class="lp-c-label">Thuật toán / Lịch ôn tập</span>
+                            <span class="lp-c-label">FSRS-6</span>
+                        </div>
+                        <h3 class="lp-c-case-title">Hẹn ôn đúng lúc trí nhớ sắp rơi</h3>
+                        <div class="lp-c-case-body">
+                            <p>Mỗi lần bạn đánh giá một thẻ, Zenith cập nhật độ khó của thẻ và độ bền trí nhớ hiện tại của bạn với nó. Lần ôn sau được hẹn đúng lúc xác suất nhớ lại rơi xuống 90%.</p>
+                            <ul class="lp-c-facts">
+                                <li><span><b>21 tham số</b> huấn luyện lại theo lịch sử ôn của riêng bạn</span></li>
+                                <li><span>Ôn sớm quá thì <b>phí thời gian</b>, muộn quá thì <b>học lại từ đầu</b></span></li>
+                                <li><span>Hàm thuần, <b>có kiểm thử đơn vị</b>, không phụ thuộc đồng hồ máy</span></li>
+                            </ul>
+                        </div>
+                    </article>
 
-                        <rect x="144" y="152" width="104" height="40" rx="9" fill="var(--accent-2-light)" stroke="var(--accent-2)" />
-                        <text x="196" y="170" fill="var(--accent-2-text)" font-size="12" font-weight="700" text-anchor="middle">Theo từ khoá</text>
-                        <text x="196" y="184" fill="var(--accent-2-text)" font-size="10.5" text-anchor="middle">BM25 · full-text</text>
+                    @* ── ② IRT ──────────────────────────────────────────────────────────────────────── *@
+                    <article class="lp-c-case" data-cat="danhgia">
+                        <div class="lp-c-case-media">
+                            <svg viewBox="0 0 1000 540" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Đồ thị ước lượng năng lực dao động mạnh lúc đầu rồi hội tụ về trình độ thật">
+                                <g stroke="rgba(255,255,255,.18)">
+                                    <line x1="110" y1="450" x2="900" y2="450" />
+                                    <line x1="110" y1="80" x2="110" y2="450" />
+                                </g>
+                                <line x1="110" y1="330" x2="900" y2="330" stroke="#5CC4FF" stroke-width="2" stroke-dasharray="8 8" />
+                                <text x="900" y="362" fill="#5CC4FF" font-size="18" font-weight="600" letter-spacing="3" text-anchor="end">TRÌNH ĐỘ THẬT</text>
+                                <path d="M110,330 L220,330 L220,150 L330,150 L330,270 L440,270 L440,200 L550,200 L550,310 L660,310 L660,290 L770,290 L770,326 L900,326"
+                                      fill="none" stroke="#ECECEC" stroke-width="3" stroke-linejoin="round" />
+                                <g fill="#07080B" stroke="#ECECEC" stroke-width="2.5">
+                                    <circle cx="220" cy="150" r="7" /><circle cx="330" cy="270" r="7" /><circle cx="440" cy="200" r="7" />
+                                    <circle cx="550" cy="310" r="7" /><circle cx="660" cy="290" r="7" /><circle cx="770" cy="326" r="7" />
+                                </g>
+                                <text x="130" y="118" fill="#ECECEC" font-size="20" font-weight="600" letter-spacing="3">DAO ĐỘNG MẠNH LÚC ĐẦU…</text>
+                                <text x="900" y="240" fill="#ECECEC" font-size="20" font-weight="600" letter-spacing="3" text-anchor="end">…RỒI ỔN ĐỊNH</text>
+                                <text x="110" y="484" fill="#8E939C" font-size="16" letter-spacing="2">CÂU 1</text>
+                                <text x="900" y="484" fill="#8E939C" font-size="16" letter-spacing="2" text-anchor="end">CÂU 12</text>
+                            </svg>
+                        </div>
+                        <div class="lp-c-case-meta">
+                            <span class="lp-c-label">Đánh giá / Bài kiểm tra thích ứng</span>
+                            <span class="lp-c-label">IRT · Rasch</span>
+                        </div>
+                        <h3 class="lp-c-case-title">Ước lượng trình độ, không chỉ đếm câu đúng</h3>
+                        <div class="lp-c-case-body">
+                            <p>Đúng một câu dễ và đúng một câu khó nói lên hai điều khác hẳn nhau. Zenith ước lượng năng lực theo mô hình Rasch và luôn chọn câu hỏi mang lại nhiều thông tin nhất về trình độ hiện tại.</p>
+                            <ul class="lp-c-facts">
+                                <li><span>Ước lượng <b>hậu nghiệm cực đại</b>, giải bằng Newton–Raphson</span></li>
+                                <li><span>Chọn câu theo <b>lượng thông tin Fisher</b> — hội tụ nhanh hơn hỏi ngẫu nhiên</span></li>
+                                <li><span>Chưa đủ dữ liệu hiệu chỉnh thì <b>tự lui về</b> độ khó đã gán</span></li>
+                            </ul>
+                        </div>
+                    </article>
 
-                        <path d="M248,58  C 272,58  272,104 292,108" fill="none" stroke="var(--accent)" stroke-width="2" />
-                        <path d="M248,172 C 272,172 272,126 292,122" fill="none" stroke="var(--accent-2)" stroke-width="2" />
+                    @* ── ③ RAG ──────────────────────────────────────────────────────────────────────── *@
+                    <article class="lp-c-case" data-cat="timkiem">
+                        <div class="lp-c-case-media">
+                            <svg viewBox="0 0 1000 540" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Sơ đồ tìm kiếm lai: câu hỏi đi qua tìm theo nghĩa và theo từ khoá, hợp nhất rồi xếp hạng lại">
+                                <g fill="none" stroke-width="2">
+                                    <path d="M260,260 C 320,260 320,160 380,160" stroke="#5CC4FF" />
+                                    <path d="M260,280 C 320,280 320,380 380,380" stroke="#ECECEC" />
+                                    <path d="M600,160 C 660,160 660,250 700,262" stroke="#5CC4FF" />
+                                    <path d="M600,380 C 660,380 660,290 700,278" stroke="#ECECEC" />
+                                    <path d="M840,270 L880,270" stroke="#ECECEC" />
+                                </g>
+                                <rect x="80" y="232" width="180" height="76" fill="#07080B" stroke="rgba(255,255,255,.35)" />
+                                <text x="170" y="278" fill="#ECECEC" font-size="22" font-weight="700" letter-spacing="3" text-anchor="middle">CÂU HỎI</text>
 
-                        <rect x="292" y="94" width="72" height="42" rx="9" fill="var(--bg-tertiary)" stroke="var(--border-strong)" />
-                        <text x="328" y="112" fill="var(--text-primary)" font-size="12" font-weight="700" text-anchor="middle">Hợp nhất</text>
-                        <text x="328" y="126" fill="var(--text-secondary)" font-size="10.5" text-anchor="middle">RRF</text>
+                                <rect x="380" y="118" width="220" height="84" fill="rgba(92,196,255,.08)" stroke="#5CC4FF" />
+                                <text x="490" y="156" fill="#ECECEC" font-size="22" font-weight="700" letter-spacing="3" text-anchor="middle">THEO NGHĨA</text>
+                                <text x="490" y="184" fill="#8E939C" font-size="16" letter-spacing="2" text-anchor="middle">VECTOR · QDRANT</text>
 
-                        <path d="M364,115 L392,115" fill="none" stroke="var(--success)" stroke-width="2" />
-                        <circle cx="400" cy="115" r="9" fill="var(--success-light)" stroke="var(--success)" />
-                        <text x="400" y="119" fill="var(--success)" font-size="11" font-weight="800" text-anchor="middle">✓</text>
-                        <text x="416" y="150" fill="var(--success)" font-size="11" font-weight="700" text-anchor="end">xếp hạng lại</text>
-                    </svg>
+                                <rect x="380" y="338" width="220" height="84" fill="#07080B" stroke="rgba(255,255,255,.35)" />
+                                <text x="490" y="376" fill="#ECECEC" font-size="22" font-weight="700" letter-spacing="3" text-anchor="middle">THEO TỪ KHOÁ</text>
+                                <text x="490" y="404" fill="#8E939C" font-size="16" letter-spacing="2" text-anchor="middle">BM25 · FULL-TEXT</text>
+
+                                <rect x="700" y="228" width="140" height="84" fill="#07080B" stroke="rgba(255,255,255,.35)" />
+                                <text x="770" y="266" fill="#ECECEC" font-size="22" font-weight="700" letter-spacing="3" text-anchor="middle">HỢP NHẤT</text>
+                                <text x="770" y="294" fill="#8E939C" font-size="16" letter-spacing="2" text-anchor="middle">RRF</text>
+
+                                <circle cx="902" cy="270" r="22" fill="#5CC4FF" />
+                                <path d="M892,270 l7,7 l13,-14" fill="none" stroke="#07080B" stroke-width="3" />
+                                <text x="902" y="326" fill="#8E939C" font-size="16" letter-spacing="2" text-anchor="middle">XẾP HẠNG LẠI</text>
+                            </svg>
+                        </div>
+                        <div class="lp-c-case-meta">
+                            <span class="lp-c-label">Tìm kiếm / Truy xuất lai</span>
+                            <span class="lp-c-label">Vector + BM25</span>
+                        </div>
+                        <h3 class="lp-c-case-title">Tìm bằng nghĩa và bằng chữ, rồi trộn lại</h3>
+                        <div class="lp-c-case-body">
+                            <p>Tìm theo ngữ nghĩa bắt được câu hỏi diễn đạt khác đi; tìm theo từ khoá bắt được thuật ngữ và tên riêng. Zenith chạy cả hai, hợp nhất thứ hạng, rồi cho mô hình xếp hạng lại chọn đoạn thật sự trả lời được.</p>
+                            <ul class="lp-c-facts">
+                                <li><span>Viết lại câu hỏi theo <b>ngữ cảnh hội thoại</b> trước khi tìm</span></li>
+                                <li><span>Hợp nhất thứ hạng nghịch đảo giữa <b>vector</b> và <b>BM25</b></span></li>
+                                <li><span>Bộ nhớ đệm ngữ nghĩa: câu hỏi lặp lại <b>không tốn thêm lượt gọi</b></span></li>
+                            </ul>
+                        </div>
+                    </article>
+
+                    @* ── ④ Bảng điều khiển — bản dựng HTML (chiều cao cột/độ rộng thanh là DỮ LIỆU nên ở trong style) ── *@
+                    <article class="lp-c-case" data-cat="sanpham">
+                        <div class="lp-c-case-media">
+                            <div class="lp-c-mock" aria-hidden="true">
+                                <div class="lp-c-mock-win">
+                                    <div class="lp-c-mock-bar"><i></i><i></i><i></i><span>Zenith · Bầu trời tri thức</span></div>
+                                    <div class="lp-c-mock-body">
+                                        <div class="lp-c-mock-sky">
+                                            <svg viewBox="0 0 400 260" preserveAspectRatio="xMidYMid slice">
+                                                <g stroke="rgba(255,255,255,.22)" stroke-width="1">
+                                                    <path d="M70,70 L130,110 L200,80 L250,130 L330,100" fill="none" />
+                                                    <path d="M130,110 L150,190 L240,210" fill="none" />
+                                                    <path d="M250,130 L300,200" fill="none" />
+                                                </g>
+                                                <g fill="#ECECEC">
+                                                    <circle cx="70" cy="70" r="4" /><circle cx="130" cy="110" r="5.5" /><circle cx="200" cy="80" r="3.5" />
+                                                    <circle cx="250" cy="130" r="6" /><circle cx="330" cy="100" r="3" /><circle cx="240" cy="210" r="4" />
+                                                </g>
+                                                <circle cx="150" cy="190" r="5" fill="#FB7185" />
+                                                <circle cx="300" cy="200" r="3" fill="rgba(255,255,255,.35)" />
+                                                <circle cx="250" cy="130" r="14" fill="none" stroke="#5CC4FF" stroke-opacity=".6" />
+                                                <g fill="rgba(255,255,255,.4)">
+                                                    <circle cx="30" cy="30" r="1" /><circle cx="370" cy="40" r="1" /><circle cx="360" cy="230" r="1" /><circle cx="40" cy="220" r="1" /><circle cx="180" cy="30" r="1" />
+                                                </g>
+                                                <text x="268" y="122" fill="#9EDCFF" font-size="9" font-family="Be Vietnam Pro, sans-serif">Đệ quy</text>
+                                                <text x="160" y="206" fill="#FB7185" font-size="9" font-family="Be Vietnam Pro, sans-serif">Con trỏ — cần ôn</text>
+                                            </svg>
+                                        </div>
+                                        <div class="lp-c-mock-side">
+                                            <div class="lp-c-mock-kpis">
+                                                <div class="lp-c-mock-kpi"><small>Chuỗi ngày</small><b>12</b></div>
+                                                <div class="lp-c-mock-kpi"><small>Thẻ cần ôn</small><b class="is-acc">27</b></div>
+                                                <div class="lp-c-mock-kpi"><small>Điểm quiz</small><b>86%</b></div>
+                                            </div>
+                                            <div class="lp-c-mock-rows">
+                                                <div class="lp-c-mock-row">Đệ quy<span class="lp-c-mock-track"><i style="width:88%"></i></span><em>88</em></div>
+                                                <div class="lp-c-mock-row">Mảng<span class="lp-c-mock-track"><i style="width:74%"></i></span><em>74</em></div>
+                                                <div class="lp-c-mock-row">Con trỏ<span class="lp-c-mock-track"><i class="is-weak" style="width:38%"></i></span><em>38</em></div>
+                                            </div>
+                                            <div class="lp-c-mock-bars">
+                                                <i style="height:30%"></i><i style="height:44%"></i><i style="height:40%"></i><i style="height:58%"></i>
+                                                <i style="height:52%"></i><i style="height:70%"></i><i style="height:66%"></i><i style="height:82%"></i>
+                                                <i style="height:76%"></i><i style="height:90%"></i><i style="height:86%"></i><i style="height:100%"></i>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="lp-c-case-meta">
+                            <span class="lp-c-label">Sản phẩm / Bảng điều khiển</span>
+                            <span class="lp-c-label">Thiên đỉnh</span>
+                        </div>
+                        <h3 class="lp-c-case-title">Kiến thức của bạn là một bầu trời</h3>
+                        <div class="lp-c-case-body">
+                            <p>Mỗi chủ đề là một vì sao: sáng lên khi bạn nắm chắc, mờ dần theo đúng tốc độ quên mà FSRS ước lượng. Nhìn một lần là biết chỗ nào đang tối.</p>
+                            <ul class="lp-c-facts">
+                                <li><span>Tài liệu là <b>chòm sao</b>, chủ đề là <b>vì sao</b></span></li>
+                                <li><span>Chủ đề yếu được <b>đánh dấu đỏ</b> kèm việc nên làm tiếp</span></li>
+                                <li><span>Tiến bộ 12 tuần, chuỗi ngày học và thẻ đến hạn trên <b>một màn hình</b></span></li>
+                            </ul>
+                        </div>
+                    </article>
+                </div>
+
+                <div class="lp-c-work-cta">
+                    <a href="@(daVao ? "/dashboard" : "/auth/login")" class="lp-c-btn">Vào bảng điều khiển <svg aria-hidden="true"><use href="#lpc-arrow" /></svg></a>
                 </div>
             </div>
+        </section>
 
-        </div>
-    </section>
-
-    @* ══ KÊU GỌI CUỐI ═══════════════════════════════════════════════════════════ *@
-    <section class="lp-final">
-        <div class="lp-aura" aria-hidden="true"></div>
-        <div class="lp-final-card">
-            <h2>Kỳ thi tới sẽ khác</h2>
-            <p>
-                Tải lên đúng một chương bạn đang học và thử hỏi Zenith một câu. Mất hai phút,
-                và bạn sẽ biết ngay nó có giúp được mình hay không.
-            </p>
-            <div class="lp-cta jc-center">
-                <a href="/auth/register" class="lp-btn lp-btn-primary">
-                    Tạo tài khoản miễn phí @Icon.Show("arrow-right")
-                </a>
-                <a href="/auth/login" class="lp-btn lp-btn-ghost">Tôi đã có tài khoản</a>
+        @* ══ BẮT ĐẦU ═════════════════════════════════════════════════════════════════════════════════ *@
+        <section class="lp-c-section lp-c-dark lp-c-contact" id="bat-dau">
+            <div class="lp-c-wrap">
+                <div class="lp-c-contact-grid">
+                    <div>
+                        <span class="lp-c-label lp-c-kicker">Bắt đầu</span>
+                        <h2 class="lp-c-h2">Kỳ thi tới<br />sẽ khác.</h2>
+                        <p class="lp-c-lead">Tải lên đúng một chương bạn đang học và hỏi Zenith một câu. Hai phút là biết nó có giúp được bạn hay không.</p>
+                    </div>
+                    <div class="lp-c-contact-links">
+                        @if (daVao)
+                        {
+                            <a href="/dashboard" class="lp-c-btn is-solid">Vào bảng điều khiển <svg aria-hidden="true"><use href="#lpc-arrow" /></svg></a>
+                            <a href="/document" class="lp-c-btn">Tải tài liệu mới</a>
+                        }
+                        else
+                        {
+                            <a href="/auth/register" class="lp-c-btn is-solid">Tạo tài khoản miễn phí <svg aria-hidden="true"><use href="#lpc-arrow" /></svg></a>
+                            <a href="/auth/login" class="lp-c-btn">Tôi đã có tài khoản</a>
+                        }
+                    </div>
+                </div>
+                <div class="lp-c-shortcuts">
+                    <span class="lp-c-pill">Không cần thẻ tín dụng</span>
+                    <span class="lp-c-pill">Tài liệu chỉ mình bạn đọc</span>
+                    <span class="lp-c-pill">Hỗ trợ tiếng Việt</span>
+                </div>
             </div>
-        </div>
-    </section>
+        </section>
+    </main>
 
-    @* ══ CHÂN TRANG ═════════════════════════════════════════════════════════════ *@
-    <footer class="lp-foot">
-        <div class="lp-wrap lp-foot-inner">
-            <div class="lp-foot-note">
-                Zenith — đồ án chuyên ngành, Trường Đại học Công nghệ TP.HCM (HUTECH).
-            </div>
-            <div class="lp-foot-links">
-                <a href="/home/privacy">Quyền riêng tư</a>
-                <a href="/auth/login">Đăng nhập</a>
-                <a href="/auth/register">Đăng ký</a>
+    @* ══ CHÂN TRANG ══════════════════════════════════════════════════════════════════════════════════ *@
+    <footer class="lp-c-foot lp-c-dark">
+        <div class="lp-c-wrap">
+            <span class="lp-c-foot-mark" aria-hidden="true"><svg viewBox="0 0 20 30"><use href="#lpc-star-tall" /></svg></span>
+            <div class="lp-c-foot-row lp-c-label">
+                <span>©2026 Zenith · Đồ án chuyên ngành HUTECH · <a href="/home/privacy">Quyền riêng tư</a></span>
+                <button type="button" class="lp-c-up" id="lpcUp" aria-label="Lên đầu trang">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 15l7-7 7 7" fill="none" stroke="currentColor" stroke-width="1.6" /></svg>
+                </button>
             </div>
         </div>
     </footer>
-
 </div>
 
+<script src="~/lib/three/three.min.js" asp-append-version="true"></script>
+<script src="~/lib/lenis/lenis.min.js" asp-append-version="true"></script>
 <script src="~/js/zenith.js" asp-append-version="true"></script>
-@* nonce lấy qua CspNonce.Of(Context) — cùng một quy ước với 9 view khác. ViewData không
-   dùng được: nonce do middleware sinh và cất vào HttpContext.Items, còn ViewData chỉ tồn
-   tại khi controller có đặt, nên viết theo ViewData sẽ ra chuỗi RỖNG và CSP chặn cả khối
-   kịch bản mà không báo gì ngoài một dòng trong console. *@
 <script nonce="@CspNonce.Of(Context)">
-    // 🆕 (2026-09-09, đợt 8) Hai hiệu ứng nhỏ, viết tay để không phải kéo thêm thư viện.
-    //
-    // ① Viền dưới thanh điều hướng chỉ hiện khi trang đã cuộn — lúc ở đỉnh trang, một
-    //    đường kẻ ngang cắt qua vùng hero làm hỏng cảm giác liền mạch.
-    // ② Các khối hiện dần khi cuộn tới.
-    //
-    // ⚠️ Lớp ẩn ban đầu (.lp-reveal) do CHÍNH JS gắn vào, không đặt sẵn trong HTML. Nếu
-    //    đặt sẵn mà JavaScript hỏng, bị chặn, hoặc IntersectionObserver không tồn tại thì
-    //    người dùng nhận một trang TRẮNG TRƠN vĩnh viễn — lỗi phổ biến của các trang dùng
-    //    thư viện hiệu ứng cuộn. Cách này thì mặc định là "hiện hết", hiệu ứng chỉ là phần
-    //    thêm vào khi mọi thứ hoạt động.
-    (function () {
-        var nav = document.getElementById('lpNav');
-        if (nav) {
-            var doiVienNav = function () {
-                nav.classList.toggle('is-scrolled', window.scrollY > 8);
-            };
-            doiVienNav();
-            window.addEventListener('scroll', doiVienNav, { passive: true });
+// 🆕 (2026-10-29, đợt 34) Toàn bộ chuyển động của trang chủ. Thư viện ngoài: Three.js (quả cầu) và Lenis (cuộn mượt) —
+// cả hai đều là "phần thêm": thiếu thư viện nào thì trang vẫn chạy bằng phần tự viết.
+// Nguyên tắc chung: mặc định MỌI nội dung hiện đủ; JS chỉ THÊM hiệu ứng. JS hỏng ⇒ màn chờ tự tắt sau 2,6 giây
+// bằng CSS và trang vẫn đọc được trọn vẹn.
+(function () {
+    'use strict';
+    var goc = document.getElementById('lpc');
+    if (!goc) return;
+    var giam = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    // ── ① Màn chờ → chữ hero trồi lên ───────────────────────────────────────────────────────────────────
+    // Gắn lớp "ẩn chờ chạy" NGAY bây giờ, lúc màn chờ còn che kín — nên không có cú chớp "hiện → ẩn → hiện".
+    var loader = document.getElementById('lpcLoader');
+    if (!giam) goc.classList.add('lp-c-anim');
+    var batDau = performance.now();
+    function xong() {
+        // Giữ màn chờ tối thiểu 700 ms: ngắn hơn thì nó chỉ là một cú nháy vô nghĩa.
+        var con = Math.max(0, 700 - (performance.now() - batDau));
+        setTimeout(function () {
+            if (loader) loader.classList.add('is-done');
+            goc.classList.add('is-ready');
+        }, con);
+    }
+    // Chờ phông: chữ hero cỡ 200px mà nháy từ phông dự phòng sang Barlow thì nhìn rõ mồn một.
+    var phong = (document.fonts && document.fonts.ready) ? document.fonts.ready : Promise.resolve();
+    Promise.race([phong, new Promise(function (r) { setTimeout(r, 1500); })]).then(xong, xong);
+
+    // ── ② Trình đơn toàn màn hình ───────────────────────────────────────────────────────────────────────
+    var nutMenu = document.getElementById('lpcMenuBtn');
+    var nhanMenu = document.getElementById('lpcMenuLabel');
+    var menu = document.getElementById('lpcMenu');
+    function datMenu(mo) {
+        goc.classList.toggle('lp-c-menu-open', mo);
+        nutMenu.setAttribute('aria-expanded', mo ? 'true' : 'false');
+        nhanMenu.textContent = mo ? 'Đóng' : 'Menu';
+        // Khoá cuộn trang phía sau — cuộn trong lúc trình đơn phủ kín chỉ làm người dùng lạc chỗ.
+        document.body.style.overflow = mo ? 'hidden' : '';
+        if (mo) { var a = menu.querySelector('a'); if (a) setTimeout(function () { a.focus({ preventScroll: true }); }, 350); }
+    }
+    nutMenu.addEventListener('click', function () { datMenu(!goc.classList.contains('lp-c-menu-open')); });
+    menu.addEventListener('click', function (e) {
+        if (e.target.closest && e.target.closest('[data-lpc-close]')) datMenu(false);
+    });
+    document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape' && goc.classList.contains('lp-c-menu-open')) { datMenu(false); nutMenu.focus(); }
+    });
+
+    // ── ②b Cuộn mượt (Lenis) ────────────────────────────────────────────────────────────────────────────
+    // Quán tính khi cuộn là thứ làm trang mẫu có cảm giác "điện ảnh". Không bật khi người dùng chọn giảm chuyển động.
+    // Liên kết neo (#tinh-nang…) phải đi qua lenis.scrollTo: để trình duyệt tự nhảy thì Lenis kéo trang về chỗ cũ.
+    var lenis = null;
+    if (!giam && typeof window.Lenis === 'function') {
+        try {
+            lenis = new window.Lenis({ lerp: 0.09, smoothWheel: true, wheelMultiplier: 0.9 });
+            var lenisRaf = function (t) { lenis.raf(t); requestAnimationFrame(lenisRaf); };
+            requestAnimationFrame(lenisRaf);
+            document.addEventListener('click', function (e) {
+                var a = e.target.closest ? e.target.closest('a[href^="#"]') : null;
+                if (!a) return;
+                var dich = document.querySelector(a.getAttribute('href'));
+                if (!dich) return;
+                e.preventDefault();
+                lenis.scrollTo(dich, { offset: 0, duration: 1.4 });
+            });
+            // Trình đơn phủ kín đang mở thì dừng cuộn nền (overflow:hidden trên body không chặn được Lenis).
+            new MutationObserver(function () {
+                if (goc.classList.contains('lp-c-menu-open')) lenis.stop(); else lenis.start();
+            }).observe(goc, { attributes: true, attributeFilter: ['class'] });
+        } catch (loi) { lenis = null; }
+    }
+
+    // ── ③ Lọc "dự án" ở mục Bên trong ───────────────────────────────────────────────────────────────────
+    var nutLoc = goc.querySelectorAll('.lp-c-filter');
+    var duAn = goc.querySelectorAll('.lp-c-case');
+    nutLoc.forEach(function (nut) {
+        nut.addEventListener('click', function () {
+            var loai = nut.getAttribute('data-filter');
+            nutLoc.forEach(function (n) { var on = n === nut; n.classList.toggle('is-on', on); n.setAttribute('aria-pressed', on ? 'true' : 'false'); });
+            duAn.forEach(function (c) { c.hidden = !(loai === 'all' || c.getAttribute('data-cat') === loai); });
+        });
+    });
+
+    // ── ④ Nút lên đầu trang ─────────────────────────────────────────────────────────────────────────────
+    var len = document.getElementById('lpcUp');
+    if (len) len.addEventListener('click', function () {
+        if (lenis) lenis.scrollTo(0, { duration: 1.6 }); else window.scrollTo({ top: 0, behavior: giam ? 'auto' : 'smooth' });
+    });
+
+    if (giam || !('IntersectionObserver' in window)) { veHero(true); return; }
+
+    // ── ⑤ Hiện dần khi cuộn + đếm số ────────────────────────────────────────────────────────────────────
+    // Chỉ giấu khối ĐANG NẰM DƯỚI màn hình (giống trang chủ đợt 8): khối đã thấy sẵn thì không có gì để "hiện dần".
+    var khoi = [];
+    goc.querySelectorAll('.lp-c-stat, .lp-c-services-head, .lp-c-svc li, .lp-c-h2, .lp-c-lead, .lp-c-step, .lp-c-case, .lp-c-contact-links, .lp-c-foot-mark')
+        .forEach(function (el) {
+            if (el.getBoundingClientRect().top < window.innerHeight * 0.92) return;
+            el.classList.add('lp-c-rv');
+            khoi.push(el);
+        });
+    // So le trong cùng một nhóm anh em: hàng dịch vụ và ba bước lần lượt hiện thay vì bật cùng lúc.
+    goc.querySelectorAll('.lp-c-svc li, .lp-c-step').forEach(function (el) {
+        var i = Array.prototype.indexOf.call(el.parentNode.children, el);
+        el.style.setProperty('--lpc-d', (i * 0.07) + 's');
+    });
+
+    function demSo(el) {
+        var dich = parseInt(el.getAttribute('data-count'), 10);
+        if (!(dich > 0)) return;
+        var t0 = null, dai = 1400;
+        function buoc(t) {
+            if (t0 === null) t0 = t;
+            var p = Math.min(1, (t - t0) / dai);
+            el.textContent = Math.round(dich * (1 - Math.pow(1 - p, 3)));   // chậm dần về cuối
+            if (p < 1) requestAnimationFrame(buoc);
+        }
+        el.textContent = '0';
+        requestAnimationFrame(buoc);
+    }
+
+    var theoDoi = new IntersectionObserver(function (mucs) {
+        mucs.forEach(function (m) {
+            if (!m.isIntersecting) return;
+            m.target.classList.add('is-in');
+            m.target.querySelectorAll('[data-count]').forEach(demSo);
+            theoDoi.unobserve(m.target);
+        });
+    }, { threshold: 0.12, rootMargin: '0px 0px -40px 0px' });
+    khoi.forEach(function (el) { theoDoi.observe(el); });
+    // Lưới an toàn: 5 giây sau, hiện hết bất kể observer có kịp báo hay không — nội dung quan trọng hơn hiệu ứng.
+    setTimeout(function () { khoi.forEach(function (el) { el.classList.add('is-in'); }); }, 5000);
+
+    veHero(false);
+
+    // Chọn cách vẽ hero: Three.js nếu có thư viện + WebGL, không thì Canvas 2D tự viết.
+    function veHero(tinh) {
+        var ok = false;
+        try { ok = veQuaCau3D(tinh); } catch (loi) { ok = false; }
+        if (!ok) {
+            // Canvas đã xin ngữ cảnh WebGL thất bại có thể không cấp lại ngữ cảnh 2D ⇒ thay bằng một bản sao sạch.
+            var cu = document.getElementById('lpcSky');
+            if (cu) { var moi = cu.cloneNode(false); cu.parentNode.replaceChild(moi, cu); }
+            veBauTroi(tinh);
+        }
+    }
+
+    // ── ⑥a Hành tinh đêm bằng Three.js ──────────────────────────────────────────────────────────────────
+    // Ba lớp: (1) quả cầu với shader tự viết — mặt ngày/đêm theo hướng sáng, "đèn" (chủ đề) sáng cả ở mặt tối, viền
+    // khí quyển kiểu Fresnel; (2) vỏ khí quyển lớn hơn 7% vẽ mặt sau, cộng màu ⇒ quầng sáng quanh mép; (3) 1.800 sao.
+    // Bề mặt: hai ảnh canvas sinh bằng nhiễu giá trị 3D lấy mẫu TRÊN MẶT CẦU (x,y,z của từng điểm kinh/vĩ độ) — lấy
+    // mẫu theo toạ độ phẳng sẽ để lại đường nối ở kinh tuyến 180° và co cụm ở hai cực.
+    function veQuaCau3D(tinh) {
+        var T = window.THREE;
+        var cv = document.getElementById('lpcSky');
+        if (!T || !cv) return false;
+        var renderer;
+        try { renderer = new T.WebGLRenderer({ canvas: cv, alpha: true, antialias: true, powerPreference: 'low-power' }); }
+        catch (loi) { return false; }
+        if (!renderer.getContext()) return false;
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        renderer.setClearColor(0x000000, 0);
+
+        var scene = new T.Scene();
+        var cam = new T.PerspectiveCamera(32, 1, 0.1, 200);
+        cam.position.set(0, 0, 11);
+
+        // Nhiễu giá trị 3D có hạt giống cố định ⇒ mỗi lần mở trang ra CÙNG một hành tinh (ảnh chụp báo cáo = lúc demo).
+        var hat = 11;
+        function ngau() { hat = (hat * 16807) % 2147483647; return (hat - 1) / 2147483646; }
+        var P = new Uint8Array(512), bang = [];
+        for (var i = 0; i < 256; i++) bang.push(i);
+        for (i = 255; i > 0; i--) { var j = Math.floor(ngau() * (i + 1)); var tg = bang[i]; bang[i] = bang[j]; bang[j] = tg; }
+        for (i = 0; i < 512; i++) P[i] = bang[i & 255];
+        function h(x, y, z) { return P[P[P[x & 255] + (y & 255)] + (z & 255)] / 255; }
+        function muot(t) { return t * t * (3 - 2 * t); }
+        function nhieu(x, y, z) {
+            var xi = Math.floor(x), yi = Math.floor(y), zi = Math.floor(z), xf = muot(x - xi), yf = muot(y - yi), zf = muot(z - zi);
+            function l(a, b, t) { return a + (b - a) * t; }
+            return l(l(l(h(xi, yi, zi), h(xi + 1, yi, zi), xf), l(h(xi, yi + 1, zi), h(xi + 1, yi + 1, zi), xf), yf),
+                     l(l(h(xi, yi, zi + 1), h(xi + 1, yi, zi + 1), xf), l(h(xi, yi + 1, zi + 1), h(xi + 1, yi + 1, zi + 1), xf), yf), zf);
+        }
+        function fbm(x, y, z) { var s = 0, a = .5, f = 1; for (var o = 0; o < 5; o++) { s += a * nhieu(x * f, y * f, z * f); f *= 2.03; a *= .5; } return s; }
+
+        // Ảnh bề mặt (lục địa xám đậm trên biển gần đen) + ảnh "đèn".
+        var TW = 1024, TH = 512;
+        var nen = document.createElement('canvas'); nen.width = TW; nen.height = TH;
+        var den = document.createElement('canvas'); den.width = 2048; den.height = 1024;
+        var cn = nen.getContext('2d'), cd = den.getContext('2d');
+        var anh = cn.createImageData(TW, TH), d = anh.data, dat = new Float32Array(TW * TH);
+        for (var yy = 0; yy < TH; yy++) {
+            var vi = (yy / TH) * Math.PI, sv = Math.sin(vi), cvv = Math.cos(vi);
+            for (var xx = 0; xx < TW; xx++) {
+                var ki = (xx / TW) * Math.PI * 2;
+                var px = sv * Math.cos(ki), pz = sv * Math.sin(ki);
+                var v = fbm(px * 1.6 + 4, cvv * 1.6 + 4, pz * 1.6 + 4);
+                var dl = v > .52 ? Math.min(1, (v - .52) * 6) : 0;     // 0 = biển, 1 = sâu trong lục địa
+                dat[yy * TW + xx] = dl;
+                var c = 11 + dl * 42 + (v - .5) * 12, k = (yy * TW + xx) * 4;
+                d[k] = c * .82; d[k + 1] = c * .9; d[k + 2] = c * 1.18 + 6; d[k + 3] = 255;
+            }
+        }
+        cn.putImageData(anh, 0, 0);
+        cd.fillStyle = '#000'; cd.fillRect(0, 0, 2048, 1024);
+        // Đèn: rải nhiều điểm, giữ điểm nằm trên đất; mật độ theo một lớp nhiễu thứ hai ⇒ thành "đô thị" chứ không đều.
+        for (var n = 0; n < 26000; n++) {
+            var ux = ngau(), uy = ngau();
+            var lat = Math.acos(1 - 2 * uy) / Math.PI;                 // phân bố đều trên mặt cầu, không dồn về hai cực
+            var ix = Math.floor(ux * TW), iy = Math.min(TH - 1, Math.floor(lat * TH));
+            if (dat[iy * TW + ix] < .15) continue;
+            var vi2 = lat * Math.PI, ki2 = ux * Math.PI * 2;
+            var mat = fbm(Math.sin(vi2) * Math.cos(ki2) * 5 + 9, Math.cos(vi2) * 5 + 9, Math.sin(vi2) * Math.sin(ki2) * 5 + 9);
+            if (ngau() > Math.pow(Math.max(0, mat - .38) * 2.6, 2.2)) continue;
+            var sang = .35 + ngau() * .65;
+            cd.fillStyle = 'rgba(255,' + Math.round(222 + ngau() * 30) + ',' + Math.round(170 + ngau() * 60) + ',' + sang.toFixed(2) + ')';
+            var r = ngau() < .06 ? 2 : 1;
+            cd.fillRect(ux * 2048, lat * 1024, r, r);
+        }
+        // Chủ đề Zenith: vài cụm xanh trời (đang học) và một cụm đỏ (đang yếu) — điểm nhấn màu duy nhất của hero.
+        [[.18, .38, '92,196,255'], [.47, .3, '92,196,255'], [.71, .55, '92,196,255'], [.6, .62, '251,113,133']].forEach(function (c) {
+            for (var m = 0; m < 70; m++) {
+                var gx = (c[0] + (ngau() - .5) * .05) * 2048, gy = (c[1] + (ngau() - .5) * .06) * 1024;
+                cd.fillStyle = 'rgba(' + c[2] + ',' + (.5 + ngau() * .5).toFixed(2) + ')';
+                cd.fillRect(gx, gy, 1.5, 1.5);
+            }
+        });
+        var texNen = new T.CanvasTexture(nen), texDen = new T.CanvasTexture(den);
+        texDen.anisotropy = texNen.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
+
+        var huongSang = new T.Vector3(-0.85, 0.55, 0.55).normalize();   // nắng chiếu từ trên-trái, như ảnh mẫu
+        var vatLieu = new T.ShaderMaterial({
+            uniforms: { tNen: { value: texNen }, tDen: { value: texDen }, uSang: { value: huongSang } },
+            vertexShader:
+                'varying vec2 vUv; varying vec3 vN; varying vec3 vV;' +
+                'void main(){ vUv = uv; vN = normalize(normalMatrix * normal);' +
+                ' vec4 mv = modelViewMatrix * vec4(position,1.0); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }',
+            fragmentShader:
+                'uniform sampler2D tNen; uniform sampler2D tDen; uniform vec3 uSang;' +
+                'varying vec2 vUv; varying vec3 vN; varying vec3 vV;' +
+                'void main(){' +
+                ' float ngay = clamp(dot(vN, uSang), 0.0, 1.0);' +
+                ' vec3 mat = texture2D(tNen, vUv).rgb * (0.35 + 2.2 * ngay);' +
+                ' vec3 den = texture2D(tDen, vUv).rgb * (1.5 - 1.1 * ngay);' +            // đèn rõ nhất ở mặt tối
+                ' float vien = pow(1.0 - max(dot(vN, vV), 0.0), 3.0);' +
+                ' vec3 kq = mat + den + vec3(0.42, 0.62, 1.0) * vien * (0.12 + 0.55 * ngay);' +
+                ' gl_FragColor = vec4(kq, 1.0); }'
+        });
+        var R = 3;
+        var cau = new T.Mesh(new T.SphereGeometry(R, 128, 96), vatLieu);
+        var khiQuyen = new T.Mesh(new T.SphereGeometry(R * 1.07, 96, 64), new T.ShaderMaterial({
+            uniforms: { uSang: { value: huongSang } },
+            vertexShader: 'varying vec3 vN; varying vec3 vV; void main(){ vN = normalize(normalMatrix * normal); vec4 mv = modelViewMatrix * vec4(position,1.0); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }',
+            fragmentShader: 'uniform vec3 uSang; varying vec3 vN; varying vec3 vV; void main(){ float m = pow(0.72 - dot(vN, vV), 3.2); float s = 0.35 + 0.9 * clamp(dot(vN, uSang) + 0.3, 0.0, 1.0); gl_FragColor = vec4(vec3(0.45, 0.66, 1.0) * m * s * 0.6, 1.0); }',
+            side: T.BackSide, blending: T.AdditiveBlending, transparent: true, depthWrite: false
+        }));
+        var nhom = new T.Group();
+        nhom.add(cau); nhom.add(khiQuyen);
+        nhom.rotation.z = 0.32;                                   // trục nghiêng như Trái Đất — nhìn tự nhiên hơn trục đứng
+        scene.add(nhom);
+
+        var ds = new Float32Array(1800 * 3);
+        for (i = 0; i < 1800; i++) {
+            var u = ngau() * 2 - 1, th = ngau() * Math.PI * 2, rr = 40 + ngau() * 50, sq = Math.sqrt(1 - u * u);
+            ds[i * 3] = rr * sq * Math.cos(th); ds[i * 3 + 1] = rr * u; ds[i * 3 + 2] = -Math.abs(rr * sq * Math.sin(th));
+        }
+        var hinhSao = new T.BufferGeometry(); hinhSao.setAttribute('position', new T.BufferAttribute(ds, 3));
+        var sao = new T.Points(hinhSao, new T.PointsMaterial({ color: 0xffffff, size: 0.14, sizeAttenuation: true, transparent: true, opacity: .75, depthWrite: false }));
+        scene.add(sao);
+
+        var W = 0, H = 0;
+        function doKichThuoc() {
+            var r = cv.getBoundingClientRect(); W = r.width; H = r.height;
+            renderer.setSize(W, H, false);
+            cam.aspect = W / H; cam.updateProjectionMatrix();
+        }
+        // Vị trí cầu theo tỉ lệ khung: màn rộng đặt lệch phải-trên để cân với khối chữ trái; màn dọc đặt giữa-trên.
+        var goc0 = { x: 0, y: 0 };
+        function datViTri() {
+            var rong = W / H > 1.1;
+            var nuaCao = Math.tan(T.MathUtils.degToRad(cam.fov / 2)) * cam.position.z, nuaRong = nuaCao * cam.aspect;
+            goc0.x = rong ? nuaRong * 0.3 : 0;
+            goc0.y = rong ? nuaCao * 0.12 : nuaCao * 0.38;
+            var co = rong ? 1 : Math.min(1, (nuaRong * 0.95) / R);
+            nhom.scale.setScalar(co);
+        }
+        doKichThuoc(); datViTri();
+
+        var nghieng = 0, nghiengDich = 0, lech = 0, lechDich = 0;
+        function ve(dt) {
+            nhom.rotation.y += dt * 0.00005;
+            nghieng += (nghiengDich - nghieng) * 0.04; lech += (lechDich - lech) * 0.04;
+            nhom.rotation.x = nghieng;
+            var cuon = Math.min(window.scrollY, H);
+            nhom.position.set(goc0.x + lech * 0.25, goc0.y + cuon / H * 2.2, 0);
+            sao.rotation.y = lech * 0.03; sao.rotation.x = nghieng * 0.2;
+            renderer.render(scene, cam);
+        }
+        nhom.rotation.y = 2.2;
+        if (tinh) { ve(0); window.addEventListener('resize', function () { doKichThuoc(); datViTri(); ve(0); }); return true; }
+
+        // Con trỏ (hoặc ngón tay) nghiêng hành tinh một chút — biên độ nhỏ để chữ hero không bị "say sóng".
+        window.addEventListener('pointermove', function (e) {
+            nghiengDich = ((e.clientY / window.innerHeight) - 0.5) * 0.25;
+            lechDich = (e.clientX / window.innerWidth) - 0.5;
+        }, { passive: true });
+        var hoan;
+        window.addEventListener('resize', function () { clearTimeout(hoan); hoan = setTimeout(function () { doKichThuoc(); datViTri(); }, 120); });
+
+        // Chỉ vẽ khi hero đang hiện và tab đang mở — WebGL là thứ tốn pin nhất trang.
+        var dangHien = true, truoc = 0, id = 0;
+        function vong(t) {
+            id = 0;
+            if (!dangHien || document.hidden) return;
+            var dt = truoc ? Math.min(50, t - truoc) : 16; truoc = t;
+            ve(dt);
+            id = requestAnimationFrame(vong);
+        }
+        new IntersectionObserver(function (m) { dangHien = m[0].isIntersecting; if (dangHien && !id) { truoc = 0; id = requestAnimationFrame(vong); } }).observe(cv);
+        document.addEventListener('visibilitychange', function () { if (!document.hidden && dangHien && !id) { truoc = 0; id = requestAnimationFrame(vong); } });
+        id = requestAnimationFrame(vong);
+        return true;
+    }
+
+    // ── ⑥ Bầu trời + quả cầu tri thức (Canvas 2D) ───────────────────────────────────────────────────────
+    // Quả cầu = các điểm rải đều theo xoắn ốc Fibonacci trên mặt cầu đơn vị. Mỗi khung hình: quay quanh trục
+    // dọc (tự xoay) và trục ngang (nghiêng theo chuột), rồi chiếu phối cảnh xuống mặt phẳng. Điểm nào gần một
+    // "chủ đề" (tâm cụm) thì sáng — giống ánh đèn thành phố trên ảnh Trái Đất ban đêm, ở đây là kiến thức đã nắm.
+    function veBauTroi(tinh) {
+        var cv = document.getElementById('lpcSky');
+        if (!cv || !cv.getContext) return;
+        var ctx = cv.getContext('2d');
+        var W = 0, H = 0, dpr = 1, sao = [], diem = [], cum = [];
+        var quay = 0.6, nghieng = 0.32, nghiengDich = 0.32, lechX = 0, lechXDich = 0;
+
+        // Số giả ngẫu nhiên có hạt giống: mỗi lần tải trang ra CÙNG một bầu trời — ảnh chụp màn hình trong báo
+        // cáo đồ án và lúc demo trước hội đồng sẽ giống nhau.
+        var hat = 7;
+        function ngau() { hat = (hat * 16807) % 2147483647; return (hat - 1) / 2147483646; }
+
+        // 14 chủ đề trên mặt cầu; 3 cụm màu xanh (đang học), 1 cụm đỏ (đang yếu) — còn lại trắng (đã nắm).
+        for (var k = 0; k < 14; k++) {
+            var u = ngau() * 2 - 1, th = ngau() * Math.PI * 2, s = Math.sqrt(1 - u * u);
+            cum.push({ x: s * Math.cos(th), y: u * 0.8, z: s * Math.sin(th), mau: k === 2 || k === 6 || k === 11 ? 'xanh' : (k === 4 ? 'do' : 'trang') });
+        }
+        var N = 1600, vang = Math.PI * (3 - Math.sqrt(5));
+        for (var i = 0; i < N; i++) {
+            var y = 1 - (i / (N - 1)) * 2, r = Math.sqrt(1 - y * y), a = i * vang;
+            var p = { x: Math.cos(a) * r, y: y, z: Math.sin(a) * r, s: 0, c: null };
+            for (var j = 0; j < cum.length; j++) {
+                var d2 = Math.pow(p.x - cum[j].x, 2) + Math.pow(p.y - cum[j].y, 2) + Math.pow(p.z - cum[j].z, 2);
+                var g = Math.exp(-d2 / 0.03);
+                if (g > p.s) { p.s = g; p.c = cum[j].mau; }
+            }
+            p.s = Math.max(p.s, 0.2 + ngau() * 0.1);   // nền mặt cầu đủ sáng để thấy rõ hình khối
+            diem.push(p);
+        }
+        // Chòm sao: nối mỗi chủ đề với chủ đề gần nó nhất.
+        var noi = [];
+        cum.forEach(function (c, i) {
+            var tot = -1, dmin = 9;
+            cum.forEach(function (o, j) { if (i === j) return; var d = Math.hypot(c.x - o.x, c.y - o.y, c.z - o.z); if (d < dmin) { dmin = d; tot = j; } });
+            if (tot >= 0) noi.push([i, tot]);
+        });
+
+        function doKichThuoc() {
+            dpr = Math.min(window.devicePixelRatio || 1, 2);
+            var r = cv.getBoundingClientRect();
+            W = r.width; H = r.height;
+            cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            sao = [];
+            var n = Math.round(W * H / 4200);
+            for (var i = 0; i < n; i++) sao.push({ x: ngau() * W, y: ngau() * H, r: ngau() * 1.1 + 0.2, a: ngau() * 0.6 + 0.15, f: ngau() * 6.28 });
         }
 
-        // Người đã bật "giảm chuyển động" trong hệ điều hành thì bỏ qua hoàn toàn, không
-        // gắn lớp ẩn. CSS cũng đã chặn một lớp nữa, nhưng chặn ngay từ đây thì rẻ hơn.
-        var itChuyenDong = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-        if (itChuyenDong || !('IntersectionObserver' in window)) return;
+        function mauDiem(c, a) {
+            if (c === 'xanh') return 'rgba(140,214,255,' + a + ')';
+            if (c === 'do') return 'rgba(251,113,133,' + a + ')';
+            return 'rgba(236,240,248,' + a + ')';
+        }
 
-        // Chỉ giấu những khối ĐANG NẰM DƯỚI màn hình. Khối đã nhìn thấy ngay khi tải thì
-        // không có gì để "hiện dần" cả — giấu nó đi rồi chờ observer là tự tạo ra một
-        // nhấp nháy, và nếu người dùng mở trang bằng liên kết neo (#tinh-nang) thì phần
-        // trên có thể không bao giờ đi qua vùng nhìn để được hiện lại.
-        var khoi = [];
-        document.querySelectorAll('.lp-step, .lp-feat, .lp-algo, .lp-final-card')
-            .forEach(function (el) {
-                if (el.getBoundingClientRect().top < window.innerHeight * 0.9) return;
-                el.classList.add('lp-reveal');
-                khoi.push(el);
+        function ve(t) {
+            ctx.clearRect(0, 0, W, H);
+            // Sao nền — lấp lánh nhẹ bằng sin theo thời gian, mỗi sao một pha.
+            for (var i = 0; i < sao.length; i++) {
+                var s = sao[i];
+                ctx.globalAlpha = tinh ? s.a : s.a * (0.65 + 0.35 * Math.sin(t / 900 + s.f));
+                ctx.fillStyle = '#fff';
+                ctx.fillRect(s.x, s.y, s.r, s.r);
+            }
+            ctx.globalAlpha = 1;
+
+            // Vị trí + cỡ cầu: lệch lên góc trên trái và tràn khỏi khung trên màn rộng; nằm giữa trên điện thoại.
+            var hep = W < 700;
+            // Màn rộng: cầu lệch PHẢI để cân với khối chữ hero bên trái (chữ đè lên mép cầu, như ảnh bìa tạp chí).
+            var R = hep ? W * 0.6 : Math.min(W * 0.34, H * 0.56);
+            var cx = (hep ? W * 0.6 : W * 0.64) + lechX * 18;
+            var cuon = Math.min(window.scrollY, H);
+            var cy = (hep ? H * 0.28 : H * 0.42) - cuon * 0.25;
+
+            // Thân cầu tối + quầng sáng mép trên trái (ánh "mặt trời" chiếu chéo).
+            var than = ctx.createRadialGradient(cx - R * 0.35, cy - R * 0.4, R * 0.1, cx, cy, R);
+            than.addColorStop(0, '#1A2232'); than.addColorStop(0.65, '#0C1018'); than.addColorStop(1, '#08090D');
+            ctx.fillStyle = than;
+            ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2); ctx.fill();
+            var quang = ctx.createRadialGradient(cx, cy, R * 0.92, cx, cy, R * 1.12);
+            quang.addColorStop(0, 'rgba(160,200,255,0)'); quang.addColorStop(0.3, 'rgba(170,210,255,.3)'); quang.addColorStop(1, 'rgba(160,200,255,0)');
+            ctx.save();
+            ctx.beginPath(); ctx.arc(cx, cy, R * 1.14, 0, Math.PI * 2); ctx.clip();
+            ctx.fillStyle = quang;
+            // Chỉ nửa trên trái có quầng: che nửa dưới phải bằng một vùng cắt chéo.
+            ctx.beginPath(); ctx.moveTo(cx - R * 1.5, cy + R * 0.6); ctx.lineTo(cx + R * 0.6, cy - R * 1.5); ctx.lineTo(cx - R * 1.5, cy - R * 1.5); ctx.closePath(); ctx.fill();
+            ctx.restore();
+            // Viền mảnh quanh toàn bộ mép cầu — tách khối cầu khỏi nền sao ở phía tối.
+            ctx.strokeStyle = 'rgba(190,215,255,.14)'; ctx.lineWidth = 1;
+            ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2); ctx.stroke();
+
+            var cq = Math.cos(quay), sq = Math.sin(quay), cn = Math.cos(nghieng), sn = Math.sin(nghieng);
+            function chieu(p) {
+                var x = p.x * cq - p.z * sq, z = p.x * sq + p.z * cq;
+                var y = p.y * cn - z * sn; z = p.y * sn + z * cn;
+                return { x: cx + x * R, y: cy + y * R, z: z };
+            }
+            // Các điểm: chỉ vẽ mặt trước (z > 0); sáng hơn ở phía được chiếu (trên trái), mờ dần về mép.
+            for (var k = 0; k < diem.length; k++) {
+                var p = diem[k], q = chieu(p);
+                if (q.z <= 0.02) continue;
+                var anhSang = 0.55 + 0.45 * Math.max(0, (-(q.x - cx) - (q.y - cy)) / (R * 1.4));
+                var sang = p.s > 0.32;
+                var a = Math.min(1, p.s * 1.25) * (0.25 + 0.75 * q.z) * anhSang;
+                if (a < 0.03) continue;
+                var r = sang ? 1.4 + p.s * 1.6 : 1.1;
+                ctx.fillStyle = mauDiem(sang ? p.c : 'trang', a.toFixed(3));
+                ctx.fillRect(q.x - r / 2, q.y - r / 2, r, r);
+            }
+            // Chòm sao + tâm chủ đề có quầng.
+            ctx.lineWidth = 1;
+            noi.forEach(function (n) {
+                var a1 = chieu(cum[n[0]]), b1 = chieu(cum[n[1]]);
+                if (a1.z <= 0 || b1.z <= 0) return;
+                ctx.strokeStyle = 'rgba(200,220,255,' + (0.22 * Math.min(a1.z, b1.z)).toFixed(3) + ')';
+                ctx.beginPath(); ctx.moveTo(a1.x, a1.y); ctx.lineTo(b1.x, b1.y); ctx.stroke();
             });
-        if (!khoi.length) return;
-
-        var theoDoi = new IntersectionObserver(function (mucs) {
-            mucs.forEach(function (m) {
-                if (!m.isIntersecting) return;
-                m.target.classList.add('is-in');
-                theoDoi.unobserve(m.target);   // hiện rồi thì thôi, không theo dõi nữa
+            cum.forEach(function (c) {
+                var q = chieu(c);
+                if (q.z <= 0) return;
+                var g = ctx.createRadialGradient(q.x, q.y, 0, q.x, q.y, 22);
+                g.addColorStop(0, mauDiem(c.mau, (0.6 * q.z).toFixed(3))); g.addColorStop(1, mauDiem(c.mau, 0));
+                ctx.fillStyle = g; ctx.beginPath(); ctx.arc(q.x, q.y, 22, 0, Math.PI * 2); ctx.fill();
+                ctx.fillStyle = mauDiem(c.mau, q.z.toFixed(3)); ctx.beginPath(); ctx.arc(q.x, q.y, 2.8, 0, Math.PI * 2); ctx.fill();
             });
-        }, { threshold: 0.12, rootMargin: '0px 0px -40px 0px' });
+        }
 
-        khoi.forEach(function (el) { theoDoi.observe(el); });
+        doKichThuoc();
+        if (tinh) { ve(0); window.addEventListener('resize', function () { doKichThuoc(); ve(0); }); return; }
 
-        // LƯỚI AN TOÀN: sau 4 giây, bất kể chuyện gì xảy ra, hiện hết.
-        //
-        // Ngưỡng 0.12 nghĩa là một khối phải lộ ra 12% diện tích của chính nó mới được
-        // hiện. Với khối CAO HƠN màn hình — chuyện có thật ở .lp-algo trên điện thoại
-        // nằm ngang — điều kiện đó vẫn đạt, nhưng chỉ cần một trình duyệt tính sai vùng
-        // cuộn, hoặc trang bị nhúng trong iframe không cuộn được, là nội dung biến mất
-        // vĩnh viễn. Nội dung QUAN TRỌNG HƠN hiệu ứng, nên luôn có đường thoát.
-        setTimeout(function () {
-            khoi.forEach(function (el) { el.classList.add('is-in'); });
-        }, 4000);
-    })();
+        // Chuột (hoặc ngón tay) nghiêng quả cầu một chút — chuyển động theo con trỏ mà August muốn có, nhưng biên
+        // độ nhỏ để chữ hero phía trên không bị "say sóng".
+        window.addEventListener('pointermove', function (e) {
+            nghiengDich = 0.32 + ((e.clientY / window.innerHeight) - 0.5) * 0.35;
+            lechXDich = (e.clientX / window.innerWidth) - 0.5;
+        }, { passive: true });
+        var hoanLai;
+        window.addEventListener('resize', function () { clearTimeout(hoanLai); hoanLai = setTimeout(doKichThuoc, 120); });
+
+        // Chỉ chạy vòng vẽ khi hero đang hiện và tab đang mở — không đốt pin khi người dùng đã cuộn xuống dưới.
+        var dangHien = true, khungTruoc = 0, id = 0;
+        new IntersectionObserver(function (m) { dangHien = m[0].isIntersecting; if (dangHien && !id) id = requestAnimationFrame(vong); })
+            .observe(cv);
+        function vong(t) {
+            id = 0;
+            if (!dangHien || document.hidden) return;
+            var dt = khungTruoc ? Math.min(50, t - khungTruoc) : 16; khungTruoc = t;
+            quay += dt * 0.00006;
+            nghieng += (nghiengDich - nghieng) * 0.04;
+            lechX += (lechXDich - lechX) * 0.04;
+            ve(t);
+            id = requestAnimationFrame(vong);
+        }
+        document.addEventListener('visibilitychange', function () { if (!document.hidden && dangHien && !id) { khungTruoc = 0; id = requestAnimationFrame(vong); } });
+        id = requestAnimationFrame(vong);
+    }
+})();
 </script>
-@* 🆕 (2026-10-27, đợt 31) Hệ chuyển động (zenith-motion.js) — nạp CUỐI CÙNG, sau mọi script của trang, để đo được
-   nội dung đã dựng xong (ví dụ thanh tiến độ ôn thẻ do script trang đặt độ rộng). *@
-<script src="~/js/zenith-motion.js" asp-append-version="true"></script>
 </body>
 </html>

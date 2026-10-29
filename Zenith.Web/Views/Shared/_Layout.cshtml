@@ -10,7 +10,7 @@
        cửa sổ riêng trên desktop) và mở lại được cả khi mất mạng. theme-color khớp nền tối mặc
        định để thanh trạng thái trên điện thoại không bị vênh sang màu trắng. *@
     <link rel="manifest" href="~/manifest.webmanifest" />
-    <meta name="theme-color" content="#070B14" />
+    <meta name="theme-color" content="#07080B" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="Zenith" />
@@ -164,6 +164,7 @@
             <button type="button" class="td-iconbtn" data-act="toggleTheme" title="Đổi sáng / tối" aria-label="Đổi sáng / tối">
                 <span id="theme-icon">@Icon.Show("moon")</span>
             </button>
+            @* 🆕 (2026-10-29, đợt 34) Nút MENU mở trình đơn toàn màn hình (#cz-menu, cinema.js) — mẫu của trang chủ. *@
             <div class="td-me">
                 <button type="button" class="td-me-btn" data-act="toggleUserMenu" id="user-info-btn" aria-haspopup="menu"
                         title="@name · Lv.@(level) · @xp XP">
@@ -183,8 +184,70 @@
                     </form>
                 </div>
             </div>
+            <button type="button" class="cz-menu-btn" id="cz-menu-btn" aria-expanded="false" aria-controls="cz-menu">
+                <span id="cz-menu-label">Menu</span><span class="cz-burger" aria-hidden="true"><i></i></span>
+            </button>
         </div>
     </header>
+
+    @* 🆕 (2026-10-29, đợt 34) TRÌNH ĐƠN TOÀN MÀN HÌNH — kiểu trang chủ (claudiuangheloni.com).
+
+       Vì sao có thêm nó khi thanh trên vẫn còn bảy mục: dưới 1100px bảy mục đó ẩn đi (cinema.css mục 3) và đây là
+       nơi DUY NHẤT chứa điều hướng; trên màn rộng nó gom luôn bảy mục phụ của menu "Thêm" cũ, các lối vào của Admin
+       và việc tài khoản — một chỗ cho mọi điểm đến, đánh số như trang mẫu.
+       Danh sách mục CHÉP ĐÚNG đường dẫn của thanh trên và menu "Thêm" — thêm trang mới thì thêm ở cả hai chỗ.
+       data-page để cinema.js tô mục đang đứng (cùng quy ước với .nav-item ở zenith.js). *@
+    <nav class="cz-menu" id="cz-menu" aria-label="Trình đơn toàn màn hình">
+        <div class="cz-menu-inner">
+            <div>
+                <span class="cz-menu-label">Học</span>
+                <ul class="cz-menu-list">
+                    @* 🔧 (2026-10-29, đợt 34) Lối về trang chủ — trước đây người đã đăng nhập không có đường nào quay lại "/". *@
+                    <li><a href="/" data-page="home">Trang chủ <small>/00</small></a></li>
+                    <li><a href="/dashboard" data-page="dashboard">Tổng quan <small>/01</small></a></li>
+                    <li><a href="/document" data-page="document">Tài liệu <small>/02</small></a></li>
+                    <li><a href="/chat" data-page="chat">Hỏi tài liệu <small>/03</small></a></li>
+                    <li><a href="/quiz" data-page="quiz">Quiz <small>/04</small></a></li>
+                    <li><a href="/flashcard" data-page="flashcard">Ôn thẻ@(due > 0 ? $" ({due})" : "") <small>/05</small></a></li>
+                    <li><a href="/analysis" data-page="analysis">Điểm yếu <small>/06</small></a></li>
+                    <li><a href="/tutor" data-page="tutor">Gia sư AI <small>/07</small></a></li>
+                </ul>
+                <span class="cz-menu-label">Thêm</span>
+                <ul class="cz-menu-list is-small">
+                    <li><a href="/report" data-page="report">Báo cáo tuần <small>/08</small></a></li>
+                    <li><a href="/course" data-page="course">Khoá học <small>/09</small></a></li>
+                    <li><a href="/reminder" data-page="reminder">Lịch học <small>/10</small></a></li>
+                    <li><a href="/exam" data-page="exam">Ca thi <small>/11</small></a></li>
+                    <li><a href="/duel" data-page="duel">Thi đấu <small>/12</small></a></li>
+                    <li><a href="/wordshooter" data-page="wordshooter">Bắn Chữ <small>/13</small></a></li>
+                    <li><a href="/leaderboard" data-page="leaderboard">Xếp hạng <small>/14</small></a></li>
+                    @if (ViewBag.IsAdmin == true)
+                    {
+                        <li><a href="/admin" data-page="admin">Quản trị <small>/A1</small></a></li>
+                        <li><a href="/demo" data-page="demo">Trình diễn <small>/A2</small></a></li>
+                    }
+                </ul>
+            </div>
+            <div class="cz-menu-side">
+                <div class="cz-menu-me">
+                    <span class="cz-menu-label">Tài khoản</span>
+                    <b>@name</b>
+                    <small>Lv.@level · @xp XP</small>
+                </div>
+                <div class="cz-menu-actions">
+                    <button type="button" class="btn" data-act="openSearch">@Icon.Show("search") Tìm hoặc gõ lệnh</button>
+                    <button type="button" class="btn" data-act="toggleTheme">@Icon.Show("sun") Đổi sáng / tối</button>
+                    <a href="/" class="btn">@Icon.Show("star") Trang chủ Zenith</a>
+                    <a href="/profile" class="btn">@Icon.Show("user") Hồ sơ cá nhân</a>
+                    <a href="/support" class="btn">@Icon.Show("chat") Nhắn Admin</a>
+                    <form action="/auth/logout" method="post">
+                        @Html.AntiForgeryToken()
+                        <button type="submit" class="btn btn-danger">@Icon.Show("logout") Đăng xuất</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </nav>
 
     <!-- ── MAIN CONTENT ───────────────────────── -->
     @* 🔧 (đợt 30) Bỏ vạch tiến độ cuộn dưới thanh trên — chuyển động trang trí, không mang thông tin. *@
@@ -370,5 +433,7 @@ initPwa();
 @* 🆕 (2026-10-27, đợt 31) Hệ chuyển động (zenith-motion.js) — nạp CUỐI CÙNG, sau mọi script của trang, để đo được
    nội dung đã dựng xong (ví dụ thanh tiến độ ôn thẻ do script trang đặt độ rộng). *@
 <script src="~/js/zenith-motion.js" asp-append-version="true"></script>
+@* 🆕 (2026-10-29, đợt 34) Trình đơn toàn màn hình + chuyển động của lớp giao diện điện ảnh. *@
+<script src="~/js/cinema.js" asp-append-version="true"></script>
 </body>
 </html>

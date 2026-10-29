@@ -19,7 +19,8 @@
 // 🔧 (2026-09-11, đợt 9) Nâng phiên bản cache. Lớp giao diện Thiên đỉnh sửa token trong
 // zenith.css; giữ tên cũ thì service worker trả zenith.css BẢN CŨ từ cache trước (chiến
 // lược stale-while-revalidate ở dưới) và giao diện mới hiện ra lẫn màu cũ ở lần tải đầu.
-const CACHE_VERSION = 'zenith-v28-2026-10-27-dot32';   // 🔧 v28: đợt 32 — giao diện Aurora (zenith-ui.css), nền sao CSS (thien-dinh.js bỏ canvas), zenith-motion.js tối ưu
+const CACHE_VERSION = 'zenith-v29-2026-10-29-dot34';   // 🔧 v29: đợt 34 — lớp giao diện điện ảnh (cinema.css/js), phông Barlow Condensed, trang chủ Three.js + Lenis
+// 🔧 v28: đợt 32 — giao diện Aurora (zenith-ui.css), nền sao CSS (thien-dinh.js bỏ canvas), zenith-motion.js tối ưu   // 🔧 v28: đợt 32 — giao diện Aurora (zenith-ui.css), nền sao CSS (thien-dinh.js bỏ canvas), zenith-motion.js tối ưu
 // 🔧 v27: đợt 31 — hệ chuyển động: zenith-motion.js mới, zenith-ui.css mục 7.30, zenith.js (showToast)
 // 🔧 v26: đợt 30 — giao diện Zenith UI: MỘT tệp zenith-ui.css thay 4 tệp cũ; thien-dinh.js, study.js, zenith.js đổi
 const OFFLINE_URL = '/offline.html';
@@ -31,6 +32,10 @@ const PRECACHE_URLS = [
   '/js/zenith.js',
   '/js/thien-dinh.js',
   '/js/zenith-motion.js',        // 🆕 (2026-10-27, đợt 31) hệ chuyển động
+  '/css/cinema.css',             // 🆕 (2026-10-29, đợt 34) lớp giao diện điện ảnh — mọi trang nạp
+  '/js/cinema.js',
+  '/fonts/barlow-condensed-latin-600-normal.woff2',       // hai tệp được preload trong _HeadCommon
+  '/fonts/barlow-condensed-vietnamese-600-normal.woff2',
   '/js/support.js',
   '/js/duel.js',
   '/js/word-shooter-engine.js', // 🆕 (2026-09-30, đợt 21) bộ máy vẽ dùng chung — phải nạp TRƯỚC hai tệp dưới

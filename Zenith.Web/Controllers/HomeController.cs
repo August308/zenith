@@ -1,19 +1,20 @@
 using Microsoft.AspNetCore.Mvc;
-using Zenith.Application.Common.Interfaces;
 
 namespace Zenith.Web.Controllers;
 
 public class HomeController : Controller
 {
-    private readonly ICurrentUserService _currentUser;
-    public HomeController(ICurrentUserService currentUser) { _currentUser = currentUser; }
-
-    public IActionResult Index()
-    {
-        if (_currentUser.IsAuthenticated)
-            return RedirectToAction("Index", "Dashboard");
-        return View();
-    }
+    /// <summary>
+    /// 🔧 (2026-10-29, đợt 34) Người ĐÃ đăng nhập vẫn xem được trang chủ.
+    ///
+    /// Trước đây ai đã đăng nhập mở "/" đều bị đẩy thẳng sang /dashboard — nên sau khi đăng nhập không còn đường
+    /// nào quay lại trang chủ (August báo 29/10, đúng lúc trang chủ vừa được làm lại để trình diễn). Lối tắt "vào
+    /// thẳng bảng điều khiển" vẫn còn: AuthController.Login chuyển về /dashboard sau khi đăng nhập, logo trên thanh
+    /// trên trỏ /dashboard. Trang chủ tự đổi nút kêu gọi theo trạng thái đăng nhập (xem đầu Index.cshtml).
+    /// Bỏ luôn ICurrentUserService khỏi hàm dựng: Index là chỗ DUY NHẤT dùng nó; để lại một trường không ai đọc là
+    /// cảnh báo khi build. Controller do MVC tự dựng nên bớt tham số không phải sửa đăng ký DI nào.
+    /// </summary>
+    public IActionResult Index() => View();
 
     /// <summary>
     /// 🔧 (2026-09-30, đợt 20) Trả về ĐÚNG mã 500, không phải 200.
