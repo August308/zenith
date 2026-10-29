@@ -1559,6 +1559,7 @@ lỗi mà bộ cũ không bắt được:
 | 5 | Trang Đăng ký không có chỗ in lỗi từ máy chủ | Email trùng hay mật khẩu không đạt thì biểu mẫu hiện lại y nguyên, không một lời giải thích | Thêm khối lỗi như trang Đăng nhập |
 | 6 | Link đặt lại mật khẩu dựng từ `Request.Host` | Password reset poisoning: kẻ xấu gửi Host giả để thư thật của Zenith trỏ sang máy của họ | `App:PublicBaseUrl`, rồi `RENDER_EXTERNAL_URL`; trên máy cá nhân vẫn dùng cách cũ |
 | 7 | `SmtpClient.SendMailAsync` không có hạn thời gian | Cổng SMTP bị chặn (Render Free) thì bấm "Gửi" phải chờ khoảng 2 phút | Giới hạn 20 giây |
+| 8 | `CloudinaryStorageService` dựng client Cloudinary ngay trong hàm khởi tạo | Thiếu hoặc gõ sai `Cloudinary:CloudName` thì 6 trang (Tài liệu, Quiz, Thẻ, Ôn thẻ, Hồ sơ, Bắn Chữ) lỗi 500, kể cả trang chỉ đọc danh sách. **Do job docker của CI bắt được** ở lần chạy đầu (29/10). Cùng lần chạy đó xác nhận 19 migration dựng được CSDL từ trống và lịch Hangfire đã đăng ký ở Production | `Lazy<Cloudinary>`: chỉ lúc tải lên hoặc xoá mới báo lỗi, kèm tên biến bị thiếu |
 
 ### 6q.3 Chuẩn bị cho Render (đều TẮT mặc định; máy cá nhân chạy y như cũ)
 | Cấu hình | Làm gì | Vì sao |

@@ -8,7 +8,15 @@ namespace Zenith.Infrastructure.Services.Storage;
 
 public class CloudinaryStorageService : IStorageService
 {
-    private readonly Cloudinary _cloudinary;
+    // 🔧 (2026-10-29, đợt 33) Dựng client Cloudinary KHI CẦN (lần tải lên / xoá đầu tiên), không dựng trong hàm khởi tạo.
+    //
+    // new Cloudinary(account) NÉM ArgumentException ngay khi thiếu CloudName. Lớp này được tiêm (qua các handler) vào
+    // DocumentController, QuizController, FlashcardController, ProfileController, WordShooterController… nên trước đây
+    // một biến môi trường Cloudinary gõ sai trên Render là SÁU trang lỗi 500 — kể cả trang chỉ đọc danh sách, không đụng
+    // tới tệp nào. CI (job docker, chạy không có khoá Cloudinary) bắt được đúng lỗi này. Nay chỉ thao tác cần Cloudinary
+    // mới báo lỗi, kèm lời chỉ rõ thiếu cấu hình nào.
+    private readonly Lazy<Cloudinary> _cloudinaryLuoi;
+    private Cloudinary _cloudinary => _cloudinaryLuoi.Value;
     private readonly IHttpClientFactory _httpFactory;
     private readonly ILogger<CloudinaryStorageService> _logger;
     // 🆕 (2026-09-11) Giữ riêng ba giá trị để TỰ KÝ URL tải riêng (xem TaoUrlTaiCoChuKy).
@@ -19,11 +27,17 @@ public class CloudinaryStorageService : IStorageService
     {
         _logger = logger;
         _httpFactory = httpFactory;
-        var account = new Account(
-            config["Cloudinary:CloudName"],
-            config["Cloudinary:ApiKey"],
-            config["Cloudinary:ApiSecret"]);
-        _cloudinary = new Cloudinary(account) { Api = { Secure = true } };
+        _cloudinaryLuoi = new Lazy<Cloudinary>(() =>
+        {
+            if (string.IsNullOrWhiteSpace(config["Cloudinary:CloudName"]))
+                throw new InvalidOperationException(
+                    "Chưa cấu hình Cloudinary:CloudName (trên Render: biến Cloudinary__CloudName) — không tải/xoá tệp được.");
+            var account = new Account(
+                config["Cloudinary:CloudName"],
+                config["Cloudinary:ApiKey"],
+                config["Cloudinary:ApiSecret"]);
+            return new Cloudinary(account) { Api = { Secure = true } };
+        });
         _cloudName = config["Cloudinary:CloudName"] ?? "";
         _apiKey = config["Cloudinary:ApiKey"] ?? "";
         _apiSecret = config["Cloudinary:ApiSecret"] ?? "";
