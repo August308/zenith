@@ -1,0 +1,84 @@
+@model Zenith.Web.Models.DocumentStudyViewModel
+@{
+    ViewData["Title"] = "Đọc + hỏi · " + Model.Title;
+}
+
+@* 🆕 (2026-10-07, đợt 23) MÀN CHIA ĐÔI "ĐỌC + HỎI" — xem DocumentController.Study để biết vì sao.
+   Nửa đọc do study.js nạp từng trang đoạn qua /document/chunks; nửa hỏi là _ChatPanel (cùng phiên với trang
+   Hỏi tài liệu, nên lịch sử chung).
+
+   🔧 (2026-10-26, đợt 30) BA CỘT kiểu NotebookLM: MỤC LỤC | ĐỌC | HỎI.
+   • Cột trái mới: mục lục cả tài liệu (ReaderFormat.BuildToc — cùng luật với trình đọc). Bấm một mục ⇒ study.js
+     nhảy tới đúng đoạn (cùng đường với ô "Tới đoạn" và chip nguồn).
+   • Cột đọc giữa giữ bề rộng dễ đọc (~72 ký tự); cột hỏi bên phải cố định 400px.
+   • Màn < 1180px bỏ cột mục lục (vẫn còn ô "Tới đoạn"); < 900px thành hai tab Đọc / Hỏi như trước.
+   • Bỏ khối <style> riêng: khung toàn màn nay do zenith-ui.css nhận ra (.page-container:has(> .td-study)). *@
+
+<div class="td-study" id="study-root"
+     data-doc="@Model.DocumentId" data-total-pages="@Model.TotalPages" data-per-page="@Model.ChunksPerPage"
+     data-total-chunks="@Model.TotalChunks" data-focus="@Model.FocusChunk" data-pane="read">
+
+    <header class="td-study-head">
+        <a href="/document/detail/@Model.DocumentId" class="td-study-back" title="Về trang tài liệu" aria-label="Về trang tài liệu">@Icon.Show("arrow-left")</a>
+        <div class="td-study-title">
+            <b>@Model.Title</b>
+            <small id="study-where">@Model.TotalChunks đoạn</small>
+        </div>
+        <form class="td-study-jump" id="study-jump" autocomplete="off">
+            <label for="study-jump-no">Tới đoạn</label>
+            <input type="number" id="study-jump-no" class="td-input" min="0" max="@(Math.Max(0, Model.TotalChunks - 1))" placeholder="0–@(Math.Max(0, Model.TotalChunks - 1))" />
+            <button type="submit" class="btn btn-secondary btn-sm">Đi</button>
+        </form>
+        <div class="td-study-tabs" role="tablist" aria-label="Chọn nửa màn hình">
+            <button type="button" role="tab" id="study-tab-read" aria-selected="true" aria-controls="study-read" data-pane="read">@Icon.Show("book", "icon-sm") Đọc</button>
+            <button type="button" role="tab" id="study-tab-ask" aria-selected="false" aria-controls="study-ask" data-pane="ask">@Icon.Show("chat", "icon-sm") Hỏi</button>
+        </div>
+    </header>
+
+    <nav class="td-study-toc" aria-label="Mục lục tài liệu">
+        <div class="td-study-toc-head">Mục lục</div>
+        @if (Model.Toc.Count == 0)
+        {
+            <p class="td-muted-note">Tài liệu này không có tiêu đề mục — dùng ô "Tới đoạn" phía trên.</p>
+        }
+        else
+        {
+            <ol>
+                @foreach (var muc in Model.Toc)
+                {
+                    <li class="is-d@(Math.Min(muc.Depth, 2))"><a href="#chunk-@muc.ChunkIndex" data-study-chunk="@muc.ChunkIndex">@muc.Title</a></li>
+                }
+            </ol>
+        }
+    </nav>
+
+    <section class="td-study-read" id="study-read" role="tabpanel" aria-labelledby="study-tab-read">
+        <button type="button" class="btn btn-ghost btn-sm td-study-more" id="study-prev" hidden>↑ Tải phần trước</button>
+        <div class="reader td-study-body" id="study-body" aria-live="polite">
+            <p class="td-muted-note td-study-loading" id="study-loading">Đang tải tài liệu…</p>
+        </div>
+        <div class="td-study-sentinel" id="study-next" aria-hidden="true"></div>
+        <p class="td-muted-note td-study-end" id="study-end" hidden>— Hết tài liệu —</p>
+        @* Hiện khi người học bôi đen ≥ 20 ký tự trong nửa đọc — đổ đoạn đó vào ô hỏi (study.js). *@
+        <button type="button" class="btn btn-primary btn-sm td-study-askbtn" id="study-askbtn" hidden>@Icon.Show("chat", "icon-sm") Hỏi về đoạn này</button>
+    </section>
+
+    <section class="td-study-ask chat-main" id="study-ask" role="tabpanel" aria-labelledby="study-tab-ask">
+        <div class="td-study-ask-head">
+            <b>Hỏi về tài liệu này</b>
+            <small>Câu trả lời kèm số đoạn nguồn — bấm để cuộn tới</small>
+        </div>
+        @await Html.PartialAsync("_ChatPanel", Model.Panel)
+    </section>
+</div>
+
+@section Scripts {
+    <script src="~/js/study.js" asp-append-version="true"></script>
+    <script nonce="@CspNonce.Of(Context)">
+        // Guid do hệ thống sinh, không phải dữ liệu người dùng nhập — nhúng thẳng là an toàn
+        // (cùng lập luận với Chat/Index.cshtml).
+        initChat('@Model.SessionId', '@Model.DocumentId');
+        initVoiceInput('voice-btn', 'chat-input');
+        initStudy();
+    </script>
+}

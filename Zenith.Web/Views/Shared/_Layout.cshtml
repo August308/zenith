@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="vi" data-theme="dark">
+<head>
+    @await Html.PartialAsync("_HeadCommon")
+    <meta name="description" content="Zenith — AI Student Operating System" />
+    <title>@ViewData["Title"] — Zenith</title>
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⚡</text></svg>" />
+
+    @* 🆕 (2026-08-27) PWA — cho phép cài Zenith như ứng dụng thật (màn hình chính điện thoại,
+       cửa sổ riêng trên desktop) và mở lại được cả khi mất mạng. theme-color khớp nền tối mặc
+       định để thanh trạng thái trên điện thoại không bị vênh sang màu trắng. *@
+    <link rel="manifest" href="~/manifest.webmanifest" />
+    <meta name="theme-color" content="#070B14" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Zenith" />
+    <link rel="apple-touch-icon" href="~/icons/icon-192.png" />
+
+    @* 🔧 (2026-10-07, đợt 23) thien-dinh.css nay được nạp trong _HeadCommon (ngay sau zenith.css)
+       để chín trang tự đứng dùng chung bảng màu — xem mục ③ ở đầu tệp đó. Muốn về lại giao diện
+       cũ của khung chung thì bỏ lớp "td" trên <body> bên dưới. *@
+    @await RenderSectionAsync("Styles", required: false)
+</head>
+@{
+    // 🆕 (2026-10-26, đợt 30) Nền sao chuyển động CHỈ khi trang yêu cầu (ViewData["Sky"] = true — hiện chỉ Tổng
+    // quan). Mọi trang khác là nền phẳng: canvas không được tạo, thien-dinh.js không vẽ gì, không tốn pin.
+    var coBauTroi = ViewData["Sky"] is true;
+}
+<body class="td@(coBauTroi ? " has-sky" : "")" data-user-id="@User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value" data-admin="@(ViewBag.IsAdmin == true ? "1" : "0")">
+
+@* 🆕 (2026-09-02, đợt 3) Sprite icon — nhúng MỘT lần ở đầu body, mọi @Icon.Show() phía
+   dưới chỉ tham chiếu tới nó bằng <use>. Phải đặt TRƯỚC nội dung dùng icon, vì <use> chỉ
+   phân giải được tham chiếu tới phần tử đã có mặt trong DOM. *@
+@* 🆕 (2026-09-07, đợt 7) Token chống CSRF DÀNH RIÊNG cho JavaScript.
+
+   Trước đây token duy nhất trên khung chung nằm trong form Đăng xuất ở chân thanh bên —
+   một chỗ tồn tại vì lý do khác hẳn, và bất kỳ ai dọn lại menu đó cũng sẽ vô hiệu hoá
+   mọi lời gọi fetch mà không hiểu vì sao. Đặt riêng ra đây, kèm id rõ ràng, thì mối
+   phụ thuộc đó nhìn thấy được. Xem hàm zenithFetch trong zenith.js. *@
+<div id="antiforgery-holder" hidden>@Html.AntiForgeryToken()</div>
+
+@await Html.PartialAsync("_IconSprite")
+
+@* 🔧 (2026-10-26, đợt 30) Nền trời (sáng) / vũ trụ (tối) bằng canvas — chỉ trang có coBauTroi. Bỏ hẳn quầng sáng
+   theo con trỏ (#td-halo): August thấy rối mắt, và nó không giúp gì cho việc học. *@
+@* 🔧 (2026-10-27, đợt 32) Nền sao là BA LỚP CSS (zenith-ui.css mục 4) thay cho canvas vẽ lại mỗi khung hình. *@
+    @if (coBauTroi) { <div id="td-sky" aria-hidden="true"><i></i><i></i><i></i></div> }
+
+@{
+    var name = User.FindFirst(System.Security.Claims.ClaimTypes.Name)?.Value ?? "U";
+    var initial = name.Length > 0 ? name[0].ToString().ToUpper() : "U";
+    var xp = (int)(ViewBag.UserXp ?? 0);
+    var level = (int)(ViewBag.UserLevel ?? 1);
+    var due = ViewBag.FlashcardDue != null ? (int)ViewBag.FlashcardDue : 0;
+    // Thanh XP chỉ hiện TIẾN ĐỘ trong cấp hiện tại (0–100%), không phải tổng XP: người học
+    // cần biết "còn bao xa tới cấp sau". Giả định mỗi cấp 100 XP khớp với dòng "80/100 XP tới
+    // Lv.2" đang hiện ở Dashboard; nếu LevelCalculator đổi công thức thì phải sửa cả chỗ này.
+    var xpTrongCap = Math.Clamp(xp % 100, 0, 100);
+}
+
+<div class="layout">
+    @* 🔧 (2026-09-11, đợt 9) THANH ĐIỀU HƯỚNG LÊN ĐẦU TRANG — thay thanh bên 260px.
+
+       Vì sao: thanh bên chiếm cố định 260px ở MỌI màn hình, trong khi nội dung thật (bản đồ
+       sao, chat ba cột, bảng tài liệu) mới là thứ cần bề ngang. 7 mục điều hướng vừa đủ một
+       hàng. Giữ nguyên lớp .nav-item + data-page vì zenith.js dựa vào đó để gắn .active;
+       giữ nguyên #user-info-btn / #user-menu / openSearch() / toggleTheme() / #install-btn
+       vì các hàm cũ tìm đúng những id/tên đó — đổi tên là gãy im lặng. *@
+    <header class="td-top">
+        <a class="td-brand" href="/dashboard" aria-label="Zenith — về trang tổng quan">
+            <svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><circle cx="13" cy="13" r="12" fill="none" stroke="var(--border-strong)"/><path d="M13 3 L15 11 L23 13 L15 15 L13 23 L11 15 L3 13 L11 11 Z" fill="var(--accent)"/></svg>
+            <span>Zenith</span>
+        </a>
+
+        @* 🔧 (2026-10-04, đợt 22) THANH TRÊN CÒN SÁU MỤC — năm mục còn lại vào menu "Thêm".
+
+           Chú thích đợt 9 ngay phía trên viết "7 mục điều hướng vừa đủ một hàng". Tới đợt 20
+           thanh này đã có MƯỜI MỘT mục (mười ba với Admin), và .td-nav cuộn ngang với thanh
+           cuộn bị ẩn: trên màn hình 1366px, "Xếp hạng" và "Quản trị" nằm ngoài mép phải mà
+           không có dấu hiệu nào cho biết còn mục để cuộn tới. Mục bị giấu kiểu đó coi như
+           không tồn tại.
+
+           Sáu mục giữ lại là ĐÚNG MỘT VÒNG HỌC: nạp tài liệu → hỏi → kiểm tra → ôn → xem mình
+           yếu ở đâu. Năm mục trong "Thêm" là thứ bổ trợ cho vòng đó (khoá học, lịch, hai trò
+           đấu, xếp hạng) — vẫn cách một cú bấm, nhưng không còn tranh chỗ với việc chính.
+
+           Menu là <details> đặt NGOÀI <nav>: .td-nav có overflow-x:auto, mà một phần tử cuộn
+           được thì cắt mọi thứ tràn ra khỏi nó theo cả hai chiều — đặt bên trong là menu thả
+           xuống bị xén mất, không hiện ra. <details> tự mở/đóng không cần JavaScript; zenith.js
+           chỉ thêm phần đóng khi bấm ra ngoài / nhấn Esc và tô mục đang đứng.
+
+           Icon: bỏ emoji, dùng @@Icon.Show như sáu mục kia. Trộn hai hệ thì emoji to nhỏ, đậm
+           nhạt tuỳ phông của từng máy, đứng cạnh nét SVG mảnh trông như hai sản phẩm ghép lại. *@
+        @* 🔧 (đợt 30) Bọc điều hướng + "Thêm" trong .td-navwrap: điện thoại xuống thành hàng cuộn ngang riêng,
+           còn menu "Thêm" nằm NGOÀI vùng cuộn để không bị cắt mất. *@
+        <div class="td-navwrap">
+        <nav class="td-nav" aria-label="Điều hướng chính">
+            <a href="/dashboard" class="nav-item" data-page="dashboard">@Icon.Show("bolt") Tổng quan</a>
+            <a href="/document" class="nav-item" data-page="document">@Icon.Show("doc") Tài liệu</a>
+            <a href="/chat" class="nav-item" data-page="chat">@Icon.Show("chat") Hỏi tài liệu</a>
+            <a href="/quiz" class="nav-item" data-page="quiz">@Icon.Show("quiz") Quiz</a>
+            <a href="/flashcard" class="nav-item" data-page="flashcard">@Icon.Show("cards") Ôn thẻ
+                @if (due > 0) { <span class="td-badge">@due</span> }
+            </a>
+            <a href="/analysis" class="nav-item" data-page="analysis">@Icon.Show("chart") Điểm yếu</a>
+            @* 🆕 (2026-10-21, đợt 26) Mục thứ bảy: Gia sư AI — người dẫn đi trọn vòng học ở trên (chẩn
+               đoán điểm yếu → giảng → kiểm tra → tạo thẻ). Bảy mục vẫn vừa một hàng ở 1366px; nhãn
+               ngắn "Gia sư" để không đẩy cụm bên phải ra ngoài. *@
+            <a href="/tutor" class="nav-item" data-page="tutor">@Icon.Show("tutor") Gia sư</a>
+        </nav>
+
+        <details class="td-more" id="td-more">
+            <summary aria-label="Các mục khác">@Icon.Show("menu") <span>Thêm</span></summary>
+            <div class="td-more-menu">
+                @* 🆕 (2026-10-21, đợt 26) Báo cáo tiến bộ tuần. *@
+                <a href="/report" class="td-more-item" data-page="report">@Icon.Show("report") <span>Báo cáo tuần</span></a>
+                <a href="/course" class="td-more-item" data-page="course">@Icon.Show("book") <span>Khoá học</span></a>
+                <a href="/reminder" class="td-more-item" data-page="reminder">@Icon.Show("clock") <span>Lịch học</span></a>
+                @* 🆕 (2026-10-08, đợt 24) Ca thi do giảng viên mở — xem ExamController. *@
+                <a href="/exam" class="td-more-item" data-page="exam">@Icon.Show("quiz") <span>Ca thi</span></a>
+                <a href="/duel" class="td-more-item" data-page="duel">@Icon.Show("flame") <span>Thi đấu</span></a>
+                @* 🆕 (2026-09-29, đợt 20) Game Bắn Chữ *@
+                <a href="/wordshooter" class="td-more-item" data-page="wordshooter">@Icon.Show("target") <span>Bắn Chữ</span></a>
+                <a href="/leaderboard" class="td-more-item" data-page="leaderboard">@Icon.Show("trophy") <span>Xếp hạng</span></a>
+                @* 🆕 (2026-09-11, đợt 10) Mục Quản trị CHỈ render cho Admin. Ẩn bằng máy chủ chứ không
+                   bằng CSS/JS: người không có quyền không nhận được cả đường dẫn. Dù vậy trang /admin
+                   vẫn tự kiểm quyền (AdminControllerBase) — ẩn mục menu không phải là bảo mật. *@
+                @if (ViewBag.IsAdmin == true)
+                {
+                    <div class="td-more-sep" role="separator"></div>
+                    <a href="/admin" class="td-more-item td-nav-admin" data-page="admin">@Icon.Show("shield") <span>Quản trị</span></a>
+                    @* 🆕 (2026-09-15, đợt 14) Lối vào chế độ trình diễn. Chỉ Admin thấy ở đây; người
+                       dùng thường chỉ vào được khi cấu hình bật Demo:Enabled (xem DemoController). *@
+                    <a href="/demo" class="td-more-item td-nav-admin" data-page="demo">@Icon.Show("play") <span>Trình diễn</span></a>
+                }
+            </div>
+        </details>
+        </div>
+
+        <div class="td-right">
+            @* 🆕 (2026-08-27) Nút cài PWA — ẩn mặc định, JS chỉ bật khi trình duyệt bắn
+               beforeinstallprompt. *@
+            <button id="install-btn" class="install-btn" type="button" data-act="promptInstall" title="Cài Zenith như ứng dụng">
+                @Icon.Show("download") <span>Cài app</span>
+            </button>
+            <button type="button" class="td-search" data-act="openSearch" aria-label="Mở bảng lệnh">
+                @Icon.Show("search") <span>Tìm hoặc gõ lệnh…</span> <kbd>⌘K</kbd>
+            </button>
+            @* 🆕 (2026-09-11, đợt 9) CHUÔNG THÔNG BÁO. Danh sách do /notification/list tính tại
+               chỗ từ dữ liệu thật (thẻ đến hạn, thử thách, tài liệu, quiz chưa làm) — xem
+               NotificationRules. "Đã đọc" nhớ ở trình duyệt theo Id thông báo. *@
+            <div class="td-bell-wrap">
+                <button type="button" class="td-iconbtn td-bell" id="td-bell" aria-label="Thông báo" aria-haspopup="true" aria-expanded="false" aria-controls="td-noti">
+                    <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg>
+                    <span class="td-bell-dot" id="td-bell-dot" hidden></span>
+                </button>
+                <section class="td-noti" id="td-noti" hidden aria-label="Thông báo">
+                    <header><b>Thông báo</b><button type="button" id="td-noti-read">Đánh dấu đã đọc</button></header>
+                    @* 🆕 Lối tắt đặt lịch ngay trong chuông: người học mở chuông để xem "khi nào học", nên đây là chỗ tự nhiên nhất để đặt thêm lịch. *@
+                    <a class="td-noti-plan" href="/reminder">⏰ Đặt lịch học cho một bài…</a>
+                    <div class="td-noti-list" id="td-noti-list"><p class="td-noti-empty">Đang tải…</p></div>
+                </section>
+            </div>
+            <button type="button" class="td-iconbtn" data-act="toggleTheme" title="Đổi sáng / tối" aria-label="Đổi sáng / tối">
+                <span id="theme-icon">@Icon.Show("moon")</span>
+            </button>
+            <div class="td-me">
+                <button type="button" class="td-me-btn" data-act="toggleUserMenu" id="user-info-btn" aria-haspopup="menu"
+                        title="@name · Lv.@(level) · @xp XP">
+                    <span class="td-xp" aria-label="Tiến độ lên cấp: @xpTrongCap%"><i style="width:@(xpTrongCap)%"></i></span>
+                    <span class="td-ava">@initial</span>
+                </button>
+                <div id="user-menu" class="user-menu" role="menu">
+                    <div class="user-menu-item" role="presentation"><b>@name</b>&nbsp;· Lv.@(level) · @xp XP</div>
+                    <div class="user-menu-sep"></div>
+                    @* 🆕 (2026-08-29) F-AU-06 — lối vào trang hồ sơ cá nhân *@
+                    <a href="/profile" class="user-menu-item" role="menuitem">@Icon.Show("user") <span>Hồ sơ cá nhân</span></a>
+                    <a href="/support" class="user-menu-item" role="menuitem">💬 <span>Nhắn Admin</span></a>
+                    <div class="user-menu-sep"></div>
+                    <form action="/auth/logout" method="post" class="u-mb-0">
+                        @Html.AntiForgeryToken()
+                        <button type="submit" class="user-menu-item is-danger" role="menuitem">@Icon.Show("logout") <span>Đăng xuất</span></button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- ── MAIN CONTENT ───────────────────────── -->
+    @* 🔧 (đợt 30) Bỏ vạch tiến độ cuộn dưới thanh trên — chuyển động trang trí, không mang thông tin. *@
+    <main class="main-content">
+        <div class="page-container">
+            @RenderBody()
+        </div>
+    </main>
+</div>
+
+@* 🆕 (2026-09-11, đợt 9) BONG BÓNG CHAT kiểu Messenger — lối tắt tới những việc làm nhiều nhất.
+
+   Vì sao là bong bóng nổi chứ không phải thêm nút lên thanh điều hướng: nó theo người học
+   sang MỌI trang (đang đọc tài liệu vẫn hỏi được) và kéo sang mép kia được nếu che nội
+   dung. Câu hỏi gõ ở đây được chuyển sang trang Chat chứ không trả lời tại chỗ — câu trả lời
+   RAG cần chỗ hiện nguồn trích dẫn, khung 360px không đủ (xem thien-dinh.js). *@
+<button type="button" id="td-bub" class="td-bub" aria-label="Mở trợ lý nhanh" aria-expanded="false" aria-controls="td-mini">
+    @if (due > 0) { <span class="td-bub-badge" aria-hidden="true">@due</span> }
+</button>
+<section id="td-mini" class="td-mini" hidden aria-label="Trợ lý nhanh">
+    <div class="td-mini-head">
+        <span class="td-orb" aria-hidden="true"></span>
+        <div><b>Trợ lý Zenith</b><small><i class="td-live"></i>Sẵn sàng</small></div>
+        <button type="button" class="td-mini-x" id="td-mini-x" aria-label="Thu nhỏ">—</button>
+    </div>
+    <div class="td-log" id="td-log" aria-live="polite">
+        <div class="td-msg ai">Chào @name! Bạn muốn làm gì tiếp?</div>
+        <div class="td-quick">
+            @if (due > 0) { <a href="/flashcard/review">🗂 Ôn @due thẻ đến hạn</a> }
+            <a href="/dashboard">✅ Xem việc cho hôm nay</a>
+            <a href="/reminder">⏰ Đặt lịch học</a>
+            <a href="/support">💬 Nhắn Admin (hỗ trợ / góp ý)</a>
+            <a href="/duel">⚔️ Thi đấu 1-1 với bạn</a>
+            <a href="/wordshooter">🎯 Bắn Chữ — gõ đúng thì bắn vỡ</a>
+            <a href="/chat">❓ Hỏi tài liệu</a>
+            <a href="/quiz/create">✨ Tạo quiz từ tài liệu</a>
+            <a href="/document">📄 Tải tài liệu mới</a>
+        </div>
+    </div>
+    <form class="td-form" id="td-form" autocomplete="off">
+        <input id="td-input" placeholder="Hỏi nhanh về tài liệu…" aria-label="Câu hỏi" maxlength="500" />
+        <button type="submit" aria-label="Gửi">➤</button>
+    </form>
+</section>
+
+@* ── COMMAND PALETTE (⌘K) ──────────────────────────────────────────────────
+   🆕 (2026-08-27) Thay modal tìm kiếm cũ. Khác biệt so với bản cũ:
+   • Có LỆNH điều hướng/hành động tĩnh (nhảy trang, tạo quiz, đổi theme...) chứ
+     không chỉ tìm dữ liệu — đây mới là thứ khiến nó là "command palette".
+   • Điều khiển hoàn toàn bằng bàn phím: ↑/↓ chọn, Enter thực thi, Esc đóng.
+   • Vẫn gọi đúng endpoint /search/query cũ cho phần dữ liệu (không đổi backend).
+   Toàn bộ logic nằm trong initCommandPalette() ở zenith.js. *@
+<div id="cmdk" class="cmdk-backdrop" role="dialog" aria-modal="true" aria-label="Bảng lệnh">
+    <div class="cmdk-panel">
+        <div class="cmdk-input-row">
+            <span class="cmdk-input-icon">&gt;_</span>
+            <input id="cmdk-input" class="cmdk-input" type="text" autocomplete="off" spellcheck="false"
+                   placeholder="Gõ lệnh, hoặc tìm tài liệu / quiz / flashcard..." aria-label="Ô lệnh" />
+            <span id="cmdk-loading" class="cmdk-spinner d-none"></span>
+            <kbd class="cmdk-esc">Esc</kbd>
+        </div>
+        <div id="cmdk-list" class="cmdk-list" role="listbox"></div>
+        <div class="cmdk-footer">
+            <span><kbd>↑</kbd><kbd>↓</kbd> di chuyển</span>
+            <span><kbd>↵</kbd> chọn</span>
+            <span><kbd>Esc</kbd> đóng</span>
+        </div>
+    </div>
+</div>
+
+@* 🆕 (2026-08-27) Biểu ngữ báo mất mạng — service worker vẫn phục vụ được các trang đã
+   xem, nên cần nói rõ cho người dùng biết họ đang xem bản lưu tạm. *@
+<div id="offline-banner" class="offline-banner">
+    <span>📡</span> Đang ngoại tuyến — bạn vẫn xem được nội dung đã tải trước đó
+</div>
+
+@* 🆕 (2026-09-12, đợt 10) POPUP CẢNH BÁO TỪ ADMIN. ZenithControllerBase nạp sẵn cảnh báo chưa
+   đọc cũ nhất vào ViewBag.PendingAlert. Popup chỉ đóng bằng hai nút (không có ✕, Esc bị chặn): cả
+   hai đều ghi "đã đọc" lên máy chủ trước — nếu cho đóng mà không ghi, Admin sẽ thấy "chưa xem" mãi
+   và popup hiện lại ở mọi trang. *@
+@if (ViewBag.PendingAlert is Zenith.Domain.Entities.StudentAlert canhBao)
+{
+    var lienKet = Zenith.Application.Features.Reminders.ReminderRules.IsSafeLocalUrl(canhBao.ActionUrl) ? canhBao.ActionUrl : null;
+    <dialog class="td-dialog td-alert-pop" id="alert-pop" data-id="@canhBao.Id" aria-labelledby="alert-pop-title">
+        @Html.AntiForgeryToken()
+        <div class="td-eyebrow">📣 Admin nhắc bạn · @Zenith.Application.Common.VietnamTime.FromUtc(canhBao.CreatedAt).ToString("HH:mm dd/MM")</div>
+        <h2 class="td-h2" id="alert-pop-title">@canhBao.Title</h2>
+        <p class="td-alert-pop-body">@canhBao.Body</p>
+        <div class="td-dialog-act">
+            @if (lienKet != null) { <a class="btn btn-primary" href="@lienKet" data-alert-ok>👉 Làm ngay</a> }
+            <button type="button" class="btn btn-secondary" data-alert-ok>Đã hiểu</button>
+        </div>
+    </dialog>
+}
+
+<!-- ── TOAST CONTAINER ───────────────────────── -->
+<div id="toast-container" class="toast-container"></div>
+
+@* 🆕 (2026-10-07, đợt 23) THÔNG BÁO MỘT LẦN (TempData) — hiện ở MỌI trang.
+
+   ━━ LỖI IM LẶNG NÓ VÁ ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+   Hơn hai chục action đặt TempData["Error"] / TempData["Success"] rồi chuyển hướng ("Không gọi
+   được AI để tạo quiz", "Đã lưu ghi chú", "Đã bật chế độ Socratic"…). Nhưng chỉ MƯỜI LĂM view
+   có dòng in TempData ra; các trang còn lại — Quiz, Thẻ ghi nhớ, Điểm yếu, Hỏi tài liệu, trình
+   đọc, Bắn Chữ — không in gì. Ở những trang đó thông báo biến mất: sinh quiz thất bại thì người
+   dùng chỉ thấy mình bị đưa về trang cũ mà không một lời giải thích.
+
+   Sửa ở MỘT chỗ thay vì thêm khối in vào ba mươi view: layout luôn mang thông báo xuống dưới
+   dạng thuộc tính dữ liệu, và zenith.js hiện nó thành toast — TRỪ KHI trang đã tự in đúng câu
+   đó (mười lăm view kia), để không hiện hai lần.
+
+   Đọc bằng TempData[...] chứ không Peek: phải ĐÁNH DẤU ĐÃ ĐỌC, nếu không thông báo sống sang
+   request kế tiếp và hiện lại ở một trang không liên quan. Trang đã in rồi thì giá trị vẫn còn
+   đọc được trong cùng request, nên layout vẫn thấy nó — phần chống trùng nằm ở JavaScript.
+   Khối này nằm NGOÀI <main> có chủ ý: phép chống trùng dò chữ trong <main>. *@
+@{
+    var thongBaoOk = Convert.ToString(TempData["Success"]);
+    var thongBaoLoi = Convert.ToString(TempData["Error"]);
+}
+@if (!string.IsNullOrWhiteSpace(thongBaoOk) || !string.IsNullOrWhiteSpace(thongBaoLoi))
+{
+    <div id="td-flash" hidden data-ok="@thongBaoOk" data-err="@thongBaoLoi"></div>
+}
+
+<!-- ── SCRIPTS ────────────────────────────────── -->
+<!-- 🔧 (2026-08-25) Đã bỏ "integrity" — hash SRI cũ không còn khớp với file signalr.min.js
+     hiện tại trên cdnjs (CDN đã cập nhật file), khiến trình duyệt CHẶN HẲN không tải script này,
+     làm initSignalR() không chạy được (thông báo real-time bị mất, dù không trực tiếp gây lỗi
+     chat gửi tin nhắn). -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/8.0.0/signalr.min.js"
+        referrerpolicy="no-referrer"></script>
+@* 🔧 (2026-09-28, đợt 18) THÊM asp-append-version cho zenith.js — trước đây là tệp DUY NHẤT
+   trong dự án thiếu nó (thien-dinh.js và support.js đã có từ trước).
+   Từ đợt 17, zenith.js chứa TOÀN BỘ bộ định tuyến sự kiện, còn sw.js dùng
+   stale-while-revalidate cho /js/. Nghĩa là một bản zenith.js cũ nằm trong bộ đệm làm MỌI nút
+   data-act trên MỌI trang chết im lặng. Trước đợt này, thứ duy nhất chặn chuyện đó là việc
+   người ta nhớ bump CACHE_VERSION bằng tay — một lớp bảo vệ dựa vào ký ức. *@
+<script src="~/js/zenith.js" asp-append-version="true"></script>
+<script src="~/js/thien-dinh.js" asp-append-version="true"></script>
+@if (User.Identity?.IsAuthenticated == true) { <script src="~/js/support.js" asp-append-version="true"></script> }
+<script nonce="@CspNonce.Of(Context)">
+// User menu
+// 🔧 (2026-09-02, đợt 3) Bật/tắt bằng LỚP .is-open thay vì gán style.display.
+// Gán style.display tạo ra style nội tuyến có độ ưu tiên cao hơn mọi quy tắc CSS, nên sau
+// lần bấm đầu tiên phần tử không còn nghe theo file CSS nữa — mọi thay đổi cách hiển thị
+// menu sau này sẽ không có tác dụng mà không rõ vì sao.
+function toggleUserMenu() {
+    const menu = document.getElementById('user-menu');
+    if (menu) menu.classList.toggle('is-open');
+}
+document.addEventListener('click', function(e) {
+    if (!e.target.closest('#user-info-btn') && !e.target.closest('#user-menu')) {
+        const menu = document.getElementById('user-menu');
+        if (menu) menu.classList.remove('is-open');
+    }
+});
+
+// ── Command Palette + PWA ────────────────────────────────────────────────────
+// 🆕 (2026-08-27) Toàn bộ logic bảng lệnh nằm trong zenith.js (initCommandPalette).
+// openSearch()/closeSearch() được GIỮ NGUYÊN TÊN vì nút 🔍 trên topbar đang gọi chúng —
+// giờ chúng chỉ là lớp vỏ mỏng gọi sang API mới, nên không chỗ nào bị gãy.
+initCommandPalette();
+initPwa();
+
+// 🆕 (2026-09-12, đợt 10) Popup cảnh báo Admin — xem chú thích ở khối <dialog id="alert-pop">.
+(function () {
+    const dlg = document.getElementById('alert-pop');
+    if (!dlg || typeof dlg.showModal !== 'function') return;
+    dlg.showModal();
+    dlg.addEventListener('cancel', e => e.preventDefault());   // Esc không được đóng khi chưa ghi "đã đọc"
+    dlg.querySelectorAll('[data-alert-ok]').forEach(el => el.addEventListener('click', async e => {
+        const den = el.getAttribute('href');
+        e.preventDefault();
+        try { await zenithFetch('/alert/read/' + dlg.dataset.id, { method: 'POST' }); }
+        catch (_) { /* mạng lỗi: vẫn cho đi tiếp — lần mở trang sau popup sẽ hiện lại, không mất cảnh báo */ }
+        dlg.close();
+        if (den) window.location.href = den;
+        else if (window.zenithRefreshNotifications) window.zenithRefreshNotifications();
+    }));
+})();
+</script>
+@await RenderSectionAsync("Scripts", required: false)
+@* 🆕 (2026-10-27, đợt 31) Hệ chuyển động (zenith-motion.js) — nạp CUỐI CÙNG, sau mọi script của trang, để đo được
+   nội dung đã dựng xong (ví dụ thanh tiến độ ôn thẻ do script trang đặt độ rộng). *@
+<script src="~/js/zenith-motion.js" asp-append-version="true"></script>
+</body>
+</html>

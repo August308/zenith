@@ -1,0 +1,51 @@
+@{
+    Layout = null;
+    ViewData["Title"] = "Lỗi hệ thống";
+    var code = Context.Response.StatusCode;
+}
+<!DOCTYPE html>
+<html lang="vi" data-theme="dark">
+<head>
+    @await Html.PartialAsync("_HeadCommon")
+    <title>@(code == 404 ? "Không tìm thấy" : "Lỗi hệ thống") — Zenith</title>
+</head>
+<body>
+@* 🔧 (2026-09-03, đợt 5) NHÚNG SPRITE ICON.
+   Trang này đặt Layout = null nên KHÔNG đi qua _Layout.cshtml — nơi duy nhất nhúng
+   _IconSprite. Thiếu nó thì mọi @@Icon.Show(...) trên trang render ra <svg><use
+   href="#i-..."> trỏ vào một id KHÔNG TỒN TẠI: trình duyệt không báo lỗi, không ghi
+   gì ra console, chỉ hiện một ô trống. Đây là lỗi có sẵn từ trước đợt 5, phát hiện
+   khi thêm icon vào trang làm bài. *@
+@await Html.PartialAsync("_IconSprite")
+<div class="minh-screen d-flex ai-center jc-center bg-secondary p-24">
+    <div class="u-center maxw-480">
+        <div class="fs-80 mb-16">@(code == 404 ? "🔍" : code == 403 ? "🔒" : "⚡")</div>
+        <h1 class="err-code">@code</h1>
+        <h2 class="fs-20 fw-bold u-primary-text mb-12">
+            @(code == 404 ? "Trang không tồn tại" : code == 403 ? "Không có quyền truy cập" : "Lỗi hệ thống")
+        </h2>
+        <p class="fs-14 u-muted mb-32 lh-normal">
+            @(code == 404
+                ? "Trang bạn tìm không tồn tại hoặc đã bị xóa."
+                : code == 403
+                ? "Bạn không có quyền truy cập vào trang này."
+                : "Đã xảy ra lỗi. Vui lòng thử lại sau.")
+        </p>
+        <div class="d-flex g-10 jc-center">
+            @* 🔧 (2026-09-04, đợt 6) Bỏ href="javascript:...".
+               CSP mới đặt script-src-elem chỉ gồm 'self' và nonce. Trình duyệt xét điều hướng
+               javascript: theo ĐÚNG chỉ thị đó, nên liên kết cũ thành nút chết — bấm không
+               có gì xảy ra, lỗi chỉ hiện trong console. script-src-attr 'unsafe-inline' KHÔNG
+               cứu được ca này vì nó chỉ phủ thuộc tính xử lý sự kiện. Đây là dạng nội tuyến
+               DUY NHẤT trong dự án mà phép tách -elem/-attr không giữ lại được. *@
+            <a href="#" data-act="back" class="btn btn-secondary">← Quay lại</a>
+            <a href="/dashboard" class="btn btn-primary">@Icon.Show("bolt", "icon-solid") Về Tổng quan</a>
+        </div>
+    </div>
+</div>
+<script src="~/js/zenith.js" asp-append-version="true"></script>
+@* 🆕 (2026-10-27, đợt 31) Hệ chuyển động (zenith-motion.js) — nạp CUỐI CÙNG, sau mọi script của trang, để đo được
+   nội dung đã dựng xong (ví dụ thanh tiến độ ôn thẻ do script trang đặt độ rộng). *@
+<script src="~/js/zenith-motion.js" asp-append-version="true"></script>
+</body>
+</html>

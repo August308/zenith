@@ -1,0 +1,123 @@
+@model Zenith.Application.Common.DTOs.Auth.RegisterDto
+@{
+    Layout = null;
+    ViewData["Title"] = "Đăng ký";
+}
+<!DOCTYPE html>
+<html lang="vi" data-theme="dark">
+<head>
+    @await Html.PartialAsync("_HeadCommon")
+    <title>@ViewData["Title"] — Zenith</title>
+</head>
+<body>
+<div class="auth-layout">
+    <div class="auth-card">
+        <div class="auth-logo">
+            <svg viewBox="0 0 26 26" aria-hidden="true"><circle cx="13" cy="13" r="12" fill="none" stroke="var(--border-strong)"/><path d="M13 3 L15 11 L23 13 L15 15 L13 23 L11 15 L3 13 L11 11 Z" fill="var(--accent)"/></svg>
+            <div class="logo-text">Zenith</div>
+            <div class="logo-sub">AI Student Operating System</div>
+        </div>
+
+        <h2 class="auth-title">Tạo tài khoản mới ✨</h2>
+        <p class="auth-subtitle">Bắt đầu hành trình học tập thông minh</p>
+
+        @* 🔧 (2026-10-29, đợt 33) HIỆN LỖI TỪ MÁY CHỦ. AuthController.Register đẩy lỗi vào ModelState ("Email đã được sử
+           dụng", luật mật khẩu…) rồi trả lại trang này, nhưng trang không có chỗ nào in chúng ra: người dùng bấm "Tạo tài
+           khoản", biểu mẫu hiện lại y nguyên mà không một lời giải thích. Cùng khối với trang Đăng nhập. *@
+        @if (!ViewData.ModelState.IsValid)
+        {
+            <div class="badge badge-red mb-16 p-10 r-md d-block" role="alert">
+                @foreach (var error in ViewData.ModelState.Values.SelectMany(v => v.Errors))
+                {
+                    <div>@error.ErrorMessage</div>
+                }
+            </div>
+        }
+        @* 🆕 (2026-10-29, đợt 33) Đăng ký có thể tạm đóng bằng cấu hình "Auth:AllowRegistration" = false (xem AuthController). *@
+        @if (ViewBag.RegistrationClosed == true)
+        {
+            <div class="td-alert mb-16" role="status">Đăng ký tài khoản mới đang tạm đóng. Nếu bạn cần tài khoản để dùng thử, hãy liên hệ người quản trị.</div>
+        }
+
+        @* 🆕 (2026-09-20, đợt 17) KIỂM NGAY TRÊN TRÌNH DUYỆT bằng thuộc tính HTML5.
+           Bàn giao ghi nguyên nhân là "_ValidationScriptsPartial không view nào tham chiếu".
+           Nạp partial đó vào cũng KHÔNG giải quyết được: nó dựa vào các thuộc tính data-val-*
+           mà tag helper chỉ sinh ra khi DTO có DataAnnotations — mà RegisterDto không có cái
+           nào. Tức là gốc rễ nằm ở chỗ khác hẳn.
+           Dùng thuộc tính HTML5 thay vì thêm DataAnnotations rồi kéo jQuery về: trình duyệt tự
+           kiểm, không tải thêm 3 tệp từ máy chủ ngoài, và không dựng lại jQuery trong một dự án
+           đang bỏ nó. Máy chủ VẪN kiểm đầy đủ trong RegisterCommandHandler — lớp này chỉ để
+           người dùng khỏi mất cả biểu mẫu vì một lỗi gõ nhầm. *@
+        <form asp-action="Register" method="post">
+            <div class="form-group">
+                <label class="form-label">Họ và tên</label>
+                <input asp-for="FullName" class="form-input" placeholder="Nguyễn Văn A" required maxlength="100" autocomplete="name" />
+            </div>
+            <div class="form-group">
+                <label class="form-label">Email</label>
+                <input asp-for="Email" type="email" class="form-input" placeholder="you@example.com" required maxlength="256" autocomplete="email" />
+            </div>
+            <div class="form-group">
+                <label class="form-label">Mật khẩu</label>
+                <div class="password-field-wrap">
+                    <input asp-for="Password" type="password" id="reg-password" class="form-input" placeholder="Tối thiểu 8 ký tự" required minlength="8" autocomplete="new-password" />
+                    <button type="button" class="password-toggle-btn" data-act="togglePasswordVisibility" data-pass-self="true" tabindex="-1">👁</button>
+                </div>
+                @* 🆕 (2026-08-25) Thước đo độ mạnh mật khẩu — ♻️ port từ ResetPassword.cshtml
+                   (đã có sẵn), Register trước đây không có gì tương tự dù cùng thu thập mật khẩu. *@
+                <div class="mt-8">
+                    <div class="pw-meter">
+                        <div id="reg-strength-bar" class="pw-meter-bar"></div>
+                    </div>
+                    <div class="fs-11 mt-4 u-muted" id="reg-strength-label"></div>
+                </div>
+            </div>
+            <div class="form-group">
+                <label class="form-label">Xác nhận mật khẩu</label>
+                <div class="password-field-wrap">
+                    <input asp-for="ConfirmPassword" type="password" class="form-input" placeholder="Nhập lại mật khẩu" required minlength="8" autocomplete="new-password" />
+                    <button type="button" class="password-toggle-btn" data-act="togglePasswordVisibility" data-pass-self="true" tabindex="-1">👁</button>
+                </div>
+            </div>
+            <button type="submit" class="btn btn-primary w-full jc-center p-12 mt-4" disabled="@(ViewBag.RegistrationClosed == true)">
+                Tạo tài khoản →
+            </button>
+        </form>
+
+        <div class="auth-link">
+            Đã có tài khoản? <a href="/auth/login">Đăng nhập</a>
+        </div>
+    </div>
+</div>
+<script src="~/js/zenith.js" asp-append-version="true"></script>
+<script nonce="@CspNonce.Of(Context)">
+// 🆕 (2026-08-25) Thước đo độ mạnh mật khẩu — cùng logic tính điểm với
+// ResetPassword.cshtml, chỉ đổi id target sang #reg-*.
+const regPw = document.getElementById('reg-password');
+if (regPw) {
+    regPw.addEventListener('input', function() {
+        const pw = this.value;
+        let strength = 0;
+        if (pw.length >= 8) strength++;
+        if (/[A-Z]/.test(pw)) strength++;
+        if (/[0-9]/.test(pw)) strength++;
+        if (/[^A-Za-z0-9]/.test(pw)) strength++;
+
+        const bar = document.getElementById('reg-strength-bar');
+        const label = document.getElementById('reg-strength-label');
+        const widths = ['0%','25%','50%','75%','100%'];
+        const colors = ['','var(--danger)','var(--warning)','var(--accent)','var(--success)'];
+        const labels = ['','Yếu','Trung bình','Tốt','Rất mạnh'];
+
+        bar.style.width = widths[strength];
+        bar.style.background = colors[strength];
+        label.textContent = labels[strength];
+        label.style.color = colors[strength];
+    });
+}
+</script>
+@* 🆕 (2026-10-27, đợt 31) Hệ chuyển động (zenith-motion.js) — nạp CUỐI CÙNG, sau mọi script của trang, để đo được
+   nội dung đã dựng xong (ví dụ thanh tiến độ ôn thẻ do script trang đặt độ rộng). *@
+<script src="~/js/zenith-motion.js" asp-append-version="true"></script>
+</body>
+</html>

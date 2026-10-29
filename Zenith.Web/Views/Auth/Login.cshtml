@@ -1,0 +1,78 @@
+@model Zenith.Application.Common.DTOs.Auth.LoginDto
+@{
+    Layout = null;
+    ViewData["Title"] = "Đăng nhập";
+}
+<!DOCTYPE html>
+<html lang="vi" data-theme="dark">
+<head>
+    @await Html.PartialAsync("_HeadCommon")
+    <title>@ViewData["Title"] — Zenith</title>
+</head>
+<body>
+<div class="auth-layout">
+    <div class="auth-card">
+        <div class="auth-logo">
+            <svg viewBox="0 0 26 26" aria-hidden="true"><circle cx="13" cy="13" r="12" fill="none" stroke="var(--border-strong)"/><path d="M13 3 L15 11 L23 13 L15 15 L13 23 L11 15 L3 13 L11 11 Z" fill="var(--accent)"/></svg>
+            <div class="logo-text">Zenith</div>
+            <div class="logo-sub">AI Student Operating System</div>
+        </div>
+
+        <h2 class="auth-title">Chào mừng trở lại 👋</h2>
+        <p class="auth-subtitle">Đăng nhập để tiếp tục học tập</p>
+
+        @if (!ViewData.ModelState.IsValid)
+        {
+            <div class="badge badge-red mb-16 p-10 r-md d-block">
+                @foreach (var error in ViewData.ModelState.Values.SelectMany(v => v.Errors))
+                {
+                    <div>@error.ErrorMessage</div>
+                }
+            </div>
+        }
+
+        <form asp-action="Login" method="post">
+            @* 🔧 (2026-09-07, đợt 7) Trả returnUrl về cùng lời POST.
+               AuthController.Login(GET) nhận returnUrl và cất vào ViewBag, còn bản POST
+               nhận nó và đã kiểm Url.IsLocalUrl tử tế — nhưng KHÔNG AI truyền vào, vì
+               form này không hề gửi kèm. Cả hai nửa của vòng lặp đều đúng, chỉ thiếu
+               đúng một dòng nối chúng lại, nên đường dẫn người dùng muốn vào bị mất mà
+               không có triệu chứng gì ngoài "sao đăng nhập xong lại về trang chủ". *@
+            <input type="hidden" name="returnUrl" value="@(ViewBag.ReturnUrl as string)" />
+            <div class="form-group">
+                <label class="form-label">Email</label>
+                <input asp-for="Email" type="email" class="form-input" placeholder="you@example.com" required maxlength="256" autocomplete="email" />
+            </div>
+            <div class="form-group">
+                <label class="form-label">Mật khẩu</label>
+                @* 🆕 (2026-08-25) Nút hiện/ẩn mật khẩu — togglePasswordVisibility(this) không
+                   chèn nội dung động vào onclick nên an toàn, không lặp lỗi escape cũ. *@
+                <div class="password-field-wrap">
+                    <input asp-for="Password" type="password" class="form-input" placeholder="••••••••" required autocomplete="current-password" />
+                    <button type="button" class="password-toggle-btn" data-act="togglePasswordVisibility" data-pass-self="true" tabindex="-1">👁</button>
+                </div>
+            </div>
+            <div class="d-flex ai-center jc-between mb-20">
+                <label class="d-flex ai-center g-8 fs-13 cur-pointer">
+                    <input asp-for="RememberMe" type="checkbox" /> Nhớ đăng nhập
+                </label>
+                @* 🔧 (2026-08-25) FIX BUG: action thật tên "ForgotPassword" (không có dấu gạch
+                   ngang) — "/auth/forgot-password" là 1 chuỗi route hoàn toàn khác, 404. *@
+                <a class="fs-13 u-accent td-none" href="/auth/forgotpassword">Quên mật khẩu?</a>
+            </div>
+            <button type="submit" class="btn btn-primary w-full jc-center p-12">
+                Đăng nhập →
+            </button>
+        </form>
+
+        <div class="auth-link">
+            Chưa có tài khoản? <a href="/auth/register">Đăng ký miễn phí</a>
+        </div>
+    </div>
+</div>
+<script src="~/js/zenith.js" asp-append-version="true"></script>
+@* 🆕 (2026-10-27, đợt 31) Hệ chuyển động (zenith-motion.js) — nạp CUỐI CÙNG, sau mọi script của trang, để đo được
+   nội dung đã dựng xong (ví dụ thanh tiến độ ôn thẻ do script trang đặt độ rộng). *@
+<script src="~/js/zenith-motion.js" asp-append-version="true"></script>
+</body>
+</html>

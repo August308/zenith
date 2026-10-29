@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="vi" data-theme="dark">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Ngoại tuyến — Zenith</title>
+    <meta name="theme-color" content="#070B14" />
+    <!-- Trang này phải tự đứng được KHÔNG cần zenith.css: service worker có thể phục vụ nó
+         trong lúc mạng hỏng, và nếu CSS chưa kịp cache thì trang sẽ trắng trơn.
+         Vì vậy toàn bộ style được nhúng thẳng vào đây. -->
+    <style>
+        :root {
+            --bg: #070B14; --surface: #0E1424; --border: #1E2942;
+            --text: #EAF0FF; --muted: #64769A; --accent: #4D9FFF; --accent-2: #B57BFF;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            min-height: 100vh; background: var(--bg); color: var(--text);
+            font-family: 'Be Vietnam Pro', 'Inter', system-ui, -apple-system, sans-serif;
+            display: flex; align-items: center; justify-content: center;
+            padding: 24px; text-align: center; line-height: 1.6;
+            position: relative; overflow: hidden;
+        }
+        body::before {
+            content: ''; position: fixed; inset: 0; pointer-events: none;
+            background-image:
+                linear-gradient(to right, rgba(125,165,255,.055) 1px, transparent 1px),
+                linear-gradient(to bottom, rgba(125,165,255,.055) 1px, transparent 1px);
+            background-size: 56px 56px;
+        }
+        body::after {
+            content: ''; position: fixed; top: -220px; right: -160px;
+            width: 560px; height: 560px; border-radius: 50%;
+            background: radial-gradient(circle at 35% 35%, var(--accent-2), transparent 62%),
+                        radial-gradient(circle at 70% 60%, var(--accent), transparent 58%);
+            filter: blur(90px); opacity: .22; pointer-events: none;
+        }
+        .card {
+            position: relative; z-index: 1;
+            max-width: 440px; width: 100%;
+            background: var(--surface); border: 1px solid var(--border);
+            border-radius: 24px; padding: 40px 32px;
+            box-shadow: 0 24px 48px -12px rgba(0,0,0,.75);
+        }
+        .icon { font-size: 56px; margin-bottom: 18px; }
+        h1 { font-size: 22px; font-weight: 800; letter-spacing: -.5px; margin-bottom: 10px; }
+        p { font-size: 14px; color: var(--muted); margin-bottom: 26px; }
+        .btn {
+            display: inline-block; padding: 11px 24px; border-radius: 9999px;
+            background: linear-gradient(135deg, var(--accent), var(--accent-2));
+            color: #fff; text-decoration: none; font-size: 14px; font-weight: 600;
+            border: none; cursor: pointer; font-family: inherit;
+            box-shadow: 0 0 24px -6px rgba(77,159,255,.55);
+        }
+        .hint { margin-top: 22px; font-size: 12px; color: var(--muted); }
+    </style>
+</head>
+<body>
+    <div class="card">
+        <div class="icon">📡</div>
+        <h1>Bạn đang ngoại tuyến</h1>
+        <p>
+            Zenith cần kết nối mạng để tải tài liệu, hỏi AI và đồng bộ tiến độ học.
+            Kiểm tra lại Wi-Fi hoặc dữ liệu di động rồi thử lại nhé.
+        </p>
+        <button class="btn" id="btn-thu-lai">Thử lại</button>
+        <div class="hint">Trang này được phục vụ từ bộ nhớ đệm trên máy bạn.</div>
+    </div>
+
+    <script>
+        // 🔧 (2026-09-20, đợt 17) Gắn bằng addEventListener thay cho onclick nội tuyến.
+        // Trang này thường được service worker trả thẳng từ bộ nhớ đệm, tức KHÔNG đi qua
+        // middleware nên không mang tiêu đề CSP — nhưng vẫn đổi cho thống nhất, để bộ canh
+        // gác csp_check.py không phải mang một ngoại lệ mà người sau sẽ tưởng là được phép.
+        document.getElementById('btn-thu-lai')
+            ?.addEventListener('click', function () { window.location.reload(); });
+
+        // Có mạng trở lại thì tự quay về ngay, không bắt người dùng bấm lại
+        window.addEventListener('online', function () { window.location.replace('/dashboard'); });
+    </script>
+</body>
+</html>

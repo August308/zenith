@@ -1,0 +1,78 @@
+@model Zenith.Web.Controllers.RemediationController.DueViewModel
+@{
+    // 🆕 (2026-10-26, đợt 29) KIỂM LẠI ĐẾN HẠN — mọi ca "đạt tạm" đã tới giờ hẹn, câu của các chủ đề XEN KẼ nhau.
+    // Vì sao trộn: làm liền 3 câu một chủ đề thì người học biết trước "đây là bài về X"; xen kẽ buộc họ tự nhận ra
+    // câu này cần kiến thức nào — đúng tình huống của bài thi thật.
+    ViewData["Title"] = "Kiểm lại đến hạn";
+    var so = 0;
+}
+
+<div class="td-page-head">
+    <div>
+        <div class="td-eyebrow"><a href="/analysis">Hồ sơ điểm yếu</a> · kiểm trễ</div>
+        <h1 class="td-h1">Kiểm lại đến hạn</h1>
+        <p class="td-lead is-short">Câu mới của nhiều chủ đề, trộn lẫn — qua đủ 3 lần (1 · 3 · 7 ngày) mới tính là đã vững</p>
+    </div>
+</div>
+
+@if (Model.Results.Count > 0)
+{
+    <section class="td-panel td-mb" id="ket-qua">
+        <h2 class="td-h2">Kết quả</h2>
+        <ul class="rc-due-results">
+            @foreach (var r in Model.Results)
+            {
+                <li class="@(r.Passed ? "is-pass" : "is-fail")">
+                    <a href="/tutor/case/@r.CaseId"><b>@r.Topic</b></a> — @r.Correct/@r.Total · @r.Title
+                    <div class="td-muted-note">@r.Message</div>
+                </li>
+            }
+        </ul>
+    </section>
+}
+
+@if (Model.Interleaved.Count == 0)
+{
+    <section class="td-panel">
+        <p>Hôm nay không có chủ đề nào đến hạn kiểm lại. <a href="/analysis">Về hồ sơ điểm yếu</a></p>
+    </section>
+}
+else
+{
+    <form method="post" action="/tutor/due" class="rc-check td-panel" id="rc-check">
+        @Html.AntiForgeryToken()
+        <input type="hidden" name="seconds" value="0" data-rc-seconds />
+        @foreach (var muc in Model.Interleaved)
+        {
+            var q = muc.Item;
+            so++;
+            <fieldset class="rc-item">
+                @* Cố ý KHÔNG ghi tên chủ đề cạnh câu hỏi — xem chú thích đầu trang. *@
+                <legend><span class="rc-no">@so</span> @q.Content</legend>
+                @if (q.Type == Zenith.Domain.Enums.QuestionType.FillInBlank)
+                {
+                    <input type="text" name="a[@q.Id]" class="rc-fill" maxlength="200" autocomplete="off" aria-label="Câu trả lời câu @so" />
+                }
+                else
+                {
+                    @foreach (var o in q.Options)
+                    {
+                        <label class="rc-opt"><input type="radio" name="a[@q.Id]" value="@o" /> <span>@o</span></label>
+                    }
+                }
+            </fieldset>
+        }
+        <button type="submit" class="btn btn-primary">Nộp @so câu (@Model.Groups.Count chủ đề)</button>
+    </form>
+    <script nonce="@CspNonce.Of(Context)">
+        (function () {
+            var f = document.getElementById('rc-check');
+            if (!f) return;
+            var t0 = Date.now();
+            f.addEventListener('submit', function () {
+                var o = f.querySelector('[data-rc-seconds]');
+                if (o) o.value = String(Math.max(1, Math.round((Date.now() - t0) / 1000)));
+            });
+        })();
+    </script>
+}

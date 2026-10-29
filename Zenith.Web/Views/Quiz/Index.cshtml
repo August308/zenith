@@ -1,0 +1,89 @@
+@model List<Zenith.Application.Common.DTOs.Quiz.QuizDto>
+@{
+    ViewData["Title"] = "Quiz";
+}
+
+<div class="td-page-head">
+        <div>
+            <div class="td-eyebrow">Luyện tập</div>
+            <h1 class="td-h1">Quiz</h1>
+            <p class="td-lead">Bài kiểm tra AI sinh từ chính tài liệu của bạn</p>
+        </div>
+        <div class="u-row">
+            @* 🆕 (2026-09-03, đợt 5) ĐỀ THI THỬ TỔNG HỢP.
+               Form POST có antiforgery chứ không phải thẻ <a>: nó tạo bản ghi trong cơ sở dữ
+               liệu. Không kèm [EnableRateLimiting("ai")] ở controller vì lệnh này cố ý KHÔNG
+               gọi mô hình nào — xem GenerateMockExamCommand. *@
+            <form asp-controller="Quiz" asp-action="MockExam" method="post" class="u-mb-0">
+                <input type="hidden" name="questionCount" value="@Zenith.Application.Features.Quizzes.MockExamRules.DefaultQuestions" />
+                <button type="submit" class="btn btn-secondary"
+                        title="Trộn câu từ mọi tài liệu thành một đề có đếm ngược, mô phỏng phòng thi thật">
+                    @Icon.Show("hourglass") Thi thử
+                </button>
+            </form>
+            <a href="/quiz/create" class="btn btn-primary">@Icon.Show("plus") Tạo quiz mới</a>
+        </div>
+</div>
+
+@if (!Model.Any())
+{
+    @* 🔧 (2026-10-07, đợt 23) Trạng thái rỗng dùng chung — xem Shared/_EmptyState.cshtml. *@
+    @await Html.PartialAsync("_EmptyState", new Zenith.Web.Models.EmptyStateViewModel(
+        "🧠", "Chưa có quiz nào",
+        "Chọn một tài liệu đã tải lên, Zenith sinh câu hỏi từ chính nội dung đó. Mỗi chủ đề bạn làm sẽ thành một ngôi sao trên trang Tổng quan.",
+        "Tạo quiz đầu tiên →", "/quiz/create"))
+}
+else
+{
+    @* 🔧 (2026-10-26, đợt 30) Ba số tổng + DANH SÁCH HÀNG (kiểu Linear) thay lưới thẻ: điểm lần gần nhất nằm
+       thẳng cột bên phải, quét mắt một lượt là thấy quiz nào đang thấp. Bỏ toàn bộ style nội tuyến (màu điểm
+       nay là lớp .is-good / .is-mid / .is-low). *@
+    var diemTb = Model.Where(q => q.LastScore.HasValue).Select(q => q.LastScore!.Value).DefaultIfEmpty().Average();
+    var coDiem = Model.Any(q => q.LastScore.HasValue);
+    <div class="td-kpis">
+        <div class="td-kpi"><b>@Model.Count</b><small>quiz</small></div>
+        <div class="td-kpi"><b>@Model.Sum(q => q.AttemptCount)</b><small>lượt đã làm</small></div>
+        <div class="td-kpi"><b class="@(coDiem ? (diemTb >= 80 ? "is-good" : diemTb >= 60 ? "is-mid" : "is-low") : "")">@(coDiem ? diemTb.ToString("F0") + "%" : "—")</b><small>điểm trung bình</small></div>
+    </div>
+
+    <div class="row-list">
+        @foreach (var quiz in Model)
+        {
+            var lop = quiz.LastScore is null ? "" : quiz.LastScore >= 80 ? "is-good" : quiz.LastScore >= 60 ? "is-mid" : "is-low";
+            <div class="row-item">
+                <span class="row-ic" aria-hidden="true">@Icon.Show("quiz")</span>
+                <div class="row-main">
+                    <a class="row-title" href="/quiz/take/@quiz.Id">@quiz.Title</a>
+                    <div class="row-meta">
+                        <span>@quiz.TotalQuestions câu</span>
+                        @if (!string.IsNullOrEmpty(quiz.DocumentTitle))
+                        {
+                            <span>@Icon.Show("doc") @quiz.DocumentTitle</span>
+                        }
+                        <span>@(Zenith.Application.Common.VietnamTime.FromUtc(quiz.CreatedAt).ToString("dd/MM/yyyy"))</span>
+                        <span>@quiz.AttemptCount lần làm</span>
+                    </div>
+                </div>
+                <div class="row-score @lop" title="Điểm lần gần nhất">
+                    @if (quiz.LastScore.HasValue)
+                    {
+                        <b>@quiz.LastScore?.ToString("F0")%</b>
+                        @* Số thập phân vào CSS ⇒ PHẢI InvariantCulture (máy chủ vi-VN in "66,7" ⇒ CSS bỏ qua cả khai báo). *@
+                        <span class="row-score-bar"><i style="width:@(quiz.LastScore?.ToString("F0", System.Globalization.CultureInfo.InvariantCulture))%"></i></span>
+                    }
+                    else
+                    {
+                        <small>Chưa làm</small>
+                    }
+                </div>
+                <div class="row-act">
+                    <a href="/quiz/take/@quiz.Id" class="btn btn-secondary btn-sm">@Icon.Show("play", "icon-solid") Làm bài</a>
+                    <a href="/quiz/export/@quiz.Id" class="btn btn-ghost btn-sm" title="Tải đề về máy (Markdown — in được hoặc chép sang Word)" aria-label="Tải đề về máy">@Icon.Show("download")</a>
+                    <form asp-controller="Quiz" asp-action="Delete" asp-route-id="@quiz.Id" method="post" data-confirm="Xóa quiz này?">
+                        <button type="submit" class="btn btn-ghost btn-sm row-del" title="Xóa quiz" aria-label="Xóa quiz">@Icon.Show("trash")</button>
+                    </form>
+                </div>
+            </div>
+        }
+    </div>
+}

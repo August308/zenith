@@ -1,0 +1,189 @@
+@model Zenith.Web.Models.AdminMonitorVm
+@using Zenith.Application.Features.Admin
+@{
+    ViewData["Title"] = "Giám sát";
+    var c = Model.Selected;
+    string LopChuyenCan(MonitorRules.Attendance a) => a == MonitorRules.Attendance.Active ? "is-ok" : a == MonitorRules.Attendance.Slipping ? "is-warn" : "is-bad";
+    string TruocDay(DateTime? utc)
+    {
+        if (utc is not DateTime t) return "Chưa từng";
+        var d = DateTime.UtcNow - t;
+        return d.TotalMinutes < 60 ? "Vừa xong" : d.TotalHours < 24 ? $"{(int)d.TotalHours} giờ trước" : $"{(int)d.TotalDays} ngày trước";
+    }
+}
+
+@await Html.PartialAsync("_AdminTabs", "overview")
+
+@* 🆕 (2026-09-12, đợt 10) BẢNG GIÁM SÁT. Bảng sinh viên đã xếp người cần chú ý lên đầu (vắng
+   trước, điểm thấp sau) — xem AdminController.Index. Nút "Cảnh báo" mở một dialog dùng chung,
+   JS điền sẵn tên và chủ đề yếu của đúng dòng được bấm để Admin chỉ việc sửa câu chữ. *@
+<div class="td-page-head">
+    <div>
+        <div class="td-eyebrow">Quản trị</div>
+        <h1 class="td-h1">Giám sát học tập</h1>
+        @* 🔧 (2026-10-22, đợt 28) Rút gọn: giải thích vào nút "?". *@
+        <p class="td-lead is-short">Điểm, chủ đề yếu và chuyên cần của từng sinh viên @Hint.Tip("Gửi cảnh báo để sinh viên thấy popup nhắc làm lại ngay lần mở trang kế tiếp.", "giám sát")</p>
+    </div>
+    @if (Model.Courses.Any())
+    {
+        <form method="get" class="td-filter">
+            <select name="course" class="td-input" aria-label="Chọn khoá học" data-act-change="submitForm">
+                @foreach (var k in Model.Courses)
+                {
+                    if (c?.Id == k.Id) { <option value="@k.Id" selected>@k.Title @(k.IsPublished ? "" : "(nháp)")</option> }
+                    else { <option value="@k.Id">@k.Title @(k.IsPublished ? "" : "(nháp)")</option> }
+                }
+            </select>
+            <noscript><button class="btn btn-secondary">Xem</button></noscript>
+        </form>
+        @if (c != null)
+        {
+            @* 🆕 (2026-09-13, đợt 11) Tải bảng điểm lớp về máy: giáo viên nào cũng cần con số
+               này trong Excel để chấm và để gửi đi, không thể chép tay từ màn hình. *@
+            <a class="btn btn-secondary" href="/admin/export?course=@c.Id" title="Tải bảng điểm lớp (CSV, mở bằng Excel)">⬇ Xuất CSV</a>
+        }
+    }
+</div>
+
+@if (TempData["Success"] != null) { <div class="td-alert is-ok" role="status">✅ @TempData["Success"]</div> }
+@if (TempData["Error"] != null) { <div class="td-alert is-err" role="alert">⚠️ @TempData["Error"]</div> }
+
+@if (c == null)
+{
+    <section class="td-panel"><p class="td-lead">Chưa có khoá học nào. <a href="/admin/course">Tạo khoá học đầu tiên →</a></p></section>
+}
+else
+{
+    <div class="td-kpis">
+        <div class="td-kpi"><b>@Model.TotalStudents</b><small>học viên ghi danh</small></div>
+        <div class="td-kpi"><b>@Model.ActiveStudents</b><small>đang học (≤ 2 ngày)</small></div>
+        <div class="td-kpi"><b>@Model.AbsentStudents</b><small>vắng trên 7 ngày</small></div>
+        <div class="td-kpi"><b>@(Model.CourseAverage?.ToString("0.#") ?? "—")</b><small>điểm TB (cao nhất mỗi người)</small></div>
+    </div>
+
+    <section class="td-panel td-table-wrap td-mb">
+        <table class="td-table">
+            <thead><tr><th>Quiz</th><th>Trạng thái</th><th class="td-num">Lượt làm</th><th class="td-num">Số người</th><th>Điểm TB</th></tr></thead>
+            <tbody>
+            @if (!Model.Quizzes.Any()) { <tr><td colspan="5" class="td-muted-note">Khoá chưa có quiz. <a href="/admin/course/@c.Id">Gắn quiz →</a></td></tr> }
+            @foreach (var q in Model.Quizzes)
+            {
+                <tr>
+                    <td><a href="/admin/course/quiz/@q.Id/review">@q.Title</a></td>
+                    <td>@if (q.IsPublished) { <span class="td-state is-ok">Phát hành</span> } else { <span class="td-state is-warn">Chờ duyệt</span> }</td>
+                    <td class="td-num">@q.Attempts</td>
+                    <td class="td-num">@q.Students / @Model.TotalStudents</td>
+                    <td>
+                        @if (q.AverageBest is double tb)
+                        {
+                            <div class="td-bar" title="@tb.ToString("0.#")/100"><i style="width:@((int)tb)%"></i></div>
+                            <small class="td-num">@tb.ToString("0.#")</small>
+                        }
+                        else { <span class="td-muted-note">—</span> }
+                    </td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    </section>
+
+    <section class="td-panel td-table-wrap td-mb">
+        <table class="td-table">
+            <thead><tr><th>Sinh viên</th><th>Chuyên cần</th><th class="td-num">Ngày học / 7</th><th class="td-num">Quiz đã làm</th><th class="td-num">Điểm TB</th><th>Chủ đề yếu</th><th class="td-right-col">Thao tác</th></tr></thead>
+            <tbody>
+            @if (!Model.Students.Any()) { <tr><td colspan="7" class="td-muted-note">Chưa có sinh viên ghi danh khoá này.</td></tr> }
+            @foreach (var s in Model.Students)
+            {
+                @* 🔧 (2026-09-28, đợt 18) Hiện AdjustedPercent, không hiện tỉ lệ THÔ.
+                   MonitorRules.WeakTopics giờ QUYẾT ĐỊNH bằng cận trên + IsConfident (đợt 18),
+                   nhưng chỗ này vẫn IN tỉ lệ thô — nên cùng một chủ đề, bảng của giảng viên
+                   in một con số mà trang Phân tích của sinh viên in con số khác. Tệ hơn: có
+                   thể in "85%" ngay cạnh nhãn "yếu", vì quyết định dựa trên cận trên chứ
+                   không dựa con số đang hiện. *@
+                var yeu = string.Join(", ", s.WeakTopics.Select(t => $"{t.Topic} ({t.AdjustedPercent:0}%)"));
+                <tr>
+                    <td><div class="td-user"><span class="td-ava td-ava-sm">@(string.IsNullOrEmpty(s.Name) ? "?" : s.Name[..1].ToUpper())</span><span><b>@s.Name</b><small>@s.Email</small></span></div></td>
+                    <td><span class="td-state @LopChuyenCan(s.Attendance)">@MonitorRules.AttendanceLabel(s.Attendance)</span><br /><small class="td-muted-note">@TruocDay(s.LastActiveUtc)</small></td>
+                    <td class="td-num">@s.ActiveDays7</td>
+                    <td class="td-num">@s.QuizzesDone / @s.QuizzesTotal</td>
+                    <td class="td-num">@(s.AverageBest?.ToString("0.#") ?? "—")</td>
+                    <td>
+                        <div class="td-weak">
+                            @if (!s.WeakTopics.Any()) { <span class="td-muted-note">@(s.QuizzesDone == 0 ? "Chưa có dữ liệu" : "Không có")</span> }
+                            @foreach (var t in s.WeakTopics)
+                            {
+                                @* Màu chip cũng theo mức đã hiệu chỉnh + cận trên, cùng luật với
+                                   TopicStatDto.LevelColor — nếu không, màu và con số nói hai chuyện. *@
+                                <span class="td-chip @(t.UpperBound < 40 ? "is-weak" : "is-mid")" title="@t.RangeText">@t.Topic · @t.AdjustedPercent.ToString("0")%</span>
+                            }
+                        </div>
+                    </td>
+                    <td class="td-right-col">
+                        <button type="button" class="btn btn-sm btn-secondary" data-alert-to="@s.Id" data-alert-name="@s.Name" data-alert-weak="@yeu" data-alert-absent="@(s.Attendance == MonitorRules.Attendance.Absent ? "1" : "0")">📣 Cảnh báo @(s.UnreadAlerts > 0 ? $"({s.UnreadAlerts} chưa xem)" : "")</button>
+                    </td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    </section>
+
+    <dialog class="td-dialog" id="alert-dialog" aria-labelledby="ad-title">
+        <form method="dialog"><button class="td-dialog-x" aria-label="Đóng">✕</button></form>
+        <form method="post" action="/admin/alert">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="toUserId" id="ad-to" />
+            <input type="hidden" name="courseId" value="@c.Id" />
+            <h2 class="td-h2" id="ad-title">Cảnh báo <span id="ad-name"></span></h2>
+            <label class="td-field"><span>Tiêu đề</span><input name="title" id="ad-tt" class="td-input" maxlength="150" required /></label>
+            <label class="td-field"><span>Cần làm lại gì</span><textarea name="body" id="ad-body" class="td-input" rows="4" maxlength="1000" required></textarea></label>
+            <label class="td-field"><span>Nút "Làm ngay" dẫn tới</span>
+                <select name="actionUrl" class="td-input">
+                    <option value="/course/detail/@c.Id">Trang khoá học</option>
+                    @foreach (var q in Model.Quizzes.Where(q => q.IsPublished)) { <option value="/quiz/take/@q.Id">Quiz: @q.Title</option> }
+                    <option value="/analysis">Trang Điểm yếu của sinh viên</option>
+                    <option value="">(Không có nút)</option>
+                </select>
+            </label>
+            <div class="td-dialog-act"><button type="submit" class="btn btn-primary">Gửi cảnh báo</button></div>
+        </form>
+    </dialog>
+}
+
+<section class="td-panel td-table-wrap">
+    <table class="td-table">
+        <thead><tr><th>Cảnh báo gần đây</th><th>Gửi tới</th><th>Lúc</th><th>Sinh viên đã xem?</th></tr></thead>
+        <tbody>
+        @if (!Model.RecentAlerts.Any()) { <tr><td colspan="4" class="td-muted-note">Chưa gửi cảnh báo nào trong 30 ngày.</td></tr> }
+        @foreach (var a in Model.RecentAlerts)
+        {
+            <tr>
+                <td>@a.Title</td>
+                <td>@a.ToName</td>
+                <td class="td-num">@Zenith.Application.Common.VietnamTime.FromUtc(a.CreatedAtUtc).ToString("HH:mm dd/MM")</td>
+                <td>@if (a.ReadAtUtc is DateTime r) { <span class="td-state is-ok">✓ @Zenith.Application.Common.VietnamTime.FromUtc(r).ToString("HH:mm dd/MM")</span> } else { <span class="td-state is-warn">Chưa xem</span> }</td>
+            </tr>
+        }
+        </tbody>
+    </table>
+</section>
+
+@section Scripts {
+<script nonce="@CspNonce.Of(Context)">
+(function () {
+    const dlg = document.getElementById('alert-dialog');
+    if (!dlg) return;
+    document.querySelectorAll('[data-alert-to]').forEach(btn => btn.addEventListener('click', () => {
+        const ten = btn.dataset.alertName, yeu = btn.dataset.alertWeak, vang = btn.dataset.alertAbsent === '1';
+        document.getElementById('ad-to').value = btn.dataset.alertTo;
+        document.getElementById('ad-name').textContent = ten;
+        // Điền sẵn theo tình trạng thật của sinh viên — Admin chỉ việc sửa câu chữ. Ưu tiên chủ đề
+        // yếu (việc cụ thể để làm) hơn chuyên cần (một lời nhắc chung chung).
+        document.getElementById('ad-tt').value = yeu ? 'Ôn lại các chủ đề còn yếu' : (vang ? 'Bạn đã vắng hơn 7 ngày' : 'Nhắc học');
+        document.getElementById('ad-body').value = yeu
+            ? 'Chào ' + ten + ', điểm của bạn ở các chủ đề sau còn thấp: ' + yeu + '. Hãy đọc lại tài liệu phần này rồi làm lại quiz nhé.'
+            : (vang ? 'Chào ' + ten + ', đã hơn một tuần bạn chưa vào học. Hãy quay lại làm các quiz của khoá nhé.' : '');
+        dlg.showModal();
+    }));
+})();
+</script>
+}

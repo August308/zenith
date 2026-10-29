@@ -1,0 +1,90 @@
+@model Zenith.Web.Models.ExamTakeViewModel
+@using Zenith.Domain.Enums
+@{
+    var de = Model.Paper;
+    ViewData["Title"] = "Đang thi · " + Model.Session.Title;
+    var daTraLoi = de.Questions.Count(c => Model.Answers.ContainsKey(c.ItemId));
+}
+
+@* 🆕 (2026-10-08, đợt 24) TRANG LÀM BÀI — xem ExamController.Take / Save / Submit và initExamTake trong exam.js.
+
+   Mọi câu hỏi nằm trên MỘT trang (như tờ đề giấy): người thi lướt lên xuống, làm câu dễ trước. Thứ tự
+   câu và thứ tự phương án là của MÃ ĐỀ người này được phát.
+
+   🔧 (đợt 24 — soát lỗi) Giá trị của mỗi ô chọn là VỊ TRÍ HIỂN THỊ (0 = ô A của mã đề này), KHÔNG phải
+   chỉ số trong đề gốc như bản đầu: chỉ số gốc nằm trong mã nguồn trang là lộ đề — giảng viên thường gõ
+   đáp án đúng vào ô đầu, khi đó value="0" chính là đáp án, và hai người khác mã đề dóng được phương
+   án với nhau. Máy chủ đổi vị trí hiển thị về chỉ số gốc (ExamGrading.FromDisplayed).
+
+   Trang không có gì về đáp án trong mã nguồn HTML: mô hình ExamPrintModel có AnswerLabel và
+   OriginalIndex, view này chỉ dùng OriginalIndex để biết ô nào ĐANG được chọn, không in nó ra.
+
+   Mọi ô trả lời đều có name="q-{mã câu}": nếu exam.js không chạy, biểu mẫu vẫn gửi được bài. *@
+
+<div class="td-thi" id="exam-root"
+     data-submission="@Model.Submission.Id" data-remaining="@Model.RemainingSeconds">
+
+    <header class="td-thi-bar">
+        <div class="td-thi-barinfo">
+            <b>@Model.Session.Title</b>
+            <small>Mã đề @de.Code · <span id="exam-done">@daTraLoi</span>/@de.Questions.Count câu đã trả lời · <span id="exam-saved" role="status" aria-live="polite">đã lưu</span></small>
+        </div>
+        <div class="td-thi-clock" id="exam-clock" role="timer" aria-label="Thời gian còn lại">--:--</div>
+        <button type="submit" form="exam-form" class="btn btn-primary btn-sm">Nộp bài</button>
+    </header>
+
+    <form method="post" action="/exam/submit/@Model.Submission.Id" id="exam-form" class="td-thi-form"
+          data-confirm="Nộp bài? Sau khi nộp bạn không sửa được câu trả lời nữa.">
+        @Html.AntiForgeryToken()
+        <input type="hidden" name="answersJson" id="exam-answers" value="{}" />
+
+        <ol class="td-thi-qs">
+            @foreach (var cau in de.Questions)
+            {
+                var daChon = Model.Answers.GetValueOrDefault(cau.ItemId);
+                <li class="td-thi-q" id="q-@cau.Number" data-item="@cau.ItemId">
+                    <p class="td-thi-qtext"><b>Câu @cau.Number.</b> @cau.Content</p>
+                    @if (cau.Type == QuestionType.FillInBlank)
+                    {
+                        <input type="text" name="q-@cau.ItemId" class="td-input td-thi-fill" data-answer="text" maxlength="@Zenith.Application.Features.Exams.ExamGrading.MaxFreeTextChars" value="@daChon" autocomplete="off" aria-label="Câu trả lời cho câu @cau.Number" />
+                    }
+                    else
+                    {
+                        <div class="td-thi-opts" role="radiogroup" aria-label="Phương án của câu @cau.Number">
+                            @for (var k = 0; k < cau.Options.Count; k++)
+                            {
+                                var pa = cau.Options[k];
+                                var dangChon = daChon == pa.OriginalIndex.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                                <label class="td-thi-opt">
+                                    <input type="radio" name="q-@cau.ItemId" value="@k" data-answer="choice" checked="@dangChon" />
+                                    <span class="td-thi-letter">@pa.Letter</span>
+                                    <span>@pa.Text</span>
+                                </label>
+                            }
+                        </div>
+                    }
+                </li>
+            }
+        </ol>
+
+        <div class="td-thi-foot">
+            <button type="submit" class="btn btn-primary">Nộp bài</button>
+            <span class="td-muted-note">Câu trả lời được lưu tự động sau mỗi lần chọn.</span>
+        </div>
+    </form>
+
+    @* Bảng nhảy câu: ô đã trả lời được tô. Bấm để cuộn tới câu đó. *@
+    <nav class="td-thi-nav" aria-label="Nhảy tới câu">
+        @foreach (var cau in de.Questions)
+        {
+            <a href="#q-@cau.Number" class="@(Model.Answers.ContainsKey(cau.ItemId) ? "is-done" : "")" data-nav="@cau.ItemId">@cau.Number</a>
+        }
+    </nav>
+</div>
+
+@section Scripts {
+    <script src="~/js/exam.js" asp-append-version="true"></script>
+    <script nonce="@CspNonce.Of(Context)">
+        initExamTake();
+    </script>
+}

@@ -1,0 +1,131 @@
+@model List<Zenith.Application.Common.DTOs.WordShooter.WordPackDto>
+@using Zenith.Application.Features.WordShooter
+@using Zenith.Application.Features.Quizzes
+@using Zenith.Web.Helpers
+@{
+    ViewData["Title"] = "Bắn Chữ — Đấu tay đôi";
+    var maVao = (string)(ViewBag.Code ?? "");
+}
+
+@* 🆕 (2026-09-29, đợt 20) ĐẤU TAY ĐÔI game Bắn Chữ.
+
+   ♻️ Cùng cấu trúc "ba màn hình trong một trang" với Views/Duel/Index.cshtml, và cùng lý do:
+   chuyển trang giữa chừng sẽ ngắt kết nối SignalR và mất ván, nên sảnh / phòng chờ / sân đấu
+   phải nằm trên CÙNG một trang, đổi qua lại bằng thuộc tính hidden.
+
+   ⚠️ Khác ván solo ở chỗ căn bản: ĐIỂM do máy chủ tính (xem WordShooterHub). Trình duyệt nhận gợi
+   nhắc, lịch sinh và đáp án của thẻ THƯỜNG; đáp án thuyền vàng thì giữ lại ở máy chủ. Đọc phần
+   "NÓI RÕ GIỚI HẠN" trong hub đó trước khi tin rằng chế độ đấu kín hoàn toàn. *@
+
+<div class="td-page-head">
+    <div>
+        <div class="td-eyebrow">Học mà chơi</div>
+        <h1 class="td-h1">Bắn Chữ — đấu tay đôi</h1>
+        @* 🔧 (2026-10-22, đợt 28) Luật chơi rút còn một dòng + nút "?". *@
+        <p class="td-lead is-short">Cùng bộ thẻ, cùng lịch rơi — <b class="td-em">không tạm dừng được</b>
+            @Hint.Tip("Gõ xong đúng chữ là pháo bắn ngay (Enter cũng được, và là cách duy nhất bắn thuyền vàng); để rơi " + WordShooterRules.Lives + " lần là hết lượt của bạn.\nMáy chủ chấm từng phát bắn bằng đồng hồ của nó; đáp án thuyền vàng không rời máy chủ. Mọi thẻ rơi cùng nhịp cho hai người, kể cả thẻ bạn đã ôn kỹ, để không ai bị phạt vì đã học nhiều hơn.", "luật đấu tay đôi")</p>
+    </div>
+</div>
+
+<div id="wd-err" class="td-alert is-err" role="alert" hidden></div>
+
+@* ── Sảnh ───────────────────────────────────────────────────────────────────────── *@
+<section id="wd-lobby" class="td-course-cols">
+    <div class="td-panel">
+        <h2 class="td-h2">🎮 Mở phòng</h2>
+        @if (Model.Count == 0)
+        {
+            <p class="td-muted-note">
+                Bạn chưa có bộ thẻ nào đủ @WordShooterRules.MinCardsToPlay thẻ.
+                <a href="/wordshooter">Tạo bộ từ tài liệu →</a>
+            </p>
+        }
+        else
+        {
+            <label class="td-field">
+                <span>Chọn bộ thẻ</span>
+                <select id="wd-pack" class="td-input">
+                    @foreach (var p in Model)
+                    {
+                        <option value="@p.Id">@p.Name (@p.ItemCount thẻ)</option>
+                    }
+                </select>
+            </label>
+            <button type="button" id="wd-create" class="btn btn-primary td-btn-wide">Mở phòng</button>
+        }
+    </div>
+
+    <div class="td-panel">
+        <h2 class="td-h2">🔑 Vào phòng</h2>
+        <label class="td-field">
+            <span>Mã phòng</span>
+            <input id="wd-code" class="td-input td-code-input" maxlength="@DuelRules.CodeLength"
+                   @* NGOẶC quanh biểu thức là BẮT BUỘC: Razor KHÔNG cho biểu thức ngầm bắt đầu bằng
+                      `new` — `@@new string(...)` cho CS1526 "A new expression requires an argument
+                      list". Phải viết `@@(new ...)`. Bộ kiểm tĩnh nay có razor_expr_check.py gác
+                      lớp lỗi này (đợt 20 mắc đúng nó). *@
+                   value="@maVao" placeholder="@(new string('•', DuelRules.CodeLength))"
+                   autocomplete="off" autocapitalize="characters" spellcheck="false" />
+        </label>
+        <button type="button" id="wd-join" class="btn btn-secondary td-btn-wide">Vào phòng</button>
+    </div>
+</section>
+
+@* ── Phòng chờ ──────────────────────────────────────────────────────────────────── *@
+<section id="wd-room" class="td-panel" hidden>
+    <h2 class="td-h2">Phòng <span id="wd-room-code" class="td-code"></span></h2>
+    <p class="td-muted-note">Bộ thẻ: <strong id="wd-room-pack"></strong></p>
+    <p class="td-muted-note">Đọc mã phòng cho bạn của bạn để họ vào.</p>
+
+    <ul id="wd-players" class="td-list"></ul>
+
+    <div class="td-row-act">
+        <button type="button" id="wd-copy" class="btn btn-secondary btn-sm">Chép mã</button>
+        <button type="button" id="wd-start" class="btn btn-primary" hidden>Bắt đầu</button>
+        <button type="button" id="wd-leave" class="btn btn-sm td-btn-danger">Rời phòng</button>
+    </div>
+    <p id="wd-wait" class="td-muted-note"></p>
+    @* Ô riêng cho thông báo "đã chép mã": #wd-wait bị vẽ lại mỗi lần danh sách người chơi đổi. *@
+    <p id="wd-copy-msg" class="td-muted-note" aria-live="polite"></p>
+</section>
+
+@* ── Sân đấu ────────────────────────────────────────────────────────────────────── *@
+<section id="wd-game" class="ws-wrap" hidden>
+    <header class="ws-top">
+        <strong class="ws-pack" id="wd-game-pack"></strong>
+        <span class="ws-hud" id="wd-hud"></span>
+    </header>
+
+    <div id="wd-prompts" class="ws-prompts" aria-live="polite"></div>
+
+    <div id="wd-field" class="ws-field">
+        @* ♻️ Cùng cấu trúc canvas + DOM với Play.cshtml — cùng bộ máy word-shooter-engine.js. *@
+        <canvas id="wd-canvas" class="ws-canvas" aria-hidden="true"></canvas>
+
+        <div id="wd-count" class="ws-count" aria-hidden="true" hidden></div>
+
+        <div id="wd-over" class="ws-overlay" hidden>
+            <h2 class="td-h2">Xong ván</h2>
+            <ul id="wd-result" class="td-list"></ul>
+            <div class="td-row-act">
+                <a href="/wordshooter/duel" class="btn btn-secondary">Ván mới</a>
+                <a href="/wordshooter" class="btn btn-secondary">Về danh sách bộ</a>
+            </div>
+        </div>
+    </div>
+
+    <div class="ws-inputrow">
+        <input id="wd-input" class="td-input ws-input" type="text" autocomplete="off"
+               autocapitalize="off" autocorrect="off" spellcheck="false"
+               enterkeyhint="send" placeholder="Gõ chữ đang rơi rồi nhấn Enter…" />
+    </div>
+</section>
+
+@section Scripts {
+    @* KHÔNG nạp signalr.min.js ở đây: _Layout đã nạp từ cdnjs cho mọi trang (dòng ~251).
+       Nạp lần hai sẽ ghi đè biến toàn cục `signalR` giữa lúc duel.js/support.js có thể đang dùng,
+       và bản ở ~/lib/ thì KHÔNG tồn tại — BAN-GIAO mục 9 đang bảo August xoá cả thư mục đó. *@
+    @* Bộ máy nạp TRƯỚC — xem chú thích cùng chỗ trong Play.cshtml. *@
+    <script src="~/js/word-shooter-engine.js" nonce="@CspNonce.Of(Context)" asp-append-version="true"></script>
+    <script src="~/js/word-shooter-duel.js" nonce="@CspNonce.Of(Context)" asp-append-version="true"></script>
+}

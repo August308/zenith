@@ -1,0 +1,281 @@
+@model List<Zenith.Application.Common.DTOs.Document.DocumentDto>
+@{
+    ViewData["Title"] = "Tài liệu";
+}
+
+@* 🔧 (2026-10-07, đợt 23) Đầu trang, dải thông báo và trạng thái rỗng chuyển sang lớp Thiên đỉnh
+   (td-page-head / td-alert / _EmptyState) — cùng khuôn với các trang dựng từ đợt 9 trở đi. Phần
+   danh sách và hộp thoại tải lên giữ nguyên cấu trúc: bộ lọc và kéo–thả ở cuối tệp bám vào nó. *@
+<div class="td-page-head">
+    <div>
+        <div class="td-eyebrow">Kho của bạn</div>
+        <h1 class="td-h1">Tài liệu</h1>
+        @* 🔧 (2026-10-22, đợt 28) Lời dẫn rút còn một dòng; phần giải thích vào nút "?". *@
+        <p class="td-lead is-short">PDF, DOCX hoặc PPTX @Hint.Tip("Zenith đọc, lập chỉ mục, rồi bạn hỏi đáp, tạo quiz và thẻ ghi nhớ từ chính nội dung đó. Tệp phải có chữ bôi đen được (không phải ảnh chụp).")</p>
+    </div>
+    <div class="d-flex g-8 u-wrap">
+        @* 🆕 (2026-10-21, đợt 25) Đánh chỉ mục lại TẤT CẢ — dùng khi đổi sang Qdrant mới (kho vector rỗng)
+           hoặc sau khi sửa cấu hình AI. Chỉ hiện khi đã có tài liệu; hỏi xác nhận vì việc này gọi API
+           nhúng vector cho từng tài liệu và mất vài phút. *@
+        @if (Model.Any())
+        {
+            <form asp-action="Reprocess" method="post" data-confirm="Đánh chỉ mục lại tất cả tài liệu? Việc này chạy nền và mất vài phút cho mỗi tài liệu.">
+                <button type="submit" class="btn btn-ghost btn-sm" title="Đánh chỉ mục lại mọi tài liệu">Xử lý lại tất cả</button>
+            </form>
+        }
+        <button class="btn btn-primary" data-act="openUploadModal">@Icon.Show("upload", "icon-sm") Tải tài liệu lên</button>
+    </div>
+</div>
+
+@if (TempData["Success"] != null) { <div class="td-alert is-ok" role="status">✅ @TempData["Success"]</div> }
+@if (TempData["Error"] != null) { <div class="td-alert is-err" role="alert">⚠️ @TempData["Error"]</div> }
+
+@if (!Model.Any())
+{
+    @await Html.PartialAsync("_EmptyState", new Zenith.Web.Models.EmptyStateViewModel(
+        "📂", "Chưa có tài liệu nào",
+        "Mọi thứ trong Zenith bắt đầu từ một tài liệu: giáo trình, slide bài giảng, đề cương. Tải lên một tệp có chữ bôi đen được (không phải ảnh chụp) — xử lý xong trong khoảng một phút.",
+        "Tải tài liệu đầu tiên →", ActionAct: "openUploadModal"))
+}
+else
+{
+    @* 🆕 (2026-08-25) Ô tìm kiếm theo tên tài liệu — kết hợp (không thay thế) với bộ lọc
+       trạng thái bên dưới; applyDocFilters() áp cả 2 điều kiện cùng lúc. *@
+    @* 🔧 (2026-10-26, đợt 30) DANH SÁCH HÀNG kiểu Linear thay cho mỗi tài liệu một thẻ to: cùng một màn hình thấy
+       được gấp đôi số tài liệu, cột thao tác thẳng hàng. Mọi móc JS giữ nguyên: data-doc-id / data-status /
+       data-doc-title (lọc + tìm), .status-dot + .doc-status-badge (SignalR cập nhật trạng thái), data-doc-progress. *@
+    <div class="doc-toolbar">
+        <div class="doc-search-wrap">
+            <span class="doc-search-icon">@Icon.Show("search")</span>
+            <input type="search" id="doc-search-input" class="doc-search-input" placeholder="Tìm tài liệu theo tên…" aria-label="Tìm tài liệu" />
+        </div>
+        <div class="td-seg doc-filter" role="group" aria-label="Lọc theo trạng thái">
+            <button type="button" class="filter-btn active" data-filter="all">Tất cả <small>@Model.Count</small></button>
+            <button type="button" class="filter-btn" data-filter="ready">Sẵn sàng <small>@Model.Count(d => d.Status == Zenith.Domain.Enums.DocumentStatus.Ready)</small></button>
+            <button type="button" class="filter-btn" data-filter="processing">Đang xử lý <small>@Model.Count(d => d.Status == Zenith.Domain.Enums.DocumentStatus.Processing)</small></button>
+        </div>
+    </div>
+
+    <p class="td-muted-note doc-empty-search" id="doc-empty-search" hidden>Không tìm thấy tài liệu nào khớp với tìm kiếm.</p>
+
+    <div class="doc-list" id="document-list">
+        @foreach (var doc in Model)
+        {
+            var dangXuLy = doc.Status == Zenith.Domain.Enums.DocumentStatus.Processing || doc.Status == Zenith.Domain.Enums.DocumentStatus.Uploading;
+            <div class="doc-row" data-doc-id="@doc.Id" data-status="@doc.Status.ToString().ToLower()">
+                <span class="doc-row-ic doc-ft-@doc.FileType" aria-hidden="true">@doc.FileType.ToUpper()</span>
+                <div class="doc-row-main">
+                    <div class="doc-row-title">
+                        @if (doc.Status == Zenith.Domain.Enums.DocumentStatus.Ready)
+                        {
+                            <a href="/document/study/@doc.Id" data-doc-title>@doc.Title</a>
+                        }
+                        else
+                        {
+                            <span data-doc-title>@doc.Title</span>
+                        }
+                        <span class="badge @(doc.Status == Zenith.Domain.Enums.DocumentStatus.Ready ? "badge-green" : doc.Status == Zenith.Domain.Enums.DocumentStatus.Failed ? "badge-red" : "badge-yellow") doc-status-badge">@doc.StatusLabel</span>
+                    </div>
+                    <div class="doc-row-meta">
+                        <span><span class="status-dot @doc.Status.ToString().ToLower()"></span> @doc.FileSizeFormatted</span>
+                        @if (doc.TotalChunks > 0) { <span>@doc.TotalChunks đoạn</span> }
+                        <span>@(Zenith.Application.Common.VietnamTime.FromUtc(doc.CreatedAt).ToString("dd/MM/yyyy"))</span>
+                    </div>
+                    @if (!string.IsNullOrEmpty(doc.Summary))
+                    {
+                        <p class="td-doc-clamp">@doc.Summary</p>
+                    }
+                    @if (doc.Status == Zenith.Domain.Enums.DocumentStatus.Failed && !string.IsNullOrWhiteSpace(doc.ErrorMessage))
+                    {
+                        <p class="td-doc-clamp td-doc-clamp-err">@doc.ErrorMessage <a href="/document/detail/@doc.Id">Xem cách xử lý →</a></p>
+                    }
+                    @if (dangXuLy)
+                    {
+                        <div class="td-doc-inline-progress" data-doc-progress="@doc.Id" data-reload="1" hidden>
+                            <div class="td-meter"><i class="td-doc-progress-bar" style="width:6%"></i></div>
+                            <small class="td-doc-progress-label">Đang chờ tới lượt…</small>
+                        </div>
+                    }
+                </div>
+                <div class="doc-row-act">
+                    @if (doc.Status == Zenith.Domain.Enums.DocumentStatus.Ready)
+                    {
+                        <a href="/document/study/@doc.Id" class="btn btn-secondary btn-sm" title="Đọc tài liệu và hỏi AI ngay bên cạnh">@Icon.Show("book") Đọc + hỏi</a>
+                    }
+                    @if (doc.Status == Zenith.Domain.Enums.DocumentStatus.Failed)
+                    {
+                        <form asp-action="Reprocess" asp-route-id="@doc.Id" method="post">
+                            <button type="submit" class="btn btn-secondary btn-sm" title="Xử lý lại tài liệu này">@Icon.Show("upload") Xử lý lại</button>
+                        </form>
+                    }
+                    <a href="/document/detail/@doc.Id" class="btn btn-ghost btn-sm" title="Bản tóm lược và mọi việc làm được với tài liệu này">Chi tiết</a>
+                    <button type="button" class="btn btn-ghost btn-sm td-menu-btn" popovertarget="@("dm-" + doc.Id.ToString("N"))"
+                            style="anchor-name:--@("dm-" + doc.Id.ToString("N"))" aria-label="Thêm thao tác với tài liệu" title="Thêm thao tác">⋯</button>
+                    <div id="@("dm-" + doc.Id.ToString("N"))" popover class="td-menu-pop" style="position-anchor:--@("dm-" + doc.Id.ToString("N"))">
+                        @if (doc.Status == Zenith.Domain.Enums.DocumentStatus.Ready)
+                        {
+                            <a href="/quiz/create?documentId=@doc.Id">@Icon.Show("quiz") Tạo quiz</a>
+                            <a href="/flashcard?documentId=@doc.Id">@Icon.Show("cards") Tạo thẻ ghi nhớ</a>
+                            <a href="/document/mindmap/@doc.Id">@Icon.Show("mindmap") Sơ đồ tư duy</a>
+                            <a href="/document/audio/@doc.Id">@Icon.Show("headphones") Tổng quan âm thanh</a>
+                            <a href="/document/read/@doc.Id">@Icon.Show("note") Đọc và ghi chú</a>
+                            <hr />
+                        }
+                        <form asp-action="Delete" asp-route-id="@doc.Id" method="post" data-confirm="Xoá tài liệu này? Quiz và thẻ đã tạo vẫn còn.">
+                            <button type="submit" class="is-danger">@Icon.Show("trash") Xoá tài liệu</button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+}
+
+@* Hộp thoại tải lên — mở/đóng bằng lớp .is-open (không gán style.display: style nội tuyến thắng mọi quy tắc CSS). *@
+<div class="modal-backdrop" id="upload-modal" role="dialog" aria-modal="true" aria-labelledby="upload-title">
+    <div class="modal-panel">
+        <div class="panel-head">
+            <h3 class="modal-title" id="upload-title">@Icon.Show("upload") Tải tài liệu lên</h3>
+            <button type="button" class="modal-close" data-act="closeUploadModal" aria-label="Đóng">✕</button>
+        </div>
+        <form asp-action="Upload" method="post" enctype="multipart/form-data" id="upload-form">
+            <label class="td-field">
+                <span>Tên tài liệu</span>
+                <input type="text" name="Title" class="td-input" placeholder="VD: Mạng máy tính — Chương 3" required />
+            </label>
+            <div class="td-field">
+                <span>Tệp</span>
+                <div class="dropzone" id="drop-zone" data-act="clickTarget" data-arg="file-input" role="button" tabindex="0">
+                    <span class="dropzone-ic" aria-hidden="true">@Icon.Show("upload")</span>
+                    <b>Kéo thả tệp vào đây</b>
+                    <small>hoặc bấm để chọn · PDF, DOCX, PPTX · tối đa 20MB</small>
+                </div>
+                <input class="d-none" type="file" id="file-input" name="File" accept=".pdf,.docx,.pptx" data-act-change="handleFileSelect" required />
+                <div id="file-preview" class="file-preview d-none">
+                    <span id="file-icon">📄</span>
+                    <span class="file-preview-name" id="file-name"></span>
+                    <span class="td-muted-note" id="file-size"></span>
+                </div>
+            </div>
+            <div class="d-none u-mb-md" id="upload-progress">
+                <div class="td-muted-note u-mb-xs">Đang tải lên…</div>
+                <div class="u-bar"><div class="u-bar-fill w-0" id="progress-fill"></div></div>
+            </div>
+            <div class="modal-act">
+                <button type="button" data-act="closeUploadModal" class="btn btn-secondary">Huỷ</button>
+                <button type="submit" id="upload-btn" class="btn btn-primary">@Icon.Show("upload") Tải lên &amp; xử lý</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+@section Scripts {
+<script nonce="@CspNonce.Of(Context)">
+// ── Upload Modal ──────────────────────────────
+function openUploadModal() {
+    document.getElementById('upload-modal').classList.add('is-open');
+    setTimeout(() => document.querySelector('#upload-form input[name="Title"]')?.focus(), 30);
+}
+function closeUploadModal() {
+    document.getElementById('upload-modal').classList.remove('is-open');
+}
+addEventListener('keydown', e => { if (e.key === 'Escape') closeUploadModal(); });
+// Close on backdrop click
+document.getElementById('upload-modal').addEventListener('click', function(e) {
+    if (e.target === this) closeUploadModal();
+});
+
+// ── Drag & Drop ───────────────────────────────
+// 🆕 (2026-09-20, đợt 17) Gắn ba sự kiện kéo–thả bằng addEventListener.
+//
+// Đặt ngay cạnh các hàm xử lý để người sửa sau thấy cả hai cùng lúc. Dùng addEventListener
+// chứ không qua bộ định tuyến data-act ở zenith.js vì kéo–thả cần chính đối tượng sự kiện
+// (e.dataTransfer, e.preventDefault trên dragover) — bộ định tuyến cố tình không truyền nó.
+//
+// Bọc trong kiểm null: khung kéo–thả nằm trong hộp thoại tải lên, mà hộp thoại đó chỉ có
+// trên trang này. Không kiểm thì mọi trang khác dùng chung tệp script sẽ ném lỗi khi tải.
+(function () {
+    const khung = document.getElementById('drop-zone');
+    if (!khung) return;
+    khung.addEventListener('dragover', handleDragOver);
+    khung.addEventListener('dragleave', handleDragLeave);
+    khung.addEventListener('drop', handleDrop);
+})();
+
+function handleDragOver(e) {
+    e.preventDefault();
+    document.getElementById('drop-zone').classList.add('is-over');
+}
+function handleDragLeave(e) {
+    document.getElementById('drop-zone').classList.remove('is-over');
+}
+function handleDrop(e) {
+    e.preventDefault();
+    handleDragLeave(e);
+    const file = e.dataTransfer.files[0];
+    if (file) setFilePreview(file);
+}
+function handleFileSelect(input) {
+    if (input.files[0]) setFilePreview(input.files[0]);
+}
+function setFilePreview(file) {
+    const dt = new DataTransfer();
+    dt.items.add(file);
+    document.getElementById('file-input').files = dt.files;
+
+    document.getElementById('file-icon').textContent = file.name.toLowerCase().endsWith('.pdf') ? '📕' : file.name.toLowerCase().endsWith('.pptx') ? '📙' : '📘';
+    document.getElementById('file-name').textContent = file.name;
+    document.getElementById('file-size').textContent = file.size < 1024*1024
+        ? (file.size/1024).toFixed(1) + ' KB'
+        : (file.size/1024/1024).toFixed(1) + ' MB';
+    // Gỡ lớp thay vì đặt style nội tuyến: ẩn/hiện bằng cùng một cơ chế thì không bao giờ có
+    // chuyện hai cách chống nhau. (Style nội tuyến vẫn thắng `.d-none.d-none`, nhưng dựa vào
+    // thứ tự ưu tiên CSS để một tính năng chạy được là thứ dễ vỡ khi ai đó sửa lớp kia.)
+    document.getElementById('file-preview').classList.remove('d-none');
+}
+
+// ── Filter (trạng thái + tìm kiếm tên, kết hợp) ─
+let currentStatusFilter = 'all';
+
+function applyDocFilters() {
+    const query = (document.getElementById('doc-search-input')?.value || '').trim().toLowerCase();
+    let visibleCount = 0;
+    document.querySelectorAll('[data-doc-id]').forEach(card => {
+        const matchesStatus = currentStatusFilter === 'all' || card.dataset.status === currentStatusFilter;
+        // 🔧 (2026-09-28, đợt 18) Đọc tên từ data-title thay vì dò theo style nội tuyến.
+        //
+        // Bản cũ tìm `span[style*="font-weight:700"]`, nhưng đợt 6 đã chuyển style nội tuyến sang
+        // lớp tiện ích nên không span nào còn thuộc tính style. Selector trả null ⇒ tên = '' ⇒
+        // KHÔNG thẻ nào khớp ngay từ ký tự đầu: gõ một chữ là cả danh sách trắng xoá và hiện
+        // "Không tìm thấy tài liệu nào khớp". Bộ lọc trạng thái vẫn chạy nên lỗi trông như
+        // "tìm kiếm chưa làm xong" chứ không như lỗi.
+        //
+        // data-title là dữ liệu, không phải cách trình bày — đổi lớp CSS bao nhiêu lần cũng
+        // không làm hỏng tìm kiếm nữa. Đây là điểm khác biệt quan trọng so với bản cũ.
+        const titleEl = card.querySelector('[data-doc-title]');
+        const title = (titleEl?.textContent || '').toLowerCase();
+        const matchesSearch = query === '' || title.includes(query);
+        const visible = matchesStatus && matchesSearch;
+        card.style.display = visible ? '' : 'none';
+        if (visible) visibleCount++;
+    });
+    const emptyEl = document.getElementById('doc-empty-search');
+    if (emptyEl) emptyEl.hidden = !(visibleCount === 0 && query !== '');
+}
+
+document.querySelectorAll('.filter-btn').forEach(btn => {
+    btn.addEventListener('click', function() {
+        document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+        this.classList.add('active');
+        currentStatusFilter = this.dataset.filter;
+        applyDocFilters();
+    });
+});
+
+document.getElementById('doc-search-input')?.addEventListener('input', applyDocFilters);
+
+// ── SignalR: Live status update ───────────────
+// notificationHub đã khởi tạo trong zenith.js — updateDocumentStatus() cũng đã có
+// Chỉ cần reload badge khi status thay đổi
+</script>
+}

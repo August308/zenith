@@ -1,0 +1,243 @@
+@model Zenith.Application.Common.DTOs.Quiz.QuizResultDto
+@{
+    ViewData["Title"] = "Kết quả Quiz";
+    var pct = Model.Score;
+    var emoji = pct >= 80 ? "🎉" : pct >= 60 ? "👍" : "💪";
+    var label = pct >= 80 ? "Xuất sắc!" : pct >= 60 ? "Khá tốt!" : "Cần ôn thêm!";
+    // Mau diem chuyen tu inline style sang class: CSS bien theo theme sang/toi, con inline thi khong.
+    var scoreMod = pct >= 80 ? "is-good" : pct >= 60 ? "is-mid" : "is-low";
+}
+
+@* 🆕 (2026-08-29) F-LH-13 — báo phần thưởng thử thách. Cờ đến qua TempData vì Submit đã
+   redirect sang đây (xem QuizController.Submit). *@
+@if (TempData["DoubleXpAwarded"] != null)
+{
+    <div class="qr-banner is-accent">
+        <span class="fs-26">⚡</span>
+        <div>
+            <div class="fs-14 fw-bold u-accent-text">Nhân đôi XP!</div>
+            <div class="fs-125 u-secondary">Bạn hoàn thành Thử thách hằng ngày trước 12h trưa — XP nhận được đã được nhân đôi.</div>
+        </div>
+    </div>
+}
+else if (TempData["RepeatAttempt"] != null)
+{
+    @* 🔧 (2026-09-11) Nhánh này phải đứng TRƯỚC nhánh thử thách: nộp lại thử thách trước 12h
+       mà rơi vào nhánh dưới sẽ nhận câu "lần sau hoàn thành trước 12h trưa" — một lời khuyên
+       sai, vì họ ĐÃ nộp trước 12h, chỉ là lượt làm lại không được XP. *@
+    <div class="qr-banner">
+        <span class="fs-26">🔁</span>
+        <div>
+            <div class="fs-14 fw-bold">Lượt làm lại — không cộng XP</div>
+            <div class="fs-125 u-secondary">Muốn có XP: dùng "Làm lại câu sai" @Hint.Tip("XP chỉ tính cho lượt đầu của mỗi quiz. Nút \"Làm lại câu sai\" tạo một bài mới nên vẫn được cộng XP.", "XP")</div>
+        </div>
+    </div>
+}
+else if (TempData["IsDailyChallenge"] != null)
+{
+    <div class="qr-banner is-warning">
+        <span class="fs-26">🎯</span>
+        <div>
+            <div class="fs-14 fw-bold u-warning">Đã xong Thử thách hằng ngày</div>
+            <div class="fs-125 u-secondary">Lần sau hoàn thành trước 12h trưa để được nhân đôi XP nhé.</div>
+        </div>
+    </div>
+}
+
+@* 🆕 (2026-09-18, đợt 15) CHẨN ĐOÁN THEO NHỊP LÀM BÀI.
+
+   Khác hẳn nhận xét thi thử bên dưới: cái đó nhìn CẢ BÀI, cái này nhìn TỪNG CÂU và trả lời
+   được câu hỏi mà điểm số không bao giờ trả lời được — "mình sai vì chưa nắm, hay vì làm ẩu,
+   hay vì không kịp?". Ba nguyên nhân ấy cần ba cách sửa khác hẳn nhau. Xem ResponseDiagnosis. *@
+@if (TempData["PaceVerdict"] is string chanDoanNhip && !string.IsNullOrWhiteSpace(chanDoanNhip))
+{
+    <div class="card mock-verdict">
+        @Icon.Show("chart", "icon-lg")
+        <div>
+            <div class="mock-verdict-title">Nhịp làm bài của bạn</div>
+            <div class="mock-verdict-text">@chanDoanNhip</div>
+        </div>
+    </div>
+}
+
+@* 🆕 (2026-09-03, đợt 5) NHẬN XÉT SAU BÀI THI THỬ.
+
+   Đây là giá trị riêng của chế độ thi thử so với quiz thường: nó tách "sai vì KHÔNG BIẾT"
+   khỏi "sai vì KHÔNG KỊP" — hai nguyên nhân cần hai cách khắc phục hoàn toàn khác nhau, mà
+   nhìn con số điểm thì không phân biệt được. Xem MockExamRules.BuildVerdict.
+
+   Đến qua TempData vì nó dựa vào việc bài có hết giờ hay không, thông tin chỉ tồn tại tại
+   thời điểm nộp. Mở lại kết quả cũ thì không có nhận xét — thà không hiện còn hơn đoán bừa. *@
+@if (TempData["MockExamVerdict"] is string nhanXetThiThu && !string.IsNullOrWhiteSpace(nhanXetThiThu))
+{
+    <div class="card mock-verdict">
+        @Icon.Show("hourglass", "icon-lg")
+        <div>
+            <div class="mock-verdict-title">Nhận xét bài thi thử</div>
+            <div class="mock-verdict-text">@nhanXetThiThu</div>
+        </div>
+    </div>
+}
+
+<!-- Score hero -->
+<div class="qr-hero">
+    <div class="fs-64 mb-8">@emoji</div>
+    <div class="qr-score @scoreMod">@pct%</div>
+    <div class="fs-20 fw-bold u-primary-text mt-6">@label</div>
+    <div class="fs-14 u-muted mt-8">
+        @Model.CorrectCount / @Model.TotalCount câu đúng ·
+        @{ var m = Model.TimeTakenSeconds / 60; var s = Model.TimeTakenSeconds % 60; }
+        Thời gian: @m:@s.ToString("D2")
+    </div>
+
+    <!-- Mini stats row -->
+    <div class="d-flex g-12 jc-center mt-20">
+        <div class="pill is-success">
+            <div class="fs-20 fw-black u-success">@Model.CorrectCount</div>
+            <div class="fs-11 u-success">Đúng</div>
+        </div>
+        <div class="pill is-danger">
+            <div class="fs-20 fw-black u-danger">@(Model.TotalCount - Model.CorrectCount)</div>
+            <div class="fs-11 u-danger">Sai</div>
+        </div>
+        <div class="pill">
+            <div class="fs-20 fw-black">@Model.TotalCount</div>
+            <div class="fs-11 u-muted">Tổng</div>
+        </div>
+    </div>
+
+    @* 🆕 (2026-09-02, đợt 4) HAI HÀNH ĐỘNG MỚI, chỉ hiện khi thật sự có câu sai.
+       Trước đợt này, một câu làm sai để lại đúng hai dấu vết: một dòng đỏ bên dưới mà người
+       học đọc lướt qua, và một điểm phần trăm trong thống kê chủ đề. Bản thân kiến thức bị
+       hổng không được đưa vào bất kỳ lịch ôn nào — nên gần như chắc chắn sẽ sai lại đúng câu
+       đó lần sau. Hai nút này biến trang Kết quả từ nơi BÁO ĐIỂM thành nơi BẮT ĐẦU SỬA. *@
+    @{
+        var soCauSai = Model.Questions.Count(x => !x.IsCorrect);
+    }
+
+    <!-- Actions -->
+    <div class="u-row u-gap-sm u-wrap result-actions">
+        <a href="/quiz" class="btn btn-secondary">← Về danh sách</a>
+
+        @if (soCauSai > 0)
+        {
+            <form asp-controller="Quiz" asp-action="Retry" method="post" class="u-mb-0">
+                <input type="hidden" name="attemptId" value="@Model.AttemptId" />
+                <button type="submit" class="btn btn-primary">
+                    @Icon.Show("play", "icon-solid") Làm lại @soCauSai câu sai
+                </button>
+            </form>
+
+            <form asp-controller="Quiz" asp-action="MistakeCards" method="post" class="u-mb-0">
+                <input type="hidden" name="attemptId" value="@Model.AttemptId" />
+                <button type="submit" class="btn btn-secondary"
+                        title="Tạo flashcard từ những câu vừa sai, đến hạn ôn ngay hôm nay">
+                    @Icon.Show("cards") Biến câu sai thành flashcard
+                </button>
+            </form>
+        }
+
+        <a href="/quiz/take/@Model.QuizId" class="btn btn-secondary">@Icon.Show("play", "icon-solid") Làm lại cả bài</a>
+        <a href="/analysis" class="btn btn-secondary">@Icon.Show("chart") Xem phân tích</a>
+    </div>
+</div>
+
+<!-- Detail: từng câu -->
+<div class="maxw-720 m-auto">
+    <h3 class="section-title u-mb-sm">Chi tiết từng câu</h3>
+
+    @foreach (var (q, i) in Model.Questions.Select((q, i) => (q, i)))
+    {
+        <div class="card qr-q @(q.IsCorrect ? "is-correct" : "is-wrong")">
+            <div class="d-flex ai-start g-12 mb-12">
+                <span class="fs-18 u-nogrow">@(q.IsCorrect ? "✅" : "❌")</span>
+                <div class="fx-1">
+                    <div class="qr-q-meta">
+                        Câu @(i+1) · @q.Topic
+                    </div>
+                    <div class="fs-14 fw-semi u-primary-text lh-snug">@q.Content</div>
+                </div>
+            </div>
+
+            <div class="qr-q-body">
+                <div class="qr-ans @(q.IsCorrect ? "is-ok" : "is-bad")">
+                    <strong>Bạn chọn:</strong> @(string.IsNullOrEmpty(q.SelectedAnswer) ? "(Không trả lời)" : q.SelectedAnswer)
+                </div>
+                @if (!q.IsCorrect)
+                {
+                    <div class="qr-ans is-ok">
+                        <strong>Đáp án đúng:</strong> @q.CorrectAnswer
+                    </div>
+                }
+                @if (!string.IsNullOrEmpty(q.Explanation))
+                {
+                    <div class="qr-ans is-note">
+                        💡 <strong>Giải thích:</strong> @q.Explanation
+                    </div>
+                }
+                @* 🆕 (2026-09-13, đợt 12) "Vì sao mình sai?" — chỉ hiện ở câu SAI. Giải thích sẵn có
+                   nói vì sao ĐÁP ÁN ĐÚNG là đúng; nút này hỏi câu khác hẳn: vì sao PHƯƠNG ÁN BẠN CHỌN
+                   lại sai. Đó mới là chỗ hổng kiến thức nằm. Gọi khi bấm chứ không sinh sẵn — xem
+                   ExplainMistakeCommand. *@
+                @if (!q.IsCorrect)
+                {
+                    <div class="td-coach" data-question="@q.QuestionId">
+                        <button type="button" class="btn btn-secondary btn-sm td-coach-btn">🧑‍🏫 Vì sao mình sai?</button>
+                        <div class="td-coach-out" hidden></div>
+                    </div>
+                }
+            </div>
+        </div>
+    }
+</div>
+
+@* 🆕 (2026-08-25) Confetti ăn mừng khi đạt điểm cao (≥80%) — fireConfetti() tự kiểm tra
+   prefers-reduced-motion bên trong nên không cần lặp lại điều kiện đó ở đây. @section được
+   định nghĩa KHÔNG điều kiện (đúng pattern chuẩn của _Layout.cshtml), điều kiện điểm số
+   chỉ nằm bên trong nội dung <script>, để tránh mọi rủi ro cú pháp Razor không cần thiết. *@
+@* 🆕 (2026-09-13, đợt 12) Neo dữ liệu cho khối "Vì sao mình sai?": id bài làm nằm ở một chỗ
+   duy nhất thay vì lặp trong từng câu. *@
+<div id="coach-root" data-attempt="@Model.AttemptId" hidden></div>
+
+@section Scripts {
+    <script nonce="@CspNonce.Of(Context)">
+        @if (pct >= 80)
+        {
+            <text>fireConfetti();</text>
+        }
+    
+        // ── 🆕 (2026-09-13, đợt 12) "VÌ SAO MÌNH SAI?" ────────────────────────────────────
+        // Gọi khi bấm, mỗi câu một lần. Nút bị vô hiệu hoá trong lúc chờ: một lượt gọi mô hình
+        // tốn hạn mức thật, bấm liên tục ba lần là ba lượt cho cùng một câu.
+        (function () {
+            const goc = document.getElementById('coach-root');
+            if (!goc || typeof zenithFetch !== 'function') return;
+            document.querySelectorAll('.td-coach').forEach(khoi => {
+                const nut = khoi.querySelector('.td-coach-btn');
+                const o = khoi.querySelector('.td-coach-out');
+                nut.addEventListener('click', async () => {
+                    nut.disabled = true;
+                    const chuCu = nut.textContent;
+                    nut.textContent = '⏳ Đang giảng…';
+                    try {
+                        const fd = new FormData();
+                        fd.set('attemptId', goc.dataset.attempt);
+                        fd.set('questionId', khoi.dataset.question);
+                        const res = await zenithFetch('/quiz/explain', { method: 'POST', body: fd });
+                        const data = await res.json();
+                        o.hidden = false;
+                        o.textContent = data.ok ? data.text : (data.error || 'Chưa giảng được câu này.');
+                        o.classList.toggle('is-err', !data.ok);
+                        // Giảng xong thì giấu nút: nội dung đã nằm ngay dưới, bấm lại chỉ tốn thêm
+                        // một lượt gọi để nhận một lời giảng khác chữ nhưng cùng ý.
+                        if (data.ok) nut.remove(); else { nut.disabled = false; nut.textContent = chuCu; }
+                    } catch (_) {
+                        o.hidden = false; o.classList.add('is-err');
+                        o.textContent = 'Mất kết nối — thử lại sau nhé.';
+                        nut.disabled = false; nut.textContent = chuCu;
+                    }
+                });
+            });
+        })();
+</script>
+}

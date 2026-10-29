@@ -1,0 +1,54 @@
+{
+  "name": "Zenith — AI Student Operating System",
+  "short_name": "Zenith",
+  "description": "Hệ điều hành học tập AI: tài liệu, RAG chat, quiz, flashcard và phân tích điểm yếu.",
+  "start_url": "/dashboard",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#070B14",
+  "theme_color": "#070B14",
+  "lang": "vi",
+  "dir": "ltr",
+  "categories": ["education", "productivity"],
+  "icons": [
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Hỏi AI về tài liệu",
+      "short_name": "Hỏi tài liệu",
+      "url": "/chat",
+      "description": "Mở thẳng phòng chat với AI"
+    },
+    {
+      "name": "Ôn flashcard hôm nay",
+      "short_name": "Ôn tập",
+      "url": "/flashcard/review",
+      "description": "Ôn các thẻ đã đến hạn"
+    },
+    {
+      "name": "Tạo quiz mới",
+      "short_name": "Tạo quiz",
+      "url": "/quiz/create",
+      "description": "Để AI sinh câu hỏi từ tài liệu"
+    }
+  ]
+}

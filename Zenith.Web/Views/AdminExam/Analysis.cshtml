@@ -1,0 +1,171 @@
+@model Zenith.Web.Models.ExamAnalysisViewModel
+@using Zenith.Application.Features.Exams
+@using Zenith.Domain.Enums
+@{
+    var ca = Model.Session;
+    var tk = Model.Report.Exam;
+    ViewData["Title"] = "Phân tích · " + ca.Title;
+    var theoMa = Model.Items.ToDictionary(i => i.Id);
+    var cotCaoNhat = Math.Max(1, tk.Histogram.Max());
+
+    string Pct(double v) => (v * 100).ToString("0") + "%";
+    string So(double? v) => v.HasValue ? v.Value.ToString("0.00") : "—";
+    string LopKetLuan(string kl) => kl == ItemAnalysis.VerdictGood ? "is-ok" : kl == ItemAnalysis.VerdictBad ? "is-bad" : kl == ItemAnalysis.VerdictReview ? "is-warn" : "";
+}
+
+@* 🆕 (2026-10-08, đợt 24) PHÂN TÍCH CÂU HỎI SAU THI — xem ItemAnalysis để biết công thức và ngưỡng.
+   Trang chỉ GẮN CỜ; quyết định bỏ một câu khỏi ngân hàng là của giảng viên (nút "Ngừng dùng"). *@
+
+@await Html.PartialAsync("_AdminTabs", "exams")
+
+<div class="td-page-head">
+    <div>
+        <div class="td-eyebrow"><a href="/admin/exams/session/@ca.Id">← @ca.Title</a></div>
+        <h1 class="td-h1">Phân tích câu hỏi</h1>
+        <p class="td-lead">@Model.Paper.Title · @tk.N bài đã nộp</p>
+    </div>
+</div>
+
+@if (TempData["Success"] != null) { <div class="td-alert is-ok" role="status">✅ @TempData["Success"]</div> }
+@if (TempData["Error"] != null) { <div class="td-alert is-err" role="alert">⚠️ @TempData["Error"]</div> }
+
+@if (tk.N == 0)
+{
+    <section class="td-panel">
+        <div class="td-empty">
+            <div class="td-empty-art" aria-hidden="true">📊</div>
+            <b>Chưa có bài nào được nộp</b>
+            <p>Phân tích cần bài làm đã nộp. Quay lại sau khi ca thi có kết quả.</p>
+        </div>
+    </section>
+}
+else
+{
+    if (!tk.EnoughForDiscrimination)
+    {
+        <div class="td-alert is-warn">Mới có @tk.N bài. Dưới @ItemAnalysis.MinForDiscrimination bài thì nhóm điểm cao / điểm thấp chỉ gồm một hai người, nên trang này <b>không tính</b> độ phân biệt và độ tin cậy — chỉ hiện tỉ lệ làm đúng.</div>
+    }
+
+    <section class="td-panel td-mb">
+        <h2 class="td-h2">@Icon.Show("chart") Cả đề</h2>
+        <div class="td-kpis">
+            <div class="td-kpi"><b>@tk.Mean.ToString("0.00")</b><small>điểm trung bình (thang 10)</small></div>
+            <div class="td-kpi"><b>@tk.Median.ToString("0.00")</b><small>trung vị</small></div>
+            <div class="td-kpi"><b>@tk.StdDev.ToString("0.00")</b><small>độ lệch chuẩn</small></div>
+            <div class="td-kpi"><b>@tk.Min.ToString("0.##") – @tk.Max.ToString("0.##")</b><small>thấp nhất – cao nhất</small></div>
+            <div class="td-kpi"><b>@Pct(tk.PassShare)</b><small>đạt từ @ItemAnalysis.PassMark.ToString("0.#") điểm</small></div>
+            <div class="td-kpi"><b>@So(tk.Kr20)</b><small>độ tin cậy KR-20 · @ItemAnalysis.Kr20Label(tk.Kr20)</small></div>
+        </div>
+
+        <h3 class="td-eval-sub">Phổ điểm</h3>
+        <div class="td-de-hist" role="img" aria-label="Phổ điểm theo từng khoảng một điểm">
+            @for (var i = 0; i < tk.Histogram.Length; i++)
+            {
+                var cao = 100 * tk.Histogram[i] / cotCaoNhat;
+                <div class="td-de-histcol">
+                    <span class="td-de-histn">@tk.Histogram[i]</span>
+                    <i style="height:@(cao)%"></i>
+                    <small>@i–@(i + 1)</small>
+                </div>
+            }
+        </div>
+    </section>
+
+    <section class="td-panel td-mb">
+        <h2 class="td-h2">@Icon.Show("quiz") Từng câu hỏi</h2>
+        <div class="td-table-wrap">
+            <table class="td-table td-de-analysis">
+                <thead>
+                    <tr>
+                        <th class="td-num">Câu</th><th>Nội dung</th>
+                        <th class="td-num" title="Tỉ lệ làm đúng. Cao = dễ">Độ khó p</th>
+                        <th class="td-num" title="Tỉ lệ đúng của nhóm 27% điểm cao trừ nhóm 27% điểm thấp">Phân biệt D</th>
+                        <th class="td-num" title="Tương quan giữa làm đúng câu này và điểm cả bài">r điểm–nhị phân</th>
+                        <th>Kết luận</th>
+                    </tr>
+                </thead>
+                <tbody>
+                @for (var n = 0; n < Model.Report.Items.Count; n++)
+                {
+                    var st = Model.Report.Items[n];
+                    if (!theoMa.TryGetValue(st.Id, out var cau)) { continue; }
+                    <tr>
+                        <td class="td-num"><b>@(n + 1)</b></td>
+                        <td>
+                            <details>
+                                <summary>@cau.Content</summary>
+                                <div class="td-bank-meta">
+                                    <span class="td-chip">@cau.Topic</span>
+                                    <span class="td-chip is-admin">@BankRules.LevelLabel(cau.Level)</span>
+                                    <span class="td-chip">@st.CorrectCount/@st.N đúng · @st.Omitted bỏ trống</span>
+                                </div>
+                                @if (st.Options.Count > 0)
+                                {
+                                    <div class="td-de-dist">
+                                        @foreach (var o in st.Options)
+                                        {
+                                            <div class="td-de-distrow @(o.IsKey ? "is-key" : "") @(o.Suspicious ? "is-sus" : "")">
+                                                <span class="td-de-disttext">@ExamShuffler.Letter(o.Index). @o.Text</span>
+                                                <span class="td-bar"><i style="width:@((o.Share * 100).ToString("0", System.Globalization.CultureInfo.InvariantCulture))%"></i></span>
+                                                <span class="td-de-distn">@o.Count · @Pct(o.Share)</span>
+                                                @if (tk.EnoughForDiscrimination)
+                                                {
+                                                    <small class="td-muted-note" title="Số người chọn ở nhóm điểm cao / nhóm điểm thấp">cao @o.UpperCount · thấp @o.LowerCount</small>
+                                                }
+                                            </div>
+                                        }
+                                    </div>
+                                }
+                                else
+                                {
+                                    <p class="td-bank-fill">Câu điền khuyết · đáp án: <b>@Zenith.Application.Features.Quizzes.AnswerMatcher.DisplayAnswer(QuestionType.FillInBlank, cau.CorrectAnswer)</b></p>
+                                }
+                                @if (st.Flags.Count > 0)
+                                {
+                                    <ul class="td-de-flags">
+                                        @foreach (var co in st.Flags)
+                                        {
+                                            <li>@co</li>
+                                        }
+                                    </ul>
+                                }
+                                @if (cau.BankQuestionId is Guid maNganHang)
+                                {
+                                    if (Model.RetiredBankIds.Contains(maNganHang))
+                                    {
+                                        <p class="td-muted-note">Câu này đã được ngừng dùng trong ngân hàng.</p>
+                                    }
+                                    else
+                                    {
+                                        <form method="post" action="/admin/exams/session/@ca.Id/retire/@cau.Id" class="u-mb-0" data-confirm="Ngừng dùng câu hỏi này trong ngân hàng? Nó sẽ không được rút vào các đề mới.">
+                                            @Html.AntiForgeryToken()
+                                            <a class="btn btn-ghost btn-sm" href="/admin/bank/edit/@maNganHang" target="_blank" rel="noopener">Sửa trong ngân hàng</a>
+                                            <button type="submit" class="btn btn-ghost btn-sm td-btn-danger">Ngừng dùng câu này</button>
+                                        </form>
+                                    }
+                                }
+                            </details>
+                        </td>
+                        <td class="td-num">@st.Difficulty.ToString("0.00")</td>
+                        <td class="td-num">@So(st.Discrimination)</td>
+                        <td class="td-num">@So(st.PointBiserial)</td>
+                        <td><span class="td-state @LopKetLuan(st.Verdict)">@st.Verdict</span></td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+
+        <details class="td-eval-how">
+            <summary>Cách đọc bảng này</summary>
+            <ul>
+                <li><b>Độ khó p</b> — tỉ lệ người làm đúng (bỏ trống tính là sai). Trên @ItemAnalysis.TooEasy.ToString("0.00") là quá dễ, dưới @ItemAnalysis.TooHard.ToString("0.00") là quá khó; câu ở hai đầu gần như không phân loại được ai.</li>
+                <li><b>Phân biệt D</b> — xếp bài theo điểm, lấy @((ItemAnalysis.GroupShare * 100).ToString("0"))% cao nhất và @((ItemAnalysis.GroupShare * 100).ToString("0"))% thấp nhất; D = tỉ lệ đúng của nhóm cao trừ nhóm thấp. Từ @ItemAnalysis.GoodDiscrimination.ToString("0.00") là tốt, @ItemAnalysis.FairDiscrimination.ToString("0.00")–0,29 là tạm, thấp hơn là kém. <b>Âm</b> nghĩa là người giỏi sai nhiều hơn người yếu — thường do ghi nhầm đáp án.</li>
+                <li><b>r điểm–nhị phân</b> — tương quan giữa "đúng câu này" và điểm cả bài; đọc giống D nhưng dùng mọi bài chứ không chỉ hai nhóm.</li>
+                <li><b>Phương án nhiễu</b> — phương án được dưới @((ItemAnalysis.NonFunctioningShare * 100).ToString("0"))% người chọn coi như không đánh lừa được ai; nên viết lại. Phương án nhiễu mà nhóm điểm cao chọn nhiều hơn cả đáp án thì phải kiểm tra lại đáp án.</li>
+                <li><b>KR-20</b> — độ tin cậy của cả đề (0 đến 1): từ 0,70 là chấp nhận được với bài kiểm tra trên lớp.</li>
+                <li><b>Giới hạn</b> — đây là các mốc quy ước để RÀ SOÁT, tính trên một lớp cụ thể. Một câu "quá dễ" với lớp này có thể vừa sức với lớp khác; trang này gắn cờ, người quyết định là giảng viên.</li>
+            </ul>
+        </details>
+    </section>
+}

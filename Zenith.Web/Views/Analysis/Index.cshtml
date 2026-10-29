@@ -1,0 +1,760 @@
+@model Zenith.Application.Common.DTOs.Analysis.WeaknessReportDto
+@{
+    ViewData["Title"] = "Phân tích điểm yếu";
+    var totalQuestions = Model.TopicStats.Sum(t => t.TotalQuestions);
+    var totalCorrect = Model.TopicStats.Sum(t => t.CorrectCount);
+    var overallAccuracy = totalQuestions > 0 ? Math.Round((double)totalCorrect / totalQuestions * 100, 0) : 0;
+    // 🔧 (2026-09-19, đợt 16) Chọn "yếu nhất" theo CẬN TRÊN của khoảng tin cậy, chỉ trong số
+    // chủ đề ĐỦ CHỨNG CỨ. Bản cũ sắp theo tỉ lệ thô, nên một chủ đề đúng 0/2 câu luôn leo lên
+    // đầu trang với huy hiệu đỏ "0%", trong khi danh sách chi tiết ngay bên dưới lại gắn đúng
+    // cho nó nhãn xám "Chưa rõ" — hai kết luận trái ngược trên cùng một màn hình.
+    var weakestTopic = Model.TopicStats.Where(t => t.IsConfident)
+                            .OrderBy(t => t.UpperBound)
+                            .FirstOrDefault()
+                        ?? Model.TopicStats.OrderBy(t => t.UpperBound).FirstOrDefault();
+
+    // 🆕 (2026-09-01) Dữ liệu xu hướng theo thời gian — đọc từ bảng WeaknessSnapshots, bảng
+    // vốn đã được ghi hằng đêm suốt từ đầu nhưng chưa từng có màn hình nào đọc ra.
+    var trend = ViewBag.Trend as Zenith.Application.Common.DTOs.Analysis.WeaknessTrendDto
+                ?? new Zenith.Application.Common.DTOs.Analysis.WeaknessTrendDto();
+    var trendDays = ViewBag.TrendDays as int? ?? 30;
+
+    // 🆕 (2026-09-02, đợt 3) Kế hoạch ôn tập. Dùng "as ... ?? new" chứ không ép kiểu thẳng:
+    // ViewBag là dynamic, và nếu vì lý do nào đó controller không set (ví dụ một action khác
+    // trả về cùng view này trong tương lai) thì ép kiểu sẽ ném RuntimeBinderException giữa
+    // lúc render — trang trắng, không có thông báo gì hiểu được.
+    var studyPlan = ViewBag.StudyPlan as StudyPlanDto ?? new StudyPlanDto();
+
+    // Các mốc khoảng thời gian cho phép xem. Khai báo ở đây thay vì viết thẳng
+    // `new[] { 7, 30, 90 }` trong header @@foreach — dấu ngoặc nhọn của khởi tạo mảng
+    // nằm ngay chỗ Razor đang tìm điểm mở thân vòng lặp, rất dễ phân tích nhầm.
+    var mocNgay = new[] { 7, 30, 90 };
+
+    // Bảng màu cố định theo vị trí — phải ổn định giữa các lần tải trang, nếu không thì mỗi
+    // lần vào trang chủ đề lại đổi màu và người xem không đối chiếu được với lần trước.
+    var trendColors = new[] { "#7C3AED", "#2563EB", "#059669", "#D97706", "#DC2626" };
+
+    // ⚠️ Toàn bộ dữ liệu biểu đồ được TUẦN TỰ HOÁ THÀNH JSON ngay tại đây, rồi nhúng bằng
+    // đúng MỘT lệnh @@Html.Raw. Cách này thay cho việc ghép chuỗi JavaScript bằng tay trong
+    //     mã kịch bản vì hai lý do:
+    //   • Tên chủ đề do AI sinh, có thể chứa dấu nháy, dấu ngoặc, thậm chí cả thẻ đóng script. Ghép
+    //     tay thì mỗi ký tự đó là một cách làm vỡ trang; JsonSerializer thoát hết, và mặc định
+    //     của System.Text.Json còn thoát cả < > & thành < > &.
+    //   • Razor và JavaScript dùng chung ký tự { } " nên trộn hai thứ trong cùng một khối
+    //     rất dễ ra mã đúng-mà-nhìn-như-sai (và ngược lại).
+    //
+    // Ngày nào chủ đề không có dữ liệu thì để null — Chart.js hiểu là ĐỨT ĐOẠN. Nếu điền 0
+    // thay cho "thiếu dữ liệu" thì đường sẽ cắm thẳng xuống đáy, trông như người học đột nhiên
+    // quên sạch, trong khi thực tế chỉ là hôm đó không làm câu nào thuộc chủ đề ấy.
+    //
+    // 🔧 (2026-10-04, đợt 22) Nhãn biểu đồ RADAR nay cũng đi qua JsonSerializer. Đoạn chú thích
+    // phía trên viết từ đợt 2 nói "thay cho việc ghép chuỗi JavaScript bằng tay", nhưng radar thì
+    // vẫn ghép tay suốt từ đó (chỉ đổi dấu nháy kép thành nháy đơn). Một tên chủ đề do AI sinh có
+    // dấu \ ở cuối, hoặc có ký tự xuống dòng, là cả khối script của trang vỡ cú pháp: KHÔNG biểu
+    // đồ nào vẽ được, nút "Giải thích" và "Truy gốc rễ" cùng chết — mà trang vẫn hiện bình thường.
+    var radarLabels = System.Text.Json.JsonSerializer.Serialize(
+        Model.TopicStats.Select(t => t.Topic).ToList());
+
+    var trendLabels = System.Text.Json.JsonSerializer.Serialize(
+        trend.Points.Select(p => p.Date.ToString("dd/MM")).ToList());
+
+    var trendDatasets = new List<object>();
+
+    for (var i = 0; i < trend.TrackedTopics.Count && i < 5; i++)
+    {
+        var topic = trend.TrackedTopics[i];
+        trendDatasets.Add(new
+        {
+            label = topic,
+            data = trend.Points
+                .Select(p => p.TopicScores.TryGetValue(topic, out var v) ? (double?)Math.Round(v, 0) : null)
+                .ToList(),
+            borderColor = trendColors[i % trendColors.Length],
+            backgroundColor = "transparent",
+            borderWidth = 2,
+            tension = 0.3,
+            pointRadius = 3,
+            spanGaps = false,
+            yAxisID = "y"
+        });
+    }
+
+    trendDatasets.Add(new
+    {
+        label = "Điểm rủi ro",
+        data = trend.Points.Select(p => (double?)Math.Round(p.RiskScore, 0)).ToList(),
+        borderColor = "#EF4444",
+        backgroundColor = "transparent",
+        borderWidth = 2,
+        borderDash = new[] { 6, 4 },
+        tension = 0.3,
+        pointRadius = 3,
+        yAxisID = "yRisk"
+    });
+
+    var trendDatasetsJson = System.Text.Json.JsonSerializer.Serialize(trendDatasets);
+}
+
+@* 🔧 (2026-08-25) Thiết kế lại: cột chart trước đây "1fr" trên container rộng khiến canvas
+   400×400 trôi giữa khoảng trắng lớn (đúng ảnh user gửi — radar nhỏ, lệch trái, nhiều chỗ trống
+   bên phải). Giờ: (1) giới hạn cột chart hợp lý + canvas nằm trong wrapper responsive lấp đầy,
+   (2) thêm hàng tóm tắt 3 số liệu phía trên để có nội dung thật thay vì chỉ có badge rủi ro đơn
+   độc, (3) card chủ đề yếu nhất được nêu bật riêng thay vì chỉ ẩn trong danh sách. *@
+
+<div class="td-page-head">
+    <div>
+        <h1>@Icon.Show("chart") Phân tích điểm yếu</h1>
+        <p>Dựa trên @totalQuestions câu hỏi đã làm · Cập nhật @(Zenith.Application.Common.VietnamTime.FromUtc(Model.GeneratedAt).ToString("HH:mm dd/MM"))</p>
+    </div>
+    @* 🆕 (2026-09-13, đợt 12) Mang dữ liệu ra khỏi màn hình: trước kỳ thi người ta ôn trên giấy,
+       trên điện thoại, trong lớp — không ngồi trước trang phân tích này. *@
+    <a class="btn btn-secondary" href="/analysis/revisionpack" title="Tải tệp gồm chủ đề yếu, câu từng sai và ghi chú của bạn">⬇ Tải gói ôn thi</a>
+</div>
+
+@if (totalQuestions == 0)
+{
+    @* 🔧 (2026-10-07, đợt 23) Trạng thái rỗng dùng chung — xem Shared/_EmptyState.cshtml. *@
+    @await Html.PartialAsync("_EmptyState", new Zenith.Web.Models.EmptyStateViewModel(
+        "📊", "Chưa có dữ liệu để phân tích",
+        "Trang này đo mức nắm vững theo từng chủ đề từ các câu bạn đã trả lời. Làm ít nhất một bài quiz để có số liệu đầu tiên.",
+        "Làm quiz đầu tiên →", "/quiz/create"))
+}
+else
+{
+    // 🔧 (2026-08-25) FIX BUG BUILD: else-block của @if đã là code-block C# sẵn rồi, viết thêm
+    // "@{" lồng bên trong bị Razor báo lỗi RZ1010 (Unexpected "{" after "@") vì dư thừa —
+    // chỉ cần khai báo biến C# trực tiếp, không bọc @{ } nữa.
+    var riskClass = Model.RiskLevel == Zenith.Domain.Enums.RiskLevel.Safe ? "badge-green" :
+                    Model.RiskLevel == Zenith.Domain.Enums.RiskLevel.Medium ? "badge-yellow" : "badge-red";
+    var riskLabel = Model.RiskLevel == Zenith.Domain.Enums.RiskLevel.Safe ? "An toàn" :
+                    Model.RiskLevel == Zenith.Domain.Enums.RiskLevel.Medium ? "Trung bình" : "Cao";
+
+    @* 🔧 (2026-10-26, đợt 29) Bỏ hàng "độ chính xác · rủi ro · số chủ đề": ba con số chung chung, không nói được bạn
+       yếu Ở ĐÂU và VÌ SAO (August: "không liên quan gì tới điểm yếu của người dùng"). Thay bằng HỒ SƠ ĐIỂM YẾU — chẩn
+       đoán 6 yếu tố + ca chữa + lịch kiểm lại (Analysis/_WeaknessProfile.cshtml). Các phần bên dưới (kế hoạch, xu
+       hướng, radar, hiểu nhầm, gốc rễ) giữ nguyên làm số liệu bổ trợ. *@
+    @* Đang ở NGỮ CẢNH MÃ (thân else, ngay sau các câu var) ⇒ viết if/await trơn, không có "@" đứng trước. *@
+    if (ViewBag.Profile is Zenith.Application.Features.Analysis.Remediation.RemediationService.Profile hoSo)
+    {
+        await Html.RenderPartialAsync("_WeaknessProfile", hoSo);
+    }
+    <h2 class="wp-more-title">Số liệu bổ trợ <span class="td-muted-note">· độ chính xác @overallAccuracy% · rủi ro @Model.RiskScore.ToString("F0")/100 (@riskLabel) · @Model.TopicStats.Count chủ đề</span></h2>
+
+    @* 🆕 (2026-08-25) BestStudyHour: dữ liệu này ActivityLogRepository đã tính sẵn từ lâu
+       (GetBestStudyHourAsync) nhưng chưa ai hiển thị ở đâu — chỉ hiện khi đủ dữ liệu. *@
+    @if (Model.BestStudyHour.HasValue)
+    {
+        @* 🔧 (2026-10-22, đợt 28) Gọn: chỉ còn con số; lời khuyên nằm sau nút "?". *@
+        <div class="u-row u-gap-xs u-mb-sm u-sm u-secondary">
+            @Icon.Show("clock") Giờ học hiệu quả nhất: <b class="td-em">@(Model.BestStudyHour)h – @((Model.BestStudyHour + 1) % 24)h</b>
+            @Hint.Tip("Tính từ những lúc bạn trả lời đúng nhiều nhất. Nên sắp lịch ôn vào khung giờ này.", "giờ học hiệu quả")
+        </div>
+    }
+
+    @* 🔧 (2026-09-13, đợt 11) ĐÃ BỎ dải chip PatternsDetected.
+       Chúng in thẳng TÊN ENUM trong mã nguồn ra màn hình — "VeryWeakTopic", "DetectScoreTrend",
+       "TopicImbalance" — thứ người học không hiểu và người chấm sẽ hỏi ngay. Thông tin bên
+       trong chúng không mất: mỗi pattern đã sinh ra một dòng tiếng Việt trong "Việc nên làm
+       tiếp theo" ngay bên dưới, kèm nút hành động. Giữ cả hai là nói một điều hai lần, một
+       lần bằng tiếng người và một lần bằng tiếng máy. *@
+
+    @* ══ 🆕 (2026-09-02, đợt 3) KẾ HOẠCH ÔN TẬP ═══════════════════════════════════════════
+       Đặt NGAY ĐẦU TRANG, trên cả biểu đồ, là một quyết định có chủ ý. Radar và đường xu
+       hướng trả lời "tình hình thế nào"; phần này trả lời "vậy giờ làm gì" — và trước đợt
+       này thì trang Phân tích không hề trả lời câu thứ hai. Người học phải tự nhớ tên chủ đề,
+       tự sang tab Quiz, tự chọn tài liệu, tự bấm tạo, rồi hy vọng AI tình cờ hỏi đúng chủ đề
+       ấy. Gần như không ai đi hết chuỗi năm bước đó, nên toàn bộ phần phân tích phía dưới
+       trở thành thông tin đọc cho biết. Mỗi nút ở đây rút chuỗi đó xuống còn một cú bấm. *@
+    <div class="card study-plan-card">
+        <div class="study-plan-head">
+            <h3 class="section-title">🎯 Việc nên làm tiếp theo
+                @Hint.Tip("Xếp theo mức độ cần kíp. Bài ôn được sinh từ chính đoạn tài liệu nói về chủ đề đó và mang đúng nhãn chủ đề cũ, nên lần đo sau sẽ thấy bạn có tiến bộ ở đúng chỗ này không.", "việc nên làm tiếp theo")</h3>
+            @if (studyPlan.Items.Any())
+            {
+                <span class="badge badge-blue">@studyPlan.Items.Count việc</span>
+            }
+        </div>
+
+        @if (studyPlan.Items.Any())
+        {
+            @* 🔧 (2026-10-22, đợt 28) Đoạn dẫn "xếp theo mức cần kíp…" đã chuyển vào nút "?" cạnh tiêu đề. *@
+
+            @foreach (var item in studyPlan.Items)
+            {
+                var mucClass = item.AccuracyPercent < 40 ? "is-critical"
+                             : item.AccuracyPercent < 70 ? "is-warning"
+                             : "is-ok";
+                var laFlashcard = item.Action == StudyActionKind.OnFlashcard
+                                  || item.Action == StudyActionKind.ChongQuen;
+                var nhanNut = Zenith.Application.Features.Analysis.StudyPlanBuilder.ActionLabel(item.Action);
+
+                <div class="study-plan-item @mucClass">
+                    <div class="study-plan-rank">@item.AccuracyPercent.ToString("F0")<span>%</span></div>
+
+                    <div class="study-plan-body">
+                        <div class="study-plan-topic">
+                            @item.Topic
+                            @if (item.DeltaVsPrevious.HasValue && item.DeltaVsPrevious.Value <= -5)
+                            {
+                                <span class="badge badge-red study-plan-delta">↓ @Math.Abs(item.DeltaVsPrevious.Value).ToString("F0")%</span>
+                            }
+                            else if (item.DeltaVsPrevious.HasValue && item.DeltaVsPrevious.Value >= 5)
+                            {
+                                <span class="badge badge-green study-plan-delta">↑ @item.DeltaVsPrevious.Value.ToString("F0")%</span>
+                            }
+                        </div>
+                        <div class="study-plan-reason">@item.Reason</div>
+                        <div class="study-plan-meta">
+                            Sai @item.WrongCount/@item.TotalQuestions câu
+                            @if (item.DocumentTitle != null)
+                            {
+                                <span>· 📄 @item.DocumentTitle</span>
+                            }
+                        </div>
+                    </div>
+
+                    @* ⚠️ Đây là form POST có antiforgery (tag helper tự chèn) chứ KHÔNG phải
+                       thẻ <a>: thao tác này tạo bản ghi trong DB và tốn hạn mức API, nên không
+                       được phép kích hoạt bằng một đường dẫn mà trình duyệt có thể nạp trước
+                       hoặc người khác dụ bấm. *@
+                    @* 🔧 (2026-09-03) "Đọc lại tài liệu" phải MỞ TRÌNH ĐỌC, không sinh quiz.
+                       StudyPlanBuilder trả DocLaiTaiLieu khi chủ đề dưới 40% — kết luận của nó là
+                       người học CHƯA CÓ NỀN và cần quay về nguồn. Bản trước vẫn POST sang Practice
+                       với asFlashcards=false, tức là sinh một bài quiz và ném thẳng người học vào
+                       làm — đúng thứ vừa kết luận là chưa nên làm, mà nút lại ghi "Đọc lại tài
+                       liệu". Đợt 4 đã có trình đọc rồi nên nhánh này chỉ là một đường dẫn.
+                       Không có DocumentId (chủ đề trải nhiều tài liệu) thì lùi về hành vi cũ. *@
+                    @if (item.Action == StudyActionKind.DocLaiTaiLieu && item.DocumentId.HasValue)
+                    {
+                        <div class="study-plan-action">
+                            <a href="/document/read/@item.DocumentId" class="btn btn-primary btn-sm">@nhanNut →</a>
+                        </div>
+                    }
+                    else
+                    {
+                    <form asp-controller="Analysis" asp-action="Practice" method="post" class="study-plan-action">
+                        <input type="hidden" name="topic" value="@item.Topic" />
+                        <input type="hidden" name="asFlashcards" value="@laFlashcard.ToString().ToLowerInvariant()" />
+                        @if (item.DocumentId.HasValue)
+                        {
+                            <input type="hidden" name="documentId" value="@item.DocumentId" />
+                        }
+                        <button type="submit" class="btn btn-primary btn-sm">@nhanNut →</button>
+                    </form>
+                    }
+                </div>
+            }
+
+            @if (studyPlan.SkippedThinDataTopics > 0)
+            {
+                <p class="study-plan-note">
+                    +@studyPlan.SkippedThinDataTopics chủ đề chưa đủ dữ liệu
+                    @Hint.Tip("Chủ đề có dưới " + Zenith.Application.Features.Analysis.StudyPlanBuilder.MinQuestionsForConfidence + " câu đã làm chưa được đưa vào kế hoạch: sai một hai câu chưa đủ để kết luận là yếu.", "chủ đề chưa đủ dữ liệu")
+                </p>
+            }
+        }
+        else if (studyPlan.AllTopicsHealthy)
+        {
+            <div class="study-plan-empty">
+                <div class="study-plan-empty-icon">✅</div>
+                <div>
+                    <strong>Không có chủ đề nào cần ôn gấp.</strong>
+                    <div>Cứ giữ nhịp này. @Hint.Tip("Mọi chủ đề đều trên " + Zenith.Application.Features.Analysis.StudyPlanBuilder.MasteredThreshold.ToString("F0") + "% và đã được ôn trong vòng " + Zenith.Application.Features.Analysis.StudyPlanBuilder.StaleAfterDays + " ngày.")</div>
+                </div>
+            </div>
+        }
+        else
+        {
+            <div class="study-plan-empty">
+                <div class="study-plan-empty-icon">🌱</div>
+                <div>
+                    <strong>Chưa đủ dữ liệu để lập kế hoạch.</strong>
+                    <div>Làm thêm một bài quiz nữa là có. @Hint.Tip("Mỗi chủ đề cần ít nhất " + Zenith.Application.Features.Analysis.StudyPlanBuilder.MinQuestionsForConfidence + " câu đã làm thì hệ thống mới dám kết luận.")</div>
+                </div>
+            </div>
+        }
+    </div>
+
+    @* ══ 🆕 (2026-09-01) XU HƯỚNG THEO THỜI GIAN ══════════════════════════════════════════
+       Radar phía dưới trả lời "hiện tại tôi yếu chỗ nào". Phần này trả lời câu quan trọng
+       hơn: "tôi CÓ ĐANG KHÁ LÊN KHÔNG". Cùng một điểm rủi ro 62 mang ý nghĩa trái ngược tuỳ
+       tuần trước là 80 hay là 40. *@
+    @* 🔧 (2026-09-13, đợt 11) GẬP LẠI mặc định. Trang này có bốn khối thông tin nặng và người
+       học phàn nàn là rối. Thứ tự ưu tiên: "làm gì tiếp" (kế hoạch) → "yếu chỗ nào" (radar) →
+       "có khá lên không" (đường xu hướng). Cái thứ ba là câu hỏi người ta hỏi mỗi tuần một lần,
+       không phải mỗi lần mở trang, nên nó nằm sau một cú bấm.
+       Dùng <details> gốc của trình duyệt: có sẵn bàn phím, đọc màn hình và hoạt động cả khi JS
+       hỏng — nhưng canvas bên trong lúc đóng có kích thước 0, nên biểu đồ chỉ được vẽ ở lần mở
+       đầu tiên (xem khối script cuối trang). *@
+    @* Đổi mốc ngày là một liên kết tải lại trang; nếu không nhớ trạng thái mở thì người dùng
+       bấm "30 ngày" xong thấy khối tự gập lại và tưởng mình bấm hỏng. *@
+    <details class="card u-mb-md analysis-fold" id="trend-fold" open="@(Context.Request.Query.ContainsKey("days") ? "open" : null)">
+        <summary class="analysis-fold-head">
+            <span class="section-title u-mb-0">@Icon.Show("chart") Tiến bộ theo thời gian</span>
+            <span class="u-sm u-muted">Bấm để xem</span>
+        </summary>
+        <div class="u-row u-between u-wrap u-gap-sm u-mb-sm u-mt-sm">
+            <span class="u-sm u-muted">Khoảng thời gian</span>
+            <div class="u-row u-gap-xs">
+                @foreach (var d in mocNgay)
+                {
+                    <a href="/analysis?days=@d"
+                       class="badge badge-tab @(trendDays == d ? "badge-blue is-active" : "")">
+                        @d ngày
+                    </a>
+                }
+            </div>
+        </div>
+
+        @* 🆕 (2026-09-20, đợt 17) Nói thẳng khi có mốc cũ bị bỏ.
+           Vì sao phải hiện: người học biết mình đã học ba tuần, mở biểu đồ chỉ thấy bốn ngày
+           thì kết luận phần mềm mất dữ liệu. Một dòng giải thích biến chuyện đó thành ghi chú
+           bình thường. Xem WeaknessSnapshotScale để biết vì sao không thể quy đổi mốc cũ. *@
+        @if (trend.HasLegacyGap)
+        {
+            <div class="u-sm u-muted u-mb-sm">
+                @trend.SkippedLegacyPoints mốc cũ không hiện
+                @Hint.Tip("Các mốc đó được tính theo cách cũ (chưa trừ phần may rủi khi đoán); đặt chung trục với số hiện tại sẽ tạo ra một cú tụt giả. Từ nay mọi mốc đều cùng thang đo.", "mốc cũ không hiện")
+            </div>
+        }
+
+        @if (!trend.HasEnoughData)
+        {
+            <div class="u-empty u-sm">
+                <div class="u-empty-art">📈</div>
+                Cần <strong>2 ngày</strong> có dữ liệu để vẽ xu hướng.
+                @Hint.Tip("Hệ thống tự chụp lại tình trạng học tập mỗi đêm — quay lại sau vài ngày học đều là biểu đồ có dữ liệu.")
+            </div>
+        }
+        else
+        {
+            <div class="u-row u-gap-sm u-wrap u-mb-sm">
+                @* Rủi ro GIẢM là tin tốt — dấu âm ở đây dễ đọc ngược nên phải diễn giải bằng chữ. *@
+                @if (trend.RiskDelta < -1)
+                {
+                    <span class="badge badge-green">📉 Rủi ro giảm @Math.Abs(trend.RiskDelta).ToString("F0") điểm — bạn đang tiến bộ</span>
+                }
+                else if (trend.RiskDelta > 1)
+                {
+                    <span class="badge badge-red">📈 Rủi ro tăng @trend.RiskDelta.ToString("F0") điểm — cần chú ý</span>
+                }
+                else
+                {
+                    <span class="badge badge-yellow">➖ Rủi ro gần như không đổi</span>
+                }
+
+                @if (trend.MostImprovedTopic != null && trend.MostImprovedDelta > 0)
+                {
+                    <span class="badge badge-green">⬆️ Tiến bộ nhất: @trend.MostImprovedTopic (+@trend.MostImprovedDelta.ToString("F0")%)</span>
+                }
+                @if (trend.MostDeclinedTopic != null && trend.MostDeclinedDelta < 0)
+                {
+                    <span class="badge badge-red">⬇️ Tụt nhiều nhất: @trend.MostDeclinedTopic (@trend.MostDeclinedDelta.ToString("F0")%)</span>
+                }
+            </div>
+
+            <div class="chart-box">
+                <canvas id="trend-chart"></canvas>
+            </div>
+
+            <p class="chart-note">
+                Cách đọc biểu đồ
+                @Hint.Tip("Đường nét đứt: điểm rủi ro (càng thấp càng tốt, trục phải).\nĐường liền: độ chính xác từng chủ đề (càng cao càng tốt, trục trái).\nĐường đứt quãng: hôm đó không làm câu nào thuộc chủ đề ấy.", "cách đọc biểu đồ")
+            </p>
+        }
+    </details>
+
+    <div class="analysis-layout">
+        <!-- RADAR CHART -->
+        <div class="card chart-card">
+            <div class="chart-card-canvas-wrap">
+                <canvas id="radar-chart"></canvas>
+            </div>
+            @if (weakestTopic != null)
+            {
+                <div class="u-mt-sm u-center">
+                    <span class="u-sm u-muted">Yếu nhất: </span>
+                    <span class="badge badge-@weakestTopic.LevelColor" title="@weakestTopic.RangeText">
+                        @weakestTopic.Topic — @weakestTopic.AdjustedPercent.ToString("F0")% (@weakestTopic.Level)
+                    </span>
+                    @* 🆕 (2026-09-20, đợt 17) Câu diễn giải năng lực ngay dưới chủ đề yếu nhất.
+                       Đây là chỗ người xem dừng mắt lâu nhất, và là chỗ tỉ lệ đúng thô dễ gây
+                       hiểu nhầm nhất: bài thích ứng kéo mọi người về quanh 70%. Tự nó nói
+                       "chưa đủ dữ liệu" khi chưa đủ, nên không cần bọc thêm điều kiện. *@
+                    @Hint.Tip(weakestTopic.AbilityText + "\n" + weakestTopic.RangeText, weakestTopic.Topic)
+                </div>
+            }
+        </div>
+
+        @* 🔧 (2026-09-13, đợt 11) ĐÃ BỎ khối "Gợi ý từ AI".
+           Nó và "Việc nên làm tiếp theo" nói CÙNG một điều từ cùng một nguồn dữ liệu — ảnh chụp
+           màn hình của người dùng cho thấy "Kiến trúc hệ thống 0%" xuất hiện hai lần trên một
+           màn hình, một lần có nút bấm và một lần không. Giữ bản có nút, bỏ bản chỉ để đọc. *@
+        <div>
+            @* 🔧 (2026-09-13, đợt 11) Chỉ hiện 5 chủ đề YẾU NHẤT; phần còn lại nằm sau một cú
+               bấm. Người dùng có 19 chủ đề và than là "quá nhiều thứ, khó hiểu" — mà 14 dòng
+               cuối toàn 67–100%, tức là những chỗ KHÔNG cần làm gì. Danh sách đầy đủ vẫn còn
+               nguyên cho ai muốn soi, chỉ là không bắt mọi người cuộn qua nó. *@
+            @* 🆕 (2026-09-18, đợt 15) "BẠN ĐANG HIỂU NHẦM ĐIỀU GÌ?"
+
+               Mọi khối khác trên trang này trả lời "bạn yếu CHỖ NÀO". Khối này trả lời câu hỏi
+               khác hẳn: "bạn hiểu SAI CÁI GÌ" — dựa trên những phương án sai mà người học chọn
+               đi chọn lại. Gọi khi bấm chứ không sinh sẵn: đây là lượt gọi mô hình có tính tiền
+               và không phải ai vào trang cũng cần. Xem DistractorAnalysis. *@
+            <section class="td-panel u-mt-md" id="misconception-box">
+                <h3 class="section-title u-mb-xs">@Icon.Show("search") Bạn đang hiểu nhầm điều gì?
+                    @Hint.Tip("Tìm những phương án sai bạn chọn đi chọn lại — chỗ đó thường là một hiểu lầm cụ thể, không phải \"yếu chung chung\". Mỗi lần bấm tốn một lượt AI.", "phân tích hiểu nhầm")</h3>
+                <button type="button" class="btn btn-secondary btn-sm" id="misconception-btn">🔍 Phân tích</button>
+                <div class="misconception-out" id="misconception-out" hidden></div>
+            </section>
+
+            @* 🆕 (2026-09-19, đợt 16) NÊN BẮT ĐẦU TỪ ĐÂU.
+
+               Khối "hiểu nhầm" ở trên nói bạn SAI CÁI GÌ. Khối này trả lời câu thứ ba, và là
+               câu quyết định thứ tự hành động: sai ở đây, nhưng NÊN HỌC CÁI NÀO TRƯỚC. Nó chỉ
+               có ý nghĩa khi các chủ đề yếu có quan hệ tiên quyết với nhau — nếu không, máy
+               chủ trả về một câu nói rõ là "cứ ôn lần lượt", chứ không bịa ra đường đi.
+               Xem PrerequisiteMap + FindRootCausesQuery. *@
+            <section class="td-panel u-mt-md" id="rootcause-box">
+                <h3 class="section-title u-mb-xs">@Icon.Show("target") Nên bắt đầu từ đâu?
+                    @Hint.Tip("Dò xem chỗ yếu có bắt nguồn từ một kiến thức nền nào không — ôn đúng gốc thường nhanh hơn ôn lại chính chỗ đang sai.", "truy gốc rễ")</h3>
+                <button type="button" class="btn btn-secondary btn-sm" id="rootcause-btn">🧭 Truy gốc rễ</button>
+                <div class="rootcause-out" id="rootcause-out" hidden></div>
+            </section>
+
+            <h3 class="section-title u-mt-md">@Icon.Show("chart") Chi tiết theo chủ đề</h3>
+            @{
+                // 🔧 (2026-09-18, đợt 15) Sắp theo CẬN TRÊN của khoảng tin cậy, không theo tỉ lệ
+                // thô: chủ đề "0% trên 2 câu" không còn được coi là yếu nhất chỉ vì con số 0.
+                var dsChuDe = Model.TopicStats.OrderBy(t => t.UpperBound).ThenBy(t => t.AdjustedPercent).ToList();
+                var soHien = Math.Min(5, dsChuDe.Count);
+            }
+            @foreach (var topic in dsChuDe.Take(soHien))
+            {
+                // 🔧 (2026-09-19, đợt 16) Dùng THẲNG LevelColor cho cả hai, đủ năm mức.
+                //
+                // Bản cũ chỉ liệt kê đỏ/vàng/xám rồi cho mọi thứ còn lại rơi về xanh lá — mà
+                // LevelColor còn có "blue" cho mức "Khá". Kết quả: cùng một chủ đề "Khá" hiện
+                // XANH LÁ ở danh sách này nhưng XANH DƯƠNG ở khối "Xem tất cả" ngay bên dưới,
+                // hai màu cho một mức trên cùng một màn hình.
+                var thanhClass = topic.LevelColor switch
+                {
+                    "red" => "is-danger",
+                    "yellow" => "is-warning",
+                    "grey" => "is-muted",
+                    _ => "is-success"
+                };
+                var nhanClass  = "badge-" + topic.LevelColor;
+
+                <div class="u-mb-sm">
+                    <div class="u-row u-between u-sm u-mb-xs">
+                        <span class="u-break">@topic.Topic
+                            @* 🔧 (2026-10-22, đợt 28) Khoảng tin cậy + năng lực θ chuyển vào nút "?" — trước đây là hai, ba dòng
+                               chữ nhỏ dưới MỖI chủ đề, năm chủ đề thành mười lăm dòng cần lướt qua. *@
+                            @Hint.Tip(topic.RangeText
+                                + (topic.AbilityPredicted.HasValue ? "\nTrình độ: " + topic.AbilityPredicted.Value.ToString("F0") + "% trên câu độ khó trung bình." : "")
+                                + (topic.AbilityVsAccuracyNote != null ? "\n" + topic.AbilityVsAccuracyNote : ""), topic.Topic)
+                        </span>
+                        <span class="badge @nhanClass" title="@topic.RangeText">@topic.Level</span>
+                    </div>
+                    @* 🆕 (2026-09-18, đợt 15) Hiện CẢ KHOẢNG, không chỉ một con số.
+                       "46% (khoảng 28–63%, 50 câu · tạm đủ tin cậy)" nói thật về mức chắc chắn;
+                       "46%" một mình thì 3/5 câu và 300/500 câu trông y hệt nhau. *@
+                    @* (đợt 28) dòng khoảng tin cậy đã chuyển vào nút "?" cạnh tên chủ đề. *@
+                    @* Chiều rộng là thứ DUY NHẤT còn phải viết nội tuyến ở đây, vì nó là dữ
+                       liệu thật đổi theo từng chủ đề — không có lớp CSS nào biểu diễn được. *@
+                    @* 🔧 (2026-09-03) PHẢI định dạng bằng InvariantCulture.
+                       Đây là số THẬP PHÂN đi thẳng vào một giá trị CSS. Nếu culture của máy chủ là
+                       vi-VN — rất có khả năng ở môi trường chạy thật — thì 33.33 render thành "33,33",
+                       CSS đọc "width:33,33%" là không hợp lệ và bỏ qua cả khai báo ⇒ thanh tiến trình
+                       tụt về 0 và trông như tính năng bị hỏng. Lỗi chỉ xuất hiện trên máy có culture
+                       khác máy phát triển, nên gần như không thể phát hiện khi tự chạy thử. *@
+                    <div class="u-bar"><div class="u-bar-fill @thanhClass" style="width:@topic.AdjustedPercent.ToString("F1", System.Globalization.CultureInfo.InvariantCulture)%"></div></div>
+
+                    @* 🆕 (2026-09-20, đợt 17) NĂNG LỰC (θ) — tính từ đợt 15 nhưng tới giờ mới hiện.
+                       Chỉ hiện khi AbilityIsReliable, tức đã qua cả hai cổng: đủ chứng cứ theo
+                       Wilson VÀ sai số của θ đủ nhỏ. Không bao giờ in logit thô ra màn hình.
+                       🔧 (2026-10-22, đợt 28) Nay hiện trong nút "?" cạnh tên chủ đề (xem phía trên), không còn
+                       là hai dòng chữ riêng. *@
+                </div>
+            }
+
+            @if (dsChuDe.Count > soHien)
+            {
+                <details class="analysis-fold is-plain">
+                    <summary class="analysis-fold-head">
+                        <span class="u-sm">Xem tất cả @dsChuDe.Count chủ đề</span>
+                    </summary>
+                    <div class="u-mt-sm">
+                        @foreach (var topic in dsChuDe.Skip(soHien))
+                        {
+                            // 🔧 (2026-09-19, đợt 16) Dùng CÙNG luật ngưỡng với danh sách chính
+                            // (Level/LevelColor) thay vì ngưỡng thô 40/70 chép tay ở đây.
+                            var thanhClass2 = topic.LevelColor switch
+                            {
+                                "red" => "is-danger",
+                                "yellow" => "is-warning",
+                                "grey" => "is-muted",
+                                _ => "is-success"
+                            };
+                            var nhanClass2  = "badge-" + topic.LevelColor;
+                            <div class="u-mb-sm">
+                                <div class="u-row u-between u-sm u-mb-xs">
+                                    <span class="u-break">@topic.Topic</span>
+                                    <span class="badge @nhanClass2" title="@topic.RangeText">@topic.AdjustedPercent.ToString("F0")%</span>
+                                </div>
+                                <div class="u-bar"><div class="u-bar-fill @thanhClass2" style="width:@topic.AdjustedPercent.ToString("F1", System.Globalization.CultureInfo.InvariantCulture)%"></div></div>
+                            </div>
+                        }
+                    </div>
+                </details>
+            }
+        </div>
+    </div>
+}
+
+@section Scripts {
+    @* 🔧 (2026-09-15) GHIM PHIÊN BẢN. "npm/chart.js" không số hiệu luôn trỏ tới bản mới nhất,
+       nên một bản Chart.js lớn phát hành là biểu đồ điểm yếu có thể vỡ mà không ai đụng vào mã.
+       Đây là script bên ngoài duy nhất trong ứng dụng chưa ghim — signalr đã ghim 8.0.0. *@
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <script nonce="@CspNonce.Of(Context)">
+        // 🆕 (2026-09-18, đợt 15) "Bạn đang hiểu nhầm điều gì?" — gọi khi bấm.
+        //
+        // Dùng zenithFetch để tự đính token chống CSRF; endpoint là POST vì nó tốn hạn mức API.
+        // Mọi chữ trả về đều qua textContent: nội dung do mô hình sinh từ tài liệu người dùng
+        // tải lên, tức là chữ không tin được.
+        (function () {
+            const btn = document.getElementById("misconception-btn");
+            const out = document.getElementById("misconception-out");
+            if (!btn || !out) return;
+
+            btn.addEventListener("click", async function () {
+                btn.disabled = true;
+                const chuCu = btn.textContent;
+                btn.textContent = "Đang phân tích…";
+                out.hidden = false;
+                out.textContent = "";
+                out.classList.add("is-loading");
+
+                try {
+                    const res = await zenithFetch("/analysis/misconceptions", { method: "POST" });
+                    const data = await res.json();
+                    out.textContent = data.text || "Chưa phân tích được lúc này.";
+                    out.classList.toggle("is-empty", data.ok !== true);
+                } catch (e) {
+                    out.textContent = "Không gọi được máy chủ. Hãy thử lại sau ít phút.";
+                    out.classList.add("is-empty");
+                } finally {
+                    out.classList.remove("is-loading");
+                    btn.disabled = false;
+                    btn.textContent = chuCu;
+                }
+            });
+        })();
+
+        // 🆕 (2026-09-19, đợt 16) "Nên bắt đầu từ đâu?" — truy gốc rễ.
+        //
+        // Dựng bằng createElement + textContent chứ KHÔNG innerHTML: tên chủ đề bắt nguồn từ
+        // tài liệu người dùng tải lên và đi qua một mô hình ngôn ngữ — hai lớp đều không tin được.
+        (function () {
+            const btn = document.getElementById("rootcause-btn");
+            const out = document.getElementById("rootcause-out");
+            if (!btn || !out) return;
+
+            function veChuoi(c) {
+                const li = document.createElement("li");
+                li.className = "rc-item";
+
+                const duong = document.createElement("div");
+                duong.className = "rc-path";
+                (c.path || []).forEach(function (t, i) {
+                    if (i > 0) {
+                        const mui = document.createElement("span");
+                        mui.className = "rc-arrow";
+                        mui.textContent = "→";
+                        duong.appendChild(mui);
+                    }
+                    const o = document.createElement("span");
+                    // Ô đầu tiên là GỐC RỄ — tô đậm để mắt bắt được ngay thứ cần học trước.
+                    o.className = i === 0 ? "rc-node is-root" : "rc-node";
+                    o.textContent = t;
+                    duong.appendChild(o);
+                });
+                li.appendChild(duong);
+
+                const mo = document.createElement("p");
+                mo.className = "rc-desc";
+                mo.textContent = c.description || "";
+                li.appendChild(mo);
+                return li;
+            }
+
+            btn.addEventListener("click", async function () {
+                btn.disabled = true;
+                const chuCu = btn.textContent;
+                btn.textContent = "Đang dò…";
+                out.hidden = false;
+                out.textContent = "";
+                out.classList.add("is-loading");
+
+                try {
+                    const res = await zenithFetch("/analysis/rootcauses", { method: "POST" });
+                    const data = await res.json();
+                    out.textContent = "";
+
+                    if (data.ok === true && Array.isArray(data.chains) && data.chains.length > 0) {
+                        out.classList.remove("is-empty");
+                        const ul = document.createElement("ul");
+                        ul.className = "rc-list";
+                        data.chains.forEach(function (c) { ul.appendChild(veChuoi(c)); });
+                        out.appendChild(ul);
+                    } else {
+                        out.classList.add("is-empty");
+                        out.textContent = data.message || "Chưa dò được lúc này.";
+                    }
+                } catch (e) {
+                    out.classList.add("is-empty");
+                    out.textContent = "Không gọi được máy chủ. Hãy thử lại sau ít phút.";
+                } finally {
+                    out.classList.remove("is-loading");
+                    btn.disabled = false;
+                    btn.textContent = chuCu;
+                }
+            });
+        })();
+
+        // 🔧 (2026-10-04, đợt 22) Màu lưới và chữ của biểu đồ ĐỌC TỪ BIẾN CSS, và đọc lại khi
+        // người dùng đổi sáng/tối.
+        //
+        // Bản cũ viết cứng hai bộ mã màu ngay trong script và chỉ xét data-theme MỘT LẦN lúc tải
+        // trang. Bấm nút đổi giao diện khi đang ở trang này thì cả trang đổi màu còn chữ trên
+        // biểu đồ giữ màu cũ — ở chế độ sáng là chữ xám nhạt trên nền trắng, gần như không đọc
+        // được, đúng lúc đang chiếu lên máy chiếu. Nó cũng phạm luật CSS 2.3 (mọi màu phải định
+        // nghĩa ở cả hai chế độ, tại một chỗ): đổi bảng màu trong zenith-ui.css thì hai biểu đồ
+        // này không đổi theo. Cùng cách làm với canvas của game Bắn Chữ (docMauTheoGiaoDien).
+        function mauBieuDo() {
+            const s = getComputedStyle(document.documentElement);
+            const lay = (ten, duPhong) => {
+                const v = (s.getPropertyValue(ten) || '').trim();
+                return v.length > 0 ? v : duPhong;
+            };
+            return { chu: lay('--text-secondary', '#8A97AB'), luoi: lay('--border', 'rgba(120,160,230,.16)') };
+        }
+        let radarChart = null;
+        let trendChart = null;
+        function toLaiMauBieuDo() {
+            const m = mauBieuDo();
+            if (radarChart) {
+                const r = radarChart.options.scales.r;
+                r.ticks.color = m.chu; r.pointLabels.color = m.chu;
+                r.grid.color = m.luoi; r.angleLines.color = m.luoi;
+                radarChart.update('none');
+            }
+            if (trendChart) {
+                const sc = trendChart.options.scales;
+                sc.y.ticks.color = m.chu;     sc.y.title.color = m.chu;     sc.y.grid.color = m.luoi;
+                sc.yRisk.ticks.color = m.chu; sc.yRisk.title.color = m.chu;
+                sc.x.ticks.color = m.chu;     sc.x.grid.color = m.luoi;
+                trendChart.options.plugins.legend.labels.color = m.chu;
+                trendChart.update('none');
+            }
+        }
+        new MutationObserver(toLaiMauBieuDo)
+            .observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+
+        const canvasEl = document.getElementById("radar-chart");
+        // Chart.js nạp từ CDN: mạng chặn thì `Chart` không tồn tại. Thiếu phép kiểm này, dòng
+        // `new Chart` ném ReferenceError và kéo chết luôn phần biểu đồ xu hướng phía dưới.
+        if (canvasEl && typeof Chart !== "undefined") {
+            const mau = mauBieuDo();
+            const gridColor = mau.luoi;
+            const labelColor = mau.chu;
+            const ctx = canvasEl.getContext("2d");
+            radarChart = new Chart(ctx, {
+                type: "radar",
+                data: {
+                    labels: @Html.Raw(radarLabels),
+                    datasets: [{
+                        label: "Độ chính xác (%)",
+                        @* 🔧 (2026-09-18, đợt 15) Vẽ theo điểm ĐÃ TRỪ MAY RỦI và có trọng số thời
+                           gian, không phải tỉ lệ thô — nếu không, người tung đồng xu ở câu
+                           Đúng/Sai vẫn vẽ ra một hình ngũ giác đẹp đẽ ở mức 50%. *@
+                        data: [@string.Join(",", Model.TopicStats.Select(t => t.AdjustedPercent.ToString("F0", System.Globalization.CultureInfo.InvariantCulture)))],
+                        backgroundColor: "rgba(124, 58, 237, 0.12)",
+                        borderColor: "rgba(124, 58, 237, 0.85)",
+                        borderWidth: 2,
+                        pointBackgroundColor: "rgba(37, 99, 235, 1)",
+                        pointRadius: 4,
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        r: {
+                            min: 0, max: 100,
+                            ticks: { stepSize: 20, backdropColor: 'transparent', color: labelColor },
+                            grid: { color: gridColor },
+                            angleLines: { color: gridColor },
+                            pointLabels: { font: { size: 12 }, color: labelColor }
+                        }
+                    },
+                    plugins: { legend: { display: false } }
+                }
+            });
+        }
+
+        // ══ 🆕 (2026-09-01) BIỂU ĐỒ XU HƯỚNG ═══════════════════════════════════════════════
+        // Hai trục Y có chủ đích: độ chính xác và điểm rủi ro cùng nằm trong 0–100 nhưng NGƯỢC
+        // CHIỀU ý nghĩa (chính xác cao = tốt, rủi ro cao = xấu). Dùng chung một trục thì hai
+        // đường cùng đi lên trông như cùng cải thiện, trong khi thực tế là trái ngược nhau.
+        // 🔧 (2026-09-13, đợt 11) Vẽ LƯỜI: khối <details> đóng thì canvas rộng 0px, Chart.js vẽ
+        // vào đó sẽ ra một biểu đồ dẹp và không tự phình ra khi mở. Nên chờ lần mở đầu tiên.
+        const trendEl = document.getElementById("trend-chart");
+        const trendFold = document.getElementById("trend-fold");
+        let trendDaVe = false;
+        function veBieuDoXuHuong() {
+            // Không có canvas (chưa đủ dữ liệu nên view render khối "cần 2 mốc") hoặc Chart.js
+            // chưa tải được ⇒ không làm gì, trang vẫn dùng bình thường.
+            if (trendDaVe || !trendEl || typeof Chart === "undefined") return;
+            trendDaVe = true;
+            const mau2 = mauBieuDo();
+            const grid2 = mau2.luoi;
+            const label2 = mau2.chu;
+
+            trendChart = new Chart(trendEl.getContext("2d"), {
+                type: "line",
+                data: {
+                    labels: @Html.Raw(trendLabels),
+                    datasets: @Html.Raw(trendDatasetsJson)
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    interaction: { mode: "index", intersect: false },
+                    scales: {
+                        y:     { min: 0, max: 100, position: "left",
+                                 title: { display: true, text: "Độ chính xác (%)", color: label2 },
+                                 ticks: { color: label2 }, grid: { color: grid2 } },
+                        yRisk: { min: 0, max: 100, position: "right",
+                                 title: { display: true, text: "Rủi ro", color: label2 },
+                                 ticks: { color: label2 }, grid: { drawOnChartArea: false } },
+                        x:     { ticks: { color: label2 }, grid: { color: grid2 } }
+                    },
+                    plugins: {
+                        legend: { labels: { color: label2, boxWidth: 12, font: { size: 11 } } }
+                    }
+                }
+            });
+        }
+        if (trendFold) {
+            trendFold.addEventListener("toggle", () => { if (trendFold.open) veBieuDoXuHuong(); });
+            // Khối có thể đã MỞ SẴN khi tải trang (người dùng vừa đổi mốc ngày) — lúc đó sự kiện
+            // toggle không bao giờ bắn, nên phải vẽ ngay tại đây, nếu không biểu đồ trống trơn.
+            if (trendFold.open) veBieuDoXuHuong();
+        } else {
+            veBieuDoXuHuong();
+        }
+    </script>
+}

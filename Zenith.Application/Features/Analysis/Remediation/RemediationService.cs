@@ -1,0 +1,474 @@
+using System.Text.Json;
+using Microsoft.Extensions.Logging;
+using Zenith.Application.Common;
+using Zenith.Application.Common.DTOs.Quiz;
+using Zenith.Application.Common.Interfaces;
+using Zenith.Application.Features.Analysis.Queries;
+using Zenith.Application.Features.Exams;
+using Zenith.Application.Features.Chat;
+using Zenith.Application.Features.Practice;
+using Zenith.Application.Features.Quizzes.Commands;
+using Zenith.Application.Features.Tutor;
+using Zenith.Application.Features.Tutor.Commands;
+using Zenith.Domain.Entities;
+using Zenith.Domain.Interfaces;
+
+namespace Zenith.Application.Features.Analysis.Remediation;
+
+/// <summary>
+/// 🆕 (2026-10-26, đợt 29) VÒNG CHỮA ĐIỂM YẾU — phần có I/O (CSDL, AI). Mọi QUYẾT ĐỊNH gọi sang RemediationPolicy và
+/// WeaknessDiagnosis (thuần, có test); lớp này chỉ nạp dữ liệu, gọi AI, ghi kết quả.
+///
+/// Các bước của một ca (xem RemediationPolicy để biết vì sao có từng bước):
+///   Open        mở ca cho một chủ đề: chẩn đoán yếu tố chính + bằng chứng, sinh KHO CÂU MỚI (một quiz ẩn)
+///   Teach       gia sư giảng theo yếu tố (dùng lại TutorTeachCommand — kèm các câu đã sai và phương án đã chọn)
+///   Explain     người học tự giải thích; AI chấm theo Ý (bắt buộc với Chưa nắm / Hiểu nhầm)
+///   StartCheck  chọn câu CHƯA GẶP trong kho (đổi dạng, nâng mức); giữ cố định cho tới khi nộp
+///   SubmitCheck nộp như một lượt quiz THẬT (SubmitQuizCommand) rồi để Policy quyết định giai đoạn + hẹn kiểm trễ
+/// Đăng ký DI ở Program.cs (Scoped).
+/// </summary>
+public class RemediationService
+{
+    private readonly IUnitOfWork _uow;
+    private readonly IAiService _ai;
+    private readonly TutorTeachCommandHandler _teach;
+    private readonly SubmitQuizCommandHandler _submit;
+    private readonly IPrerequisiteMapCache _prereq;
+    private readonly ILogger<RemediationService> _logger;
+
+    public RemediationService(IUnitOfWork uow, IAiService ai, TutorTeachCommandHandler teach, SubmitQuizCommandHandler submit,
+        IPrerequisiteMapCache prereq, ILogger<RemediationService> logger)
+    {
+        _uow = uow; _ai = ai; _teach = teach; _submit = submit; _prereq = prereq; _logger = logger;
+    }
+
+    // ── DTO ─────────────────────────────────────────────────────────────────────────────────────
+
+    public sealed record CheckItem(Guid Id, string Content, Zenith.Domain.Enums.QuestionType Type, int Level, IReadOnlyList<string> Options);
+
+    public sealed record ReviewItem(string Content, string? Chosen, string CorrectAnswer, string? Explanation, bool Correct, int Level, Zenith.Domain.Enums.QuestionType Type);
+
+    public sealed record CheckResult(RemediationPolicy.Outcome Outcome, IReadOnlyList<ReviewItem> Review, bool Rote);
+
+    // ── Mở ca ───────────────────────────────────────────────────────────────────────────────────
+
+    /// <summary>Mở (hoặc trả về) ca của chủ đề. Ca đang mở cùng chủ đề ⇒ dùng lại, không tạo trùng.</summary>
+    public async Task<Result<Guid>> OpenAsync(Guid userId, string topic, Guid? documentId, CancellationToken ct)
+    {
+        var chuDe = TargetedPractice.NormalizeTopic(topic);
+        if (chuDe.Length > 120) chuDe = chuDe[..120];
+        if (TopicFilter.IsMeaningless(chuDe))
+            return Result<Guid>.Failure("«" + chuDe + "» là nhãn chung của tài liệu, không phải một khái niệm để chữa.", 400);
+
+        var caCu = (await _uow.WeaknessCases.FindAsync(c => c.UserId == userId, ct))
+            .Where(c => TopicCanonicalizer.SameTopic(c.Topic, chuDe))
+            .OrderByDescending(c => c.CreatedAt).ToList();
+        if (caCu.FirstOrDefault(c => RemediationPolicy.IsOpen((RemediationPolicy.Stage)c.Stage)) is { } dangMo)
+            return Result<Guid>.Success(dangMo.Id);
+
+        var chanDoan = await DiagnoseTopicAsync(userId, chuDe, ct);
+        var yeuTo = chanDoan?.Primary ?? WeaknessDiagnosis.Factor.ChuaNam;
+        var bangChung = chanDoan?.Factors.Select(f => new EvidenceLine((int)f.Factor, f.Evidence)).ToList()
+                        ?? new List<EvidenceLine> { new((int)yeuTo, "Bạn chọn chữa chủ đề này — chưa đủ dữ liệu quiz để chẩn đoán chi tiết") };
+
+        var ca = new WeaknessCase
+        {
+            UserId = userId,
+            Topic = chanDoan?.Topic ?? chuDe,
+            DocumentId = documentId ?? chanDoan?.DocumentId,
+            Factor = (int)yeuTo,
+            Stage = (int)RemediationPolicy.Stage.PhatHien,
+            EvidenceJson = JsonSerializer.Serialize(new CaseEvidence(bangChung, chanDoan?.Misconception, chanDoan?.WeakPrerequisites.ToList() ?? new())),
+            RelapseCount = caCu.Count(c => c.Stage == (int)RemediationPolicy.Stage.DaVung) > 0 ? 1 : 0,
+        };
+        await _uow.WeaknessCases.AddAsync(ca, ct);
+        await _uow.SaveChangesAsync(ct);
+        await _uow.ActivityLogs.LogAsync(userId, "WeaknessCaseOpen:" + ca.Id, JsonSerializer.Serialize(new { topic = ca.Topic, factor = yeuTo.ToString() }), ct);
+        await _uow.SaveChangesAsync(ct);
+
+        // Sinh kho ngay (August chọn "sinh sẵn một kho"): lượt kiểm sau mở ra là có câu. AI lỗi thì ca vẫn mở — trang ca
+        // có nút "Sinh lại kho câu".
+        await EnsurePoolAsync(ca, ct);
+        return Result<Guid>.Success(ca.Id);
+    }
+
+    public sealed record EvidenceLine(int Factor, string Text);
+    public sealed record CaseEvidence(List<EvidenceLine> Lines, string? Misconception, List<string> WeakPrerequisites);
+
+    public static CaseEvidence ReadEvidence(string? json)
+    {
+        try { return (string.IsNullOrWhiteSpace(json) ? null : JsonSerializer.Deserialize<CaseEvidence>(json)) ?? new(new(), null, new()); }
+        catch (JsonException) { return new(new(), null, new()); }
+    }
+
+    /// <summary>Chẩn đoán MỘT chủ đề bằng đúng luật của trang Phân tích (có bản đồ tiên quyết nếu đã dựng).</summary>
+    public async Task<WeaknessDiagnosis.TopicDiagnosis?> DiagnoseTopicAsync(Guid userId, string topic, CancellationToken ct)
+    {
+        var luot = await _uow.Quizzes.GetAllAttemptsByUserAsync(userId, ct);
+        var traLoi = WeaknessData.FromAttempts(luot);
+        var tienQuyet = TienQuyet(userId, luot);
+        return WeaknessDiagnosis.Diagnose(traLoi, tienQuyet, DateTime.UtcNow)
+            .FirstOrDefault(d => TopicCanonicalizer.SameTopic(d.Topic, topic));
+    }
+
+    /// <summary>Bản đồ tiên quyết đã dựng (trong bộ nhớ đệm) — KHÔNG gọi AI ở đây; chưa có thì bỏ yếu tố Hổng nền.</summary>
+    public Func<string, IReadOnlyList<string>>? TienQuyet(Guid userId, IReadOnlyList<QuizAttempt> luot)
+    {
+        var baoCao = GetWeaknessReportQueryHandler.BuildReport(luot);
+        var chuDe = baoCao.TopicStats.Select(t => PrerequisiteMap.CleanTopic(t.Topic)).Where(t => t.Length > 0).Distinct(StringComparer.Ordinal).ToList();
+        if (chuDe.Count < 3) return null;
+        var canh = _prereq.TryGet(userId, chuDe);
+        if (canh is null || canh.Count == 0) return null;
+        return t => canh.Where(e => string.Equals(e.To, t, StringComparison.OrdinalIgnoreCase)).Select(e => e.From).ToList();
+    }
+
+    // ── Kho câu ─────────────────────────────────────────────────────────────────────────────────
+
+    /// <summary>Bảo đảm ca có kho câu; kho còn ít hơn <paramref name="minUnseen"/> câu chưa gặp thì sinh thêm vào chính quiz đó.</summary>
+    public async Task<bool> EnsurePoolAsync(WeaknessCase ca, CancellationToken ct, int minUnseen = 0)
+    {
+        Quiz? kho = ca.PoolQuizId is Guid id ? await _uow.Quizzes.GetWithQuestionsAsync(id, ct) : null;
+        if (kho is not null && minUnseen > 0)
+        {
+            var daGap = await SeenAsync(ca.UserId, kho.Id, ct);
+            if (kho.Questions.Count(q => !daGap.Contains(q.Id)) >= minUnseen) return true;
+        }
+        else if (kho is not null) return true;
+
+        var (doan, _) = await PassagesAsync(ca.UserId, ca.Topic, ca.DocumentId, ct);
+        if (doan.Count == 0) return false;
+        var bc = ReadEvidence(ca.EvidenceJson);
+        string raw;
+        try
+        {
+            raw = await _ai.GenerateStructuredJsonAsync(
+                RemediationPrompts.BuildPoolPrompt(ca.Topic, TargetedPractice.BuildFocusContent(doan), RemediationPolicy.PoolTarget,
+                    ca.Factor == (int)WeaknessDiagnosis.Factor.HieuNham ? bc.Misconception : null),
+                RemediationPrompts.PoolSystem, 8192, ct);
+        }
+        catch (OperationCanceledException) { throw; }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Vòng chữa: không sinh được kho câu cho «{Topic}»", ca.Topic);
+            return false;
+        }
+        var cau = RemediationPrompts.ParsePool(raw, ca.Topic);
+        if (cau.Count == 0) return false;
+
+        if (kho is null)
+        {
+            kho = new Quiz
+            {
+                UserId = ca.UserId,
+                DocumentId = ca.DocumentId,
+                Title = "Kho chữa: " + ca.Topic,
+                IsActive = false,      // không hiện trong danh sách Quiz — đây là kho của vòng chữa
+                IsAdaptive = true,     // câu chưa hỏi không bị tính là sai (AttemptScoring.ShouldDiagnose)
+                Questions = cau,
+                TotalQuestions = cau.Count,
+            };
+            await _uow.Quizzes.AddAsync(kho, ct);
+            ca.PoolQuizId = kho.Id;
+            // 🔧 (2026-10-29, đợt 33) PHẢI đánh dấu ca là đã sửa. Ca đọc qua GetCaseAsync/FindAsync là bản AsNoTracking
+            // (BaseRepository), nên gán PoolQuizId xong mà không Update thì SaveChanges chỉ lưu quiz kho, KHÔNG lưu liên
+            // kết ca → kho. Hậu quả ở nút "Sinh lại kho câu" (action Pool): mỗi lần bấm sinh một kho mồ côi (tốn một lượt
+            // AI), trang ca vẫn báo "chưa có kho" mãi. Lúc mở ca (OpenAsync) ca đang được theo dõi nên trước đây vẫn chạy
+            // đúng — lỗi chỉ lộ khi lần sinh đầu thất bại. Update trên bản đang theo dõi cũng vô hại.
+            await _uow.WeaknessCases.UpdateAsync(ca, ct);
+        }
+        else
+        {
+            // GetWithQuestionsAsync đọc AsNoTracking ⇒ thêm câu qua kho Questions, cập nhật tổng số trên bản THEO DÕI.
+            var batDau = kho.Questions.Count;
+            for (var i = 0; i < cau.Count; i++) { cau[i].OrderIndex = batDau + i; cau[i].QuizId = kho.Id; await _uow.Questions.AddAsync(cau[i], ct); }
+            if (await _uow.Quizzes.GetByIdAsync(kho.Id, ct) is { } khoTheoDoi) khoTheoDoi.TotalQuestions = batDau + cau.Count;
+        }
+        await _uow.SaveChangesAsync(ct);
+        return true;
+    }
+
+    private async Task<HashSet<Guid>> SeenAsync(Guid userId, Guid quizId, CancellationToken ct)
+    {
+        var daGap = new HashSet<Guid>();
+        foreach (var l in await _uow.Quizzes.GetAttemptsAsync(userId, quizId, ct))
+        {
+            try
+            {
+                var tl = string.IsNullOrWhiteSpace(l.AnswersJson) ? null : JsonSerializer.Deserialize<Dictionary<Guid, string>>(l.AnswersJson);
+                if (tl is not null) daGap.UnionWith(tl.Keys);
+            }
+            catch (JsonException) { }
+        }
+        return daGap;
+    }
+
+    /// <summary>Các đoạn tài liệu khớp chủ đề nhất (BM25 trên đoạn của người học) — cùng cách TutorTeach/TargetedPractice.</summary>
+    private async Task<(List<string> Passages, bool OnTarget)> PassagesAsync(Guid userId, string topic, Guid? documentId, CancellationToken ct)
+    {
+        if (documentId is Guid d)
+        {
+            var doc = await _uow.Documents.GetByIdAsync(d, ct);
+            if (doc is null || doc.UserId != userId) documentId = null;   // mã từ trình duyệt ⇒ kiểm quyền sở hữu như TutorTeach
+        }
+        var tuKhoa = TargetedPractice.KeywordsFor(topic);
+        var cacDoan = await _uow.Documents.GetChunksForKeywordSearchAsync(userId, documentId, RagRetrievalService.MaxChunksForKeywordSearch, FullTextQuery.Build(tuKhoa), ct);
+        if (cacDoan.Count == 0)
+            cacDoan = await _uow.Documents.GetChunksForKeywordSearchAsync(userId, documentId, RagRetrievalService.MaxChunksForKeywordSearch, null, ct);
+        if (cacDoan.Count == 0) return (new List<string>(), false);
+        var kho = cacDoan.Select(c => new Bm25Ranker.Passage(HybridSearch.BuildKey(c.DocumentId, c.ChunkIndex), c.Content, c.DocumentId, c.ChunkIndex)).ToList();
+        var xep = Bm25Ranker.Rank(kho, tuKhoa, TutorPolicy.MaxPassages);
+        return xep.Count > 0
+            ? (xep.Select(r => r.Passage.Content).ToList(), true)
+            : (kho.OrderBy(p => p.ChunkIndex).Take(TutorPolicy.MaxPassages).Select(p => p.Content).ToList(), false);
+    }
+
+    // ── Giảng ───────────────────────────────────────────────────────────────────────────────────
+
+    public async Task<Result<string>> TeachAsync(WeaknessCase ca, CancellationToken ct)
+    {
+        var bc = ReadEvidence(ca.EvidenceJson);
+        // Những câu đã sai của chủ đề (kèm phương án đã chọn) — để gia sư giảng ĐÚNG chỗ hiểu sai, không giảng chung chung.
+        var luot = await _uow.Quizzes.GetAllAttemptsByUserAsync(ca.UserId, ct);
+        var sai = WeaknessData.FromAttempts(luot)
+            .Where(a => !a.Correct && TopicCanonicalizer.SameTopic(a.Topic, ca.Topic))
+            .OrderByDescending(a => a.AtUtc)
+            .Select(a => new TutorPolicy.Mistake(a.QuestionText, a.Chosen, a.CorrectAnswer, null))
+            .Take(TutorPolicy.MaxMistakes).ToList();
+
+        var lan = Math.Min(TutorPolicy.MaxTeachAttempts, ca.LessonAttempt + 1);
+        var kq = await _teach.HandleAsync(new TutorTeachCommand { UserId = ca.UserId, Topic = ca.Topic, DocumentId = ca.DocumentId, Attempt = lan, Mistakes = sai }, ct);
+        if (!kq.IsSuccess || kq.Data is null) return Result<string>.Failure(kq.Message);
+
+        var loiDan = (WeaknessDiagnosis.Factor)ca.Factor switch
+        {
+            WeaknessDiagnosis.Factor.HieuNham when !string.IsNullOrWhiteSpace(bc.Misconception)
+                => $"Bạn đang hiểu theo hướng «{bc.Misconception}». Đọc kỹ chỗ khác nhau dưới đây.\n\n",
+            WeaknessDiagnosis.Factor.Voi => "Lần này bạn sai chủ yếu vì trả lời quá nhanh. Đọc chậm lại phần dưới, để ý từ khoá của từng ý.\n\n",
+            WeaknessDiagnosis.Factor.Quen => "Bạn từng nắm chủ đề này — đây là bản ôn lại gọn để gợi trí nhớ.\n\n",
+            _ => "",
+        };
+        ca.LessonText = loiDan + kq.Data.Lesson;
+        ca.LessonAttempt = lan;
+        if (ca.Stage == (int)RemediationPolicy.Stage.PhatHien || ca.Stage == (int)RemediationPolicy.Stage.TaiPhat)
+            ca.Stage = (int)RemediationPolicy.Stage.DangChua;
+        await _uow.WeaknessCases.UpdateAsync(ca, ct);
+        await _uow.SaveChangesAsync(ct);
+        return Result<string>.Success(ca.LessonText);
+    }
+
+    // ── Tự giải thích ───────────────────────────────────────────────────────────────────────────
+
+    public const int MinExplanationChars = 40;
+
+    public async Task<Result<RemediationPrompts.Grade>> ExplainAsync(WeaknessCase ca, string? text, CancellationToken ct)
+    {
+        var bai = (text ?? "").Trim();
+        if (bai.Length < MinExplanationChars)
+            return Result<RemediationPrompts.Grade>.Failure($"Viết ít nhất {MinExplanationChars} ký tự — vài câu bằng lời của bạn.", 400);
+        if (bai.Length > 4000) bai = bai[..4000];
+
+        var (doan, _) = await PassagesAsync(ca.UserId, ca.Topic, ca.DocumentId, ct);
+        var thamChieu = string.Join("\n\n", new[] { ca.LessonText ?? "" }.Concat(doan));
+        string raw;
+        try
+        {
+            raw = await _ai.GenerateStructuredJsonAsync(
+                RemediationPrompts.BuildGradePrompt(ca.Topic, thamChieu, ReadEvidence(ca.EvidenceJson).Misconception, bai),
+                RemediationPrompts.GradeSystem, 1024, ct);
+        }
+        catch (OperationCanceledException) { throw; }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Vòng chữa: không chấm được bài tự giải thích");
+            return Result<RemediationPrompts.Grade>.Failure("AI đang bận, chưa chấm được — bạn bấm gửi lại sau ít giây nhé.");
+        }
+        var diem = RemediationPrompts.ParseGrade(raw);
+        if (diem is null) return Result<RemediationPrompts.Grade>.Failure("AI trả về kết quả không đọc được — bạn gửi lại giúp mình.");
+
+        // Cột ExplanationFeedback giới hạn 2000 ký tự. Bộ mã hoá mặc định của System.Text.Json thoát MỌI chữ có dấu
+        // thành \uXXXX (dài gấp 6) — một nhận xét tiếng Việt bình thường là tràn cột, SaveChanges ném lỗi cắt chuỗi.
+        // Nên: giữ nguyên chữ Unicode + kẹp độ dài từng phần trước khi ghi.
+        static string Cat(string x, int n) => x.Length <= n ? x : x[..(n - 1)] + "…";
+        var gon = new RemediationPrompts.Grade(diem.Score,
+            diem.Covered.Take(5).Select(x => Cat(x, 120)).ToList(), diem.Missing.Take(5).Select(x => Cat(x, 120)).ToList(), Cat(diem.Feedback, 400));
+        var json = JsonSerializer.Serialize(gon, GiuChuViet);
+        ca.ExplanationText = bai;
+        ca.ExplanationScore = diem.Score;
+        ca.ExplanationFeedback = json.Length <= 2000 ? json : JsonSerializer.Serialize(gon with { Covered = Array.Empty<string>(), Missing = Array.Empty<string>() }, GiuChuViet);
+        await _uow.WeaknessCases.UpdateAsync(ca, ct);
+        await _uow.SaveChangesAsync(ct);
+        return Result<RemediationPrompts.Grade>.Success(gon);
+    }
+
+    private static readonly JsonSerializerOptions GiuChuViet = new()
+    {
+        Encoder = System.Text.Encodings.Web.JavaScriptEncoder.Create(System.Text.Unicode.UnicodeRanges.All),
+    };
+
+    public static RemediationPrompts.Grade? ReadGrade(string? json)
+    {
+        try { return string.IsNullOrWhiteSpace(json) ? null : JsonSerializer.Deserialize<RemediationPrompts.Grade>(json); }
+        catch (JsonException) { return null; }
+    }
+
+    /// <summary>Lượt kiểm đầu có bị chặn vì chưa tự giải thích đạt không.</summary>
+    public static bool ExplanationBlocks(WeaknessCase ca)
+        => RemediationPolicy.NeedsExplanation((WeaknessDiagnosis.Factor)ca.Factor)
+           && (ca.ExplanationScore ?? 0) < RemediationPolicy.ExplanationPassScore
+           && ca.Stage != (int)RemediationPolicy.Stage.DatTam;
+
+    // ── Kiểm ────────────────────────────────────────────────────────────────────────────────────
+
+    /// <summary>Mở (hoặc lấy lại) lượt kiểm của ca. Lượt ĐẦU khi ca đang chữa; lượt TRỄ khi ca đạt tạm và đã đến hạn.</summary>
+    public async Task<Result<List<CheckItem>>> StartCheckAsync(WeaknessCase ca, CancellationToken ct)
+    {
+        var giaiDoan = (RemediationPolicy.Stage)ca.Stage;
+        var lanDau = giaiDoan != RemediationPolicy.Stage.DatTam;
+        if (!lanDau && !RemediationPolicy.IsDue(giaiDoan, ca.NextCheckAt, DateTime.UtcNow))
+            return Result<List<CheckItem>>.Failure("Chưa tới hạn kiểm lại chủ đề này.", 400);
+        if (giaiDoan == RemediationPolicy.Stage.DaVung) return Result<List<CheckItem>>.Failure("Chủ đề này đã vững.", 400);
+        if (lanDau && ExplanationBlocks(ca)) return Result<List<CheckItem>>.Failure("Tự giải thích lại trước đã — đó là bước bắt buộc với loại điểm yếu này.", 400);
+
+        var can = lanDau ? RemediationPolicy.InitialCheckSize : RemediationPolicy.DelayedCheckSize;
+        if (!await EnsurePoolAsync(ca, ct, can))
+            return Result<List<CheckItem>>.Failure("Chưa sinh được câu hỏi mới cho chủ đề này (AI hoặc tài liệu chưa sẵn sàng). Thử lại sau ít phút.");
+        var kho = await _uow.Quizzes.GetWithQuestionsAsync(ca.PoolQuizId!.Value, ct);
+        if (kho is null) return Result<List<CheckItem>>.Failure("Không mở được kho câu của ca này.");
+
+        var dangCho = DocDangCho(ca.PendingCheckJson);
+        var chon = dangCho.Where(id => kho.Questions.Any(q => q.Id == id)).ToList();
+        if (chon.Count == 0)
+        {
+            var daGap = await SeenAsync(ca.UserId, kho.Id, ct);
+            chon = RemediationPolicy.PickCheck(kho.Questions.Select(q => new RemediationPolicy.PoolItem(q.Id, q.Type, q.CognitiveLevel, daGap.Contains(q.Id))).ToList(), lanDau)
+                .Take(can).ToList();
+            ca.PendingCheckJson = JsonSerializer.Serialize(chon);
+            await _uow.WeaknessCases.UpdateAsync(ca, ct);
+            await _uow.QuizStarts.AddAsync(new QuizStart { UserId = ca.UserId, QuizId = kho.Id, StartedAt = DateTime.UtcNow }, ct);
+            await _uow.SaveChangesAsync(ct);
+        }
+        var theoId = kho.Questions.ToDictionary(q => q.Id);
+        return Result<List<CheckItem>>.Success(chon.Where(theoId.ContainsKey).Select(id => theoId[id])
+            .Select(q => new CheckItem(q.Id, q.Content, q.Type, q.CognitiveLevel, BankRules.ParseOptions(q.OptionsJson))).ToList());
+    }
+
+    public static List<Guid> DocDangCho(string? json)
+    {
+        try { return string.IsNullOrWhiteSpace(json) ? new() : JsonSerializer.Deserialize<List<Guid>>(json) ?? new(); }
+        catch (JsonException) { return new(); }
+    }
+
+    /// <summary>Nộp lượt kiểm: chấm như quiz thật, rồi Policy quyết định giai đoạn tiếp theo.</summary>
+    public async Task<Result<CheckResult>> SubmitCheckAsync(WeaknessCase ca, IReadOnlyDictionary<Guid, string>? answers, int seconds, CancellationToken ct)
+    {
+        var dangCho = DocDangCho(ca.PendingCheckJson);
+        if (dangCho.Count == 0 || ca.PoolQuizId is null) return Result<CheckResult>.Failure("Không có lượt kiểm nào đang mở — mở lại trang ca.", 400);
+        var kho = await _uow.Quizzes.GetWithQuestionsAsync(ca.PoolQuizId.Value, ct);
+        if (kho is null) return Result<CheckResult>.Failure("Không mở được kho câu.");
+
+        // Mọi câu của lượt đều được chấm: bỏ trống = sai (khác quiz thích ứng — ở đây câu ĐÃ được hỏi).
+        var tl = dangCho.ToDictionary(id => id, id => answers is not null && answers.TryGetValue(id, out var v) ? (v ?? "") : "");
+        var lanDau = ca.Stage != (int)RemediationPolicy.Stage.DatTam;
+        var nop = await _submit.HandleAsync(new SubmitQuizCommand
+        {
+            UserId = ca.UserId,
+            Dto = new SubmitQuizDto { QuizId = kho.Id, TimeTakenSeconds = Math.Max(1, seconds), Answers = tl }
+        }, ct);
+        if (!nop.IsSuccess || nop.Data is null) return Result<CheckResult>.Failure(nop.Message);
+
+        var theoId = kho.Questions.ToDictionary(q => q.Id);
+        var ketQua = nop.Data.Questions.Where(q => theoId.ContainsKey(q.QuestionId))
+            .Select(q => new RemediationPolicy.ItemResult(q.QuestionId, theoId[q.QuestionId].Type, theoId[q.QuestionId].CognitiveLevel, q.IsCorrect)).ToList();
+        var bay = DateTime.UtcNow;
+        var kq = lanDau
+            ? RemediationPolicy.AfterInitialCheck(ketQua, bay, kho.Questions.Any(q => q.CognitiveLevel >= RemediationPolicy.VanDung), kho.Questions.Select(q => q.Type).Distinct().Count() >= 2)
+            : RemediationPolicy.AfterDelayedCheck(ca.CheckRound, ketQua, bay);
+
+        // "Thuộc đáp án": đúng nhiều ở câu CŨ (quiz thường) nhưng sai nhiều ở câu MỚI của vòng chữa.
+        var luot = await _uow.Quizzes.GetAllAttemptsByUserAsync(ca.UserId, ct);
+        var cu = WeaknessData.FromAttempts(luot, q => q.Id != kho.Id).Where(a => TopicCanonicalizer.SameTopic(a.Topic, ca.Topic)).ToList();
+        var rote = RemediationPolicy.IsRote(cu.Count(a => a.Correct), cu.Count, ketQua.Count(r => r.Correct), ketQua.Count);
+
+        if (!kq.Passed && !lanDau) ca.RelapseCount++;
+        ca.Stage = (int)kq.Stage;
+        ca.CheckRound = kq.CheckRound;
+        ca.NextCheckAt = kq.NextCheckAt;
+        ca.LastCheckAt = bay;
+        ca.PendingCheckJson = null;
+        ca.RoteFlag = ca.RoteFlag || rote;
+        if (kq.Stage == RemediationPolicy.Stage.DaVung) ca.MasteredAt = bay;
+        if (kq.Reteach) { ca.LessonText = null; ca.ExplanationScore = null; }   // giảng lại cách khác + tự giải thích lại
+        await _uow.WeaknessCases.UpdateAsync(ca, ct);
+        await _uow.SaveChangesAsync(ct);
+        await _uow.ActivityLogs.LogAsync(ca.UserId, "WeaknessCaseCheck:" + ca.Id,
+            JsonSerializer.Serialize(new { stage = kq.Stage.ToString(), correct = ketQua.Count(r => r.Correct), total = ketQua.Count, delayed = !lanDau }), ct);
+        await _uow.SaveChangesAsync(ct);
+
+        var xem = nop.Data.Questions.Where(q => theoId.ContainsKey(q.QuestionId))
+            .Select(q => new ReviewItem(q.Content, q.SelectedAnswer, q.CorrectAnswer, q.Explanation, q.IsCorrect, theoId[q.QuestionId].CognitiveLevel, q.Type)).ToList();
+        return Result<CheckResult>.Success(new CheckResult(kq, xem, rote));
+    }
+
+    public async Task<WeaknessCase?> GetCaseAsync(Guid userId, Guid id, CancellationToken ct)
+        => await _uow.WeaknessCases.FirstOrDefaultAsync(c => c.Id == id && c.UserId == userId, ct);
+    // ── Hồ sơ điểm yếu (trang Phân tích + trang chủ Gia sư) ────────────────────────────────────
+
+    public sealed record CaseView(WeaknessCase Case, RemediationPolicy.Stage Stage, WeaknessDiagnosis.Factor Factor, bool Due);
+
+    public sealed record Profile(
+        IReadOnlyList<WeaknessDiagnosis.TopicDiagnosis> Diagnoses,
+        string Verdict,
+        IReadOnlyList<CaseView> OpenCases,
+        IReadOnlyList<CaseView> DueCases,
+        IReadOnlyList<CaseView> Mastered,
+        int WeakCount, int AnsweredCount, double? DurableRate, int RelapsedNow);
+
+    /// <summary>
+    /// Dựng hồ sơ. Có MỘT tác dụng phụ cố ý: ca "Đã vững" mà quiz thường SAU ngày vững lại sai chủ đề đó
+    /// (RemediationPolicy.ShouldRelapse) thì chuyển sang "Tái phát" ngay tại đây — để không trang nào còn nói
+    /// "đã vững" về một điểm yếu đã quay lại.
+    /// </summary>
+    public async Task<Profile> GetProfileAsync(Guid userId, CancellationToken ct)
+    {
+        var luot = await _uow.Quizzes.GetAllAttemptsByUserAsync(userId, ct);
+        var traLoi = WeaknessData.FromAttempts(luot);
+        var bay = DateTime.UtcNow;
+        var chanDoan = WeaknessDiagnosis.Diagnose(traLoi, TienQuyet(userId, luot), bay);
+        var ca = (await _uow.WeaknessCases.FindAsync(c => c.UserId == userId, ct)).OrderByDescending(c => c.UpdatedAt).ToList();
+
+        // Câu của kho chữa không tính vào phát hiện tái phát — kho đó chính là bài kiểm của vòng chữa.
+        var khoChua = ca.Where(c => c.PoolQuizId.HasValue).Select(c => c.PoolQuizId!.Value).ToHashSet();
+        var taiPhat = 0;
+        foreach (var c in ca.Where(c => c.Stage == (int)RemediationPolicy.Stage.DaVung && c.MasteredAt.HasValue))
+        {
+            var sau = WeaknessData.FromAttempts(luot, q => !khoChua.Contains(q.Id))
+                .Where(a => a.AtUtc > c.MasteredAt!.Value && TopicCanonicalizer.SameTopic(a.Topic, c.Topic))
+                .OrderBy(a => a.AtUtc).Select(a => a.Correct).ToList();
+            if (!RemediationPolicy.ShouldRelapse(sau)) continue;
+            c.Stage = (int)RemediationPolicy.Stage.TaiPhat;
+            c.RelapseCount++;
+            c.CheckRound = 0; c.NextCheckAt = null; c.PendingCheckJson = null; c.LessonText = null; c.ExplanationScore = null;
+            await _uow.WeaknessCases.UpdateAsync(c, ct);
+            taiPhat++;
+        }
+        if (taiPhat > 0) await _uow.SaveChangesAsync(ct);
+
+        CaseView V(WeaknessCase c) => new(c, (RemediationPolicy.Stage)c.Stage, (WeaknessDiagnosis.Factor)c.Factor,
+            RemediationPolicy.IsDue((RemediationPolicy.Stage)c.Stage, c.NextCheckAt, bay));
+        var mo = ca.Where(c => RemediationPolicy.IsOpen((RemediationPolicy.Stage)c.Stage)).Select(V).ToList();
+        var vung = ca.Where(c => c.Stage == (int)RemediationPolicy.Stage.DaVung).Select(V).ToList();
+        // Mẫu số của "khắc phục bền": ca đã vững + ca từng trượt kiểm trễ / tái phát (RelapseCount > 0, chưa vững lại).
+        var truot = ca.Count(c => c.Stage != (int)RemediationPolicy.Stage.DaVung && c.RelapseCount > 0);
+        return new Profile(chanDoan, WeaknessDiagnosis.Verdict(chanDoan), mo, mo.Where(v => v.Due).ToList(), vung,
+            chanDoan.Count(d => d.IsWeak), traLoi.Count, RemediationPolicy.DurableRate(vung.Count, truot), taiPhat);
+    }
+
+    /// <summary>Các câu kiểm trễ ĐẾN HẠN của mọi ca, XEN KẼ giữa các chủ đề (luyện xen kẽ — Rohrer & Taylor 2007).</summary>
+    public async Task<List<WeaknessCase>> DueCasesAsync(Guid userId, CancellationToken ct)
+    {
+        var bay = DateTime.UtcNow;
+        var datTam = (int)RemediationPolicy.Stage.DatTam;
+        return (await _uow.WeaknessCases.FindAsync(c => c.UserId == userId && c.Stage == datTam && c.NextCheckAt != null && c.NextCheckAt <= bay, ct))
+            .OrderBy(c => c.NextCheckAt).ToList();
+    }
+}

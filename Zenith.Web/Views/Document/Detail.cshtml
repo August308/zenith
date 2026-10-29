@@ -1,0 +1,190 @@
+@model Zenith.Web.Models.DocumentDetailViewModel
+@using Zenith.Domain.Enums
+@{
+    var doc = Model.Doc;
+    ViewData["Title"] = doc.Title;
+    var bieuTuong = doc.FileType == "pdf" ? "📕" : doc.FileType == "pptx" ? "📙" : "📘";
+    var ban = Model.BriefData;
+}
+
+@* 🔧 (2026-10-07, đợt 23) TRANG CHI TIẾT VIẾT LẠI — nay là "trang chủ" của một tài liệu.
+
+   Bản cũ dựng từ đợt đầu và chưa từng được nhìn lại: một bảng "Quy trình xử lý" liệt kê tên thư
+   viện nội bộ (PdfPig, Gemini, Qdrant) cho người học đọc, một ô "Chunks đã index", và trang tự
+   tải lại mỗi 5 giây khi đang xử lý. Nó trả lời câu "hệ thống đã làm gì với tệp này" — câu mà
+   người học không hỏi.
+
+   Bản mới trả lời câu họ hỏi: "tôi làm gì với tài liệu này bây giờ?"
+     • BẢN TÓM LƯỢC ĐỂ HỌC (StudyBrief): ý chính, thuật ngữ, câu hỏi gợi ý — bấm câu hỏi là mở
+       màn đọc + hỏi với câu đó điền sẵn.
+     • Một việc CHÍNH (Đọc + hỏi) và bốn việc phụ, thay cho năm nút ngang hàng.
+     • Đang xử lý thì hiện đúng bước đang chạy, do máy chủ đẩy sang qua kênh thông báo. *@
+
+<div class="td-page-head">
+    <div>
+        <div class="td-eyebrow"><a href="/document">← Tài liệu</a></div>
+        <h1 class="td-h1"><span aria-hidden="true">@bieuTuong</span> @doc.Title</h1>
+        <p class="td-muted-note td-doc-meta">
+            <span>@doc.FileType.ToUpperInvariant()</span>
+            <span>@doc.FileSizeFormatted</span>
+            <span>Tải lên @Zenith.Application.Common.VietnamTime.FromUtc(doc.CreatedAt).ToString("dd/MM/yyyy HH:mm")</span>
+            @if (doc.TotalChunks > 0) { <span>@doc.TotalChunks đoạn</span> }
+        </p>
+    </div>
+    <span class="td-chip td-doc-state @(doc.Status == DocumentStatus.Ready ? "is-ready" : doc.Status == DocumentStatus.Failed ? "is-weak" : "is-mid")"
+          data-doc-id="@doc.Id">
+        <span class="doc-status-badge">@doc.StatusLabel</span>
+    </span>
+</div>
+
+@if (TempData["Success"] != null) { <div class="td-alert is-ok" role="status">✅ @TempData["Success"]</div> }
+@if (TempData["Error"] != null) { <div class="td-alert is-err" role="alert">⚠️ @TempData["Error"]</div> }
+
+@if (doc.Status == DocumentStatus.Failed)
+{
+    @* Lời giải thích đến thẳng từ quy trình xử lý. Với PDF quét (ExtractionQuality) nó đã là một
+       đoạn hướng dẫn đầy đủ — hiện nguyên văn, không thay bằng câu chung chung. *@
+    <section class="td-panel td-mb td-doc-failed" role="alert">
+        <h2 class="td-h2">@Icon.Show("alert") Chưa xử lý được tài liệu này</h2>
+        <p class="td-lead">@(doc.ErrorMessage ?? "Không thể xử lý tài liệu. Bạn thử tải lên lại nhé.")</p>
+        <div class="td-row-act td-doc-failed-act">
+            <a href="/document" class="btn btn-primary">Tải lên tệp khác</a>
+            @if (Model.IsOwner)
+            {
+                <form asp-action="Delete" asp-route-id="@doc.Id" method="post" class="u-mb-0" data-confirm="Xoá tài liệu này?">
+                    <button type="submit" class="btn btn-secondary">@Icon.Show("trash", "icon-sm") Xoá tài liệu hỏng</button>
+                </form>
+            }
+        </div>
+    </section>
+}
+else if (!Model.IsReady)
+{
+    <section class="td-panel td-mb td-doc-progress" data-doc-progress="@doc.Id" data-reload="1" role="status" aria-live="polite">
+        <h2 class="td-h2">Đang xử lý tài liệu</h2>
+        <div class="td-meter"><i class="td-doc-progress-bar" style="width:6%"></i></div>
+        <p class="td-lead td-doc-progress-label">Đang chờ tới lượt…</p>
+        @* 🔧 (2026-10-22, đợt 28) Câu "thường mất dưới một phút…" chuyển vào nút "?". *@
+        <p class="td-muted-note">Trang tự chuyển khi xong @Hint.Tip("Thường mất dưới một phút; tài liệu nhiều hình thì lâu hơn. Bạn không cần tải lại trang.")</p>
+    </section>
+}
+else
+{
+    @if (!string.IsNullOrWhiteSpace(doc.ErrorMessage))
+    {
+        @* Tài liệu SẴN SÀNG nhưng ở chế độ hạn chế (máy chủ vector không ghi được) — xem
+           DocumentProcessingJob. Là cảnh báo, không phải lỗi. *@
+        <div class="td-alert is-warn">@doc.ErrorMessage</div>
+    }
+
+    <div class="td-doc-grid">
+        <div class="td-doc-main">
+            @* ── BẢN TÓM LƯỢC ĐỂ HỌC ── *@
+            <section class="td-panel td-mb" aria-labelledby="brief-title">
+                <div class="td-doc-brief-head">
+                    <h2 class="td-h2" id="brief-title">@Icon.Show("sparkle") Bản tóm lược để học</h2>
+                    @if (ban != null)
+                    {
+                        <form asp-action="GenerateBrief" asp-route-id="@doc.Id" method="post" class="u-mb-0"
+                              data-confirm="Soạn lại bản tóm lược? Bản hiện tại sẽ bị thay thế và việc này tốn một lượt AI.">
+                            <input type="hidden" name="force" value="true" />
+                            <button type="submit" class="btn btn-ghost btn-sm">Soạn lại</button>
+                        </form>
+                    }
+                </div>
+
+                @if (ban == null)
+                {
+                    @if (!string.IsNullOrWhiteSpace(doc.Summary))
+                    {
+                        <p class="td-lead td-doc-summary">@doc.Summary</p>
+                    }
+                    <div class="td-doc-brief-cta">
+                        <p class="td-muted-note">5 ý chính · thuật ngữ · câu hỏi gợi ý @Hint.Tip("Zenith soạn một lần rồi lưu lại ở đây — lần sau mở ra ngay, không tốn thêm lượt AI.")</p>
+                        <form asp-action="GenerateBrief" asp-route-id="@doc.Id" method="post" class="u-mb-0" data-busy-label="Đang soạn…">
+                            <button type="submit" class="btn btn-primary">@Icon.Show("sparkle", "icon-sm") Soạn bản tóm lược</button>
+                        </form>
+                    </div>
+                }
+                else
+                {
+                    <h3 class="td-doc-sub">Ý chính</h3>
+                    <ol class="td-doc-points">
+                        @foreach (var y in ban.KeyPoints)
+                        {
+                            <li>@y</li>
+                        }
+                    </ol>
+
+                    @* 🔧 (2026-10-22, đợt 28) Thuật ngữ thu vào "Xem thêm": ý chính và câu hỏi là thứ người học cần thấy
+                       ngay; bảng thuật ngữ là thứ tra khi cần. *@
+                    @if (ban.Terms.Count > 0)
+                    {
+                        <details class="td-fold">
+                            <summary>@Icon.Show("chevron-down") Thuật ngữ cần nắm (@ban.Terms.Count)</summary>
+                            <dl class="td-doc-terms">
+                                @foreach (var t in ban.Terms)
+                                {
+                                    <div>
+                                        <dt>@t.Name</dt>
+                                        <dd>@t.Meaning</dd>
+                                    </div>
+                                }
+                            </dl>
+                        </details>
+                    }
+
+                    @if (ban.Questions.Count > 0)
+                    {
+                        <h3 class="td-doc-sub">Hỏi thử ngay</h3>
+                        <div class="td-doc-asks">
+                            @foreach (var q in ban.Questions)
+                            {
+                                @* data-act="hoiTaiLieu": cất câu hỏi vào sessionStorage rồi mở màn đọc + hỏi —
+                                   cùng cơ chế "câu hỏi chờ" mà trình đọc dùng từ đợt 4, không nhét câu hỏi lên URL. *@
+                                <button type="button" class="td-doc-ask" data-act="hoiTaiLieu" data-arg="@q" data-arg2="@doc.Id">
+                                    <span>@q</span><span aria-hidden="true">→</span>
+                                </button>
+                            }
+                        </div>
+                    }
+                }
+            </section>
+        </div>
+
+        <aside class="td-doc-side">
+            <section class="td-panel td-mb">
+                <h2 class="td-h2">Học với tài liệu này</h2>
+                <a href="/document/study/@doc.Id" class="btn btn-primary td-btn-wide td-doc-primary">@Icon.Show("book") Đọc + hỏi song song</a>
+                @* 🔧 (2026-10-22, đợt 28) Lối học thành lưới ô gọn (icon + tên); câu mô tả phụ chuyển vào title. *@
+                <div class="td-doc-actions is-tiles">
+                    <a href="/quiz/create?documentId=@doc.Id" class="td-doc-action" title="Kiểm tra mức hiểu">@Icon.Show("quiz") <span><b>Tạo quiz</b></span></a>
+                    <a href="/flashcard?documentId=@doc.Id" class="td-doc-action" title="Ôn theo lịch FSRS">@Icon.Show("cards") <span><b>Tạo thẻ ghi nhớ</b></span></a>
+                    @* 🆕 (2026-10-21, đợt 26) *@
+                    <a href="/document/mindmap/@doc.Id" class="td-doc-action" title="Toàn cảnh, bấm nhánh để học">@Icon.Show("mindmap") <span><b>Sơ đồ tư duy</b></span></a>
+                    @* 🆕 (2026-10-22, đợt 27) *@
+                    <a href="/document/audio/@doc.Id" class="td-doc-action" title="Hai người dẫn trò chuyện về tài liệu">@Icon.Show("headphones") <span><b>Tổng quan âm thanh</b></span></a>
+                    <a href="/document/outline/@doc.Id" class="td-doc-action" title="Theo mục lục tài liệu">@Icon.Show("target") <span><b>Lộ trình học</b></span></a>
+                    <a href="/document/read/@doc.Id" class="td-doc-action" title="Tô sáng, tạo thẻ từ đoạn bôi đen">@Icon.Show("note") <span><b>Đọc và ghi chú</b></span></a>
+                </div>
+            </section>
+
+            <section class="td-panel td-mb">
+                <h2 class="td-h2">Bạn đã làm gì</h2>
+                <div class="td-doc-counts">
+                    <div><b>@Model.QuizCount</b><small>bài quiz</small></div>
+                    <div><b>@Model.FlashcardCount</b><small>thẻ ghi nhớ</small></div>
+                    <div><b>@Model.NoteCount</b><small>ghi chú</small></div>
+                </div>
+            </section>
+
+            @if (Model.IsOwner)
+            {
+                <form asp-action="Delete" asp-route-id="@doc.Id" method="post" class="td-doc-delete"
+                      data-confirm="Xoá tài liệu này? Các phiên hỏi đáp gắn với nó sẽ mất nguồn; quiz và thẻ đã tạo vẫn còn.">
+                    <button type="submit" class="btn btn-ghost btn-sm td-btn-danger">@Icon.Show("trash", "icon-sm") Xoá tài liệu</button>
+                </form>
+            }
+        </aside>
+    </div>
+}

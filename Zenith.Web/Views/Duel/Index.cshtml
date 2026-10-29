@@ -1,0 +1,96 @@
+@model List<(Guid Id, string Title, int TotalQuestions)>
+@using Zenith.Application.Features.Quizzes
+@{
+    ViewData["Title"] = "Thi đấu 1-1";
+    var maVao = (string)(ViewBag.Code ?? "");
+}
+
+@* 🆕 (2026-09-13, đợt 12) THI ĐẤU 1-1. Ba màn hình trong một trang, đổi bằng thuộc tính hidden:
+   sảnh (tạo/vào phòng) → phòng chờ → thi. Chuyển trang giữa chừng sẽ ngắt kết nối SignalR và
+   mất trận, nên tất cả phải nằm trên cùng một trang. *@
+<div class="td-page-head">
+    <div>
+        <div class="td-eyebrow">Học mà chơi</div>
+        <h1 class="td-h1">Thi đấu 1-1</h1>
+        @* 🔧 (2026-10-22, đợt 28) Luật chơi rút còn một dòng + nút "?". *@
+        <p class="td-lead is-short">Cùng một bộ câu, ai đúng và nhanh hơn thì thắng
+            @Hint.Tip("Mỗi câu " + DuelRules.QuestionSeconds + " giây. Đúng được 100 điểm, trả lời càng nhanh càng được thêm tối đa 50 điểm — nhưng nhanh mà sai thì vẫn 0.\nĐiểm thi đấu không cộng XP và không tính vào phân tích điểm yếu — đây là sân chơi, không phải bài kiểm tra.", "luật thi đấu")</p>
+    </div>
+</div>
+
+<div id="duel-err" class="td-alert is-err" role="alert" hidden></div>
+
+@* ── Sảnh ───────────────────────────────────────────────────────────────────────── *@
+<section id="duel-lobby" class="td-course-cols">
+    <div class="td-panel">
+        <h2 class="td-h2">🎮 Mở phòng</h2>
+        @if (!Model.Any())
+        {
+            <p class="td-muted-note">Bạn chưa có quiz nào. <a href="/quiz/create">Tạo quiz từ tài liệu →</a></p>
+        }
+        else
+        {
+            <label class="td-field">
+                <span>Chọn bộ câu hỏi</span>
+                <select id="duel-quiz" class="td-input">
+                    @foreach (var q in Model)
+                    {
+                        <option value="@q.Id">@q.Title (@q.TotalQuestions câu)</option>
+                    }
+                </select>
+            </label>
+            <p class="td-muted-note">Trận lấy tối đa @DuelRules.MaxQuestions câu ngẫu nhiên từ bộ đã chọn.</p>
+            <button type="button" id="duel-create" class="btn btn-primary">Mở phòng</button>
+        }
+    </div>
+
+    <div class="td-panel">
+        <h2 class="td-h2">🔑 Vào phòng bạn bè</h2>
+        <label class="td-field">
+            <span>Mã phòng (@DuelRules.CodeLength ký tự)</span>
+            <input id="duel-code" class="td-input td-code-input" maxlength="@DuelRules.CodeLength" value="@maVao" placeholder="VD: K7QMP" autocomplete="off" />
+        </label>
+        <button type="button" id="duel-join" class="btn btn-secondary">Vào phòng</button>
+    </div>
+</section>
+
+@* ── Phòng chờ ──────────────────────────────────────────────────────────────────── *@
+<section id="duel-room" class="td-panel" hidden>
+    <div class="td-exam-head">
+        <div>
+            <div class="td-eyebrow">Phòng đấu</div>
+            <h2 class="td-h2">Mã: <span id="duel-room-code" class="td-code"></span></h2>
+            <p class="td-muted-note" id="duel-room-quiz"></p>
+        </div>
+        <div class="td-row-act">
+            <button type="button" id="duel-copy" class="btn btn-secondary btn-sm">📋 Chép mã</button>
+            <button type="button" id="duel-start" class="btn btn-primary" hidden>▶ Bắt đầu</button>
+            <button type="button" id="duel-leave" class="btn btn-sm td-btn-danger">Rời phòng</button>
+        </div>
+    </div>
+    <ul class="td-list" id="duel-players"></ul>
+    <p class="td-muted-note" id="duel-hint">Đọc mã phòng cho bạn của bạn. Đủ hai người là chủ phòng bấm Bắt đầu.</p>
+</section>
+
+@* ── Đang thi ───────────────────────────────────────────────────────────────────── *@
+<section id="duel-play" class="td-panel" hidden>
+    <div class="duel-bar">
+        <span id="duel-progress" class="td-eyebrow"></span>
+        <span id="duel-timer" class="duel-timer">@DuelRules.QuestionSeconds</span>
+    </div>
+    <h2 class="td-h2" id="duel-question"></h2>
+    <div id="duel-options" class="duel-options"></div>
+    <input id="duel-fill" class="td-input" hidden placeholder="Gõ đáp án rồi Enter" autocomplete="off" />
+    <p class="td-muted-note" id="duel-wait" hidden>Đã trả lời — chờ đối thủ…</p>
+</section>
+
+@* ── Kết quả ────────────────────────────────────────────────────────────────────── *@
+<section id="duel-result" class="td-panel" hidden>
+    <h2 class="td-h2" id="duel-result-title"></h2>
+    <ul class="td-list" id="duel-result-list"></ul>
+    <button type="button" class="btn btn-primary" id="duel-again">Chơi ván nữa</button>
+</section>
+
+@section Scripts {
+    <script src="~/js/duel.js" asp-append-version="true" nonce="@CspNonce.Of(Context)"></script>
+}

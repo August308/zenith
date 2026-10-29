@@ -1,0 +1,102 @@
+@model Zenith.Web.Models.ExamResultViewModel
+@using Zenith.Application.Common
+@using Zenith.Application.Features.Exams
+@using Zenith.Domain.Enums
+@{
+    var bai = Model.Submission;
+    ViewData["Title"] = "Kết quả · " + Model.Session.Title;
+}
+
+@* 🆕 (2026-10-08, đợt 24) KẾT QUẢ một bài thi — xem ExamController.Score.
+   Khi ca chưa cho xem (ShowResultImmediately = false và ca chưa đóng), máy chủ KHÔNG gửi đề lẫn đáp án
+   xuống trang này (Model.Paper = null) — không phải gửi rồi ẩn bằng CSS. *@
+
+<div class="td-page-head">
+    <div>
+        <div class="td-eyebrow"><a href="/exam">← Ca thi</a></div>
+        <h1 class="td-h1">@Model.Session.Title</h1>
+        <p class="td-lead">
+            Mã đề @ExamShuffler.CodeOf(bai.VersionNo)
+            @if (bai.SubmittedAt is DateTime nop) { <span> · nộp lúc @VietnamTime.FromUtc(nop).ToString("HH:mm:ss dd/MM/yyyy")</span> }
+            @if (bai.AutoSubmitted) { <span> · hệ thống tự chốt khi hết giờ</span> }
+        </p>
+    </div>
+</div>
+
+@if (TempData["Error"] != null) { <div class="td-alert is-warn" role="alert">⚠️ @TempData["Error"]</div> }
+
+@if (!Model.CanSeeResult || Model.Paper == null)
+{
+    <section class="td-panel">
+        <div class="td-empty">
+            @if (Model.Session.IsCancelled)
+            {
+                <div class="td-empty-art" aria-hidden="true">🚫</div>
+                <b>Ca thi này đã bị huỷ</b>
+                <p>Bài làm của bạn đã được lưu lại nhưng điểm và đáp án của ca đã huỷ không được công bố. Hỏi giảng viên về lịch thi lại.</p>
+            }
+            else
+            {
+                <div class="td-empty-art" aria-hidden="true">✅</div>
+                <b>Bài của bạn đã được nộp</b>
+                <p>Điểm và đáp án sẽ được công bố sau khi ca thi đóng, lúc @VietnamTime.FromUtc(Model.Session.ClosesAt).ToString("HH:mm dd/MM/yyyy"). Quay lại trang này sau thời điểm đó.</p>
+            }
+            <a href="/exam" class="btn btn-secondary btn-sm">Về danh sách ca thi</a>
+        </div>
+    </section>
+}
+else
+{
+    var de = Model.Paper!;
+    <section class="td-panel td-mb">
+        <div class="td-thi-score">
+            <div class="td-thi-scorebig"><b>@bai.Score.ToString("0.##")</b><small>/ 10</small></div>
+            <div class="td-kpis">
+                <div class="td-kpi"><b>@bai.CorrectCount/@bai.TotalCount</b><small>câu đúng</small></div>
+                <div class="td-kpi"><b>@Model.ByItem.Values.Count(x => !x.Answered)</b><small>câu bỏ trống</small></div>
+            </div>
+        </div>
+    </section>
+
+    <section class="td-panel">
+        <h2 class="td-h2">Xem lại bài làm</h2>
+        <ol class="td-thi-qs">
+            @foreach (var cau in de.Questions)
+            {
+                var kq = Model.ByItem.GetValueOrDefault(cau.ItemId);
+                var dung = kq != null && kq.Correct;
+                var boTrong = kq == null || !kq.Answered;
+                <li class="td-thi-q @(dung ? "is-right" : boTrong ? "is-blank" : "is-wrong")">
+                    <p class="td-thi-qtext">
+                        <b>Câu @cau.Number.</b> @cau.Content
+                        <span class="td-state @(dung ? "is-ok" : boTrong ? "is-warn" : "is-bad")">@(dung ? "Đúng" : boTrong ? "Bỏ trống" : "Sai")</span>
+                    </p>
+                    @if (cau.Type == QuestionType.FillInBlank)
+                    {
+                        <p class="td-bank-fill">Bạn điền: <b>@(kq?.ChosenText ?? "—")</b> · Đáp án: <b>@cau.AnswerLabel</b></p>
+                    }
+                    else
+                    {
+                        <div class="td-thi-opts">
+                            @foreach (var pa in cau.Options)
+                            {
+                                var laDapAn = pa.Letter.ToString() == cau.AnswerLabel;
+                                var banChon = kq != null && kq.ChosenIndex == pa.OriginalIndex;
+                                <div class="td-thi-opt is-static @(laDapAn ? "is-key" : "") @(banChon && !laDapAn ? "is-picked-wrong" : "")">
+                                    <span class="td-thi-letter">@pa.Letter</span>
+                                    <span>@pa.Text</span>
+                                    @if (banChon) { <small class="td-muted-note">bạn chọn</small> }
+                                    @if (laDapAn) { <small class="td-state is-ok">đáp án</small> }
+                                </div>
+                            }
+                        </div>
+                    }
+                    @if (!string.IsNullOrWhiteSpace(Model.Explanations.GetValueOrDefault(cau.ItemId)))
+                    {
+                        <p class="td-thi-explain"><b>Giải thích:</b> @Model.Explanations[cau.ItemId]</p>
+                    }
+                </li>
+            }
+        </ol>
+    </section>
+}

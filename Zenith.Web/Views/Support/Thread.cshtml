@@ -1,0 +1,57 @@
+@model Zenith.Domain.Entities.SupportThread
+@using Zenith.Application.Features.Support
+@{
+    var laAdmin = (bool?)ViewBag.IsAdminView == true;
+    var msgs = (List<Zenith.Domain.Entities.SupportMessage>)ViewBag.Messages;
+    ViewData["Title"] = Model.Subject;
+    var guiDen = laAdmin ? $"/admin/support/{Model.Id}/send" : $"/support/send/{Model.Id}";
+}
+
+@* 🆕 (2026-09-12, đợt 10) Một cuộc trò chuyện — dùng CHUNG cho sinh viên và Admin (ViewBag.IsAdminView).
+   Tin của "mình" nằm bên phải: với sinh viên là tin FromAdmin = false, với Admin là FromAdmin = true.
+   support.js nối SignalR và gắn tin mới vào #support-thread theo data-thread. *@
+@if (laAdmin) { @await Html.PartialAsync("_AdminTabs", "support") }
+
+<div class="td-page-head">
+    <div>
+        <div class="td-eyebrow"><a href="@(laAdmin ? "/admin/support" : "/support")">← Hộp thư</a></div>
+        <h1 class="td-h1">@SupportRules.KindIcon(Model.Kind) @Model.Subject</h1>
+        <p class="td-lead">
+            @SupportRules.KindLabel(Model.Kind) · <span id="support-status">@SupportRules.StatusLabel(Model.Status)</span>
+            @if (laAdmin) { <span> · với <b>@ViewBag.PeerName</b> @(ViewBag.PeerEmail != null ? $"({ViewBag.PeerEmail})" : "")</span> }
+        </p>
+    </div>
+    @if (laAdmin)
+    {
+        <form method="post" action="/admin/support/@Model.Id/status" class="td-filter">
+            @Html.AntiForgeryToken()
+            <select name="status" class="td-input" aria-label="Trạng thái">
+                @for (var s = 0; s <= 2; s++)
+                {
+                    if (Model.Status == s) { <option value="@s" selected>@SupportRules.StatusLabel(s)</option> } else { <option value="@s">@SupportRules.StatusLabel(s)</option> }
+                }
+            </select>
+            <button type="submit" class="btn btn-secondary">Cập nhật</button>
+        </form>
+    }
+</div>
+
+@if (TempData["Success"] != null) { <div class="td-alert is-ok" role="status">✅ @TempData["Success"]</div> }
+
+<section class="td-panel td-support">
+    <div class="td-support-log" id="support-thread" data-thread="@Model.Id" data-me-admin="@(laAdmin ? "1" : "0")" aria-live="polite">
+        @foreach (var m in msgs)
+        {
+            var cuaToi = m.FromAdmin == laAdmin;
+            <div class="td-smsg @(cuaToi ? "is-me" : "is-peer")" data-mid="@m.Id">
+                <div class="td-smsg-bubble">@m.Body</div>
+                <small>@(m.FromAdmin ? "Admin" : (laAdmin ? (string)ViewBag.PeerName : "Bạn")) · @Zenith.Application.Common.VietnamTime.FromUtc(m.CreatedAt).ToString("HH:mm dd/MM")</small>
+            </div>
+        }
+    </div>
+    <form class="td-support-form" id="support-form" method="post" action="@guiDen">
+        @Html.AntiForgeryToken()
+        <textarea name="body" class="td-input" rows="2" maxlength="2000" required placeholder="Nhập tin nhắn… (Enter để gửi, Shift+Enter xuống dòng)"></textarea>
+        <button type="submit" class="btn btn-primary">Gửi</button>
+    </form>
+</section>

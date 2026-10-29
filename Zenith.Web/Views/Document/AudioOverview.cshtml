@@ -1,0 +1,207 @@
+@model Zenith.Web.Models.AudioOverviewViewModel
+@using Zenith.Application.Features.Documents
+@{
+    ViewData["Title"] = "Tổng quan âm thanh — " + Model.Title;
+    var kb = Model.Script;
+    var maTL = Model.DocumentId;
+    var kieu = kb == null ? AudioOverview.FormatOf(AudioOverview.DefaultFormat) : AudioOverview.FormatOf(kb.Format);
+    // Mọi chuỗi "chữ + biểu thức" trong thuộc tính đều dựng sẵn bằng C# (xem chú thích "địa chỉ email" ở MindMap.cshtml).
+    string IdLuot(int i) => "ao-line-" + i;
+    string IdKieu(string ma) => "ao-fmt-" + ma;
+    string HoiVe(string cau) => "Giải thích kỹ hơn giúp mình ý này trong tài liệu: \"" + cau + "\" — có ví dụ cụ thể nào không?";
+}
+
+@* 🆕 (2026-10-22, đợt 27) TRANG "TỔNG QUAN ÂM THANH" — hai người dẫn (Minh hỏi, Lan giải thích) trò chuyện về
+   tài liệu, kiểu Audio Overview của NotebookLM. Xem AudioOverview.cs để biết vì sao lưu KỊCH BẢN chứ không
+   lưu tệp âm thanh.
+
+   Ba khối:
+     • MÁY PHÁT — hai ảnh đại diện (người đang nói sáng lên, sóng âm chuyển động), câu đang đọc, thanh tua
+       theo lượt lời, nút phát/dừng/lùi/tới, tốc độ và giọng đọc. Toàn bộ do audio-overview.js điều khiển
+       bằng Web Speech API của trình duyệt.
+     • KỊCH BẢN — mọi lượt lời, bấm câu nào nghe từ câu đó; câu có căn cứ mang chip "Đoạn N" mở đúng đoạn
+       trong trình đọc. Đây cũng là bản dùng được khi trình duyệt không có giọng tiếng Việt.
+     • TẠO BẢN KHÁC — chọn kiểu (Đào sâu / Tóm nhanh / Phản biện) và chủ đề muốn tập trung.
+
+   JS đọc lời từ chính DOM (data-ao-line) — không nhúng bản sao JSON nào vào trang, không script nội tuyến. *@
+
+<div class="td-page-head">
+    <div>
+        <div class="td-eyebrow"><a href="/document/detail/@maTL">← @Model.Title</a></div>
+        <h1 class="td-h1">@Icon.Show("headphones") Tổng quan âm thanh</h1>
+        @if (kb != null)
+        {
+            <p class="td-muted-note td-doc-meta">
+                <span>@kieu.Label</span>
+                <span>khoảng @kb.EstimatedMinutes phút</span>
+                <span>@kb.Lines.Count lượt lời</span>
+                @if (!string.IsNullOrEmpty(kb.Focus)) { <span>Tập trung: @kb.Focus</span> }
+            </p>
+        }
+    </div>
+    @if (kb != null)
+    {
+        <div class="td-row-act">
+            <a href="/document/audiotranscript/@maTL" class="btn btn-ghost btn-sm">@Icon.Show("download", "icon-sm") Tải kịch bản</a>
+            <a href="#ao-new" class="btn btn-ghost btn-sm">@Icon.Show("sparkle", "icon-sm") Tạo bản khác</a>
+        </div>
+    }
+</div>
+
+@if (TempData["Success"] != null) { <div class="td-alert is-ok" role="status">✅ @TempData["Success"]</div> }
+@if (TempData["Error"] != null) { <div class="td-alert is-err" role="alert">⚠️ @TempData["Error"]</div> }
+
+@if (!Model.IsReady)
+{
+    <section class="td-panel td-mb" role="status">
+        <h2 class="td-h2">Tài liệu chưa xử lý xong</h2>
+        <p class="td-lead is-short">Quay lại khi trang tài liệu báo "Sẵn sàng" nhé.</p>
+        <a href="/document/detail/@maTL" class="btn btn-secondary">Về trang tài liệu</a>
+    </section>
+}
+else
+{
+    if (kb != null)
+    {
+        <div class="ao-layout" data-ao-root data-ao-title="@kb.Title">
+            @* ── MÁY PHÁT ─────────────────────────────────────────────────────────────────── *@
+            <section class="td-panel ao-player" aria-labelledby="ao-title">
+                <div class="ao-hosts">
+                    <div class="ao-host is-a" data-ao-host="A">
+                        <span class="ao-avatar" aria-hidden="true">M<i class="ao-wave"><b></b><b></b><b></b><b></b></i></span>
+                        <span class="ao-host-name"><b>@AudioOverview.NameA</b><small>hỏi</small></span>
+                    </div>
+                    <div class="ao-host is-b" data-ao-host="B">
+                        <span class="ao-avatar" aria-hidden="true">L<i class="ao-wave"><b></b><b></b><b></b><b></b></i></span>
+                        <span class="ao-host-name"><b>@AudioOverview.NameB</b><small>giải thích</small></span>
+                    </div>
+                </div>
+
+                <h2 class="ao-title" id="ao-title">@kb.Title</h2>
+
+                <figure class="ao-now" aria-live="off">
+                    <figcaption class="ao-now-name" data-ao-now-name>@AudioOverview.NameOf(kb.Lines[0].Speaker)</figcaption>
+                    <blockquote class="ao-now-text" data-ao-now-text>@kb.Lines[0].Text</blockquote>
+                </figure>
+
+                <div class="ao-seek">
+                    <label class="u-sr-only" for="ao-seek">Chọn lượt lời</label>
+                    <input type="range" id="ao-seek" class="ao-range" min="0" max="@(kb.Lines.Count - 1)" value="0" step="1" data-ao-seek />
+                    <div class="ao-seek-meta">
+                        <span data-ao-pos>1 / @kb.Lines.Count</span>
+                        <span data-ao-left>còn khoảng @kb.EstimatedMinutes phút</span>
+                    </div>
+                </div>
+
+                <div class="ao-controls" role="group" aria-label="Điều khiển phát">
+                    <button type="button" class="ao-btn" data-ao-prev aria-label="Lượt trước" title="Lượt trước (J)">@Icon.Show("skip-back")</button>
+                    <button type="button" class="ao-btn ao-btn-play" data-ao-play aria-label="Phát" aria-pressed="false" title="Phát / dừng (K hoặc phím cách)">
+                        <span class="ao-ico-play">@Icon.Show("play", "icon-solid")</span><span class="ao-ico-pause">@Icon.Show("pause", "icon-solid")</span>
+                    </button>
+                    <button type="button" class="ao-btn" data-ao-next aria-label="Lượt sau" title="Lượt sau (L)">@Icon.Show("skip-forward")</button>
+                </div>
+
+                <div class="ao-settings">
+                    <label class="ao-field">
+                        <span>Tốc độ</span>
+                        <select class="td-input" data-ao-rate>
+                            <option value="0.8">0,8×</option>
+                            <option value="1" selected>1×</option>
+                            <option value="1.15">1,15×</option>
+                            <option value="1.3">1,3×</option>
+                            <option value="1.5">1,5×</option>
+                        </select>
+                    </label>
+                    <details class="ao-voices">
+                        <summary>@Icon.Show("mic", "icon-sm") Giọng đọc</summary>
+                        <label class="ao-field"><span>Giọng @AudioOverview.NameA</span><select class="td-input" data-ao-voice="A"></select></label>
+                        <label class="ao-field"><span>Giọng @AudioOverview.NameB</span><select class="td-input" data-ao-voice="B"></select></label>
+                        <p class="td-muted-note">Giọng tiếng Việt có trên máy này @Hint.Tip("Edge có sẵn giọng tự nhiên \"HoaiMy\" và \"NamMinh\" — nghe hay hơn hẳn giọng mặc định.", "giọng đọc")</p>
+                    </details>
+                </div>
+
+                <p class="ao-notice" data-ao-notice hidden></p>
+            </section>
+
+            @* ── KỊCH BẢN ─────────────────────────────────────────────────────────────────── *@
+            <section class="td-panel ao-script" aria-labelledby="ao-script-title">
+                <div class="ao-script-head">
+                    <h2 class="td-h2" id="ao-script-title">Kịch bản
+                        @Hint.Tip("Bấm một câu để nghe từ câu đó. Chip \"Đoạn\" mở đúng chỗ trong tài liệu làm căn cứ.\nKịch bản do AI viết từ nội dung tài liệu — câu nào quan trọng với bài thi, hãy đối chiếu nguồn.", "kịch bản")</h2>
+                    <p class="td-muted-note">Bấm một câu để nghe từ đó</p>
+                </div>
+                <ol class="ao-lines" data-ao-transcript>
+                    @for (var i = 0; i < kb.Lines.Count; i++)
+                    {
+                        var l = kb.Lines[i];
+                        var laA = l.Speaker == AudioOverview.HostA;
+                        <li class="ao-line @(laA ? "is-a" : "is-b")" id="@IdLuot(i)" data-ao-line="@i" data-speaker="@l.Speaker">
+                            <button type="button" class="ao-line-play" data-ao-from="@i" aria-label="Nghe từ câu này">
+                                <span class="ao-chip-av" aria-hidden="true">@(laA ? "M" : "L")</span>
+                            </button>
+                            <div class="ao-line-body">
+                                <b class="ao-line-who">@AudioOverview.NameOf(l.Speaker)</b>
+                                <p class="ao-line-text" data-ao-text>@l.Text</p>
+                                <div class="ao-line-act">
+                                    @if (l.Source.HasValue)
+                                    {
+                                        <a class="ao-src" href="@Model.SourceHref(l.Source.Value)" title="Mở đoạn làm căn cứ cho câu này">Đoạn @l.Source.Value</a>
+                                    }
+                                    <button type="button" class="ao-ask" data-act="hoiTaiLieu" data-arg="@HoiVe(l.Text)" data-arg2="@maTL">Hỏi AI</button>
+                                </div>
+                            </div>
+                        </li>
+                    }
+                </ol>
+            </section>
+        </div>
+    }
+
+    @* ── TẠO (lần đầu) / TẠO BẢN KHÁC ───────────────────────────────────────────────────────── *@
+    <section class="td-panel td-mb ao-new @(kb == null ? "is-first" : "")" id="ao-new" aria-labelledby="ao-new-title">
+        @if (kb == null)
+        {
+            <div class="ao-hero" aria-hidden="true">
+                <span class="ao-hero-ring">@Icon.Show("headphones", "icon-xl")</span>
+                <i class="ao-wave is-hero"><b></b><b></b><b></b><b></b><b></b></i>
+            </div>
+        }
+        <div class="ao-new-body">
+            <h2 class="td-h2" id="ao-new-title">@(kb == null ? "Nghe tài liệu như một tập podcast" : "Tạo bản khác")</h2>
+            @if (kb == null)
+            {
+                @* 🔧 (2026-10-22, đợt 28) Hai đoạn giới thiệu rút còn một dòng + nút "?". *@
+                <p class="td-lead is-short">@AudioOverview.NameA hỏi, @AudioOverview.NameB giải thích — nghe lúc đi đường, lúc nghỉ tay
+                    @Hint.Tip("Hai người dẫn trò chuyện về những ý chính của tài liệu; kịch bản hiện song song để đọc theo, câu nào cũng dẫn về đoạn nguồn.\nTạo một lần rồi lưu lại, cả lớp nghe chung. Giọng đọc dùng giọng tiếng Việt có sẵn trên máy bạn — không tải tệp âm thanh nào.", "tổng quan âm thanh")</p>
+            }
+            <form asp-action="GenerateAudio" asp-route-id="@maTL" method="post" class="ao-form u-mb-0"
+                  data-busy-label="Đang viết kịch bản… (khoảng 20–40 giây)"
+                  data-confirm="@(kb == null ? null : "Tạo bản mới? Bản hiện tại sẽ bị thay thế và việc này tốn một lượt AI.")">
+                @if (kb != null) { <input type="hidden" name="force" value="true" /> }
+                <fieldset class="ao-formats">
+                    <legend class="u-sr-only">Kiểu tổng quan</legend>
+                    @foreach (var f in AudioOverview.Formats)
+                    {
+                        <label class="ao-format" for="@IdKieu(f.Code)">
+                            <input type="radio" name="format" id="@IdKieu(f.Code)" value="@f.Code" checked="@(f.Code == kieu.Code)" />
+                            <span class="ao-format-card">
+                                <b>@f.Label</b>
+                                <small>@f.Description</small>
+                            </span>
+                        </label>
+                    }
+                </fieldset>
+                <label class="ao-field ao-focus">
+                    <span>Muốn tập trung vào chủ đề nào? <small>(không bắt buộc)</small></span>
+                    <input type="text" name="focus" class="td-input" maxlength="@AudioOverview.MaxFocusChars"
+                           placeholder="Ví dụ: bắt tay ba bước của TCP" value="@kb?.Focus" autocomplete="off" />
+                </label>
+                <button type="submit" class="btn btn-primary">@Icon.Show("sparkle", "icon-sm") @(kb == null ? "Tạo tổng quan âm thanh" : "Tạo lại")</button>
+            </form>
+        </div>
+    </section>
+}
+
+@section Scripts {
+    <script src="~/js/audio-overview.js" asp-append-version="true"></script>
+}

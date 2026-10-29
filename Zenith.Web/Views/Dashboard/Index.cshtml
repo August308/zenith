@@ -1,0 +1,364 @@
+@model Zenith.Application.Common.DTOs.Dashboard.DashboardDto
+@using Zenith.Application.Features.Dashboard
+@{
+    ViewData["Title"] = "Tổng quan";
+    ViewData["Sky"] = true;   // 🆕 (đợt 30) nền sao chuyển động CHỈ ở trang này — _Layout gắn body.has-sky
+    var name = User.FindFirst(System.Security.Claims.ClaimTypes.Name)?.Value ?? "bạn";
+    var firstName = name.Split(' ').Last();
+    var xpPct = Model.XpForNextLevel > 0 ? Math.Min(100, Model.XpIntoLevel * 100 / Model.XpForNextLevel) : 0;
+    var bayGio = Zenith.Application.Common.VietnamTime.Now;
+    var loiChao = bayGio.Hour < 11 ? "Chào buổi sáng" : bayGio.Hour < 14 ? "Chào buổi trưa" : bayGio.Hour < 18 ? "Chào buổi chiều" : "Chào buổi tối";
+    var thu = new System.Globalization.CultureInfo("vi-VN").DateTimeFormat.GetDayName(bayGio.DayOfWeek);
+    var soSaoMo = Model.Stars.Count(s => s.IsDim);
+    // 🔧 (2026-10-25, đợt 29) Bố cục bản đồ sao chuyển sang SkyLayout (lớp thuần, có test): chia TRANG tối đa
+    // 3 chòm, tô màu theo mức yếu, chỉ in tên sao đang mờ và bỏ nhãn đè nhau. Bản cũ chia 640px cho MỌI chòm và
+    // in hai dòng chữ dưới mọi sao — August gửi ảnh mới 3 chòm đã chồng chữ.
+    var chomSao = SkyLayout.Summarize(Model.Stars);
+    var trangSao = SkyLayout.Paginate(chomSao);
+    const double W = SkyLayout.Width, H = SkyLayout.Height;
+    string F(double v) => v.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture);
+}
+
+@* 🔧 (2026-10-26, đợt 30) TỔNG QUAN BỐ CỤC MỚI (hệ Zenith UI — khung kiểu Linear).
+   Thứ tự đọc từ trên xuống trả lời đúng ba câu của người vừa mở máy:
+     ① LÀM GÌ NGAY — đúng MỘT việc, nút to. Trước đây việc này nằm lẫn trong khối "Hôm nay" ở cột phải,
+        ngang hàng với bản đồ sao, mắt phải tự đi tìm.
+     ② TÌNH HÌNH — bản đồ sao (chủ đề nào đang mờ) cạnh danh sách việc hôm nay + chuỗi ngày.
+     ③ NHỊP HỌC — bản đồ nhiệt, hoạt động gần đây, huy hiệu: thông tin phụ, để cuối.
+   Nền sao chuyển động chỉ ở trang này (ViewData["Sky"]); thẻ hơi trong để thấy sao phía sau. *@
+
+<div class="td-page-head">
+    <div>
+        <div class="td-eyebrow">@thu, @bayGio.ToString("dd/MM")</div>
+        @* 🔧 (2026-10-27, đợt 32) Tên người học bằng chữ gradient — điểm nhấn màu đầu tiên của trang (zenith-ui.css .td-grad). *@
+        <h1 class="td-h1">@loiChao, <span class="td-grad">@firstName</span></h1>
+        <p class="td-lead is-short">
+            @if (soSaoMo > 0 && Model.FlashcardsDueToday > 0) { <text><b class="td-em">@Model.FlashcardsDueToday thẻ</b> đến hạn · <b class="td-em is-warn">@soSaoMo chủ đề</b> đang mờ</text> }
+            else if (soSaoMo > 0) { <text><b class="td-em is-warn">@soSaoMo chủ đề</b> đang mờ — bấm một ngôi sao để xem nên ôn gì</text> }
+            else if (Model.FlashcardsDueToday > 0) { <text><b class="td-em">@Model.FlashcardsDueToday thẻ</b> đến hạn ôn hôm nay</text> }
+            else if (Model.Stars.Any()) { <text>Mọi chủ đề đang sáng — giữ nhịp bằng một bài quiz ngắn</text> }
+            else { <text>Tải tài liệu đầu tiên lên để bắt đầu</text> }
+        </p>
+    </div>
+    <div class="td-mini-stats" aria-label="Tổng quan số liệu">
+        <span><b>@Model.TotalDocuments</b> tài liệu</span>
+        <span><b>@Model.TotalQuizzes</b> quiz</span>
+        <span><b>@Model.TotalFlashcards</b> thẻ</span>
+        <span class="td-xpline" title="@Model.XpIntoLevel/@Model.XpForNextLevel XP tới Lv.@(Model.Level + 1)"><b>Lv.@Model.Level</b><i><em style="width:@(xpPct)%"></em></i></span>
+    </div>
+</div>
+
+@{
+    var homNay = Model.Today;
+    var viecDau = homNay?.Next ?? homNay?.Steps.FirstOrDefault();
+}
+@* ① Việc nên làm ngay *@
+@if (homNay != null && viecDau != null)
+{
+    var soThuTu = homNay.Steps.ToList().IndexOf(viecDau) + 1;
+    <section class="dash-next" aria-labelledby="next-title">
+        <span class="dash-next-ic" aria-hidden="true">@viecDau.Icon</span>
+        <div class="dash-next-tx">
+            <div class="td-eyebrow">@(homNay.IsOnboarding ? "Bước " + soThuTu + "/" + homNay.Steps.Count + " để bắt đầu" : "Việc nên làm ngay")@(viecDau.Minutes > 0 ? " · ~" + viecDau.Minutes + " phút" : "")</div>
+            <h2 id="next-title">@viecDau.Title</h2>
+            <p>@viecDau.Detail</p>
+        </div>
+        <a class="btn btn-primary btn-lg" href="@viecDau.Url">@viecDau.Action →</a>
+    </section>
+}
+
+<div class="dash-grid">
+    @* ② Bản đồ sao *@
+    <section class="td-panel td-sky" aria-labelledby="sky-title">
+        <div class="td-sky-head">
+            <h2 class="td-h2" id="sky-title">Bầu trời tri thức
+                @Hint.Tip("Mỗi ngôi sao là một chủ đề, mỗi chòm là một tài liệu.\nSáng: nắm vững · Mờ: sai nhiều hoặc lâu chưa ôn · Nhạt: chưa đủ dữ liệu.\nBấm một ngôi sao để xem nên ôn gì.", "bản đồ sao")</h2>
+            <span class="td-muted-note">@Model.Stars.Count chủ đề · @chomSao.Count chòm</span>
+        </div>
+        @if (Model.Stars.Any())
+        {
+            @* 🔧 (2026-10-25, đợt 29) CHIA TRANG. Mỗi trang là một <svg> riêng; chuyển trang bằng nút radio + CSS
+               (:checked ~), không cần JavaScript nên CSP không phải nới và trang chuyển tức thì, không tải lại.
+               Thứ tự trang (August chốt): Chính → Hơi yếu → Yếu vừa → Cực yếu (rồi Vững, Chưa rõ nếu có). *@
+            <div class="td-sky-pages">
+                @for (var pi = 0; pi < trangSao.Count; pi++)
+                {
+                    <input type="radio" name="sky-page" id="@("sky-p-" + pi)" class="td-sky-radio u-sr-only" checked="@(pi == 0 ? "checked" : null)" />
+                }
+                @if (trangSao.Count > 1)
+                {
+                    <div class="td-sky-tabs" role="group" aria-label="Chọn nhóm chòm sao">
+                        @for (var pi = 0; pi < trangSao.Count; pi++)
+                        {
+                            var tr = trangSao[pi];
+                            var mau = tr.Band is SkyLayout.Band b ? SkyLayout.Css(b) : "is-chinh";
+                            var nhan = tr.Of > 1 ? tr.Group + " " + tr.Index + "/" + tr.Of : tr.Group;
+                            <label for="@("sky-p-" + pi)" class="td-sky-tab @mau" title="@string.Join(" · ", tr.Items.Select(k => k.Name))">@nhan <small>@tr.Items.Count</small></label>
+                        }
+                    </div>
+                }
+                @for (var pi = 0; pi < trangSao.Count; pi++)
+                {
+                    var tr = trangSao[pi];
+                    var dat = SkyLayout.Place(tr.Items);
+                    var soMoTrang = dat.Count(x => x.Star.IsDim);
+                    <svg viewBox="0 0 640 380" class="td-sky-svg td-sky-page" role="img"
+                         aria-label="@("Trang " + tr.Group + ": " + tr.Items.Count + " chòm, " + dat.Count + " chủ đề, " + soMoTrang + " đang mờ")">
+                        @for (var ci = 0; ci < tr.Items.Count; ci++)
+                        {
+                            var c = tr.Items[ci];
+                            var trongChom = dat.Where(x => x.Star.Constellation == c.Name).ToList();
+                            for (var j = 1; j < trongChom.Count; j++)
+                            {
+                                <line x1="@F(trongChom[j - 1].X)" y1="@F(trongChom[j - 1].Y)" x2="@F(trongChom[j].X)" y2="@F(trongChom[j].Y)" class="td-sky-link @SkyLayout.Css(c.Band)" />
+                            }
+                            var cotX = W / tr.Items.Count * (ci + 0.5);
+                            var tenChom = SkyLayout.Shorten(c.Name, (int)((W / tr.Items.Count - 24) / SkyLayout.CharWidth) - 2);
+                            @* Bọc trong <g>: <text> đứng trực tiếp trong khối mã C# bị Razor hiểu là thẻ <text> của Razor. *@
+                            <g class="td-sky-constg @SkyLayout.Css(c.Band)">
+                                <title>@(c.Name + " — " + SkyLayout.Label(c.Band) + (c.Hidden > 0 ? " · còn " + c.Hidden + " chủ đề ẩn" : ""))</title>
+                                <text x="@F(cotX)" y="@F(H - 30)" text-anchor="middle" class="td-sky-const">@tenChom</text>
+                                <text x="@F(cotX)" y="@F(H - 14)" text-anchor="middle" class="td-sky-band">@(SkyLayout.Label(c.Band) + (c.Hidden > 0 ? " · +" + c.Hidden : ""))</text>
+                            </g>
+                        }
+                        @foreach (var d in dat)
+                        {
+                            var s = d.Star;
+                            var lop = (s.Tentative ? "is-tent" : s.IsDim ? "is-dim" : "is-bright") + " " + SkyLayout.Css(d.Band) + (d.ShowLabel ? " has-label" : "");
+                            <g class="td-star @lop" tabindex="0" role="button"
+                               data-topic="@s.Topic" data-const="@s.Constellation" data-pct="@F(s.MasteryPercent)"
+                               data-correct="@s.Correct" data-total="@s.Total" data-days="@s.DaysSince"
+                               data-bright="@F(s.Brightness * 100)" data-doc="@s.DocumentId"
+                               style="transform-origin:@F(d.X)px @F(d.Y)px"
+                               aria-label="@(s.Topic + ": " + F(s.MasteryPercent) + "% đúng, " + s.DaysSince + " ngày chưa ôn, " + SkyLayout.Label(d.Band))">
+                                <circle cx="@F(d.X)" cy="@F(d.Y)" r="@F(d.R * 3.2)" class="td-star-glow" />
+                                <circle cx="@F(d.X)" cy="@F(d.Y)" r="@F(d.R)" class="td-star-core" />
+                                <text x="@F(d.X)" y="@F(d.LabelY)" text-anchor="middle" class="td-star-name">@d.ShortLabel</text>
+                            </g>
+                        }
+                    </svg>
+                }
+            </div>
+        }
+        else
+        {
+            <div class="td-empty td-sky-empty">
+                <div class="td-empty-art" aria-hidden="true">✨</div>
+                <b>Bầu trời còn trống</b>
+                <p>Mỗi chủ đề bạn làm quiz sẽ thành một ngôi sao. Bắt đầu với một tài liệu nhé.</p>
+                <a href="/document" class="btn btn-primary">Tải tài liệu lên</a>
+            </div>
+        }
+    </section>
+
+    @* Việc hôm nay + chuỗi ngày *@
+    <section class="td-panel td-today" aria-labelledby="today-title">
+        @if (homNay is { IsOnboarding: true })
+        {
+            var phanTramBuoc = homNay.Steps.Count > 0 ? 100 * homNay.DoneCount / homNay.Steps.Count : 0;
+            <h2 class="td-h2" id="today-title">Ba bước đầu tiên <span class="td-chip">@homNay.DoneCount/@homNay.Steps.Count</span></h2>
+            <div class="td-meter u-mb-md" role="progressbar" aria-valuemin="0" aria-valuemax="@homNay.Steps.Count" aria-valuenow="@homNay.DoneCount" aria-label="Tiến độ làm quen"><i style="width:@(phanTramBuoc)%"></i></div>
+            <ol class="td-onboard">
+                @for (var i = 0; i < homNay.Steps.Count; i++)
+                {
+                    var buoc = homNay.Steps[i];
+                    var laViecChinh = ReferenceEquals(buoc, homNay.Next);
+                    var lopBuoc = buoc.Done ? "is-done" : laViecChinh ? "is-next" : "is-wait";
+                    <li class="td-onboard-step @lopBuoc">
+                        <span class="td-onboard-no" aria-hidden="true">@(buoc.Done ? "✓" : (i + 1).ToString())</span>
+                        <span class="td-onboard-tx"><b>@buoc.Title</b><small>@buoc.Detail</small></span>
+                        @if (buoc.Done) { <span class="td-state is-ok">Xong</span> }
+                    </li>
+                }
+            </ol>
+        }
+        else
+        {
+            <h2 class="td-h2" id="today-title">
+                Hôm nay
+                @if (homNay is { TotalMinutes: > 0 }) { <span class="td-chip" title="Ước lượng cho cả phiên">~@homNay.TotalMinutes phút</span> }
+            </h2>
+            <div class="td-tasks">
+                @if (homNay != null)
+                {
+                    foreach (var viec in homNay.Steps)
+                    {
+                        <a class="td-task @(ReferenceEquals(viec, viecDau) ? "is-lead" : "")" href="@viec.Url">
+                            <span class="td-task-ic" aria-hidden="true">@viec.Icon</span>
+                            <span class="td-task-tx"><b>@viec.Title</b><small>@(viec.Detail + (viec.Minutes > 0 ? " · ~" + viec.Minutes + " phút" : ""))</small></span>
+                            <span class="td-task-go" aria-hidden="true">→</span>
+                        </a>
+                    }
+                }
+                @if (Model.NextReminder is { IsDue: false } sapToi)
+                {
+                    <a class="td-task" href="/reminder">
+                        <span class="td-task-ic" aria-hidden="true">🗓</span>
+                        <span class="td-task-tx"><b>@sapToi.Title</b><small>@(sapToi.DueLocal.Date == bayGio.Date ? "Hôm nay" : sapToi.DueLocal.ToString("dd/MM")) lúc @sapToi.DueLocal.ToString("HH:mm")</small></span>
+                        <span class="td-task-go" aria-hidden="true">→</span>
+                    </a>
+                }
+                else if (Model.NextReminder is null)
+                {
+                    <a class="td-task is-ghost" href="/reminder?kind=flashcards">
+                        <span class="td-task-ic" aria-hidden="true">＋</span>
+                        <span class="td-task-tx"><b>Đặt lịch học</b><small>Chọn giờ cố định mỗi ngày — chuông sẽ nhắc bạn</small></span>
+                    </a>
+                }
+            </div>
+        }
+        @if (Model.Streak is { } st)
+        {
+            <div class="td-streak">
+                <div><b class="@(st.AtRisk ? "is-risk" : "")">@st.CurrentStreak</b><small>ngày liên tiếp</small></div>
+                <div><b>@st.LongestStreak</b><small>kỷ lục</small></div>
+                <div><b>@st.ActiveDays</b><small>ngày có học</small></div>
+            </div>
+            <p class="td-streak-msg @(st.AtRisk ? "is-risk" : "")">@st.Message</p>
+        }
+    </section>
+</div>
+
+@* ③ Nhịp học *@
+<div class="dash-row">
+    @if (Model.Streak is { } streak && streak.Cells.Count > 0)
+    {
+        <section class="td-panel td-heat" aria-labelledby="heat-title">
+            <div class="td-heat-head">
+                <h2 class="td-h2" id="heat-title">Nhịp học · @StudyStreak.Weeks tuần</h2>
+                <span class="td-heat-legend">Ít <i class="heat-cell is-lv0"></i><i class="heat-cell is-lv1"></i><i class="heat-cell is-lv2"></i><i class="heat-cell is-lv3"></i><i class="heat-cell is-lv4"></i> Nhiều</span>
+            </div>
+            <div class="heatmap-wrap">
+                <div class="heatmap-days" aria-hidden="true">
+                    <span>T2</span><span></span><span>T4</span><span></span><span>T6</span><span></span><span>CN</span>
+                </div>
+                <div class="heatmap td-heatmap" role="img"
+                     aria-label="Bản đồ nhiệt @StudyStreak.Weeks tuần gần nhất: @streak.ActiveDays ngày có học, tổng @streak.TotalActions lượt">
+                    @foreach (var cell in streak.Cells)
+                    {
+                        <span class="heat-cell is-lv@(cell.Level)" title="@StudyStreak.CellTitle(cell)"></span>
+                    }
+                </div>
+            </div>
+            <div class="td-heat-foot">@streak.TotalActions lượt học</div>
+        </section>
+    }
+
+    <section class="td-panel td-feed" aria-labelledby="feed-title">
+        <h2 class="td-h2" id="feed-title">Gần đây</h2>
+        @if (Model.RecentActivities.Any())
+        {
+            <ul>
+                @foreach (var a in Model.RecentActivities.Take(5))
+                {
+                    <li>
+                        <span class="td-feed-ic" aria-hidden="true">@a.Icon</span>
+                        <span class="td-feed-tx">@a.Description</span>
+                        <time>@Zenith.Application.Common.VietnamTime.FromUtc(a.Timestamp).ToString("HH:mm")</time>
+                    </li>
+                }
+            </ul>
+            @if (Model.RecentActivities.Count() > 5)
+            {
+                <details class="td-fold">
+                    <summary>@Icon.Show("chevron-down") Xem thêm @(Model.RecentActivities.Count() - 5)</summary>
+                    <ul>
+                        @foreach (var a in Model.RecentActivities.Skip(5))
+                        {
+                            <li>
+                                <span class="td-feed-ic" aria-hidden="true">@a.Icon</span>
+                                <span class="td-feed-tx">@a.Description</span>
+                                <time>@Zenith.Application.Common.VietnamTime.FromUtc(a.Timestamp).ToString("HH:mm")</time>
+                            </li>
+                        }
+                    </ul>
+                </details>
+            }
+        }
+        else
+        {
+            <p class="td-muted-note">Chưa có hoạt động nào.</p>
+        }
+        <div class="td-feed-links">
+            <a href="/chat">💬 Hỏi tài liệu</a>
+            <a href="/quiz/create">⚡ Tạo quiz</a>
+            <a href="/document">📄 Tải tài liệu</a>
+        </div>
+    </section>
+</div>
+
+@if (Model.Badges.Any())
+{
+    <section class="td-panel td-badges" aria-labelledby="badge-title">
+        <div class="td-badges-head">
+            <h2 class="td-h2" id="badge-title">Huy hiệu</h2>
+            <a class="td-muted-note" href="/profile">Xem tất cả →</a>
+        </div>
+        <div class="td-ach-row">
+            @foreach (var b in Model.Badges)
+            {
+                <div class="td-ach @(b.Earned ? "is-on" : "")" title="@b.Description">
+                    <span class="td-ach-ico" aria-hidden="true">@b.Icon</span>
+                    <b>@b.Name</b>
+                    @if (b.Earned)
+                    {
+                        <small>Đã đạt</small>
+                    }
+                    else
+                    {
+                        <small>@b.Progress/@b.Target</small>
+                        <div class="td-bar"><i style="width:@b.Percent%"></i></div>
+                    }
+                </div>
+            }
+        </div>
+    </section>
+}
+
+@* Popup chi tiết một ngôi sao. <dialog> gốc của trình duyệt: có sẵn bẫy tiêu điểm, Esc để
+   đóng và lớp phủ — tự viết lại những thứ đó bằng div là nguồn lỗi trợ năng quen thuộc. *@
+<dialog class="td-dialog" id="star-dialog" aria-labelledby="sd-title">
+    <form method="dialog"><button class="td-dialog-x" aria-label="Đóng">✕</button></form>
+    <div class="td-eyebrow" id="sd-const"></div>
+    <h3 class="td-h2" id="sd-title"></h3>
+    <div class="td-dialog-big" id="sd-pct"></div>
+    <div class="td-meter"><i id="sd-bar"></i></div>
+    <p id="sd-msg" class="td-lead"></p>
+    <div class="td-dialog-act">
+        <a class="btn btn-primary" id="sd-practice" href="/analysis">Luyện chủ đề này</a>
+        <a class="btn btn-secondary" id="sd-plan" href="/reminder">⏰ Đặt lịch ôn</a>
+    </div>
+</dialog>
+
+@section Scripts {
+<script nonce="@CspNonce.Of(Context)">
+    (function () {
+        const dlg = document.getElementById('star-dialog');
+        if (!dlg || typeof dlg.showModal !== 'function') return;
+        const set = (id, v) => { document.getElementById(id).textContent = v; };
+        const mo = g => {
+            const d = g.dataset, pct = Number(d.pct), mo_ = g.classList.contains('is-dim'), tam = g.classList.contains('is-tent');
+            set('sd-const', 'Ngôi sao · chòm “' + d.const + '”');
+            set('sd-title', d.topic);
+            set('sd-pct', pct + '%');
+            document.getElementById('sd-bar').style.width = pct + '%';
+            // Lời nhắn nói RÕ vì sao sao sáng/mờ, dùng đúng hai đại lượng SkyMap tính:
+            // tỉ lệ đúng và số ngày chưa ôn. Không bịa thêm lời khuyên không có dữ liệu đỡ.
+            set('sd-msg', tam
+                ? 'Mới có ' + d.total + ' câu về chủ đề này — làm thêm vài câu để Zenith đánh giá chính xác.'
+                : mo_
+                    ? 'Đang mờ: bạn đúng ' + d.correct + '/' + d.total + ' câu' + (Number(d.days) > 0 ? ' và đã ' + d.days + ' ngày chưa ôn' : '') + '. Ôn ngay để nó sáng lại.'
+                    : 'Đang sáng: đúng ' + d.correct + '/' + d.total + ' câu' + (Number(d.days) > 0 ? ', lần cuối ' + d.days + ' ngày trước' : ', vừa ôn hôm nay') + '.');
+            // "Đặt lịch ôn" mở sẵn form Lịch học với tên buổi học điền trước qua tham số.
+            document.getElementById('sd-plan').href = '/reminder?kind=' + (d.doc ? 'document&targetId=' + encodeURIComponent(d.doc) : 'custom');
+            dlg.showModal();
+        };
+        document.querySelectorAll('.td-star').forEach(g => {
+            g.addEventListener('click', () => mo(g));
+            g.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); mo(g); } });
+        });
+        // Bấm ra ngoài hộp (vào lớp phủ) để đóng — hành vi người dùng mong đợi ở mọi popup.
+        dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); });
+    })();
+</script>
+}

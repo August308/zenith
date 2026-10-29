@@ -1,0 +1,74 @@
+@* 🆕 (2026-10-04, đợt 22) PHẦN ĐẦU TRANG DÙNG CHUNG — _Layout và CHÍN trang tự đứng
+   (Layout = null: Đăng nhập, Đăng ký, Quên/Đặt lại mật khẩu, trang lỗi, trang chủ, Làm quiz,
+   Ôn thẻ, Hoàn thành) cùng nhúng tệp này ngay sau <head>.
+
+   VÌ SAO GOM LẠI. Trước đợt này mười tệp tự chép ba dòng đầu trang, và chúng đã lệch nhau mà
+   không ai thấy: zenith.css thiếu asp-append-version ở CẢ MƯỜI chỗ trong khi thien-dinh.css
+   thì có. Service worker phục vụ /css/ theo kiểu "trả bản đệm trước, tải bản mới sau", nên sau
+   mỗi lần cập nhật, lượt tải đầu nhận zenith.css CŨ ghép với thien-dinh.css MỚI — giao diện
+   nửa cũ nửa mới cho tới khi tải lại. Sửa một thứ ở mười chỗ thì thế nào cũng sót một chỗ;
+   sửa ở đây thì không sót được.
+
+   HAI VIỆC TỆP NÀY LÀM, và thứ tự của chúng là CÓ CHỦ Ý:
+
+   ① Đặt data-theme TRƯỚC khi trình duyệt vẽ điểm ảnh đầu tiên.
+     Thẻ <html> ghi cứng data-theme="dark"; lựa chọn của người dùng nằm trong localStorage và
+     trước đây chỉ được áp dụng khi zenith.js chạy — mà tệp đó nằm ở CUỐI <body>, sau cả thư
+     viện SignalR tải từ CDN. Người dùng chế độ sáng vì thế thấy trang NHÁY TỐI rồi mới sáng
+     lên, ở mỗi lần chuyển trang. Trên máy chiếu lúc bảo vệ, đó là một cú chớp đen mỗi cú bấm.
+     Đoạn script dưới đây chạy đồng bộ trong <head> nên không còn khoảng trống đó.
+     Khoá 'zenith_theme' và hai giá trị 'dark'/'light' PHẢI khớp THEME_KEY trong zenith.js.
+     Bọc try/catch vì đọc localStorage NÉM lỗi khi trình duyệt chặn dữ liệu trang (xem chú
+     thích luuTuyChon trong zenith.js) — lúc đó cứ để mặc định tối.
+
+   ② Nạp zenith.css CÓ số phiên bản.
+
+   ③ 🆕 (2026-10-07, đợt 23) Nạp LUÔN thien-dinh.css, ngay sau zenith.css.
+     Trước đợt 23 chỉ _Layout nạp tệp đó, nên chín trang tự đứng chạy bằng bảng màu CŨ của
+     zenith.css (xanh–tím) trong khi mọi trang trong khung chung dùng bảng Thiên đỉnh (xanh trời–
+     chàm): đăng nhập bằng một màu, vào trong thành màu khác, bấm làm quiz lại về màu cũ. Token
+     màu, thang bo góc và thang cỡ chữ đều nằm ở khối :root của thien-dinh.css, nên nạp nó ở
+     đây là chín trang đó tự theo — không phải sửa trang nào.
+     Phần còn lại của tệp không ảnh hưởng tới chúng: mọi quy tắc đè khung đều nằm dưới bộ chọn
+     ".td.td", mà các trang tự đứng không gắn lớp "td" lên body.
+     Thứ tự PHẢI là zenith.css rồi mới thien-dinh.css: tệp sau đè token của tệp trước.
+
+   ④ 🆕 (2026-10-21, đợt 26) Nạp thien-dinh-moi.css SAU CÙNG — giao diện Thiên đỉnh mới cho mọi trang
+     và phần trình bày của bốn tính năng đợt 26. Cùng nguyên tắc ③: tệp sau đè token tệp trước, nên
+     thứ tự zenith → thien-dinh → thien-dinh-moi là bắt buộc. Bỏ dòng này là về giao diện đợt 25.
+
+   ⑤ 🆕 (2026-10-22, đợt 27) Hai dòng mới:
+     • fonts.css (phông TỰ LƯU TRỮ, thay @import Google Fonts) nạp TRƯỚC zenith.css, kèm preload hai tệp
+       phông dùng nhiều nhất (Be Vietnam Pro 400 — bộ latin và bộ vietnamese) để chữ hiện đúng phông ngay
+       lượt vẽ đầu. crossorigin là BẮT BUỘC với preload phông, kể cả cùng nguồn — thiếu nó trình duyệt tải
+       tệp hai lần. Xem đầu fonts.css.
+     • hien-dai.css nạp SAU CÙNG — lớp "tính năng trình duyệt mới" (chuyển trang mượt, hiện dần khi cuộn,
+       thanh tiến độ đọc…) và trình bày của Tổng quan âm thanh. Mọi thứ trong đó nằm sau @supports /
+       prefers-reduced-motion: trình duyệt cũ bỏ qua, không vỡ gì. Bỏ dòng này là về giao diện đợt 26.
+
+   ⑥ 🔧 (2026-10-26, đợt 30) BỐN tệp zenith.css / thien-dinh.css / thien-dinh-moi.css / hien-dai.css được THAY
+     bằng MỘT tệp zenith-ui.css (hệ thiết kế viết lại, giữ bộ màu). Các mục ③④⑤ phía trên mô tả lịch sử thứ tự
+     nạp bốn tệp cũ — không còn áp dụng. Bốn tệp cũ đã xoá khỏi wwwroot/css (xem BAN-GIAO mục 6n).
+
+   ⑦ 🆕 (2026-10-27, đợt 31) Script đầu trang gắn thêm lớp html.z-motion (hệ chuyển động, zenith-ui.css mục 7.30).
+
+   Script mang nonce vì CSP chỉ cho script nội tuyến có nonce chạy (SecurityHeadersMiddleware). *@
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<script nonce="@CspNonce.Of(Context)">
+    try {
+        var t = localStorage.getItem('zenith_theme');
+        if (t === 'light' || t === 'dark') document.documentElement.setAttribute('data-theme', t);
+    } catch (e) { }
+    // 🆕 (2026-10-27, đợt 31) Bật hệ chuyển động NGAY trong <head>: zenith-ui.css giấu sẵn các khối cấp trang
+    // dưới html.z-motion để zenith-motion.js (nạp cuối trang) cho chúng hiện dần mà không chớp "hiện → ẩn → hiện".
+    // Không bật khi người dùng chọn giảm chuyển động hoặc trình duyệt thiếu IntersectionObserver.
+    try {
+        if ('IntersectionObserver' in window && !(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches))
+            document.documentElement.classList.add('z-motion');
+    } catch (e) { }
+</script>
+<link rel="preload" href="~/fonts/be-vietnam-pro-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin />
+<link rel="preload" href="~/fonts/be-vietnam-pro-vietnamese-400-normal.woff2" as="font" type="font/woff2" crossorigin />
+<link rel="stylesheet" href="~/css/fonts.css" asp-append-version="true" />
+<link rel="stylesheet" href="~/css/zenith-ui.css" asp-append-version="true" />

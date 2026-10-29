@@ -1,0 +1,70 @@
+@model Zenith.Web.Models.ExamLobbyViewModel
+@using Zenith.Application.Common
+@using Zenith.Application.Features.Exams
+@{
+    var ca = Model.Session;
+    ViewData["Title"] = ca.Title;
+    var lop = Model.State == ExamSessionRules.SessionState.Open ? "is-ready" : Model.State == ExamSessionRules.SessionState.Scheduled ? "is-mid" : "is-weak";
+}
+
+@* 🆕 (2026-10-08, đợt 24) PHÒNG CHỜ của một ca thi — xem ExamController.Lobby / Start.
+   Chưa có câu hỏi nào ở trang này: câu hỏi chỉ được gửi xuống sau khi nhập đúng mã và bấm bắt đầu. *@
+
+<div class="td-page-head">
+    <div>
+        <div class="td-eyebrow"><a href="/exam">← Ca thi</a></div>
+        <h1 class="td-h1">@ca.Title</h1>
+        @if (Model.CourseTitle != null) { <p class="td-lead">Khoá học: @Model.CourseTitle</p> }
+    </div>
+    <span class="td-chip @lop">@ExamSessionRules.StateLabel(Model.State)</span>
+</div>
+
+@if (TempData["Error"] != null) { <div class="td-alert is-err" role="alert">⚠️ @TempData["Error"]</div> }
+
+<section class="td-panel td-thi-lobby">
+    <div class="td-kpis">
+        <div class="td-kpi"><b>@Model.QuestionCount</b><small>câu hỏi</small></div>
+        <div class="td-kpi"><b>@ca.DurationMinutes</b><small>phút làm bài</small></div>
+        <div class="td-kpi"><b>@VietnamTime.FromUtc(ca.OpensAt).ToString("HH:mm")</b><small>mở · @VietnamTime.FromUtc(ca.OpensAt).ToString("dd/MM/yyyy")</small></div>
+        <div class="td-kpi"><b>@VietnamTime.FromUtc(ca.ClosesAt).ToString("HH:mm")</b><small>đóng · @VietnamTime.FromUtc(ca.ClosesAt).ToString("dd/MM/yyyy")</small></div>
+    </div>
+
+    <ul class="td-thi-rules">
+        <li>Bạn chỉ được làm <b>một lượt</b>. Bấm bắt đầu là đồng hồ chạy và không dừng lại được, kể cả khi đóng trình duyệt.</li>
+        <li>Thời gian còn lại = <b>@ca.DurationMinutes phút</b> tính từ lúc bạn bắt đầu, nhưng không vượt quá giờ đóng ca. Vào trễ thì còn ít giờ hơn.</li>
+        <li>Câu trả lời được <b>lưu tự động</b>. Nếu hết giờ mà chưa bấm nộp, hệ thống chấm theo bản đã lưu.</li>
+        <li>@(ca.ShowResultImmediately ? "Điểm và đáp án hiện ngay sau khi nộp." : "Điểm và đáp án chỉ được công bố sau khi ca thi đóng.")</li>
+    </ul>
+
+    @if (Model.Mine != null)
+    {
+        if (Model.Mine.SubmittedAt == null)
+        {
+            <a class="btn btn-primary" href="/exam/take/@Model.Mine.Id">Làm tiếp bài của bạn</a>
+        }
+        else
+        {
+            <a class="btn btn-secondary" href="/exam/result/@Model.Mine.Id">Xem kết quả của bạn</a>
+        }
+    }
+    else if (Model.State == ExamSessionRules.SessionState.Open)
+    {
+        <form method="post" action="/exam/s/@ca.Id/start" class="td-thi-start" data-busy-label="Đang mở đề…">
+            @Html.AntiForgeryToken()
+            <label class="td-field">
+                <span>Mã vào thi <small>— giảng viên đọc tại phòng</small></span>
+                <input name="code" class="td-input td-thi-code" maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck="false" required autofocus />
+            </label>
+            <button type="submit" class="btn btn-primary">Bắt đầu làm bài</button>
+        </form>
+    }
+    else if (Model.State == ExamSessionRules.SessionState.Scheduled)
+    {
+        <p class="td-lead">Ca thi chưa mở. Quay lại trang này lúc @VietnamTime.FromUtc(ca.OpensAt).ToString("HH:mm dd/MM").</p>
+        <a class="btn btn-secondary" href="/exam/s/@ca.Id">Tải lại</a>
+    }
+    else
+    {
+        <p class="td-lead">Ca thi này @(Model.State == ExamSessionRules.SessionState.Cancelled ? "đã bị huỷ" : "đã đóng").</p>
+    }
+</section>

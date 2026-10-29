@@ -1,0 +1,134 @@
+@model Zenith.Web.Models.ChatPanelViewModel
+@* 🆕 (2026-10-07, đợt 23) KHUNG HỘI THOẠI dùng chung: danh sách bong bóng + ô nhập.
+   Trước đợt 23 khối này nằm thẳng trong Chat/Index.cshtml. Tách ra vì màn chia đôi "đọc + hỏi"
+   (Document/Study.cshtml) cần ĐÚNG khối đó — zenith.js chỉ có một bộ mã chat (initChat,
+   appendBubble, sendMessageStreaming…) và nó bám vào các id chat-messages / chat-input /
+   chat-send cùng cấu trúc bong bóng dưới đây. Hai bản chép tay sẽ lệch nhau ở lần sửa đầu tiên.
+
+   data-show-doc-names + data-doc-titles: khi phạm vi hỏi gồm nhiều tài liệu, chip nguồn ghi kèm
+   tên tài liệu. zenith.js đọc hai thuộc tính này (hàm nhanNguon) để chip sinh ra trong lúc chat
+   có cùng nhãn với chip Razor dựng ở đây. *@
+@{
+    var tenTaiLieuJson = Model.ShowDocumentNames
+        ? System.Text.Json.JsonSerializer.Serialize(Model.DocTitles.ToDictionary(kv => kv.Key.ToString(), kv => Zenith.Web.Models.ChatPanelViewModel.RutGon(kv.Value)))
+        : null;
+}
+<div class="chat-messages" id="chat-messages" data-show-doc-names="@(Model.ShowDocumentNames ? "1" : null)" data-doc-titles="@tenTaiLieuJson">
+    <!-- Welcome message -->
+    @if (!Model.Messages.Any())
+    {
+        <div class="message-group assistant">
+            <div class="bubble assistant">
+                @Model.Greeting
+            </div>
+        </div>
+    }
+
+    @foreach (var msg in Model.Messages)
+    {
+        var role = msg.Role == Zenith.Domain.Enums.MessageRole.User ? "user" : "assistant";
+        // 🔧 (2026-10-29, đợt 33) CreatedAt lưu giờ UTC ⇒ đổi sang giờ Việt Nam trước khi in. Bản cũ in thẳng nên tải lại trang là
+        // giờ tin nhắn lùi 7 tiếng (tin vừa gửi thì JS in theo giờ máy nên đúng — hai giờ khác nhau cho cùng một tin).
+        var time = Zenith.Application.Common.VietnamTime.FromUtc(msg.CreatedAt).ToString("HH:mm");
+        @* 🆕 (2026-09-02, đợt 4) data-sources mang danh sách nguồn ĐẦY ĐỦ theo đúng thứ
+           tự đã đưa vào ngữ cảnh — KHÔNG cắt Take(3) như dãy chip bên dưới. Trích dẫn
+           nội tuyến [1][2] tra ngược bằng CHỈ SỐ trong danh sách này, nên cắt bớt là
+           [4] và [5] vĩnh viễn không bấm được sau khi tải lại trang.
+
+           Giá trị null ⇒ Razor BỎ HẲN thuộc tính (không render data-sources="").
+           Cách này thay cho việc viết @@if ngay trong vùng thuộc tính của thẻ — chỗ
+           đó Razor không phân tích được, và đây đúng loại lỗi cú pháp Razor đã sụp
+           vài lần (xem bẫy #9, #12, #13 trong file bàn giao). *@
+        var nguonAttr = role == "assistant" && msg.SourceChunks.Any()
+            ? string.Join("|", msg.SourceChunks)
+            : null;
+
+        <div class="message-group @role">
+            <div class="bubble @role" data-sources="@nguonAttr">
+                @* 🆕 (2026-08-25) Nút copy — chỉ bubble AI, ♻️ cùng class .copy-btn mà
+                   appendBubble() dùng cho tin nhắn mới gửi trong phiên, để 1 listener
+                   delegation duy nhất (initChatCopyButtons trong zenith.js) xử lý cả 2. *@
+                @if (role == "assistant")
+                {
+                    <button class="copy-btn" type="button" title="Sao chép">⧉</button>
+                }
+                @msg.Content
+                @* 🆕 (2026-09-01, đợt 2) Chip nguồn nay BẤM ĐƯỢC: mở ra nguyên văn đoạn
+                   tài liệu mà AI đã dùng. Trước đây chỉ là chữ, nên người học không có
+                   cách nào kiểm chứng câu trả lời — mà chống bịa đặt chính là lý do tồn
+                   tại của RAG. Tin nhắn CŨ lưu dạng "3" (không kèm mã tài liệu) vẫn hiện
+                   chip bình thường, chỉ là không bấm được. Xem ChatSourceRef. *@
+                @if (msg.SourceChunks.Any())
+                {
+                    <div class="bubble-sources">
+                        <span>Nguồn:</span>
+                        @foreach (var raw in msg.SourceChunks.Take(3))
+                        {
+                            var nguon = Zenith.Application.Features.Chat.ChatSourceRef.Parse(raw);
+                            if (nguon.IsClickable)
+                            {
+                                <button type="button" class="source-chip source-chip-btn"
+                                        data-doc="@nguon.DocumentId" data-chunk="@nguon.ChunkIndex"
+                                        title="Bấm để xem nguyên văn đoạn này trong tài liệu">@Model.SourceLabel(nguon)</button>
+                            }
+                            else
+                            {
+                                <span class="source-chip" title="Tin nhắn cũ — không lưu kèm mã tài liệu nên không mở được">@nguon.Display</span>
+                            }
+                        }
+                    </div>
+                }
+
+                @* 🆕 (2026-09-03, đợt 5) KIỂM CHỨNG BÁM NGUỒN.
+
+                   Chip nguồn ở trên chỉ chứng minh hệ thống ĐÃ TÌM RA những đoạn đó —
+                   nó không chứng minh câu trả lời thật sự DÙNG chúng. Khối này đối
+                   chiếu từng ý với các đoạn đã truy hồi và nói thẳng ý nào có trong
+                   tài liệu, ý nào là AI suy luận thêm.
+
+                   Groundedness == null nghĩa là CHƯA KIỂM ĐƯỢC (tin nhắn cũ, trả lời
+                   lấy từ bộ nhớ đệm, hoặc dịch vụ xếp hạng lại đang hỏng) — khi đó
+                   KHÔNG hiện gì cả. Hiện "0% bám nguồn" cho một câu chưa hề được kiểm
+                   là một lời buộc tội sai. *@
+                @if (role == "assistant" && msg.Groundedness is { } bamNguon && bamNguon.Claims.Count > 0)
+                {
+                    var mucTinCay = bamNguon.GroundedPercent >= 80 ? "ground-high"
+                                  : bamNguon.GroundedPercent >= 50 ? "ground-mid"
+                                  : "ground-low";
+                    <details class="grounding @mucTinCay">
+                        <summary>
+                            @Icon.Show("shield", "icon-sm")
+                            <span>@bamNguon.Summary</span>
+                        </summary>
+                        <ul class="grounding-list">
+                            @foreach (var y in bamNguon.Claims)
+                            {
+                                <li class="@Zenith.Application.Features.Chat.GroundednessAnalyzer.SupportCssClass(y.Support)">
+                                    <span class="grounding-tag">
+                                        @Zenith.Application.Features.Chat.GroundednessAnalyzer.SupportLabel(y.Support)
+                                    </span>
+                                    <span class="grounding-text">@y.Text</span>
+                                </li>
+                            }
+                        </ul>
+                    </details>
+                }
+            </div>
+            <span class="bubble-time">@time</span>
+        </div>
+    }
+</div>
+
+<div class="chat-input-area">
+    <div class="chat-input-row">
+        @* 🆕 (2026-08-27) Nút nhập bằng giọng nói — Web Speech API, chạy hoàn toàn phía
+           trình duyệt (không thêm endpoint nào). initVoiceInput() tự phát hiện trình
+           duyệt không hỗ trợ và giải thích rõ, thay vì để nút bấm mà không phản ứng. *@
+        <button id="voice-btn" class="voice-btn" type="button" title="Nhập bằng giọng nói">@Icon.Show("mic")</button>
+        @* 🔧 (2026-10-22, đợt 28) Bỏ dòng chữ "Enter để gửi · Shift+Enter xuống dòng · 🎙 để nói" luôn nằm dưới ô nhập — ai
+           dùng chat cũng biết Enter là gửi; ai cần thì rê chuột vào ô nhập (title) là thấy. *@
+        <textarea id="chat-input" class="chat-input" placeholder="@Model.InputPlaceholder" rows="1"
+                  title="Enter để gửi · Shift+Enter xuống dòng · nút micro để nói"></textarea>
+        <button id="chat-send" class="chat-send-btn" aria-label="Gửi">→</button>
+    </div>
+</div>

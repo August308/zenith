@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+  </PropertyGroup>
+
+  <!--
+    🆕 (2026-08-29) NF Maintainability — SRS mục 2.2.3 yêu cầu "Unit test ≥ 60% Application layer".
+    Trước đây solution không có project test nào.
+
+    Chỉ dùng xUnit thuần, KHÔNG thêm Moq/FluentAssertions/AutoFixture: toàn bộ phần được test ở
+    đây là HÀM THUẦN (không I/O, không phụ thuộc DB hay mạng) nên không cần mock gì cả. Ít gói
+    phụ thuộc thì `dotnet restore` nhanh hơn và ít nguy cơ xung đột phiên bản.
+  -->
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.11.1" />
+    <PackageReference Include="xunit" Version="2.9.2" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" />
+    <PackageReference Include="coverlet.collector" Version="6.0.2" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../Zenith.Domain/Zenith.Domain.csproj" />
+    <ProjectReference Include="../Zenith.Application/Zenith.Application.csproj" />
+  </ItemGroup>
+
+</Project>

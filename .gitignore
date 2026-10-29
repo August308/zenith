@@ -1,0 +1,48 @@
+# Artifacts
+bin/
+obj/
+*.user
+.vs/
+*.suo
+
+# Logs ♻️ EduRAG
+Logs/
+
+# Secrets — KHÔNG commit file này
+# 🔧 (2026-08-29) NF-S-06: TRƯỚC ĐÂY THIẾU CHÍNH appsettings.json — file thật sự chứa khoá
+# (OpenRouter có tính tiền, Cohere, Cloudinary secret, JWT secret, Qdrant). Hai dòng
+# Development/Production bên dưới chặn 2 file mà dự án này còn không dùng tới, nên trên thực tế
+# khoá vẫn nằm nguyên trong repo.
+# ⚠️ Nếu repo đã từng push lên GitHub: sửa dòng này KHÔNG đủ — lịch sử commit vẫn giữ khoá cũ,
+# bắt buộc phải tạo khoá mới ở từng nhà cung cấp.
+# Người mới clone về: copy appsettings.Example.json thành appsettings.json rồi điền khoá.
+appsettings.json
+appsettings.Development.json
+appsettings.Production.json
+
+# EF Migrations generated files
+# Migrations/ (uncomment nếu không muốn commit)
+
+# Node
+node_modules/
+.npm/
+
+# dotnet
+*.nupkg
+*.snupkg
+publish/
+
+# 🆕 đợt 10 — tài khoản Admin (có mật khẩu)
+Zenith.Web/appsettings.Admin.json
+
+# Nhật ký chạy tay (dotnet run > log.txt) — không thuộc mã nguồn
+log.txt
+*.log
+
+# 🆕 (2026-10-25, đợt 29) Kết quả các tệp KIEM-TRA-THAT.cmd / TAO-MIGRATION-THAT.cmd — chạy lại là có, không phải mã nguồn
+log-*.txt
+TestResults/
+*.bak
+# Thư mục chứa bản zip cũ Claude gửi (7,5 MB) và bản đóng gói nộp bài
+Claude outputs/
+nop-bai/

@@ -1,0 +1,418 @@
+@model Zenith.Web.Models.EvalPageViewModel
+@using Zenith.Application.Features.Evaluation
+@using Zenith.Domain.Entities
+@{
+    ViewData["Title"] = "Đánh giá";
+    var doc = Model.Selected;
+    var bc = Model.Report;
+    var dangChay = Model.ActiveRun;
+
+    // Dùng hàm cục bộ thay vì chép ba lần cùng một cụm định dạng: ba hàng của bảng kết quả phải
+    // hiện CÙNG số chữ số thập phân, nếu không mắt người đọc so nhầm 0.8 với 0.80.
+    string Pct(double v) => (v * 100).ToString("0.0") + "%";
+    string Mrr(double v) => v.ToString("0.000");
+
+    // Lớp màu cho ô "hạng": 1 = trúng ngay đầu, 2–5 = có trong prompt, 0 = trượt.
+    string LopHang(int hang) => hang == 1 ? "is-top" : hang > 0 ? "is-in" : "is-miss";
+    string ChuHang(int hang) => hang > 0 ? "#" + hang : "trượt";
+}
+
+@await Html.PartialAsync("_AdminTabs", "eval")
+
+<div class="td-page-head">
+    <div>
+        <div class="td-eyebrow">Quản trị</div>
+        <h1 class="td-h1">Đánh giá truy hồi &amp; hiệu năng</h1>
+        @* 🔧 (2026-10-22, đợt 28) Rút gọn: giải thích vào nút "?". *@
+        <p class="td-lead is-short">Mỗi tầng truy hồi tìm đúng hơn bao nhiêu, chậm thêm bao nhiêu @Hint.Tip("Đo từng tầng của đường truy hồi (vector → lai → xếp hạng lại): tìm đúng đoạn tài liệu nhiều hơn bao nhiêu và tốn thêm bao nhiêu mili-giây. Số ở trang này dùng thẳng cho chương thực nghiệm của báo cáo.", "trang đánh giá")</p>
+    </div>
+    @if (Model.Documents.Count > 0)
+    {
+        <form method="get" action="/admin/eval" class="td-search-inline td-eval-pick">
+            <select name="doc" class="td-input" aria-label="Chọn tài liệu để đánh giá" data-act-change="submitForm">
+                @foreach (var d in Model.Documents)
+                {
+                    <option value="@d.Id" selected="@(doc?.Id == d.Id)">@d.Title (@d.TotalChunks đoạn)@(d.InCourse ? " · khoá học" : "")</option>
+                }
+            </select>
+            <button type="submit" class="btn btn-secondary btn-sm">Chọn</button>
+        </form>
+    }
+</div>
+
+@if (TempData["Success"] != null) { <div class="td-alert is-ok" role="status">✅ @TempData["Success"]</div> }
+@if (TempData["Error"] != null) { <div class="td-alert is-err" role="alert">⚠️ @TempData["Error"]</div> }
+
+@if (doc == null)
+{
+    <section class="td-panel">
+        <div class="td-empty">
+            <div class="td-empty-art">📄</div>
+            <b>Chưa có tài liệu nào để đánh giá</b>
+            <p>Bộ đánh giá chạy trên một tài liệu đã xử lý xong của bạn (hoặc tài liệu khoá học). Tải một tài liệu lên, chờ trạng thái “Sẵn sàng”, rồi quay lại đây.</p>
+            <a href="/document" class="btn btn-primary btn-sm">Tới trang Tài liệu</a>
+        </div>
+    </section>
+}
+else
+{
+    @* ── 1. BỘ CÂU HỎI ─────────────────────────────────────────────────────────────── *@
+    <section class="td-panel td-mb" id="eval-root" data-doc="@doc.Id" data-questions="@Model.Questions.Count"
+             data-run="@dangChay?.Id">
+        <h2 class="td-h2">@Icon.Show("quiz") Bộ câu hỏi</h2>
+
+        <div class="td-kpis">
+            <div class="td-kpi"><b>@Model.Questions.Count</b><small>câu hỏi có nhãn</small></div>
+            <div class="td-kpi"><b>@Model.SyntheticCount</b><small>sinh tự động từ tài liệu</small></div>
+            <div class="td-kpi"><b>@Model.ManualCount</b><small>viết tay</small></div>
+            <div class="td-kpi"><b>@doc.TotalChunks</b><small>đoạn trong tài liệu</small></div>
+        </div>
+
+        @if (Model.Questions.Count > 0 && Model.Questions.Count < RagEvalMetrics.MinQuestionsForStableNumbers)
+        {
+            <div class="td-alert is-warn">Mới có @Model.Questions.Count câu. Dưới @RagEvalMetrics.MinQuestionsForStableNumbers câu thì một câu đúng/sai làm Recall nhảy hơn 10 điểm phần trăm — nên có 30 câu trở lên trước khi trích số vào báo cáo.</div>
+        }
+
+        <div class="td-eval-actions">
+            <form method="post" action="/admin/eval/generate" class="td-inline-form u-mb-0">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="documentId" value="@doc.Id" />
+                <input type="number" name="count" class="td-input td-eval-count" value="@EvalQuestionGenerator.DefaultCount"
+                       min="@EvalQuestionGenerator.MinCount" max="@EvalQuestionGenerator.MaxCount" aria-label="Số câu hỏi muốn sinh" />
+                <button type="submit" class="btn btn-secondary btn-sm">@Icon.Show("sparkle", "icon-sm") Sinh câu hỏi tự động</button>
+            </form>
+
+            <form method="post" action="/admin/eval/run" class="u-mb-0">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="documentId" value="@doc.Id" />
+                <button type="submit" class="btn btn-primary btn-sm" disabled="@(Model.Questions.Count == 0 || dangChay != null)">@Icon.Show("play", "icon-sm") Chạy đánh giá</button>
+            </form>
+
+            @if (Model.Questions.Count > 0)
+            {
+                <form method="post" action="/admin/eval/clear" class="u-mb-0" data-confirm="Xoá toàn bộ @Model.Questions.Count câu hỏi của tài liệu này? Kết quả các lượt chạy cũ vẫn được giữ.">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="documentId" value="@doc.Id" />
+                    <button type="submit" class="btn btn-sm td-btn-danger">Xoá cả bộ</button>
+                </form>
+            }
+        </div>
+
+        <details class="td-eval-add">
+            <summary>Thêm một câu hỏi viết tay</summary>
+            <form method="post" action="/admin/eval/add">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="documentId" value="@doc.Id" />
+                <label class="td-field">
+                    <span>Câu hỏi <small>— viết như một sinh viên sẽ hỏi, bằng lời của bạn</small></span>
+                    <input name="question" class="td-input" maxlength="@EvalQuestionGenerator.MaxQuestionChars" required />
+                </label>
+                <div class="td-eval-two">
+                    <label class="td-field">
+                        <span>Đoạn chứa câu trả lời <small>— số ghi ở lề trái trong <a href="/document/read/@doc.Id" target="_blank" rel="noopener">trình đọc</a> (0 – @(Math.Max(0, doc.TotalChunks - 1)))</small></span>
+                        <input type="number" name="expectedChunk" class="td-input" min="0" max="@(Math.Max(0, doc.TotalChunks - 1))" required />
+                    </label>
+                    <label class="td-field">
+                        <span>Câu trả lời mẫu <small>— không bắt buộc</small></span>
+                        <input name="answer" class="td-input" maxlength="@EvalQuestionGenerator.MaxAnswerChars" />
+                    </label>
+                </div>
+                <button type="submit" class="btn btn-secondary btn-sm">Thêm câu hỏi</button>
+            </form>
+        </details>
+
+        @if (Model.Questions.Count == 0)
+        {
+            <div class="td-empty">
+                <div class="td-empty-art">🧪</div>
+                <b>Chưa có câu hỏi nào</b>
+                <p>Bấm “Sinh câu hỏi tự động” để hệ thống đặt câu hỏi từ các đoạn rải đều khắp tài liệu, hoặc tự viết vài câu ở mục phía trên.</p>
+            </div>
+        }
+        else
+        {
+            <details class="td-eval-list">
+                <summary>Xem @Model.Questions.Count câu hỏi</summary>
+                <div class="td-table-wrap">
+                    <table class="td-table">
+                        <thead><tr><th class="td-num">Đoạn</th><th>Câu hỏi</th><th>Câu trả lời mẫu</th><th>Nguồn</th><th class="td-right-col"></th></tr></thead>
+                        <tbody>
+                        @foreach (var q in Model.Questions)
+                        {
+                            <tr>
+                                <td class="td-num"><a href="/document/read/@doc.Id?page=@(q.ExpectedChunkIndex / Zenith.Application.Features.Documents.Queries.GetDocumentReaderQueryHandler.ChunksPerPage)#chunk-@q.ExpectedChunkIndex" target="_blank" rel="noopener">@q.ExpectedChunkIndex</a></td>
+                                <td>@q.Question</td>
+                                <td class="td-eval-ans">@q.ExpectedAnswer</td>
+                                <td>@if (q.IsSynthetic) { <span class="td-chip">tự động</span> } else { <span class="td-chip is-admin">viết tay</span> }</td>
+                                <td class="td-right-col">
+                                    <form method="post" action="/admin/eval/delete/@q.Id" class="u-mb-0">
+                                        @Html.AntiForgeryToken()
+                                        <button type="submit" class="td-icon-danger" title="Xoá câu hỏi này" aria-label="Xoá câu hỏi">@Icon.Show("trash", "icon-sm")</button>
+                                    </form>
+                                </td>
+                            </tr>
+                        }
+                        </tbody>
+                    </table>
+                </div>
+            </details>
+        }
+    </section>
+
+    @* ── 2. KẾT QUẢ ────────────────────────────────────────────────────────────────── *@
+    <section class="td-panel td-mb">
+        <h2 class="td-h2">@Icon.Show("chart") Kết quả truy hồi</h2>
+
+        @if (dangChay != null)
+        {
+            var phanTram = dangChay.TotalQuestions > 0 ? 100 * dangChay.DoneQuestions / dangChay.TotalQuestions : 0;
+            <div class="td-eval-running" role="status" aria-live="polite">
+                <div class="td-progress-strip">
+                    <div>
+                        <span><span class="td-progress-num" id="eval-done">@dangChay.DoneQuestions</span>/ @dangChay.TotalQuestions câu đã đo</span>
+                        <div class="td-meter"><i id="eval-bar" style="width:@(phanTram)%"></i></div>
+                    </div>
+                </div>
+                <p class="td-muted-note">Đang chạy ở nền — rời trang cũng không sao @Hint.Tip("Mỗi câu cần một lượt xếp hạng lại và khoá dùng thử giới hạn 10 lượt mỗi phút, nên có những quãng chờ vài giây — không phải treo.")</p>
+            </div>
+        }
+
+        @{ var hong = Model.Runs.FirstOrDefault(); }
+        @if (hong != null && hong.Status == EvalRunStatus.Failed)
+        {
+            <div class="td-alert is-err" role="alert">Lượt chạy gần nhất thất bại: @hong.ErrorMessage</div>
+        }
+
+        @if (bc == null)
+        {
+            if (dangChay == null)
+            {
+                <div class="td-empty">
+                    <div class="td-empty-art">📊</div>
+                    <b>Chưa có lượt đánh giá nào hoàn tất</b>
+                    <p>Khi đã có bộ câu hỏi, bấm “Chạy đánh giá”. Kết quả so ba cấu hình truy hồi sẽ hiện ở đây.</p>
+                </div>
+            }
+        }
+        else
+        {
+            var hang = new[]
+            {
+                (Ten: RagEvalMetrics.ModeLabel(RagEvalMetrics.Mode.VectorOnly),   S: bc.Vector, Chinh: false),
+                (Ten: RagEvalMetrics.ModeLabel(RagEvalMetrics.Mode.Hybrid),       S: bc.Hybrid, Chinh: false),
+                (Ten: RagEvalMetrics.ModeLabel(RagEvalMetrics.Mode.HybridRerank), S: bc.Rerank, Chinh: true)
+            };
+
+            <p class="td-muted-note td-eval-when">
+                Lượt chạy lúc @Zenith.Application.Common.VietnamTime.FromUtc(Model.LatestDone!.CreatedAt).ToString("HH:mm dd/MM/yyyy")
+                · @bc.Questions.Count câu hỏi
+                @if (bc.Skipped > 0) { <span> · <b>@bc.Skipped câu bị loại</b> vì không embed được câu hỏi</span> }
+                @if (bc.RerankSkipped > 0) { <span> · <b>@bc.RerankSkipped câu</b> không xin được lượt xếp hạng lại (không tính vào hàng thứ ba)</span> }
+                · <a href="/admin/eval/csv/@Model.LatestDone.Id">Tải CSV</a>
+            </p>
+
+            <div class="td-table-wrap td-eval-result">
+                <table class="td-table">
+                    <thead>
+                        <tr>
+                            <th>Cấu hình</th><th class="td-num">Số câu</th>
+                            <th class="td-num">Recall@1</th><th class="td-num">Recall@3</th><th class="td-num">Recall@5</th>
+                            <th class="td-num">MRR</th><th class="td-num">Recall@5 nới lỏng</th>
+                            <th class="td-num">Trễ p50</th><th class="td-num">Trễ p95</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                    @foreach (var h in hang)
+                    {
+                        <tr class="@(h.Chinh ? "is-live" : "")">
+                            <td><b>@h.Ten</b>@if (h.Chinh) { <small class="td-eval-live">đang chạy thật</small> }</td>
+                            @if (h.S.Count == 0)
+                            {
+                                <td class="td-num">0</td>
+                                <td colspan="7" class="td-muted-note">@(h.Chinh && !bc.RerankEnabled ? "Xếp hạng lại đang tắt (thiếu Cohere:ApiKey hoặc Cohere:EnableRerank=false)." : "Không có câu nào đo được.")</td>
+                            }
+                            else
+                            {
+                                <td class="td-num">@h.S.Count</td>
+                                <td class="td-num">@Pct(h.S.RecallAt1)</td>
+                                <td class="td-num">@Pct(h.S.RecallAt3)</td>
+                                <td class="td-num">
+                                    <span class="td-eval-cell"><b>@Pct(h.S.RecallAt5)</b><span class="td-bar"><i style="width:@((h.S.RecallAt5 * 100).ToString("0", System.Globalization.CultureInfo.InvariantCulture))%"></i></span></span>
+                                </td>
+                                <td class="td-num">@Mrr(h.S.Mrr)</td>
+                                <td class="td-num">@Pct(h.S.LenientRecallAt5)</td>
+                                <td class="td-num">@h.S.LatencyP50Ms ms</td>
+                                <td class="td-num">@h.S.LatencyP95Ms ms</td>
+                            }
+                        </tr>
+                    }
+                    </tbody>
+                </table>
+            </div>
+
+            <details class="td-eval-how">
+                <summary>Cách đọc bảng này</summary>
+                <ul>
+                    <li><b>Recall@k</b> — tỉ lệ câu hỏi mà đoạn chứa câu trả lời nằm trong k đoạn đầu hệ thống trả về. Hệ thống đưa 5 đoạn vào prompt, nên Recall@5 là con số quyết định: đoạn đúng không vào prompt thì mô hình không thể trả lời đúng.</li>
+                    <li><b>MRR</b> — trung bình của 1/hạng của đoạn đúng (trượt = 0). Phân biệt “đúng ở vị trí 1” với “đúng ở vị trí 5”; xếp hạng lại nhằm cải thiện con số này.</li>
+                    <li><b>Nới lỏng</b> — tính cả đoạn kề ngay trước/sau đoạn nhãn. Các đoạn chồng nhau 50 token nên câu trả lời ở mép đoạn nằm trong cả hai.</li>
+                    <li><b>Độ trễ</b> cộng dồn theo tầng: vector = embed câu hỏi + Qdrant; lai = thêm tìm từ khoá và trộn; xếp hạng lại = thêm lượt gọi cross-encoder. Không gồm thời gian sinh câu trả lời.</li>
+                    <li><b>Giới hạn</b> — câu hỏi sinh tự động thường dùng lại từ ngữ của đoạn nguồn, nên nhánh từ khoá được lợi hơn so với câu hỏi của người thật. Con số trên các câu viết tay đáng tin hơn; hãy ghi rõ tỉ lệ hai loại khi trích.</li>
+                </ul>
+            </details>
+
+            <details class="td-eval-list">
+                <summary>Từng câu hỏi</summary>
+                <div class="td-table-wrap">
+                    <table class="td-table">
+                        <thead><tr><th>Câu hỏi</th><th class="td-num">Đoạn đúng</th><th>Chỉ vector</th><th>Lai</th><th>Lai + xếp hạng lại</th></tr></thead>
+                        <tbody>
+                        @foreach (var q in bc.Questions)
+                        {
+                            var hv = RagEvalMetrics.RankOf(q.Vector, q.Expected);
+                            var hl = RagEvalMetrics.RankOf(q.Hybrid, q.Expected);
+                            var hr = RagEvalMetrics.RankOf(q.Rerank, q.Expected);
+                            <tr class="@(q.Usable ? "" : "is-locked")">
+                                <td>@q.Question</td>
+                                <td class="td-num">@q.Expected</td>
+                                @if (!q.Usable)
+                                {
+                                    <td colspan="3" class="td-muted-note">Bị loại — không embed được câu hỏi</td>
+                                }
+                                else
+                                {
+                                    <td><span class="td-eval-rank @LopHang(hv)">@ChuHang(hv)</span> <span class="td-eval-ids">@string.Join(" ", q.Vector)</span></td>
+                                    <td><span class="td-eval-rank @LopHang(hl)">@ChuHang(hl)</span> <span class="td-eval-ids">@string.Join(" ", q.Hybrid)</span></td>
+                                    <td>
+                                        @if (q.RerankRan)
+                                        {
+                                            <span class="td-eval-rank @LopHang(hr)">@ChuHang(hr)</span> <span class="td-eval-ids">@string.Join(" ", q.Rerank)</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="td-muted-note">không xếp hạng lại được</span>
+                                        }
+                                    </td>
+                                }
+                            </tr>
+                        }
+                        </tbody>
+                    </table>
+                </div>
+            </details>
+        }
+    </section>
+}
+
+@* ── 3. HIỆU NĂNG ──────────────────────────────────────────────────────────────────── *@
+<section class="td-panel td-mb">
+    <h2 class="td-h2">@Icon.Show("clock") Số đo hiệu năng (NF-P)</h2>
+    <p class="td-muted-note td-eval-when">Khởi động lại là mất — nhớ tải CSV @Hint.Tip("Tính từ lúc ứng dụng khởi động, giữ " + Zenith.Application.Common.PerfStats.MaxSamples + " lần đo gần nhất của mỗi thao tác.")</p>
+
+    @if (Model.Perf.Count == 0)
+    {
+        <div class="td-empty">
+            <div class="td-empty-art">⏱️</div>
+            <b>Chưa có lần đo nào</b>
+            <p>Dùng thử các tính năng (hỏi tài liệu, sinh quiz, tải tài liệu, mở trang Điểm yếu) rồi quay lại — mỗi thao tác được đo sẽ có một dòng ở đây.</p>
+        </div>
+    }
+    else
+    {
+        <div class="td-table-wrap">
+            <table class="td-table">
+                <thead><tr><th>Thao tác</th><th class="td-num">Mốc</th><th class="td-num">Số lần</th><th class="td-num">p50</th><th class="td-num">p95</th><th class="td-num">Lớn nhất</th><th class="td-num">Vượt mốc</th><th>Đánh giá</th></tr></thead>
+                <tbody>
+                @foreach (var r in Model.Perf)
+                {
+                    var datP95 = r.P95Ms <= r.BudgetMs;
+                    var datP50 = r.P50Ms <= r.BudgetMs;
+                    <tr>
+                        <td><b>@r.Operation</b></td>
+                        <td class="td-num">@r.BudgetMs ms</td>
+                        <td class="td-num">@r.Count</td>
+                        <td class="td-num">@r.P50Ms ms</td>
+                        <td class="td-num">@r.P95Ms ms</td>
+                        <td class="td-num">@r.MaxMs ms</td>
+                        <td class="td-num">@r.OverBudget</td>
+                        <td>
+                            @if (datP95) { <span class="td-state is-ok">Đạt (p95 trong mốc)</span> }
+                            else if (datP50) { <span class="td-state is-warn">Đạt ở trung vị, p95 vượt</span> }
+                            else { <span class="td-state is-bad">Chưa đạt</span> }
+                        </td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+        <div class="td-eval-actions td-eval-actions-end">
+            <a href="/admin/eval/perf.csv" class="btn btn-secondary btn-sm">@Icon.Show("download", "icon-sm") Tải CSV</a>
+            <form method="post" action="/admin/eval/perf/reset" class="u-mb-0" data-confirm="Xoá toàn bộ số đo hiệu năng hiện có và đo lại từ đầu?">
+                @Html.AntiForgeryToken()
+                @if (doc != null) { <input type="hidden" name="doc" value="@doc.Id" /> }
+                <button type="submit" class="btn btn-sm btn-ghost">Đo lại từ đầu</button>
+            </form>
+        </div>
+    }
+
+    <h3 class="td-eval-sub">@Icon.Show("shield", "icon-sm") Bám nguồn của câu trả lời thật — @Model.GroundingDays ngày gần nhất</h3>
+    @if (Model.Grounding.Answers == 0)
+    {
+        <p class="td-muted-note">Chưa có câu trả lời nào được kiểm chứng trong khoảng này @Hint.Tip("Mỗi lượt hỏi đáp có dùng tài liệu sẽ được kiểm (khi còn lượt xếp hạng lại) và cộng vào đây.")</p>
+    }
+    else
+    {
+        <div class="td-kpis">
+            <div class="td-kpi"><b>@Model.Grounding.MeanPercent.ToString("0.0")%</b><small>bám nguồn trung bình mỗi câu trả lời</small></div>
+            <div class="td-kpi"><b>@Model.Grounding.MedianPercent%</b><small>trung vị</small></div>
+            <div class="td-kpi"><b>@Pct(Model.Grounding.HighShare)</b><small>câu trả lời bám nguồn ≥ 80%</small></div>
+            <div class="td-kpi"><b>@Pct(Model.Grounding.LowShare)</b><small>câu trả lời bám nguồn dưới 50%</small></div>
+            <div class="td-kpi"><b>@Model.Grounding.Answers</b><small>câu trả lời · @Model.Grounding.Claims mệnh đề đã kiểm</small></div>
+        </div>
+        <p class="td-muted-note">Số trên câu hỏi thật của người dùng @Hint.Tip("Không phải trên bộ câu hỏi đánh giá; chỉ gồm những câu kiểm được (câu lấy từ bộ nhớ đệm và những lượt hết hạn mức xếp hạng lại không có báo cáo).")</p>
+    }
+</section>
+
+@section Scripts {
+    <script nonce="@CspNonce.Of(Context)">
+        // Hỏi lại trạng thái mỗi 4 giây. Tải lại trang khi SỐ CÂU HỎI đổi (job sinh câu hỏi vừa lưu
+        // thêm một lô) hoặc khi lượt chạy đổi trạng thái; giữa chừng chỉ cập nhật thanh tiến độ
+        // tại chỗ để trang không nháy liên tục.
+        (function () {
+            var goc = document.getElementById('eval-root');
+            if (!goc) return;
+
+            var maTaiLieu = goc.dataset.doc;
+            var soCauLucVe = parseInt(goc.dataset.questions, 10) || 0;
+            var luotLucVe = goc.dataset.run || '';
+            var soLanLoi = 0;
+
+            function hoi() {
+                zenithFetch('/admin/eval/state?doc=' + encodeURIComponent(maTaiLieu))
+                    .then(function (r) { return r.ok ? r.json() : Promise.reject(r.status); })
+                    .then(function (s) {
+                        soLanLoi = 0;
+                        var dangChay = s.status === 'Queued' || s.status === 'Running';
+                        // "Lượt đang chạy" lúc vẽ trang so với bây giờ: khác nhau nghĩa là một lượt
+                        // vừa bắt đầu hoặc vừa kết thúc — cả hai đều cần vẽ lại cả trang.
+                        var luotBayGio = dangChay ? (s.runId || '') : '';
+
+                        if (s.questions !== soCauLucVe || luotBayGio !== luotLucVe) { location.reload(); return; }
+
+                        if (dangChay && s.total > 0) {
+                            var so = document.getElementById('eval-done');
+                            var thanh = document.getElementById('eval-bar');
+                            if (so) so.textContent = s.done;
+                            if (thanh) thanh.style.width = Math.round(100 * s.done / s.total) + '%';
+                        }
+                        setTimeout(hoi, 4000);
+                    })
+                    .catch(function () {
+                        // Mất mạng tạm thời thì thử lại thưa dần; quá 5 lần thì thôi, không hỏi mãi.
+                        if (++soLanLoi <= 5) setTimeout(hoi, 4000 * soLanLoi);
+                    });
+            }
+            setTimeout(hoi, 4000);
+        })();
+    </script>
+}

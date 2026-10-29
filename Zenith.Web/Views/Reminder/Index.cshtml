@@ -1,0 +1,183 @@
+@model Zenith.Web.Models.ReminderPageViewModel
+@{
+    ViewData["Title"] = "Lịch học";
+    var homNay = Zenith.Application.Common.VietnamTime.Now.Date;
+    string NhanNgay(DateTime d) => d.Date == homNay ? "Hôm nay" : d.Date == homNay.AddDays(1) ? "Ngày mai" : d.ToString("dddd, dd/MM", new System.Globalization.CultureInfo("vi-VN"));
+    string NhanLap(int r) => r == 1 ? "Hằng ngày" : r == 2 ? "Hằng tuần" : "";
+    string IconLoai(string k) => k switch { "document" => "📄", "quiz" => "📝", "flashcards" => "🗂", _ => "✏️" };
+}
+
+@* 🆕 (2026-09-11, đợt 9) LỊCH HỌC. Bố cục hai cột: trái đặt lịch, phải là dòng thời gian các
+   buổi sắp tới NHÓM THEO NGÀY. Nhóm theo ngày vì người học nghĩ "tối nay học gì", không nghĩ
+   "lịch số 7" — danh sách phẳng sắp theo giờ bắt họ tự nhẩm ngày. *@
+<div class="td-page-head">
+    <div>
+        <div class="td-eyebrow">Tự đặt nhịp học của bạn</div>
+        <h1 class="td-h1">Lịch học</h1>
+        @* 🔧 (2026-10-22, đợt 28) Lời dẫn một dòng + nút "?". *@
+        <p class="td-lead is-short">Tới giờ, chuông sẽ nhắc và đưa bạn thẳng vào bài
+            @Hint.Tip("Chọn bài và giờ học — tới giờ, chuông trên thanh điều hướng báo \"⏰ Đến giờ học\" và đưa bạn thẳng vào bài.", "lịch học")</p>
+    </div>
+    @* 🆕 (2026-09-15, đợt 14) Lối vào lịch ôn ngược. Đặt ngay cạnh tiêu đề vì hai trang trả lời
+       hai câu hỏi khác nhau: trang này là "tối nay học gì", trang kia là "từ giờ tới ngày thi
+       học thế nào" — và người sắp thi sẽ đi tìm câu thứ hai. *@
+    <a class="btn btn-primary btn-sm" asp-controller="Reminder" asp-action="Exam">🎯 Lịch ôn thi</a>
+</div>
+
+@if (TempData["Success"] != null) { <div class="td-alert is-ok" role="status">✅ @TempData["Success"]</div> }
+@if (TempData["Error"] != null) { <div class="td-alert is-err" role="alert">⚠️ @TempData["Error"]</div> }
+
+@* 🆕 (2026-09-13, đợt 12) ĐỀ NGHỊ LỊCH ÔN. Đặt TRÊN form tạo lịch: mục đích của cả khối là để
+   người học KHÔNG phải tự nghĩ rồi gõ tay — đặt dưới form thì họ đã gõ xong mới nhìn thấy. *@
+@if (Model.Suggestions.Any())
+{
+    <section class="td-panel td-suggest" aria-labelledby="suggest-title">
+        <h2 class="td-h2" id="suggest-title">✨ Hệ thống đề nghị</h2>
+        <p class="td-muted-note">Bấm để thêm vào lịch @Hint.Tip("Gợi ý dựa trên thẻ tới hạn, chủ đề bạn còn yếu và khung giờ bạn hay học.")</p>
+        <ul class="td-list">
+            @foreach (var g in Model.Suggestions)
+            {
+                <li class="td-list-row">
+                    <span class="td-list-main">
+                        <b>@g.Title</b>
+                        <small>@g.WhenLocal.ToString("HH:mm dd/MM")@(g.Repeat == 1 ? " · hằng ngày" : g.Repeat == 2 ? " · hằng tuần" : "") — @g.Reason</small>
+                    </span>
+                    <form method="post" asp-controller="Reminder" asp-action="ApplySuggestion" class="u-mb-0">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="title" value="@g.Title" />
+                        <button type="submit" class="btn btn-primary btn-sm">+ Thêm vào lịch</button>
+                    </form>
+                </li>
+            }
+        </ul>
+    </section>
+}
+
+<div class="td-remind-grid">
+    <form class="td-panel td-remind-form" method="post" asp-controller="Reminder" asp-action="Create" id="remind-form">
+        @Html.AntiForgeryToken()
+        <h2 class="td-h2">Đặt lịch mới</h2>
+
+        <fieldset class="td-field">
+            <legend>Học gì</legend>
+            <div class="td-seg" role="radiogroup">
+                <label><input type="radio" name="Kind" value="flashcards" checked="@(Model.PrefillKind == "flashcards")" /><span>🗂 Ôn thẻ</span></label>
+                <label><input type="radio" name="Kind" value="document" checked="@(Model.PrefillKind == "document")" /><span>📄 Tài liệu</span></label>
+                <label><input type="radio" name="Kind" value="quiz" checked="@(Model.PrefillKind == "quiz")" /><span>📝 Quiz</span></label>
+                <label><input type="radio" name="Kind" value="custom" checked="@(Model.PrefillKind == "custom")" /><span>✏️ Việc riêng</span></label>
+            </div>
+        </fieldset>
+
+        @* Hai ô chọn đích dùng CHUNG name="TargetId" nhưng chỉ ô đang hiện mới được bật
+           (disabled ô kia) — form gửi đúng một TargetId. JS ở cuối trang lo việc bật/tắt. *@
+        <label class="td-field" data-for="document">
+            <span>Tài liệu</span>
+            <select name="TargetId" id="target-doc" class="td-input">
+                @if (!Model.Documents.Any()) { <option value="">Chưa có tài liệu nào sẵn sàng</option> }
+                @foreach (var d in Model.Documents)
+                {
+                    if (Model.PrefillTargetId == d.Id) { <option value="@d.Id" selected>@d.Title</option> } else { <option value="@d.Id">@d.Title</option> }
+                }
+            </select>
+        </label>
+        <label class="td-field" data-for="quiz">
+            <span>Quiz</span>
+            <select name="TargetId" id="target-quiz" class="td-input">
+                @if (!Model.Quizzes.Any()) { <option value="">Chưa có quiz nào</option> }
+                @foreach (var q in Model.Quizzes)
+                {
+                    if (Model.PrefillTargetId == q.Id) { <option value="@q.Id" selected>@q.Title</option> } else { <option value="@q.Id">@q.Title</option> }
+                }
+            </select>
+        </label>
+
+        <label class="td-field">
+            <span>Tên buổi học <small>(để trống sẽ tự đặt theo bài)</small></span>
+            <input name="Title" id="remind-title" class="td-input" maxlength="@Zenith.Application.Features.Reminders.ReminderRules.MaxTitle" placeholder="Ví dụ: Ôn chương 3 trước giờ kiểm tra" />
+        </label>
+
+        <label class="td-field">
+            <span>Lúc nào</span>
+            <input type="datetime-local" name="DueLocal" id="remind-when" class="td-input" required value="@Model.SuggestedLocal.ToString("yyyy-MM-ddTHH:mm")" />
+        </label>
+
+        <fieldset class="td-field">
+            <legend>Lặp lại</legend>
+            <div class="td-seg">
+                <label><input type="radio" name="Repeat" value="0" checked /><span>Một lần</span></label>
+                <label><input type="radio" name="Repeat" value="1" /><span>Hằng ngày</span></label>
+                <label><input type="radio" name="Repeat" value="2" /><span>Hằng tuần</span></label>
+            </div>
+        </fieldset>
+
+        <label class="td-field">
+            <span>Ghi chú <small>(tuỳ chọn)</small></span>
+            <textarea name="Note" id="remind-note" class="td-input" rows="2" maxlength="@Zenith.Application.Features.Reminders.ReminderRules.MaxNote" placeholder="Mục tiêu của buổi học…"></textarea>
+        </label>
+
+        <button type="submit" class="btn btn-primary td-btn-wide">⏰ Lưu lịch học</button>
+    </form>
+
+    <section class="td-panel td-remind-list" aria-label="Các buổi học sắp tới">
+        <h2 class="td-h2">Sắp tới <span class="td-count">@Model.Reminders.Count</span></h2>
+        @if (!Model.Reminders.Any())
+        {
+            <div class="td-empty">
+                <div class="td-empty-art" aria-hidden="true">🗓</div>
+                <b>Chưa có buổi học nào</b>
+                <p>Đặt một lịch ôn thẻ hằng ngày lúc 20:00 là cách dễ nhất để giữ chuỗi ngày học.</p>
+            </div>
+        }
+        @foreach (var nhom in Model.Reminders.GroupBy(r => r.DueLocal.Date))
+        {
+            <div class="td-day">
+                <div class="td-day-label">@NhanNgay(nhom.Key)</div>
+                @foreach (var r in nhom)
+                {
+                    <article class="td-remind @(r.IsDue ? "is-due" : "")">
+                        <time class="td-remind-time">@r.DueLocal.ToString("HH:mm")</time>
+                        <div class="td-remind-body">
+                            <b>@IconLoai(r.Kind) @r.Title</b>
+                            @if (r.IsDue) { <span class="td-chip is-hot">Đến giờ</span> }
+                            @if (r.Repeat > 0) { <span class="td-chip">🔁 @NhanLap(r.Repeat)</span> }
+                            @if (!string.IsNullOrEmpty(r.Note)) { <small>@r.Note</small> }
+                        </div>
+                        <div class="td-remind-act">
+                            <a href="@r.Url" class="btn btn-primary btn-sm">Học ngay</a>
+                            <form method="post" asp-controller="Reminder" asp-action="Done" asp-route-id="@r.Id" class="u-mb-0">
+                                @Html.AntiForgeryToken()
+                                <button type="submit" class="btn btn-secondary btn-sm" title="@(r.Repeat > 0 ? "Dời sang lần kế tiếp" : "Đánh dấu đã học")">✓ Xong</button>
+                            </form>
+                            <form method="post" asp-controller="Reminder" asp-action="Delete" asp-route-id="@r.Id" class="u-mb-0">
+                                @Html.AntiForgeryToken()
+                                <button type="submit" class="td-icon-danger" aria-label="Xoá lịch @r.Title">✕</button>
+                            </form>
+                        </div>
+                    </article>
+                }
+            </div>
+        }
+    </section>
+</div>
+
+@section Scripts {
+<script nonce="@CspNonce.Of(Context)">
+    // Hiện ô chọn đích đúng với loại bài học. Ô bị ẩn phải DISABLED chứ không chỉ ẩn: ô ẩn
+    // vẫn được gửi đi, và hai ô cùng name="TargetId" thì model binding lấy ô ĐẦU — người học
+    // chọn quiz nhưng máy chủ nhận Id tài liệu.
+    (function () {
+        const form = document.getElementById('remind-form');
+        if (!form) return;
+        const capNhat = () => {
+            const k = form.querySelector('input[name="Kind"]:checked')?.value;
+            form.querySelectorAll('[data-for]').forEach(el => {
+                const bat = el.dataset.for === k;
+                el.hidden = !bat;
+                el.querySelectorAll('select').forEach(s => { s.disabled = !bat; });
+            });
+        };
+        form.querySelectorAll('input[name="Kind"]').forEach(r => r.addEventListener('change', capNhat));
+        capNhat();
+    })();
+</script>
+}

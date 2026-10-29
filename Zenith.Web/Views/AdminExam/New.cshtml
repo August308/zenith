@@ -1,0 +1,158 @@
+@model Zenith.Web.Models.ExamNewViewModel
+@using Zenith.Application.Features.Exams
+@{
+    ViewData["Title"] = "Tạo đề thi";
+    var veNganHang = Model.CourseId.HasValue ? "/admin/bank?courseId=" + Model.CourseId.Value : "/admin/bank";
+    var batBien = System.Globalization.CultureInfo.InvariantCulture;
+    var hang = 0;
+}
+
+@* 🆕 (2026-10-08, đợt 24) LẬP MA TRẬN ĐỀ — xem AdminExamController.Create và ExamBlueprint.
+
+   Bảng dưới là ma trận: mỗi hàng một chủ đề, mỗi cột một mức độ nhận thức, mỗi ô là SỐ CÂU muốn rút.
+   Con số nhỏ dưới ô là số câu đã duyệt đang có trong kho của ô đó; thuộc tính max của ô nhập bằng
+   đúng con số ấy nên trình duyệt chặn luôn việc xin nhiều hơn kho có (máy chủ kiểm lại lần nữa).
+
+   🔧 (đợt 24 — soát lỗi) Mỗi HÀNG gửi một trường ẩn "topics"; mỗi Ô gửi một trường tên c_{hàng}_{mức}.
+   Ô bị khoá không gửi gì — máy chủ coi là 0. (Bản đầu gửi ba danh sách song song cho từng ô; lý do bỏ
+   ghi ở AdminExamController.Create.) Khi bị từ chối, trang được dựng lại với đúng giá trị đã nhập. *@
+
+@await Html.PartialAsync("_AdminTabs", "exams")
+
+<div class="td-page-head">
+    <div>
+        <div class="td-eyebrow"><a href="/admin/exams">← Đề thi</a></div>
+        <h1 class="td-h1">Tạo đề thi</h1>
+        <p class="td-lead">Rút từ: <b>@Model.ScopeLabel</b> · @Model.ApprovedTotal câu đã duyệt</p>
+    </div>
+</div>
+
+@if (TempData["Error"] != null) { <div class="td-alert is-err" role="alert">⚠️ @TempData["Error"]</div> }
+@if (!string.IsNullOrEmpty(Model.Error)) { <div class="td-alert is-err" role="alert">⚠️ @Model.Error</div> }
+
+@if (Model.Topics.Count == 0)
+{
+    <section class="td-panel">
+        <div class="td-empty">
+            <div class="td-empty-art" aria-hidden="true">🗃️</div>
+            <b>Ngân hàng này chưa có câu hỏi nào đã duyệt</b>
+            <p>Đề chỉ rút được câu ĐÃ DUYỆT. Vào ngân hàng, nhập hoặc soạn câu hỏi, đọc lại rồi bấm Duyệt.</p>
+            <a href="@veNganHang" class="btn btn-primary btn-sm">Tới ngân hàng câu hỏi</a>
+        </div>
+    </section>
+}
+else
+{
+    <form method="post" action="/admin/exams/create" id="blueprint-form" data-busy-label="Đang rút đề…">
+        @Html.AntiForgeryToken()
+        <input type="hidden" name="courseId" value="@Model.CourseId" />
+
+        <section class="td-panel td-mb">
+            <h2 class="td-h2">① Thông tin đề</h2>
+            <div class="td-bank-two">
+                <label class="td-field">
+                    <span>Tên đề <small>— in ở đầu trang</small></span>
+                    <input name="title" class="td-input" maxlength="200" required value="@Model.Title" placeholder="Kiểm tra giữa kỳ — Mạng máy tính" />
+                </label>
+                <label class="td-field">
+                    <span>Môn / học phần <small>— không bắt buộc</small></span>
+                    <input name="subject" class="td-input" maxlength="200" value="@Model.Subject" />
+                </label>
+                <label class="td-field">
+                    <span>Thời gian làm bài (phút)</span>
+                    <input type="number" name="durationMinutes" class="td-input" value="@Model.DurationMinutes" min="@ExamBlueprint.MinDurationMinutes" max="@ExamBlueprint.MaxDurationMinutes" required />
+                </label>
+            </div>
+        </section>
+
+        <section class="td-panel td-mb">
+            <h2 class="td-h2">② Ma trận đề <span class="td-chip" id="bp-total">0 câu</span></h2>
+            <p class="td-muted-note">Nhập số câu muốn rút ở từng ô. Số nhỏ bên dưới là số câu đã duyệt đang có. Ô không có câu nào thì bị khoá.</p>
+
+            <div class="td-table-wrap">
+                <table class="td-table td-de-matrix">
+                    <thead>
+                        <tr>
+                            <th>Chủ đề</th>
+                            @for (var muc = BankRules.MinLevel; muc <= BankRules.MaxLevel; muc++)
+                            {
+                                <th class="td-num">@BankRules.LevelLabel(muc)</th>
+                            }
+                            <th class="td-num">Tổng</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                    @foreach (var chuDe in Model.Topics)
+                    {
+                        <tr>
+                            <th scope="row">
+                                @chuDe
+                                <input type="hidden" name="topics" value="@chuDe" />
+                            </th>
+                            @for (var muc = BankRules.MinLevel; muc <= BankRules.MaxLevel; muc++)
+                            {
+                                var khoaO = ExamBlueprint.CellKey(chuDe, muc);
+                                var co = Model.Availability.GetValueOrDefault(khoaO);
+                                var daNhap = co == 0 ? 0 : Model.Counts.GetValueOrDefault(khoaO);
+                                <td class="td-num">
+                                    <input type="number" name="c_@(hang)_@(muc)" class="td-input td-de-cell" value="@daNhap" min="0" max="@co" data-level="@muc" disabled="@(co == 0)" aria-label="Số câu @chuDe, mức @BankRules.LevelLabel(muc)" />
+                                    <small class="td-de-avail">có @co</small>
+                                </td>
+                            }
+                            <td class="td-num"><b class="td-de-rowsum">0</b></td>
+                        </tr>
+                        hang++;
+                    }
+                    </tbody>
+                    <tfoot>
+                        <tr>
+                            <th>Tổng theo mức</th>
+                            @for (var muc = BankRules.MinLevel; muc <= BankRules.MaxLevel; muc++)
+                            {
+                                <th class="td-num"><span class="td-de-colsum" data-level="@muc">0</span> <small class="td-de-share" data-level="@muc"></small></th>
+                            }
+                            <th class="td-num"><span id="bp-grand">0</span></th>
+                        </tr>
+                        <tr>
+                            <th>Điểm mỗi câu <small>(tương đối — đề luôn quy về thang 10)</small></th>
+                            @for (var muc = BankRules.MinLevel; muc <= BankRules.MaxLevel; muc++)
+                            {
+                                <th class="td-num"><input type="number" name="pointsLevel@(muc)" class="td-input td-de-cell" value="@Model.Points[muc - 1].ToString("0.##", batBien)" min="@ExamBlueprint.MinPoints.ToString(batBien)" max="@ExamBlueprint.MaxPoints.ToString(batBien)" step="0.25" aria-label="Điểm mỗi câu mức @BankRules.LevelLabel(muc)" /></th>
+                            }
+                            <th></th>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+        </section>
+
+        <section class="td-panel td-mb">
+            <h2 class="td-h2">③ Trộn mã đề</h2>
+            <div class="td-bank-two">
+                <label class="td-field">
+                    <span>Số mã đề <small>— mã đầu tiên là @ExamShuffler.FirstCode</small></span>
+                    <input type="number" name="versionCount" class="td-input" value="@Model.VersionCount" min="@ExamShuffler.MinVersions" max="@ExamShuffler.MaxVersions" required />
+                </label>
+                <label class="td-bank-check">
+                    <input type="checkbox" name="shuffleQuestions" value="true" checked="@Model.ShuffleQuestions" />
+                    <span>Đảo thứ tự câu hỏi giữa các mã đề</span>
+                </label>
+                <label class="td-bank-check">
+                    <input type="checkbox" name="shuffleOptions" value="true" checked="@Model.ShuffleOptions" />
+                    <span>Đảo thứ tự phương án <small>— trừ câu Đúng/Sai và câu đã khoá thứ tự</small></span>
+                </label>
+            </div>
+            <div class="td-bank-actions">
+                <button type="submit" class="btn btn-primary" id="bp-submit">Rút đề</button>
+                <a href="/admin/exams" class="btn btn-ghost">Huỷ</a>
+            </div>
+        </section>
+    </form>
+}
+
+@section Scripts {
+    <script src="~/js/exam.js" asp-append-version="true"></script>
+    <script nonce="@CspNonce.Of(Context)">
+        initBlueprintForm();
+    </script>
+}

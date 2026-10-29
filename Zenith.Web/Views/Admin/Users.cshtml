@@ -1,0 +1,76 @@
+@model List<Zenith.Domain.Entities.User>
+@using Zenith.Domain.Enums
+@{
+    ViewData["Title"] = "Người dùng";
+    var me = (Guid?)ViewBag.MeId;
+}
+
+@await Html.PartialAsync("_AdminTabs", "users")
+
+<div class="td-page-head">
+    <div>
+        <div class="td-eyebrow">Quản trị</div>
+        <h1 class="td-h1">Người dùng</h1>
+        @* 🔧 (2026-10-22, đợt 28) Rút gọn: giải thích vào nút "?". *@
+        <p class="td-lead is-short">Cấp/thu quyền Admin, khoá tài khoản vi phạm @Hint.Tip("Hệ thống luôn giữ ít nhất một Admin đang hoạt động — bạn không thể tự hạ quyền hay tự khoá mình.", "quản lý người dùng")</p>
+    </div>
+    <form method="get" class="td-search-inline" role="search">
+        <input name="q" value="@ViewBag.Query" class="td-input" placeholder="Tìm theo tên hoặc email…" aria-label="Tìm người dùng" />
+    </form>
+</div>
+
+@if (TempData["Success"] != null) { <div class="td-alert is-ok" role="status">✅ @TempData["Success"]</div> }
+@if (TempData["Error"] != null) { <div class="td-alert is-err" role="alert">⚠️ @TempData["Error"]</div> }
+
+<section class="td-panel td-table-wrap">
+    <table class="td-table">
+        <thead>
+            <tr><th>Người dùng</th><th>Vai trò</th><th class="td-num">Cấp · XP</th><th>Đăng nhập gần nhất</th><th>Trạng thái</th><th class="td-right-col">Thao tác</th></tr>
+        </thead>
+        <tbody>
+        @foreach (var u in Model)
+        {
+            var laAdmin = u.Role == UserRole.Admin;
+            var laToi = me == u.Id;
+            <tr class="@(u.IsActive ? "" : "is-locked")">
+                <td>
+                    <div class="td-user">
+                        <span class="td-ava td-ava-sm">@(string.IsNullOrEmpty(u.FullName) ? "?" : u.FullName[..1].ToUpper())</span>
+                        <span><b>@u.FullName @(laToi ? "(bạn)" : "")</b><small>@u.Email</small></span>
+                    </div>
+                </td>
+                <td>@if (laAdmin) { <span class="td-chip is-admin">Admin</span> } else { <span class="td-chip">Sinh viên</span> }</td>
+                <td class="td-num">Lv.@Zenith.Domain.Common.LevelCalculator.CalculateLevel(u.XpPoints) · @u.XpPoints</td>
+                <td>@(u.LastLogin.HasValue ? Zenith.Application.Common.VietnamTime.FromUtc(u.LastLogin.Value).ToString("HH:mm dd/MM/yyyy") : "Chưa từng")</td>
+                <td>@if (u.IsActive) { <span class="td-state is-ok">Hoạt động</span> } else { <span class="td-state is-bad">Đã khoá</span> }</td>
+                <td class="td-right-col">
+                    <div class="td-row-act">
+                        @* 🆕 (2026-10-21, đợt 26) Góc nhìn giảng viên: báo cáo tiến bộ tuần của từng người. *@
+                        @if (!laAdmin)
+                        {
+                            <a href="/report?student=@u.Id" class="btn btn-ghost btn-sm" title="Báo cáo tiến bộ tuần của @u.FullName">@Icon.Show("report", "icon-sm") Báo cáo</a>
+                        }
+                        @if (!laToi)
+                        {
+                            <form method="post" action="/admin/users/@u.Id/role" class="u-mb-0">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="makeAdmin" value="@(laAdmin ? "false" : "true")" />
+                                <button type="submit" class="btn btn-secondary btn-sm">@(laAdmin ? "Thu quyền Admin" : "Cấp quyền Admin")</button>
+                            </form>
+                            <form method="post" action="/admin/users/@u.Id/active" class="u-mb-0">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="makeActive" value="@(u.IsActive ? "false" : "true")" />
+                                <button type="submit" class="btn btn-sm @(u.IsActive ? "td-btn-danger" : "btn-secondary")">@(u.IsActive ? "Khoá" : "Mở khoá")</button>
+                            </form>
+                        }
+                        else
+                        {
+                            <span class="td-muted-note">Không tự thao tác trên chính mình</span>
+                        }
+                    </div>
+                </td>
+            </tr>
+        }
+        </tbody>
+    </table>
+</section>

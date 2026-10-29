@@ -1,0 +1,116 @@
+@{
+    ViewData["Title"] = "Hoàn thành ôn tập";
+    var totalReviewed = ViewBag.TotalReviewed as int? ?? 0;
+    var againCount = ViewBag.AgainCount as int? ?? 0;
+    var nextDue = ViewBag.NextDueDate as DateTime?;
+    Layout = null;
+}
+<!DOCTYPE html>
+<html lang="vi" data-theme="dark">
+<head>
+    @await Html.PartialAsync("_HeadCommon")
+    <title>Hoàn thành — Zenith</title>
+</head>
+<body>
+<div class="screen-shell jc-center u-center">
+
+    <div class="fc-done-art" aria-hidden="true">🎉</div>
+    <h1 class="fs-28 fw-black u-primary-text mb-8">Hoàn thành rồi!</h1>
+    <p class="fs-15 u-muted mb-32">
+        Bạn đã ôn xong tất cả flashcard cần ôn hôm nay
+    </p>
+
+    <!-- Stats -->
+    <div class="d-flex g-16 jc-center mb-32 u-wrap">
+        <div class="stat-card minw-120">
+            <div class="stat-value u-success">@totalReviewed</div>
+            <div class="stat-label">Thẻ đã ôn</div>
+        </div>
+        @if (againCount > 0)
+        {
+            <div class="stat-card minw-120">
+                <div class="stat-value u-danger">@againCount</div>
+                <div class="stat-label">Cần ôn lại</div>
+            </div>
+        }
+        @if (nextDue.HasValue)
+        {
+            <div class="stat-card minw-120">
+                <div class="stat-value fs-18">@(Zenith.Application.Common.VietnamTime.FromUtc(nextDue.Value).ToString("dd/MM"))</div>
+                <div class="stat-label">Lần ôn tiếp</div>
+            </div>
+        }
+        @* 🆕 (2026-08-25) Chuỗi ngày ôn liên tiếp — tính hoàn toàn phía client bằng localStorage
+           (không cần đổi backend/DB), dựa trên ngày hoàn thành phiên ôn gần nhất. *@
+        <div class="stat-card minw-120">
+            <div class="stat-value fs-18" id="streak-value">
+                <span class="streak-flame">🔥</span> <span id="streak-count">–</span>
+            </div>
+            <div class="stat-label">Chuỗi ngày ôn</div>
+        </div>
+    </div>
+
+    <div class="d-flex g-12 u-wrap jc-center">
+        <a href="/flashcard" class="btn btn-secondary">← Về danh sách</a>
+        <a href="/dashboard" class="btn btn-primary">⚡ Tổng quan</a>
+        <a href="/quiz" class="btn btn-secondary">🧠 Làm Quiz</a>
+    </div>
+
+    <!-- Motivational tip -->
+    <div class="td-alert is-info fc-done-tip">
+        <div class="fs-13 fw-bold u-accent mb-6">💡 Mẹo spaced repetition</div>
+        <p class="fs-12 u-secondary lh-normal">
+            Ôn <b class="td-em">đúng ngày hẹn</b> để nhớ lâu với ít lần ôn nhất.
+        </p>
+    </div>
+</div>
+<script src="~/js/zenith.js" asp-append-version="true"></script>
+<script nonce="@CspNonce.Of(Context)">
+// 🆕 (2026-08-25) Tính streak ngày ôn liên tiếp — lưu ngày hoàn thành gần nhất (định dạng
+// YYYY-MM-DD theo giờ local) + số đếm trong localStorage của trình duyệt. Cùng ngày ⇒ giữ
+// nguyên số đếm (không cộng thêm nếu ôn nhiều phiên/ngày); đúng hôm sau ⇒ +1; bỏ lỡ ≥1 ngày ⇒
+// reset về 1. Đây là ước tính phía client, không đồng bộ nhiều thiết bị.
+(function computeStreak() {
+    try {
+        // 🔧 (2026-10-04, đợt 22) Ngày theo GIỜ MÁY, đúng như chú thích phía trên vẫn ghi.
+        // Bản cũ dùng toISOString() — đó là ngày theo UTC. Ở Việt Nam (UTC+7), từ 0 giờ tới
+        // 7 giờ sáng thì UTC vẫn là HÔM QUA: ôn lúc 23:30 rồi ôn tiếp lúc 00:30 bị tính là cùng
+        // một ngày (chuỗi không tăng), còn ôn lúc 6 giờ sáng rồi 8 giờ sáng cùng ngày lại thành
+        // hai ngày liên tiếp (chuỗi tăng oan).
+        const homNay = new Date();
+        const todayStr = homNay.getFullYear() + '-'
+            + String(homNay.getMonth() + 1).padStart(2, '0') + '-'
+            + String(homNay.getDate()).padStart(2, '0');
+        const lastStr = localStorage.getItem('flashcard-streak-last');
+        let count = parseInt(localStorage.getItem('flashcard-streak-count') || '0');
+
+        if (lastStr === todayStr) {
+            // Đã tính hôm nay rồi, giữ nguyên
+        } else if (lastStr) {
+            const last = new Date(lastStr + 'T00:00:00');
+            const today = new Date(todayStr + 'T00:00:00');
+            const diffDays = Math.round((today - last) / 86400000);
+            count = diffDays === 1 ? count + 1 : 1;
+        } else {
+            count = 1;
+        }
+
+        localStorage.setItem('flashcard-streak-last', todayStr);
+        localStorage.setItem('flashcard-streak-count', String(count));
+
+        const el = document.getElementById('streak-count');
+        if (el) el.textContent = count + (count === 1 ? ' ngày' : ' ngày');
+    } catch (e) {
+        // localStorage có thể bị chặn (chế độ ẩn danh) — bỏ qua, không ảnh hưởng phần còn lại
+        const el = document.getElementById('streak-count');
+        if (el) el.textContent = '–';
+    }
+})();
+
+fireConfetti();
+</script>
+@* 🆕 (2026-10-27, đợt 31) Hệ chuyển động (zenith-motion.js) — nạp CUỐI CÙNG, sau mọi script của trang, để đo được
+   nội dung đã dựng xong (ví dụ thanh tiến độ ôn thẻ do script trang đặt độ rộng). *@
+<script src="~/js/zenith-motion.js" asp-append-version="true"></script>
+</body>
+</html>

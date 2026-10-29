@@ -1,0 +1,232 @@
+@model Zenith.Web.Models.BankIndexViewModel
+@using Zenith.Application.Features.Exams
+@using Zenith.Domain.Entities
+@{
+    ViewData["Title"] = "Ngân hàng câu hỏi";
+    var thamSoPhamVi = Model.CourseId.HasValue ? "?courseId=" + Model.CourseId.Value : "";
+    var dangLoc = Model.FilterTopic != null || Model.FilterLevel != null || Model.FilterStatus != null || Model.Search != null;
+}
+
+@* 🆕 (2026-10-08, đợt 24) NGÂN HÀNG CÂU HỎI — xem AdminBankController.
+   Bố cục theo đúng thứ tự công việc của người soạn đề: ① kho đang có gì (bảng chủ đề × mức độ) →
+   ② đưa thêm câu vào (soạn tay / nhập từ quiz) → ③ duyệt và sửa từng câu (danh sách có bộ lọc). *@
+
+@await Html.PartialAsync("_AdminTabs", "bank")
+
+<div class="td-page-head">
+    <div>
+        <div class="td-eyebrow">Quản trị · Ra đề</div>
+        <h1 class="td-h1">Ngân hàng câu hỏi</h1>
+        @* 🔧 (2026-10-22, đợt 28) Rút gọn: giải thích vào nút "?". *@
+        <p class="td-lead is-short">Câu phải được <b class="td-em">duyệt</b> mới rút vào đề @Hint.Tip("Câu hỏi được phân theo chủ đề và mức độ nhận thức. Sửa một câu ở đây không làm đổi các đề đã ra — đề giữ bản chụp riêng.", "ngân hàng câu hỏi")</p>
+    </div>
+    <form method="get" action="/admin/bank" class="td-search-inline">
+        <select name="courseId" class="td-input" aria-label="Chọn ngân hàng" data-act-change="submitForm">
+            @foreach (var s in Model.Scopes)
+            {
+                @* value="" (chuỗi rỗng, KHÔNG phải null) cho ngân hàng riêng: null thì Razor bỏ hẳn thuộc tính value và
+                   trình duyệt gửi chính dòng chữ của mục đó lên làm courseId. *@
+                <option value="@(s.CourseId?.ToString() ?? "")" selected="@(s.CourseId == Model.CourseId)">@s.Label</option>
+            }
+        </select>
+        <button type="submit" class="btn btn-secondary btn-sm">Chọn</button>
+    </form>
+</div>
+
+@if (TempData["Success"] != null) { <div class="td-alert is-ok" role="status">✅ @TempData["Success"]</div> }
+@if (TempData["Error"] != null) { <div class="td-alert is-err" role="alert">⚠️ @TempData["Error"]</div> }
+
+<section class="td-panel td-mb">
+    <div class="td-kpis">
+        <div class="td-kpi"><b>@Model.ApprovedCount</b><small>đã duyệt — rút được vào đề</small></div>
+        <div class="td-kpi"><b>@Model.DraftCount</b><small>chờ duyệt</small></div>
+        <div class="td-kpi"><b>@Model.RetiredCount</b><small>ngừng dùng</small></div>
+        <div class="td-kpi"><b>@Model.Topics.Count</b><small>chủ đề</small></div>
+    </div>
+
+    <div class="td-bank-actions">
+        <a class="btn btn-primary btn-sm" href="/admin/bank/new@(thamSoPhamVi)">@Icon.Show("sparkle", "icon-sm") Soạn câu hỏi mới</a>
+        <a class="btn btn-secondary btn-sm" href="/admin/exams/new@(thamSoPhamVi)">@Icon.Show("quiz", "icon-sm") Tạo đề từ ngân hàng này</a>
+    </div>
+
+    <details class="td-bank-import" open="@(Model.ApprovedCount + Model.DraftCount == 0)">
+        <summary>Nhập câu hỏi từ một bài quiz đã có</summary>
+        @if (Model.ImportableQuizzes.Count == 0)
+        {
+            <p class="td-muted-note">Bạn chưa có bài quiz nào. Vào trang Quiz, tạo một bài từ tài liệu (AI sinh câu hỏi), rồi quay lại đây để nhập các câu đó vào ngân hàng.</p>
+        }
+        else
+        {
+            <form method="post" action="/admin/bank/import" class="td-inline-form" data-busy-label="Đang nhập…">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="courseId" value="@Model.CourseId" />
+                <select name="quizId" class="td-input" aria-label="Bài quiz nguồn" required>
+                    @foreach (var z in Model.ImportableQuizzes)
+                    {
+                        <option value="@z.Id">@z.Title (@z.Count câu)</option>
+                    }
+                </select>
+                <button type="submit" class="btn btn-secondary btn-sm">Nhập vào ngân hàng</button>
+            </form>
+            <p class="td-muted-note">Câu nhập vào ở trạng thái <b>chờ duyệt</b> @Hint.Tip("Mô hình có thể sinh câu sai, nên mỗi câu cần một người đọc lại trước khi vào đề. Câu đã nhập rồi sẽ tự được bỏ qua.")</p>
+        }
+    </details>
+</section>
+
+@if (Model.Topics.Count > 0)
+{
+    <section class="td-panel td-mb">
+        <h2 class="td-h2">@Icon.Show("chart") Kho câu đã duyệt theo chủ đề và mức độ</h2>
+        <div class="td-table-wrap">
+            <table class="td-table td-bank-grid">
+                <thead>
+                    <tr>
+                        <th>Chủ đề</th>
+                        @for (var muc = BankRules.MinLevel; muc <= BankRules.MaxLevel; muc++)
+                        {
+                            <th class="td-num" title="@BankRules.LevelLabel(muc)">@BankRules.LevelLabel(muc)</th>
+                        }
+                        <th class="td-num">Tổng</th>
+                    </tr>
+                </thead>
+                <tbody>
+                @foreach (var chuDe in Model.Topics)
+                {
+                    var tongHang = 0;
+                    <tr>
+                        <td><a href="@("/admin/bank" + (Model.CourseId.HasValue ? "?courseId=" + Model.CourseId.Value + "&" : "?") + "topic=" + Uri.EscapeDataString(chuDe))">@chuDe</a></td>
+                        @for (var muc = BankRules.MinLevel; muc <= BankRules.MaxLevel; muc++)
+                        {
+                            var soCau = Model.Availability.GetValueOrDefault(ExamBlueprint.CellKey(chuDe, muc));
+                            tongHang += soCau;
+                            <td class="td-num @(soCau == 0 ? "is-zero" : "")">@soCau</td>
+                        }
+                        <td class="td-num"><b>@tongHang</b></td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+        <p class="td-muted-note">Ô ít câu ⇒ các mã đề dễ lặp câu @Hint.Tip("Mỗi ô là một kho câu hỏi thay thế được cho nhau. Ma trận đề quy định rút bao nhiêu câu từ mỗi ô — ô nào ít câu thì các mã đề và các kỳ thi sẽ lặp lại câu.")</p>
+    </section>
+}
+
+<section class="td-panel td-mb">
+    <h2 class="td-h2">@Icon.Show("search") Danh sách câu hỏi</h2>
+
+    <form method="get" action="/admin/bank" class="td-bank-filter">
+        @if (Model.CourseId.HasValue) { <input type="hidden" name="courseId" value="@Model.CourseId" /> }
+        <input type="search" name="q" class="td-input" value="@Model.Search" placeholder="Tìm trong nội dung câu hỏi…" aria-label="Tìm câu hỏi" />
+        <select name="topic" class="td-input" aria-label="Lọc theo chủ đề">
+            <option value="">Mọi chủ đề</option>
+            @foreach (var chuDe in Model.Topics)
+            {
+                <option value="@chuDe" selected="@(Model.FilterTopic != null && BankRules.TopicKey(Model.FilterTopic) == BankRules.TopicKey(chuDe))">@chuDe</option>
+            }
+        </select>
+        <select name="level" class="td-input" aria-label="Lọc theo mức độ">
+            <option value="">Mọi mức độ</option>
+            @for (var muc = BankRules.MinLevel; muc <= BankRules.MaxLevel; muc++)
+            {
+                <option value="@muc" selected="@(Model.FilterLevel == muc)">@BankRules.LevelLabel(muc)</option>
+            }
+        </select>
+        <select name="status" class="td-input" aria-label="Lọc theo trạng thái">
+            <option value="">Mọi trạng thái</option>
+            <option value="@BankQuestionStatus.Draft" selected="@(Model.FilterStatus == BankQuestionStatus.Draft)">Chờ duyệt</option>
+            <option value="@BankQuestionStatus.Approved" selected="@(Model.FilterStatus == BankQuestionStatus.Approved)">Đã duyệt</option>
+            <option value="@BankQuestionStatus.Retired" selected="@(Model.FilterStatus == BankQuestionStatus.Retired)">Ngừng dùng</option>
+        </select>
+        <button type="submit" class="btn btn-secondary btn-sm">Lọc</button>
+        @if (dangLoc) { <a class="btn btn-ghost btn-sm" href="/admin/bank@(thamSoPhamVi)">Bỏ lọc</a> }
+    </form>
+
+    @if (Model.Questions.Count == 0)
+    {
+        <div class="td-empty">
+            <div class="td-empty-art" aria-hidden="true">🗃️</div>
+            @if (dangLoc)
+            {
+                <b>Không có câu hỏi nào khớp bộ lọc</b>
+                <p>Thử bỏ bớt điều kiện lọc.</p>
+            }
+            else
+            {
+                <b>Ngân hàng này chưa có câu hỏi nào</b>
+                <p>Soạn câu đầu tiên, hoặc nhập các câu AI đã sinh trong một bài quiz ở mục phía trên.</p>
+            }
+        </div>
+    }
+    else
+    {
+        <form method="post" action="/admin/bank/bulk" data-confirm="Áp dụng thao tác cho các câu đã chọn? (Nếu bạn vừa bấm Xoá: câu hỏi bị xoá hẳn khỏi ngân hàng, không khôi phục được.)">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="returnUrl" value="@Model.QueryFor(Model.Page)" />
+
+            <div class="td-bank-bulk">
+                <label class="td-bank-all"><input type="checkbox" data-act-change="deChonTatCa" aria-label="Chọn tất cả câu trên trang" /> Chọn cả trang</label>
+                <button type="submit" name="act" value="approve" class="btn btn-secondary btn-sm">Duyệt</button>
+                <button type="submit" name="act" value="draft" class="btn btn-ghost btn-sm">Về chờ duyệt</button>
+                <button type="submit" name="act" value="retire" class="btn btn-ghost btn-sm">Ngừng dùng</button>
+                <button type="submit" name="act" value="delete" class="btn btn-sm td-btn-danger">Xoá</button>
+                <span class="td-muted-note">@Model.TotalMatching câu · trang @Model.Page/@Model.TotalPages</span>
+            </div>
+
+            <div class="td-bank-list">
+                @foreach (var cau in Model.Questions)
+                {
+                    var phuongAn = BankRules.ParseOptions(cau.OptionsJson);
+                    var viTriDung = BankRules.CorrectIndex(phuongAn, cau.CorrectAnswer);
+                    var lopTrangThai = cau.Status == BankQuestionStatus.Approved ? "is-ready" : cau.Status == BankQuestionStatus.Retired ? "is-weak" : "is-mid";
+                    <article class="td-bank-item">
+                        <input type="checkbox" name="ids" value="@cau.Id" class="td-bank-pick" aria-label="Chọn câu hỏi: @(cau.Content.Length > 60 ? cau.Content[..60] + "…" : cau.Content)" />
+                        <div class="td-bank-body">
+                            <div class="td-bank-meta">
+                                <span class="td-chip @lopTrangThai">@BankRules.StatusLabel(cau.Status)</span>
+                                <span class="td-chip">@cau.Topic</span>
+                                <span class="td-chip is-admin">@BankRules.LevelLabel(cau.Level)</span>
+                                <span class="td-chip">@BankRules.TypeLabel(cau.Type)</span>
+                                @if (cau.FixedOptionOrder && cau.Type == Zenith.Domain.Enums.QuestionType.MultipleChoice)
+                                {
+                                    <span class="td-chip" title="Phương án của câu này không bị đảo khi trộn mã đề">khoá thứ tự phương án</span>
+                                }
+                                @if (cau.SourceQuestionId.HasValue)
+                                {
+                                    <span class="td-chip" title="Sao từ một câu hỏi quiz">từ quiz</span>
+                                }
+                            </div>
+                            <p class="td-bank-q">@cau.Content</p>
+                            @if (phuongAn.Count > 0)
+                            {
+                                <ol class="td-bank-opts">
+                                    @for (var i = 0; i < phuongAn.Count; i++)
+                                    {
+                                        <li class="@(i == viTriDung ? "is-key" : "")">@phuongAn[i]</li>
+                                    }
+                                </ol>
+                            }
+                            else
+                            {
+                                <p class="td-bank-fill">Đáp án: <b>@Zenith.Application.Features.Quizzes.AnswerMatcher.DisplayAnswer(cau.Type, cau.CorrectAnswer)</b></p>
+                            }
+                        </div>
+                        <a class="btn btn-ghost btn-sm" href="/admin/bank/edit/@cau.Id">Sửa</a>
+                    </article>
+                }
+            </div>
+        </form>
+
+        @if (Model.TotalPages > 1)
+        {
+            <nav class="td-bank-pager" aria-label="Phân trang">
+                @if (Model.Page > 1) { <a class="btn btn-secondary btn-sm" href="@Model.QueryFor(Model.Page - 1)">← Trang trước</a> }
+                <span class="td-muted-note">Trang @Model.Page / @Model.TotalPages</span>
+                @if (Model.Page < Model.TotalPages) { <a class="btn btn-secondary btn-sm" href="@Model.QueryFor(Model.Page + 1)">Trang sau →</a> }
+            </nav>
+        }
+    }
+</section>
+
+@section Scripts {
+    <script src="~/js/exam.js" asp-append-version="true"></script>
+}

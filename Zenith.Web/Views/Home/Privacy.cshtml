@@ -1,0 +1,53 @@
+@{
+    ViewData["Title"] = "Chính sách quyền riêng tư";
+}
+
+@* 🔧 (2026-09-07, đợt 7) Viết lại trang này bằng tiếng Việt và bằng nội dung THẬT.
+
+   Trước đó đây là file mẫu còn nguyên của template ASP.NET: một dòng tiếng Anh
+   "Use this page to detail your site's privacy policy." Tôi đã XOÁ nhầm nó ở đợt này
+   vì tưởng là view chết — công cụ view_contract_check.py mới viết đã bắt ngay:
+   HomeController.Privacy() dùng thân biểu thức `=> View("Privacy")`, mà bản đầu của
+   công cụ chỉ nhận ra dạng có từ khoá `return`. Sửa công cụ xong thì nó chỉ đúng chỗ
+   sai của tôi. Giữ ghi chú này vì nó là ví dụ rõ nhất cho lý do phải tự kiểm công cụ
+   kiểm tra trước khi tin vào kết quả của nó.
+
+   Nội dung dưới đây mô tả đúng những gì hệ thống thực sự làm — xem
+   DocumentProcessingJob (gửi nội dung tài liệu tới nhà cung cấp mô hình) và
+   CloudinaryStorageService (nơi tệp gốc được lưu). *@
+
+<div class="page-header">
+    <div class="page-header-row">
+        <div>
+            <h1>@Icon.Show("shield") Chính sách quyền riêng tư</h1>
+            <p>Zenith xử lý dữ liệu học tập của bạn như thế nào</p>
+        </div>
+    </div>
+</div>
+
+<div class="card">
+    <h3 class="section-title">Dữ liệu Zenith lưu lại</h3>
+    <ul class="u-secondary">
+        <li>Tài khoản: tên hiển thị, địa chỉ email và mật khẩu đã băm bằng BCrypt — mật khẩu gốc không được lưu ở bất kỳ đâu.</li>
+        <li>Tài liệu bạn tải lên, cùng phần văn bản được tách ra để hệ thống tìm kiếm và trả lời câu hỏi.</li>
+        <li>Kết quả học tập: bài quiz, flashcard, ghi chú, và nhật ký hoạt động dùng để tính lịch ôn và mức thành thạo.</li>
+    </ul>
+
+    <h3 class="section-title u-mt-md">Dữ liệu được gửi ra ngoài</h3>
+    <p class="u-secondary">
+        Để sinh câu hỏi và trả lời, Zenith gửi <strong>nội dung phần tài liệu liên quan</strong> tới nhà cung cấp
+        mô hình ngôn ngữ (OpenRouter) và dịch vụ nhúng/xếp hạng văn bản (Cohere). Vector của các đoạn văn được lưu
+        trên Qdrant Cloud, còn tệp gốc lưu trên Cloudinary. Zenith <strong>không</strong> gửi email hay mật khẩu của
+        bạn tới bất kỳ dịch vụ nào trong số đó.
+    </p>
+
+    <h3 class="section-title u-mt-md">Quyền của bạn</h3>
+    <p class="u-secondary">
+        Xoá một tài liệu sẽ xoá luôn các đoạn văn, vector và ghi chú gắn với nó. Nếu bạn muốn xoá toàn bộ tài khoản,
+        hãy liên hệ người quản trị hệ thống.
+    </p>
+
+    <p class="u-sm u-muted u-mt-md u-mb-0">
+        Đây là đồ án môn học, không phải dịch vụ thương mại. Đừng tải lên tài liệu chứa thông tin nhạy cảm.
+    </p>
+</div>

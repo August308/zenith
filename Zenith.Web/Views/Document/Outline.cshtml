@@ -1,0 +1,118 @@
+@model Zenith.Application.Features.Documents.Queries.DocumentOutlineDto
+@{
+    ViewData["Title"] = "Lộ trình học — " + Model.Title;
+}
+
+@* 🆕 (2026-09-04, đợt 6) LỘ TRÌNH HỌC THEO MỤC LỤC TÀI LIỆU.
+
+   Trước màn hình này, mọi thứ Zenith nói về tiến độ đều dùng danh sách "chủ đề" PHẲNG do AI
+   tự đặt tên. Danh sách ấy không có thứ tự học, và không chỉ được chỗ nào trong tài liệu cần
+   đọc lại. Ở đây thứ tự chính là thứ tự chương mục của giáo trình, và mỗi mục là một đường
+   dẫn thẳng tới đúng trang trong trình đọc.
+
+   Toàn bộ dữ liệu là thứ ĐÃ CÓ SẴN: tiêu đề do SemanticChunker gắn vào đầu mỗi đoạn từ đợt
+   trước, và số liệu đúng/sai lấy từ cùng một hàm đếm với biểu đồ radar. Không thêm bảng nào,
+   không gọi AI thêm lần nào. Xem DocumentOutline.cs. *@
+
+<div class="page-header">
+    <div class="page-header-row">
+        <div>
+            <h1>@Icon.Show("target") Lộ trình học</h1>
+            <p>@Model.Title</p>
+        </div>
+        <div class="u-row u-gap-xs u-wrap">
+            <a href="/document/read/@Model.DocumentId" class="btn btn-secondary btn-sm">@Icon.Show("book") Đọc tài liệu</a>
+            <a href="/chat?documentId=@Model.DocumentId" class="btn btn-secondary btn-sm">@Icon.Show("chat") Chat với tài liệu</a>
+            @* 🆕 (2026-09-07, đợt 7) Đề cương ôn tập: ghi chú của bạn xếp theo đúng mục lục
+               này, kèm phần "đang yếu mà chưa ghi chú gì". Xem StudyGuideBuilder. *@
+            <a href="/document/studyguide/@Model.DocumentId" class="btn btn-primary btn-sm"
+               title="Tải đề cương Markdown: ghi chú của bạn xếp theo mục lục, kèm mức thành thạo">
+                @Icon.Show("download") Xuất đề cương
+            </a>
+        </div>
+    </div>
+</div>
+
+@if (!Model.HasOutline)
+{
+    @* Không nhận ra mục lục là chuyện BÌNH THƯỜNG, không phải lỗi — nói thẳng lý do thay vì
+       hiện một khung trống để người dùng tự đoán. *@
+    <div class="card">
+        <div class="u-empty">
+            <div class="u-empty-art">🗺️</div>
+            <h3>Tài liệu này chưa dựng được mục lục</h3>
+            <p>
+                Lộ trình được dựng từ các dòng tiêu đề trong tài liệu (dạng “2.1 Tên mục”, tiêu đề
+                in hoa, hoặc tiêu đề Markdown). Tài liệu này không có dòng nào nhận ra được như
+                vậy — thường gặp với bản scan đã nhận dạng chữ, hoặc ghi chép viết liền một mạch.
+                Bạn vẫn đọc và hỏi bài bình thường được.
+            </p>
+            <a href="/document/read/@Model.DocumentId" class="btn btn-primary">@Icon.Show("book") Mở trình đọc</a>
+            @* Vẫn cho xuất đề cương ở đây: không dựng được mục lục KHÔNG có nghĩa là không có
+               ghi chú. Khi đó đề cương gom hết vào phần "chưa xếp được vào mục" — vẫn là một
+               bản in được, và vẫn hơn hẳn việc người dùng phải chép tay lại. *@
+            <a href="/document/studyguide/@Model.DocumentId" class="btn btn-secondary">
+                @Icon.Show("download") Xuất ghi chú
+            </a>
+        </div>
+    </div>
+}
+else
+{
+    <div class="card u-mb-md">
+        @* 🔧 (2026-10-22, đợt 28) Rút gọn: câu giải thích chuyển vào nút "?" để phần chính nổi bật. *@
+        <p class="u-sm u-muted u-mb-0">
+            <b class="td-em">@Model.Nodes.Count</b> mục ·
+            @if (Model.NodesWithData == 0)
+            {
+                <text>chưa đo được — <a href="/quiz/create?documentId=@Model.DocumentId">làm một bài quiz</a> để thấy tiến độ</text>
+            }
+            else
+            {
+                <text><b class="td-em">@Model.NodesWithData</b> mục đã đo được</text>
+            }
+            @Hint.Tip("Mỗi mục cần ít nhất " + Zenith.Application.Features.Documents.DocumentOutline.MinQuestionsForMastery + " câu hỏi quiz mới đủ dữ liệu để đo mức thành thạo.", "tiến độ lộ trình")
+        </p>
+    </div>
+
+    <div class="card">
+        <div class="outline-tree">
+            @foreach (var node in Model.Nodes)
+            {
+                @* Thụt lề đặt qua biến CSS --muc-cap thay vì padding-left tính sẵn: view chỉ
+                   ghi MỘT con số, còn bước thụt bao nhiêu pixel là quyết định của CSS. Đổi
+                   bước thụt sau này chỉ phải sửa một dòng trong zenith-ui.css. *@
+                <a href="/document/read/@Model.DocumentId?page=@node.ReaderPage"
+                   class="outline-node is-depth-@(node.Depth == 0 ? 0 : 1)"
+                   style="--muc-cap: @node.Depth"
+                   title="Mở trang @(node.ReaderPage + 1) của trình đọc">
+                    <span class="outline-label">@node.Label</span>
+
+                    @if (node.MasteryPercent.HasValue)
+                    {
+                        @* Tính chuỗi ra biến TRƯỚC rồi mới nhúng. Viết thẳng
+                           @pct.ToString("F0") vào giữa một thuộc tính đang được bao bằng dấu
+                           nháy kép là đặt dấu nháy lồng trong dấu nháy — Razor phân tích được
+                           trong phần lớn trường hợp nhưng đây đúng là loại chỗ sinh lỗi biên
+                           dịch khó đọc, và ở đây không có gì để đánh đổi lấy rủi ro đó. *@
+                        var pct = node.MasteryPercent.Value;
+                        var pctText = pct.ToString("F0", System.Globalization.CultureInfo.InvariantCulture);
+                        var barStyle = "width: " + pctText + "%";
+                        var toneClass = pct >= 90 ? "is-success" : pct >= 70 ? "" : pct >= 40 ? "is-warning" : "is-danger";
+
+                        <span class="outline-bar">
+                            <span class="u-bar">
+                                <span class="u-bar-fill @toneClass" style="@barStyle"></span>
+                            </span>
+                        </span>
+                        <span class="outline-meta u-nowrap">@pctText% · @node.CorrectCount/@node.TotalQuestions</span>
+                    }
+                    else
+                    {
+                        <span class="outline-meta u-nowrap">@node.ChunkCount đoạn</span>
+                    }
+                </a>
+            }
+        </div>
+    </div>
+}

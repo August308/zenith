@@ -1,0 +1,66 @@
+@model Zenith.Web.Models.ExamIndexViewModel
+@using Zenith.Application.Common
+@{
+    ViewData["Title"] = "Đề thi";
+}
+
+@* 🆕 (2026-10-08, đợt 24) DANH SÁCH ĐỀ THI — xem AdminExamController. *@
+
+@await Html.PartialAsync("_AdminTabs", "exams")
+
+<div class="td-page-head">
+    <div>
+        <div class="td-eyebrow">Quản trị · Ra đề</div>
+        <h1 class="td-h1">Đề thi</h1>
+        @* 🔧 (2026-10-22, đợt 28) Rút gọn: giải thích vào nút "?". *@
+        <p class="td-lead is-short">Rút đề từ ngân hàng, in giấy hoặc mở ca thi trực tuyến @Hint.Tip("Mỗi đề được rút theo một ma trận (chủ đề × mức độ) và trộn thành nhiều mã đề.", "đề thi")</p>
+    </div>
+    <form method="get" action="/admin/exams/new" class="td-search-inline">
+        <select name="courseId" class="td-input" aria-label="Rút đề từ ngân hàng nào">
+            @foreach (var s in Model.Scopes)
+            {
+                <option value="@(s.CourseId?.ToString() ?? "")">@s.Label</option>
+            }
+        </select>
+        <button type="submit" class="btn btn-primary btn-sm">@Icon.Show("sparkle", "icon-sm") Tạo đề mới</button>
+    </form>
+</div>
+
+@if (TempData["Success"] != null) { <div class="td-alert is-ok" role="status">✅ @TempData["Success"]</div> }
+@if (TempData["Error"] != null) { <div class="td-alert is-err" role="alert">⚠️ @TempData["Error"]</div> }
+
+@if (Model.Papers.Count == 0)
+{
+    <section class="td-panel">
+        <div class="td-empty">
+            <div class="td-empty-art" aria-hidden="true">📝</div>
+            <b>Chưa có đề thi nào</b>
+            <p>Trước hết cần có câu hỏi đã duyệt trong ngân hàng. Sau đó chọn ngân hàng ở góc trên và bấm “Tạo đề mới” để lập ma trận.</p>
+            <a href="/admin/bank" class="btn btn-secondary btn-sm">Tới ngân hàng câu hỏi</a>
+        </div>
+    </section>
+}
+else
+{
+    <section class="td-panel">
+        <div class="td-table-wrap">
+            <table class="td-table">
+                <thead><tr><th>Đề</th><th>Ngân hàng</th><th class="td-num">Số câu</th><th class="td-num">Thời gian</th><th class="td-num">Mã đề</th><th class="td-num">Ca thi</th><th>Tạo lúc</th></tr></thead>
+                <tbody>
+                @foreach (var r in Model.Papers)
+                {
+                    <tr>
+                        <td><a href="/admin/exams/@r.Paper.Id"><b>@r.Paper.Title</b></a>@if (!string.IsNullOrWhiteSpace(r.Paper.Subject)) { <br /><small class="td-muted-note">@r.Paper.Subject</small> }</td>
+                        <td>@r.ScopeLabel</td>
+                        <td class="td-num">@r.QuestionCount</td>
+                        <td class="td-num">@r.Paper.DurationMinutes phút</td>
+                        <td class="td-num">@r.Paper.VersionCount</td>
+                        <td class="td-num">@r.SessionCount</td>
+                        <td>@VietnamTime.FromUtc(r.Paper.CreatedAt).ToString("dd/MM/yyyy HH:mm")</td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    </section>
+}

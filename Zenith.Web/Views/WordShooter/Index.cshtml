@@ -1,0 +1,146 @@
+@model List<Zenith.Application.Common.DTOs.WordShooter.WordPackDto>
+@using Zenith.Application.Features.WordShooter
+@using Zenith.Application.Common.DTOs.Document
+@{
+    ViewData["Title"] = "Bắn Chữ";
+    var docs = (List<DocumentDto>)(ViewBag.Documents ?? new List<DocumentDto>());
+    var docSanSang = docs.Where(d => d.TotalChunks > 0).ToList();
+}
+
+@* 🆕 (2026-09-29, đợt 20) Trang chọn bộ thẻ cho game Bắn Chữ.
+   Xem WordShooterRules để biết game luyện gì và vì sao gọi là "cặp gợi nhắc" chứ không "từ vựng".
+
+   ⚠️ CHỈ dùng lớp CSS ĐÃ CÓ (td-panel, td-course-grid, td-course-card, btn…). Đợt này từng viết
+   sáu lớp bịa ra (td-card-grid, td-card-actions…) và chúng không tồn tại trong thien-dinh.css —
+   triệu chứng nhìn thấy: các thẻ xếp dọc thành một cột, không viền, không khoảng cách. *@
+<div class="td-page-head">
+    <div>
+        <div class="td-eyebrow">Học mà chơi</div>
+        <h1 class="td-h1">Bắn Chữ</h1>
+        @* 🔧 (2026-10-22, đợt 28) Hai đoạn luật chơi rút còn một dòng + nút "?". *@
+        <p class="td-lead is-short">Gõ đúng chữ đang rơi để bắn vỡ — thẻ lấy từ tài liệu của bạn
+            @Hint.Tip("Gợi nhắc hiện ở đỉnh màn hình, đáp án là chữ trên cánh buồm.\nCứ " + WordShooterRules.GoldenEveryNth + " thẻ lại có một thuyền vàng: chỉ hiện gợi nhắc, bạn phải tự nhớ ra đáp án — điểm nhân đôi.\nThẻ bắn trượt được gom lại cuối ván để bạn đưa vào lịch ôn flashcard.", "luật chơi")</p>
+    </div>
+</div>
+
+@* ── Sinh bộ mới ────────────────────────────────────────────────────────────────── *@
+@* 🔧 (2026-10-22, đợt 28) Đã có bộ thẻ thì khung tạo bộ mới THU LẠI (bấm tiêu đề để mở): việc chính của người
+   quay lại trang này là CHƠI, không phải tạo bộ. Chưa có bộ nào thì khung mở sẵn. Trong khung, chỉ "Tài liệu"
+   là bắt buộc — tên bộ, yêu cầu cho AI và số thẻ nằm trong "Tuỳ chỉnh". *@
+<details class="td-fold is-panel" open="@(Model.Count == 0 ? "open" : null)">
+    <summary>✨ Tạo bộ thẻ từ tài liệu @Icon.Show("chevron-down")</summary>
+
+    @if (docSanSang.Count == 0)
+    {
+        <p class="td-muted-note">
+            Bạn chưa có tài liệu nào đã xử lý xong.
+            <a href="/document">Tải tài liệu lên trước nhé →</a>
+        </p>
+    }
+    else
+    {
+        <form method="post" action="/wordshooter/generate">
+            @Html.AntiForgeryToken()
+
+            <label class="td-field">
+                <span>Tài liệu</span>
+                <select name="DocumentId" class="td-input" required>
+                    @foreach (var d in docSanSang)
+                    {
+                        <option value="@d.Id">@d.Title</option>
+                    }
+                </select>
+            </label>
+
+            <details class="td-fold">
+                <summary>@Icon.Show("chevron-down") Tuỳ chỉnh</summary>
+                <label class="td-field">
+                    <span>Tên bộ (để trống thì lấy tên tài liệu)</span>
+                    <input name="Name" class="td-input" maxlength="200" placeholder="Thuật ngữ mạng — chương 3" />
+                </label>
+
+                <label class="td-field">
+                    <span>Yêu cầu cho AI (không bắt buộc)</span>
+                    <input name="Request" class="td-input" maxlength="500"
+                           placeholder="chỉ thuật ngữ tiếng Anh và nghĩa tiếng Việt" />
+                </label>
+
+                <label class="td-field">
+                    <span>Số thẻ mong muốn</span>
+                    <input name="Count" type="number" class="td-input"
+                           min="@WordShooterRules.MinCardsToPlay" max="@WordShooterRules.MaxCardsPerPack" value="20" />
+                </label>
+            </details>
+
+            <button type="submit" class="btn btn-primary">Tạo bộ thẻ</button>
+            @Hint.Tip("Đáp án phải ngắn (tối đa " + WordShooterRules.MaxAnswerChars + " ký tự) để gõ kịp lúc chữ đang rơi, nên khái niệm chỉ giải thích được bằng cả câu sẽ bị bỏ qua — tài liệu 40 khái niệm có thể chỉ ra 15 thẻ, đó là bình thường.", "vì sao ít thẻ")
+        </form>
+    }
+</details>
+
+@* ── Danh sách bộ ───────────────────────────────────────────────────────────────── *@
+<section class="td-panel ws-packs">
+    <h2 class="td-h2">Bộ thẻ của bạn</h2>
+
+    @if (Model.Any(p => p.Playable))
+    {
+        <p><a href="/wordshooter/duel" class="btn btn-secondary">⚔️ Đấu với bạn bè</a></p>
+    }
+
+    @if (Model.Count == 0)
+    {
+        <div class="td-empty">
+            <div class="td-empty-art" aria-hidden="true">🚀</div>
+            <b>Chưa có bộ thẻ nào để chơi</b>
+            <p>Tạo bộ đầu tiên ở khung phía trên: chọn một tài liệu, Zenith rút thuật ngữ thành các thẻ để bạn gõ bắn.</p>
+        </div>
+    }
+    else
+    {
+        <div class="td-course-grid">
+            @foreach (var p in Model)
+            {
+                <article class="td-course-card">
+                    <div class="td-course-title">@p.Name</div>
+
+                    <div class="td-course-meta">
+                        <span>@p.LoaiBoText</span>
+                        @if (p.DocumentTitle != null)
+                        {
+                            <span>từ @p.DocumentTitle</span>
+                        }
+                        @if (p.PlayCount > 0)
+                        {
+                            <span><strong>@p.BestScore</strong> điểm cao nhất · @p.PlayCount ván</span>
+                        }
+                    </div>
+
+                    @if (p.Request != null)
+                    {
+                        <p class="td-muted-note">Yêu cầu: @p.Request</p>
+                    }
+
+                    <div class="td-row-act">
+                        @if (p.Playable)
+                        {
+                            <a href="/wordshooter/play/@p.Id" class="btn btn-primary btn-sm">Chơi</a>
+                        }
+                        else
+                        {
+                            <span class="td-muted-note">
+                                Chỉ có @p.ItemCount thẻ, cần ít nhất @WordShooterRules.MinCardsToPlay để chơi.
+                            </span>
+                        }
+
+                        <form method="post" action="/wordshooter/hide"
+                              data-confirm="Ẩn bộ thẻ này? Lịch sử ván chơi vẫn được giữ.">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="id" value="@p.Id" />
+                            <button type="submit" class="btn btn-sm td-btn-danger">Ẩn</button>
+                        </form>
+                    </div>
+                </article>
+            }
+        </div>
+    }
+</section>

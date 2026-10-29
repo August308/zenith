@@ -1,0 +1,198 @@
+@model Zenith.Application.Features.Analysis.Remediation.RemediationService.Profile
+@using System.Globalization
+@using Zenith.Application.Features.Analysis
+@using Zenith.Application.Features.Analysis.Remediation
+@{
+    // 🆕 (2026-10-26, đợt 29) HỒ SƠ ĐIỂM YẾU — phần đầu trang Phân tích (chức năng signature).
+    // August: "trang phân tích không liên quan gì tới điểm yếu của người dùng". Phần này trả lời ĐÚNG ba câu:
+    //   ① Bạn yếu VÌ SAO (6 yếu tố, mỗi kết luận kèm bằng chứng đọc được — WeaknessDiagnosis)
+    //   ② Đang chữa tới đâu (ca chữa + lịch kiểm lại 1 · 3 · 7 ngày — RemediationPolicy)
+    //   ③ Đã khắc phục BỀN được bao nhiêu (chỉ tính ca qua đủ 3 lần kiểm trễ bằng câu mới)
+    var vi = CultureInfo.InvariantCulture;
+    string So(double v) => Math.Round(v, MidpointRounding.AwayFromZero).ToString("0", vi);
+    // VietnamTime: tìm đúng múi giờ trên cả Windows lẫn Linux (tên định danh khác nhau).
+    string Ngay(DateTime? utc) => utc is DateTime t ? Zenith.Application.Common.VietnamTime.FromUtc(t).ToString("dd/MM HH:mm") : "—";
+    var yeu = Model.Diagnoses.Where(d => d.IsWeak).ToList();
+    var caTheoChuDe = Model.OpenCases.ToList();
+    RemediationService.CaseView? CaCua(string topic) => caTheoChuDe.FirstOrDefault(c => TopicCanonicalizer.SameTopic(c.Case.Topic, topic));
+    var uuTien = yeu.Take(3).ToList();
+    // Bản đồ nhiệt: các chủ đề ĐỦ dữ liệu, yếu trước — tối đa 10 dòng để đọc được trên điện thoại.
+    var nhiet = Model.Diagnoses.Where(d => d.Enough).Take(10).ToList();
+    var cacYeuTo = Enum.GetValues<WeaknessDiagnosis.Factor>();
+    string Muc(double s) => s <= 0 ? "s0" : s < 35 ? "s1" : s < 65 ? "s2" : "s3";
+}
+
+<section class="wp" aria-labelledby="wp-title">
+    @* ── ① Kết luận ── *@
+    <div class="wp-hero">
+        <div class="td-eyebrow">Hồ sơ điểm yếu · @Model.AnsweredCount câu trả lời</div>
+        <h2 class="wp-verdict" id="wp-title">@Model.Verdict</h2>
+        <p class="wp-sub">Mỗi chủ đề yếu được xét theo 6 yếu tố — chưa nắm, hiểu nhầm, quên, hổng nền, vội, lung lay — và chỉ được tính là
+            <b>đã khắc phục</b> khi qua đủ 3 lần kiểm lại bằng câu hỏi mới
+            @Hint.Tip("Làm lại cùng bộ câu chỉ đo trí nhớ đáp án. Vòng chữa kiểm bằng câu MỚI, đổi dạng, có câu vận dụng, rồi kiểm lại sau 1 · 3 · 7 ngày.", "khắc phục bền")</p>
+    </div>
+
+    @if (Model.RelapsedNow > 0)
+    {
+        <div class="td-alert is-warn wp-mb">⚠️ @Model.RelapsedNow chủ đề từng vững nay sai lại trong quiz gần đây — đã mở lại ca chữa.</div>
+    }
+
+    @* ── KPI ── *@
+    <div class="wp-kpis">
+        <div class="wp-kpi"><span class="wp-kpi-v">@Model.WeakCount</span><span class="wp-kpi-l">Chủ đề đang yếu</span></div>
+        <div class="wp-kpi"><span class="wp-kpi-v">@Model.OpenCases.Count</span><span class="wp-kpi-l">Đang chữa</span></div>
+        @if (Model.DueCases.Count > 0)
+        {
+            <a class="wp-kpi is-due" href="/tutor/due"><span class="wp-kpi-v">@Model.DueCases.Count</span><span class="wp-kpi-l">Cần kiểm lại hôm nay →</span></a>
+        }
+        else
+        {
+            <div class="wp-kpi"><span class="wp-kpi-v">0</span><span class="wp-kpi-l">Cần kiểm lại hôm nay</span></div>
+        }
+        <div class="wp-kpi"><span class="wp-kpi-v">@(Model.DurableRate is double r ? So(r) + "%" : "—")</span><span class="wp-kpi-l">Khắc phục bền (@Model.Mastered.Count ca)</span></div>
+    </div>
+
+    @* ── ② Ưu tiên ── *@
+    @if (uuTien.Count > 0)
+    {
+        <h3 class="wp-h3">Nên chữa trước</h3>
+        <div class="wp-cards">
+            @foreach (var d in uuTien)
+            {
+                var f = d.Primary ?? WeaknessDiagnosis.Factor.ChuaNam;
+                var ca = CaCua(d.Topic);
+                <article class="wp-card @WeaknessDiagnosis.Css(f)">
+                    <header class="wp-card-head">
+                        <span class="wp-chip @WeaknessDiagnosis.Css(f)">@WeaknessDiagnosis.Label(f)</span>
+                        <span class="wp-pct">@So(d.Percent)% · @d.Correct/@d.Answered câu</span>
+                    </header>
+                    <h4 class="wp-topic">@d.Topic</h4>
+                    <ul class="wp-evidence">
+                        @foreach (var e in d.Factors.Take(3))
+                        {
+                            <li><span class="wp-dot @WeaknessDiagnosis.Css(e.Factor)" aria-hidden="true"></span><b>@WeaknessDiagnosis.Label(e.Factor):</b> @e.Evidence</li>
+                        }
+                    </ul>
+                    <footer class="wp-card-foot">
+                        @if (ca is not null)
+                        {
+                            <a class="btn btn-primary btn-sm" href="/tutor/case/@ca.Case.Id">Tiếp tục chữa · @RemediationPolicy.Label(ca.Stage)</a>
+                        }
+                        else
+                        {
+                            <form method="post" action="/tutor/case/open">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="topic" value="@d.Topic" />
+                                <input type="hidden" name="documentId" value="@d.DocumentId" />
+                                <button type="submit" class="btn btn-primary btn-sm">@WeaknessDiagnosis.Remedy(f) →</button>
+                            </form>
+                        }
+                    </footer>
+                </article>
+            }
+        </div>
+        @if (yeu.Count > uuTien.Count)
+        {
+            <p class="td-muted-note">Còn @(yeu.Count - uuTien.Count) chủ đề yếu khác — xem bản đồ yếu tố bên dưới.</p>
+        }
+    }
+
+    @* ── Bản đồ yếu tố × chủ đề ── *@
+    @if (nhiet.Count > 0)
+    {
+        <h3 class="wp-h3">Bản đồ yếu tố
+            @Hint.Tip("Ô càng đậm, yếu tố đó càng giải thích được vì sao bạn sai ở chủ đề này. Rê chuột vào ô để xem bằng chứng.", "bản đồ yếu tố")</h3>
+        <div class="wp-heat-wrap">
+            <table class="wp-heat">
+                <thead>
+                    <tr>
+                        <th scope="col">Chủ đề</th>
+                        @foreach (var f in cacYeuTo)
+                        {
+                            <th scope="col" class="@WeaknessDiagnosis.Css(f)">@WeaknessDiagnosis.Label(f)</th>
+                        }
+                        <th scope="col"></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var d in nhiet)
+                    {
+                        var ca = CaCua(d.Topic);
+                        <tr class="@(d.IsWeak ? "is-weak" : "is-ok")">
+                            <th scope="row"><span class="wp-heat-topic">@d.Topic</span><span class="wp-heat-pct">@So(d.Percent)%</span></th>
+                            @foreach (var f in cacYeuTo)
+                            {
+                                var s = d.Factors.FirstOrDefault(x => x.Factor == f);
+                                <td class="wp-cell @WeaknessDiagnosis.Css(f) @Muc(s?.Score ?? 0)" title="@(s?.Evidence ?? "Không có dấu hiệu")">
+                                    <span class="u-sr-only">@(s is null ? "không" : So(s.Score))</span>
+                                </td>
+                            }
+                            <td class="wp-heat-act">
+                                @if (ca is not null)
+                                {
+                                    <a href="/tutor/case/@ca.Case.Id">@RemediationPolicy.Label(ca.Stage)</a>
+                                }
+                                else if (d.IsWeak)
+                                {
+                                    <form method="post" action="/tutor/case/open">
+                                        @Html.AntiForgeryToken()
+                                        <input type="hidden" name="topic" value="@d.Topic" />
+                                        <input type="hidden" name="documentId" value="@d.DocumentId" />
+                                        <button type="submit" class="btn btn-ghost btn-sm">Chữa</button>
+                                    </form>
+                                }
+                                else
+                                {
+                                    <span class="wp-ok">Vững</span>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+
+    @* ── ③ Đang chữa + lịch kiểm lại ── *@
+    @if (Model.OpenCases.Count > 0)
+    {
+        <h3 class="wp-h3">Đang chữa</h3>
+        <ul class="wp-cases">
+            @foreach (var c in Model.OpenCases)
+            {
+                var buoc = RemediationPolicy.Step(c.Stage);
+                <li class="wp-case">
+                    <a class="wp-case-link" href="/tutor/case/@c.Case.Id">
+                        <span class="wp-case-topic">@c.Case.Topic</span>
+                        <span class="wp-chip @WeaknessDiagnosis.Css(c.Factor)">@WeaknessDiagnosis.Label(c.Factor)</span>
+                    </a>
+                    <ol class="wp-steps" aria-label="Tiến trình: @RemediationPolicy.Label(c.Stage)">
+                        @for (var i = 0; i < 4; i++)
+                        {
+                            <li class="@(i < buoc ? "is-done" : i == buoc ? "is-now" : "")"></li>
+                        }
+                    </ol>
+                    <span class="wp-case-next">
+                        @if (c.Due) { <b class="wp-due">Đến hạn kiểm lại</b> }
+                        else if (c.Stage == RemediationPolicy.Stage.DatTam) { <span>Kiểm lại lần @(c.Case.CheckRound + 1)/3: @Ngay(c.Case.NextCheckAt)</span> }
+                        else { <span>@RemediationPolicy.Label(c.Stage)</span> }
+                        @if (c.Case.RoteFlag) { <span class="wp-flag" title="Đúng nhiều ở câu cũ nhưng sai ở câu mới cùng ý">Thuộc đáp án</span> }
+                    </span>
+                </li>
+            }
+        </ul>
+    }
+
+    @if (Model.Mastered.Count > 0)
+    {
+        <details class="wp-mastered">
+            <summary>Đã khắc phục bền (@Model.Mastered.Count)</summary>
+            <ul>
+                @foreach (var c in Model.Mastered)
+                {
+                    <li><b>@c.Case.Topic</b> · vững từ @Ngay(c.Case.MasteredAt)@(c.Case.RelapseCount > 0 ? " · từng tái phát " + c.Case.RelapseCount + " lần" : "")</li>
+                }
+            </ul>
+        </details>
+    }
+</section>

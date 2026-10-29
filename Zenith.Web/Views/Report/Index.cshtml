@@ -1,0 +1,336 @@
+@model Zenith.Application.Features.Reports.Queries.WeeklyReportDto
+@using System.Globalization
+@using Zenith.Application.Features.Reports
+@{
+    var r = Model.Report;
+    var cuaMinh = Model.IsOwnReport;
+    ViewData["Title"] = "Báo cáo tuần " + Model.RangeLabel;
+    var vi = CultureInfo.InvariantCulture;
+
+    // Liên kết sang tuần khác GIỮ NGUYÊN người đang xem (góc nhìn giảng viên không tự rơi về báo cáo của Admin).
+    string LienKet(int tuan) => "/report?week=" + tuan + (cuaMinh ? "" : "&student=" + Model.StudentId);
+    string So(double v) => Math.Round(v, MidpointRounding.AwayFromZero).ToString("0", vi);
+    string N(double v) => Math.Round(v, 1).ToString("0.#", vi);
+
+    // Chênh lệch so với tuần trước: có dấu, có đơn vị, và một lớp màu theo HƯỚNG. Mọi chỉ số ở đây
+    // đều "lên là tốt" nên chỉ cần ba trạng thái. Mũi tên đi kèm chữ — không dựa vào màu một mình.
+    // 🔧 (2026-10-22, đợt 28) Bỏ đuôi " so với tuần trước" ở MỖI ô (sáu lần một câu) — nói một lần ở dòng mô tả đầu trang.
+    string ChenhLech(double d, string donVi) => d == 0 ? "= tuần trước" : (d > 0 ? "▲ +" : "▼ −") + So(Math.Abs(d)) + donVi;
+    string LopChenh(double d) => d > 0 ? "is-up" : d < 0 ? "is-down" : "is-flat";
+
+    string ThoiLuong(double phut)
+    {
+        var p = (int)Math.Round(phut);
+        if (p < 60) return p + " phút";
+        return p / 60 + " giờ" + (p % 60 > 0 ? " " + p % 60 + " phút" : "");
+    }
+
+    var tiLeDung = r.QuestionsAnswered > 0 ? 100.0 * r.CorrectAnswers / r.QuestionsAnswered : (double?)null;
+
+    // ── Biểu đồ 7 ngày: cột ≤ 24px, đầu cột bo 4px, chân cột vuông trên một đường nền ──
+    // viewBox rộng ~700 đơn vị ≈ bề ngang thật của khung trên màn hình rộng, để hình hiện gần đúng tỉ lệ
+    // 1:1 — cột giữ đúng 24px, chữ đúng 13px, không bị phóng to thô lên (bản đầu rộng 504 đơn vị ⇒ cột
+    // phình thành 36px, nhãn ngày 20px).
+    const double CaoBieuDo = 132, DayCot = 24, BuocCot = 100, LeTrai = 40, DuongNen = 150;
+    var lonNhat = Math.Max(1, r.Days.Max(d => d.Count));
+    string DuongCot(double x, double cao)
+    {
+        var tren = DuongNen - cao;
+        if (cao < 5) return $"M{N(x)} {N(DuongNen)} V{N(tren)} H{N(x + DayCot)} V{N(DuongNen)} Z";
+        return $"M{N(x)} {N(DuongNen)} V{N(tren + 4)} Q{N(x)} {N(tren)} {N(x + 4)} {N(tren)} H{N(x + DayCot - 4)} Q{N(x + DayCot)} {N(tren)} {N(x + DayCot)} {N(tren + 4)} V{N(DuongNen)} Z";
+    }
+    var ngayDinh = r.Days.Where(d => d.Count > 0).OrderByDescending(d => d.Count).ThenBy(d => d.DateVn).FirstOrDefault();
+}
+
+@* 🆕 (2026-10-21, đợt 26) BÁO CÁO TIẾN BỘ TUẦN — dữ liệu: GetWeeklyReportQuery → WeeklyReport (thuần).
+
+   Thứ tự trên trang theo đúng câu người đọc hỏi: tuần này học được bao nhiêu (sáu ô số) → học vào
+   những ngày nào (biểu đồ) → có gì tốt (điểm sáng) → chủ đề nào lên/xuống → tuần tới làm gì.
+   Bản in (Ctrl+P / nút "In / lưu PDF") dùng cùng trang này với bố cục @media print. *@
+
+<div class="rp-print-head" aria-hidden="true">
+    <b>Zenith · Báo cáo tiến bộ tuần</b>
+    <span>@Model.StudentName · @Model.StudentEmail</span>
+    <span>Tuần @Model.RangeLabel · in lúc @Zenith.Application.Common.VietnamTime.Now.ToString("HH:mm dd/MM/yyyy", vi)</span>
+</div>
+
+<div class="td-page-head rp-head">
+    <div>
+        <div class="td-eyebrow">@(cuaMinh ? "Báo cáo tiến bộ" : "Góc nhìn giảng viên · Báo cáo tiến bộ")</div>
+        <h1 class="td-h1">Tuần @Model.RangeLabel</h1>
+        <p class="td-muted-note td-doc-meta">
+            <span>@(r.IsCurrentWeek ? "Tuần này" : "Tuần đã qua")</span>
+            <span>▲▼ so với tuần trước
+                @Hint.Tip((r.IsCurrentWeek ? "Số liệu cập nhật tới hiện tại. " : "") + "Tính theo giờ Việt Nam, tuần bắt đầu thứ Hai. Mũi tên ▲▼ ở mỗi ô so với cả tuần trước.", "cách tính báo cáo")</span>
+        </p>
+        @if (!cuaMinh)
+        {
+            <p class="rp-student">@Icon.Show("user", "icon-sm") <b>@Model.StudentName</b> <span>@Model.StudentEmail</span></p>
+        }
+    </div>
+    <nav class="rp-actions" aria-label="Chọn tuần">
+        @if (Model.WeeksBack < WeeklyReport.MaxWeeksBack)
+        {
+            <a class="btn btn-ghost btn-sm" href="@LienKet(Model.WeeksBack + 1)">← Tuần trước</a>
+        }
+        @if (Model.WeeksBack > 0)
+        {
+            <a class="btn btn-ghost btn-sm" href="@LienKet(Model.WeeksBack - 1)">Tuần sau →</a>
+            <a class="btn btn-ghost btn-sm" href="@LienKet(0)">Tuần này</a>
+        }
+        <button type="button" class="btn btn-secondary btn-sm" data-act="print">@Icon.Show("print", "icon-sm") In / lưu PDF</button>
+    </nav>
+</div>
+
+@if (r.IsEmpty)
+{
+    <section class="td-panel td-mb rp-empty">
+        <div class="td-empty">
+            <div class="td-empty-art" aria-hidden="true">🌱</div>
+            <h2 class="td-h2">@(r.IsCurrentWeek ? "Tuần này chưa có buổi học nào" : "Tuần này không có hoạt động học")</h2>
+            <p>@(cuaMinh ? "Một quiz ngắn hoặc mười thẻ ôn là đủ để báo cáo có số liệu đầu tiên." : "Học viên chưa làm quiz, ôn thẻ hay hỏi AI trong tuần này.")</p>
+            @if (cuaMinh && r.IsCurrentWeek)
+            {
+                <div class="td-row-act">
+                    <a href="/flashcard/review" class="btn btn-primary btn-sm">Ôn thẻ đến hạn</a>
+                    <a href="/quiz" class="btn btn-secondary btn-sm">Làm một quiz</a>
+                </div>
+            }
+        </div>
+    </section>
+}
+else
+{
+    @* ── 1. SÁU Ô SỐ ── *@
+    <section class="rp-kpis" aria-label="Tóm tắt tuần">
+        <div class="rp-kpi">
+            <span class="rp-kpi-label">Ngày học</span>
+            <b class="rp-kpi-value">@So(r.ActiveDays.Now)<small>/7</small></b>
+            <span class="rp-delta @LopChenh(r.ActiveDays.Delta)">@ChenhLech(r.ActiveDays.Delta, " ngày")</span>
+        </div>
+        <div class="rp-kpi">
+            <span class="rp-kpi-label">Quiz đã làm</span>
+            <b class="rp-kpi-value">@So(r.Quizzes.Now)</b>
+            <span class="rp-kpi-sub">@(r.QuestionsAnswered > 0 ? $"{r.QuestionsAnswered} câu · đúng {So(tiLeDung!.Value)}%" : "Chưa làm câu nào")</span>
+            <span class="rp-delta @LopChenh(r.Quizzes.Delta)">@ChenhLech(r.Quizzes.Delta, " bài")</span>
+        </div>
+        <div class="rp-kpi">
+            <span class="rp-kpi-label">Điểm quiz trung bình</span>
+            <b class="rp-kpi-value">@(r.AvgScoreNow.HasValue ? So(r.AvgScoreNow.Value) : "—")</b>
+            @if (r.AvgScoreNow.HasValue && r.AvgScoreBefore.HasValue)
+            {
+                var d = r.AvgScoreNow.Value - r.AvgScoreBefore.Value;
+                <span class="rp-delta @LopChenh(Math.Round(d))">@ChenhLech(Math.Round(d), " điểm")</span>
+            }
+            else
+            {
+                <span class="rp-kpi-sub">@(r.AvgScoreNow.HasValue ? "Tuần trước chưa có bài để so" : "Thang 100 điểm")</span>
+            }
+        </div>
+        <div class="rp-kpi">
+            <span class="rp-kpi-label">Lượt ôn thẻ</span>
+            <b class="rp-kpi-value">@So(r.Reviews.Now)</b>
+            <span class="rp-kpi-sub">@(r.RetentionPercent.HasValue ? $"Nhớ được {So(r.RetentionPercent.Value)}%" : "Chưa ôn thẻ nào")</span>
+            <span class="rp-delta @LopChenh(r.Reviews.Delta)">@ChenhLech(r.Reviews.Delta, " lượt")</span>
+        </div>
+        <div class="rp-kpi">
+            <span class="rp-kpi-label">Câu hỏi AI</span>
+            <b class="rp-kpi-value">@So(r.Chats.Now)</b>
+            <span class="rp-kpi-sub">@(r.Uploads > 0 ? $"Tải lên {r.Uploads} tài liệu" : "Hỏi đáp với tài liệu")</span>
+            <span class="rp-delta @LopChenh(r.Chats.Delta)">@ChenhLech(r.Chats.Delta, " câu")</span>
+        </div>
+        <div class="rp-kpi" title="Ước tính: thời gian làm quiz thật + @WeeklyReport.SecondsPerReview giây mỗi lượt ôn thẻ + @WeeklyReport.SecondsPerChat giây mỗi câu hỏi AI.">
+            <span class="rp-kpi-label">Thời gian luyện tập <small>(ước tính)</small></span>
+            <b class="rp-kpi-value rp-kpi-time">@ThoiLuong(r.Minutes.Now)</b>
+            <span class="rp-delta @LopChenh(r.Minutes.Delta)">@ChenhLech(r.Minutes.Delta, " phút")</span>
+        </div>
+    </section>
+
+    <div class="rp-grid">
+        @* ── 2. HỌC VÀO NGÀY NÀO ── *@
+        <section class="td-panel rp-days" aria-labelledby="rp-days-title">
+            <h2 class="td-h2" id="rp-days-title">Lượt học theo ngày</h2>
+            <svg class="rp-chart" viewBox="0 0 @N(LeTrai * 2 + BuocCot * 6 + DayCot) 180" role="img" aria-labelledby="rp-days-title rp-days-desc">
+                <desc id="rp-days-desc">@(string.Join(", ", r.Days.Select(d => $"{d.Label}: {d.Count} lượt")))</desc>
+                <line class="rp-axis" x1="0" x2="@N(LeTrai * 2 + BuocCot * 6 + DayCot)" y1="@N(DuongNen + .5)" y2="@N(DuongNen + .5)" />
+                @for (var i = 0; i < r.Days.Count; i++)
+                {
+                    var d = r.Days[i];
+                    var x = LeTrai + i * BuocCot;
+                    var cao = d.Count == 0 ? 0 : Math.Max(3, CaoBieuDo * d.Count / lonNhat);
+                    <g class="rp-col @(d.IsFuture ? "is-future" : "")">
+                        <title>@d.Label @d.DateVn.ToString("dd/MM", vi): @(d.IsFuture ? "chưa tới" : d.Count + " lượt học")</title>
+                        @* Ô bấm/rê cao hết cột — rê vào ngày trống vẫn hiện chú giải. *@
+                        <rect class="rp-hit" x="@N(x - 16)" y="0" width="@N(DayCot + 32)" height="@N(DuongNen)" />
+                        @if (cao > 0)
+                        {
+                            <path class="rp-bar @("is-l" + d.Level)" d="@DuongCot(x, cao)" />
+                        }
+                        @* Chỉ ghi số trên ĐỈNH cao nhất — một con số trên mọi cột là nhiễu; số từng ngày có ở
+                           chú giải khi rê chuột và ở bảng bên dưới. Bọc <g>: một thẻ <text> đứng ngay sau
+                           dấu mở khối Razor sẽ bị Razor hiểu là thẻ <text> ĐẶC BIỆT của nó và nuốt mất. *@
+                        @if (ngayDinh != null && d.DateVn == ngayDinh.DateVn)
+                        {
+                            <g><text class="rp-cap" x="@N(x + DayCot / 2)" y="@N(DuongNen - cao - 8)" text-anchor="middle">@d.Count</text></g>
+                        }
+                        <text class="rp-tick" x="@N(x + DayCot / 2)" y="172" text-anchor="middle">@d.Label</text>
+                    </g>
+                }
+            </svg>
+            <details class="rp-table">
+                <summary>Xem dạng bảng</summary>
+                <table class="td-table">
+                    <thead><tr><th>Ngày</th><th class="td-num">Lượt học</th></tr></thead>
+                    <tbody>
+                        @foreach (var d in r.Days)
+                        {
+                            <tr><td>@d.Label · @d.DateVn.ToString("dd/MM", vi)</td><td class="td-num">@(d.IsFuture ? "—" : d.Count.ToString(vi))</td></tr>
+                        }
+                    </tbody>
+                </table>
+            </details>
+            @if (r.IsCurrentWeek && r.CurrentStreak > 0)
+            {
+                <p class="td-muted-note rp-streak">@Icon.Show("flame", "icon-sm") Chuỗi hiện tại: <b>@r.CurrentStreak ngày</b> liên tiếp.</p>
+            }
+        </section>
+
+        @* ── 3. ĐIỂM SÁNG ── *@
+        <section class="td-panel rp-highlights" aria-labelledby="rp-hl-title">
+            <h2 class="td-h2" id="rp-hl-title">@Icon.Show("star") Điểm sáng</h2>
+            @if (r.Highlights.Count == 0)
+            {
+                <p class="td-muted-note">Chưa có — học thêm vài buổi là có. @Hint.Tip("Mốc đầu tiên: học 5/7 ngày hoặc ôn 30 lượt thẻ.")</p>
+            }
+            else
+            {
+                <ul class="rp-hl-list">
+                    @foreach (var h in r.Highlights)
+                    {
+                        <li>@h</li>
+                    }
+                </ul>
+            }
+        </section>
+    </div>
+
+    @* ── 4. CHỦ ĐỀ LÊN / XUỐNG ── *@
+    <section class="td-panel td-mb rp-topics" aria-labelledby="rp-topic-title">
+        <h2 class="td-h2" id="rp-topic-title">@Icon.Show("target") Chủ đề trong tuần</h2>
+        @if (!r.HasTopicHistory)
+        {
+            <p class="td-muted-note">Chưa đủ dữ liệu để so sánh. @Hint.Tip("Cần một lần đo điểm chủ đề trước tuần này và một lần trong tuần. Mốc được ghi tự động mỗi đêm khi bạn đã làm quiz.")</p>
+        }
+        else if (r.Improved.Count == 0 && r.Declined.Count == 0)
+        {
+            <p class="td-muted-note">Các chủ đề giữ ổn định. @Hint.Tip("Không chủ đề nào thay đổi quá " + WeeklyReport.TopicMoveThreshold + " điểm so với đầu tuần.")</p>
+        }
+        <div class="rp-topic-cols">
+            @if (r.Improved.Count > 0)
+            {
+                <div>
+                    <h3 class="rp-sub">Tiến bộ</h3>
+                    @foreach (var t in r.Improved)
+                    {
+                        <div class="rp-topic is-up">
+                            <div class="rp-topic-row"><span class="rp-topic-name">@t.Topic</span><span class="rp-topic-num">@So(t.Before)% → <b>@So(t.Now)%</b> <span class="rp-delta is-up">▲ +@So(t.Delta)</span></span></div>
+                            @* Thanh đo: phần tô = điểm hiện tại, vạch dọc = mốc đầu tuần. Vẽ bằng SVG để độ dài là
+                               THUỘC TÍNH (width) chứ không phải style="" nội tuyến. *@
+                            <svg class="rp-track" viewBox="0 0 100 8" preserveAspectRatio="none" role="img" aria-label="@($"Từ {So(t.Before)}% lên {So(t.Now)}%")">
+                                <rect class="rp-track-bg" width="100" height="8" />
+                                <rect class="rp-track-fill" width="@N(Math.Clamp(t.Now, 0, 100))" height="8" />
+                                <rect class="rp-track-mark" x="@N(Math.Clamp(t.Before, 1, 99) - 0.75)" width="1.5" height="8" />
+                            </svg>
+                        </div>
+                    }
+                </div>
+            }
+            @if (r.Declined.Count > 0)
+            {
+                <div>
+                    <h3 class="rp-sub">Cần để ý</h3>
+                    @foreach (var t in r.Declined)
+                    {
+                        <div class="rp-topic is-down">
+                            <div class="rp-topic-row"><span class="rp-topic-name">@t.Topic</span><span class="rp-topic-num">@So(t.Before)% → <b>@So(t.Now)%</b> <span class="rp-delta is-down">▼ −@So(-t.Delta)</span></span></div>
+                            <svg class="rp-track" viewBox="0 0 100 8" preserveAspectRatio="none" role="img" aria-label="@($"Từ {So(t.Before)}% xuống {So(t.Now)}%")">
+                                <rect class="rp-track-bg" width="100" height="8" />
+                                <rect class="rp-track-fill" width="@N(Math.Clamp(t.Now, 0, 100))" height="8" />
+                                <rect class="rp-track-mark" x="@N(Math.Clamp(t.Before, 1, 99) - 0.75)" width="1.5" height="8" />
+                            </svg>
+                        </div>
+                    }
+                </div>
+            }
+        </div>
+    </section>
+
+    @* ── 5. CÁC BÀI QUIZ TRONG TUẦN ── *@
+    @if (r.AttemptsThisWeek.Count > 0)
+    {
+        <section class="td-panel td-mb td-table-wrap rp-attempts" aria-labelledby="rp-att-title">
+            <h2 class="td-h2 rp-pad" id="rp-att-title">@Icon.Show("quiz") Bài quiz trong tuần</h2>
+            <table class="td-table">
+                <thead><tr><th>Bài</th><th>Lúc</th><th class="td-num">Đúng</th><th class="td-num">Điểm</th><th class="td-num">Thời gian</th></tr></thead>
+                <tbody>
+                    @foreach (var a in r.AttemptsThisWeek)
+                    {
+                        <tr>
+                            <td>@a.QuizTitle</td>
+                            <td>@Zenith.Application.Common.VietnamTime.FromUtc(a.CompletedAtUtc).ToString("ddd dd/MM HH:mm", new CultureInfo("vi-VN"))</td>
+                            <td class="td-num">@a.Correct/@a.Total</td>
+                            <td class="td-num"><b>@a.Score</b></td>
+                            <td class="td-num">@(a.Seconds >= 60 ? (a.Seconds / 60) + " phút" : a.Seconds + " giây")</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </section>
+    }
+}
+
+@* ── 6. TUẦN TỚI ── (hiện cả khi tuần trống: đó chính là lúc cần lời gợi ý nhất) *@
+@if (r.NextSteps.Count > 0)
+{
+    <section class="td-panel td-mb rp-next" aria-labelledby="rp-next-title">
+        <h2 class="td-h2" id="rp-next-title">@Icon.Show("arrow-right") @(cuaMinh ? "Việc nên làm tuần tới" : "Gợi ý cho học viên")</h2>
+        <ol class="rp-steps">
+            @foreach (var s in r.NextSteps)
+            {
+                <li class="rp-step">
+                    <span class="rp-step-text">@s.Text</span>
+                    @* Nút hành động chỉ hiện cho CHÍNH người học: Admin bấm "Luyện ngay" sẽ tạo quiz vào
+                       tài khoản Admin chứ không phải của sinh viên — sai chỗ và gây nhầm. *@
+                    @if (cuaMinh)
+                    {
+                        switch (s.Kind)
+                        {
+                            case WeeklyReport.StepKind.Topic:
+                                <form asp-controller="Analysis" asp-action="Practice" method="post" class="u-mb-0" data-busy-label="Đang soạn…">
+                                    <input type="hidden" name="topic" value="@s.Topic" />
+                                    <input type="hidden" name="asFlashcards" value="false" />
+                                    <button type="submit" class="btn btn-secondary btn-sm">Luyện ngay</button>
+                                </form>
+                                break;
+                            case WeeklyReport.StepKind.Flashcards:
+                                <a href="/flashcard/review" class="btn btn-secondary btn-sm">Ôn thẻ</a>
+                                break;
+                            case WeeklyReport.StepKind.Schedule:
+                                <a href="/reminder" class="btn btn-secondary btn-sm">Đặt lịch</a>
+                                break;
+                            case WeeklyReport.StepKind.Quiz:
+                                <a href="/quiz" class="btn btn-secondary btn-sm">Làm quiz</a>
+                                break;
+                        }
+                    }
+                </li>
+            }
+        </ol>
+        @if (cuaMinh)
+        {
+            <p class="td-muted-note rp-tutor-cta"><a href="/tutor">Học cùng Gia sư AI →</a> @Hint.Tip("Gia sư chẩn đoán chủ đề yếu nhất, giảng lại từ chính tài liệu, kiểm tra rồi tạo thẻ.", "gia sư AI")</p>
+        }
+    </section>
+}
+
+<p class="td-muted-note rp-foot">Nguồn số liệu @Hint.Tip("Lấy từ hoạt động thật trên Zenith: nhật ký học, bài quiz và điểm chủ đề (cùng cách tính với trang Điểm yếu). Không có con số nào do AI ước đoán.", "nguồn số liệu")</p>

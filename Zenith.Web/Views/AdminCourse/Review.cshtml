@@ -1,0 +1,75 @@
+@model Zenith.Domain.Entities.Quiz
+@using Zenith.Application.Features.Courses
+@{
+    ViewData["Title"] = "Duyệt quiz: " + Model.Title;
+    var course = (Zenith.Domain.Entities.Course)ViewBag.Course;
+    var cau = Model.Questions.OrderBy(q => q.OrderIndex).ToList();
+}
+
+@await Html.PartialAsync("_AdminTabs", "courses")
+
+@* 🆕 (2026-09-12, đợt 10) DUYỆT QUIZ. Mỗi câu là một form riêng: sửa câu 7 không bắt gửi lại cả
+   30 câu (một câu lỗi sẽ chặn lưu 29 câu kia), và lỗi kiểm tra chỉ đúng câu đó. Sau khi lưu,
+   trang nhảy về đúng neo #q-{id} để Admin không phải cuộn tìm lại. *@
+<div class="td-page-head">
+    <div>
+        <div class="td-eyebrow"><a href="/admin/course/@course.Id">← @course.Title</a></div>
+        <h1 class="td-h1">Duyệt: @Model.Title</h1>
+        @* 🔧 (2026-10-22, đợt 28) Rút gọn: giải thích vào nút "?". *@
+        <p class="td-lead is-short"><b class="td-em">@cau.Count</b> câu · @(Model.IsPublished ? "✅ đang phát hành" : "⏳ chưa phát hành") @Hint.Tip("AI có thể sinh sai đáp án. Đọc từng câu, sửa nếu cần — đáp án đúng phải trùng nguyên văn một lựa chọn.", "cách duyệt")</p>
+    </div>
+    <form method="post" action="/admin/course/@course.Id/quiz" class="u-mb-0">
+        @Html.AntiForgeryToken()
+        <input type="hidden" name="quizId" value="@Model.Id" />
+        <input type="hidden" name="from" value="review" />
+        <input type="hidden" name="op" value="@(Model.IsPublished ? "unpublish" : "publish")" />
+        <button type="submit" class="btn @(Model.IsPublished ? "btn-secondary" : "btn-primary")">@(Model.IsPublished ? "Thu hồi về nháp" : "✅ Duyệt xong — Phát hành")</button>
+    </form>
+</div>
+
+@if (TempData["Success"] != null) { <div class="td-alert is-ok" role="status">✅ @TempData["Success"]</div> }
+@if (Model.IsPublished) { <div class="td-alert is-err" role="status">🔒 Quiz đang phát hành nên không sửa được — bấm "Thu hồi về nháp" để sửa, xong phát hành lại.</div> }
+@if (TempData["Error"] != null) { <div class="td-alert is-err" role="alert">⚠️ @TempData["Error"]</div> }
+
+<div class="td-review-list">
+@foreach (var q in cau)
+{
+    var opts = QuizReviewRules.OptionsFromJson(q.OptionsJson);
+    var laDienKhuyet = q.Type == QuestionType.FillInBlank;
+    <article class="td-panel td-review-item" id="q-@q.Id">
+        <form method="post" action="/admin/course/quiz/@Model.Id/question/@q.Id">
+            @Html.AntiForgeryToken()
+            <div class="td-review-head">
+                <b>Câu @(q.OrderIndex + 1)</b>
+                <span class="td-chip">@(q.Type == QuestionType.TrueFalse ? "Đúng/Sai" : laDienKhuyet ? "Điền khuyết" : "Trắc nghiệm")</span>
+            </div>
+            <label class="td-field"><span>Nội dung</span><textarea name="content" class="td-input" rows="2" maxlength="2000" required>@q.Content</textarea></label>
+            @if (!laDienKhuyet)
+            {
+                <label class="td-field"><span>Lựa chọn <small>(mỗi dòng một lựa chọn)</small></span><textarea name="options" class="td-input" rows="@Math.Max(2, opts.Count)">@(string.Join("\n", opts))</textarea></label>
+            }
+            <div class="td-review-row">
+                <label class="td-field"><span>Đáp án đúng @(laDienKhuyet ? "(nhiều đáp án ngăn bằng |)" : "")</span><input name="correctAnswer" class="td-input" value="@q.CorrectAnswer" required /></label>
+                <label class="td-field"><span>Chủ đề</span><input name="topic" class="td-input" value="@q.Topic" maxlength="60" required /></label>
+                <label class="td-field"><span>Độ khó</span>
+                    <select name="difficulty" class="td-input">
+                        @for (var m = 1; m <= 3; m++)
+                        {
+                            if (q.DifficultyLevel == m) { <option value="@m" selected>@(m == 1 ? "Dễ" : m == 2 ? "Vừa" : "Khó")</option> }
+                            else { <option value="@m">@(m == 1 ? "Dễ" : m == 2 ? "Vừa" : "Khó")</option> }
+                        }
+                    </select>
+                </label>
+            </div>
+            <label class="td-field"><span>Giải thích</span><textarea name="explanation" class="td-input" rows="2">@q.Explanation</textarea></label>
+            <div class="td-row-act">
+                <button type="submit" class="btn btn-primary btn-sm">Lưu câu này</button>
+            </div>
+        </form>
+        <form method="post" action="/admin/course/quiz/@Model.Id/question/@q.Id/delete" class="td-review-del" data-confirm="Xoá câu hỏi này?">
+            @Html.AntiForgeryToken()
+            <button type="submit" class="btn btn-sm td-btn-danger">Xoá câu</button>
+        </form>
+    </article>
+}
+</div>

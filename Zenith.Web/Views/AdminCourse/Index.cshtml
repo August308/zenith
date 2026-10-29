@@ -1,0 +1,47 @@
+@model List<Zenith.Web.Models.CourseCardVm>
+@{
+    ViewData["Title"] = "Quản lý khoá học";
+}
+
+@await Html.PartialAsync("_AdminTabs", "courses")
+
+<div class="td-page-head">
+    <div>
+        <div class="td-eyebrow">Quản trị</div>
+        <h1 class="td-h1">Khoá học</h1>
+        @* 🔧 (2026-10-22, đợt 28) Rút gọn: giải thích vào nút "?". *@
+        <p class="td-lead is-short">Tạo khoá → gắn tài liệu → sinh quiz → duyệt → phát hành @Hint.Tip("Khoá mới luôn ở dạng nháp cho tới khi bạn mở. Quiz do AI sinh phải được duyệt từng câu trước khi phát hành.", "khoá học")</p>
+    </div>
+</div>
+
+@if (TempData["Success"] != null) { <div class="td-alert is-ok" role="status">✅ @TempData["Success"]</div> }
+@if (TempData["Error"] != null) { <div class="td-alert is-err" role="alert">⚠️ @TempData["Error"]</div> }
+
+<div class="td-course-cols">
+    <form class="td-panel" method="post" action="/admin/course/create">
+        @Html.AntiForgeryToken()
+        <h2 class="td-h2">➕ Khoá học mới</h2>
+        <label class="td-field"><span>Tên khoá</span><input name="title" class="td-input" maxlength="150" required placeholder="VD: Cơ sở dữ liệu — HK1" /></label>
+        <label class="td-field"><span>Mô tả <small>(không bắt buộc)</small></span><textarea name="description" class="td-input" rows="3" maxlength="1000"></textarea></label>
+        <button type="submit" class="btn btn-primary">Tạo khoá</button>
+    </form>
+
+    <section class="td-panel td-table-wrap">
+        <table class="td-table">
+            <thead><tr><th>Khoá học</th><th>Trạng thái</th><th class="td-num">Tài liệu</th><th class="td-num">Quiz</th><th class="td-num">Học viên</th></tr></thead>
+            <tbody>
+            @if (!Model.Any()) { <tr><td colspan="5" class="td-muted-note">Chưa có khoá học nào.</td></tr> }
+            @foreach (var c in Model)
+            {
+                <tr>
+                    <td><a href="/admin/course/@c.Id"><b>@c.Title</b></a></td>
+                    <td>@if (c.IsPublished) { <span class="td-state is-ok">Đang mở</span> } else { <span class="td-state is-warn">Nháp</span> }</td>
+                    <td class="td-num">@c.DocumentCount</td>
+                    <td class="td-num">@c.PublishedQuizCount @if (c.DraftQuizCount > 0) { <span class="td-chip">+@c.DraftQuizCount chờ duyệt</span> }</td>
+                    <td class="td-num">@c.StudentCount</td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    </section>
+</div>

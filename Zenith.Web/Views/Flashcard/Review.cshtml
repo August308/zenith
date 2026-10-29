@@ -1,0 +1,280 @@
+@model Zenith.Application.Common.DTOs.Flashcard.FlashcardDto
+@{
+    ViewData["Title"] = "Ôn thẻ";
+    // 🔧 (2026-08-25) "remaining" là số thẻ cần ôn THẬT tính lúc render (CountDueAsync).
+    // Baseline của cả phiên ôn tập (để tính % hoàn thành) do JS phía client quản lý qua
+    // sessionStorage — vì đây là flow full-page-reload từng thẻ (không phải SPA), server không
+    // có chỗ nào lưu "phiên" giữa các lần reload. Server chỉ render giá trị ban đầu hợp lý
+    // (coi như vừa bắt đầu phiên) để không bị "0/0" nhấp nháy trước khi JS chạy.
+    var remaining = ViewBag.Remaining as int? ?? 0;
+    var progress = remaining > 0 ? 0 : 100;
+    Layout = null;  // Full screen focus mode
+
+    // 🆕 (2026-09-01) FSRS v5 — đổi ngày sang chữ dễ đọc. 400 ngày mà hiện "400 ngày" thì
+    // người học không hình dung được; "1,1 năm" thì hiểu ngay.
+    Func<int, string> ngay = d =>
+        d >= 365 ? (d / 365.0).ToString("0.#") + " năm"
+      : d >= 30  ? (d / 30.0).ToString("0.#") + " tháng"
+      : d + " ngày";
+
+    // Khoảng cách ứng với từng nút, do FsrsScheduler tính TRƯỚC khi người học bấm.
+    var xem = Model.PreviewIntervals;
+    var nhoPhanTram = (int)Math.Round(Model.Retrievability * 100);
+}
+<!DOCTYPE html>
+<html lang="vi" data-theme="dark">
+<head>
+    @await Html.PartialAsync("_HeadCommon")
+    <title>Ôn thẻ — Zenith</title>
+</head>
+<body>
+@* 🆕 (2026-09-07, đợt 7) Trang này đặt Layout = null nên KHÔNG đi qua _Layout — nơi
+   duy nhất phát token chống CSRF cho JavaScript. Thiếu nó thì fetch('/flashcard/rate')
+   trên chính trang này bị máy chủ từ chối 400 sau khi bật kiểm token. Cùng loại bẫy với
+   sprite icon đã phải vá ở đợt 5. *@
+<div id="antiforgery-holder" hidden>@Html.AntiForgeryToken()</div>
+
+@* 🔧 (2026-09-03, đợt 5) NHÚNG SPRITE ICON.
+   Trang này đặt Layout = null nên KHÔNG đi qua _Layout.cshtml — nơi duy nhất nhúng
+   _IconSprite. Thiếu nó thì mọi @@Icon.Show(...) trên trang render ra <svg><use
+   href="#i-..."> trỏ vào một id KHÔNG TỒN TẠI: trình duyệt không báo lỗi, không ghi
+   gì ra console, chỉ hiện một ô trống. Đây là lỗi có sẵn từ trước đợt 5, phát hiện
+   khi thêm icon vào trang làm bài. *@
+@await Html.PartialAsync("_IconSprite")
+@* 🔧 (2026-10-26, đợt 30) CHẾ ĐỘ TẬP TRUNG kiểu Duolingo — cùng khung với trang làm quiz: tiến độ trên, thẻ giữa,
+   hành động ở thanh đáy.
+   🔧 (2026-10-27, đợt 31) Thẻ LẬT 3D trở lại (lớp .is-3d, zenith-ui.css mục 7.30.9) vì August muốn hiệu ứng đẹp cho
+   mọi chức năng — chỉ lật khi người học BẤM, không bao giờ nghiêng theo chuột. Mặt sau có dòng .flashcard-echo nhắc
+   lại thuật ngữ để vẫn so được câu hỏi với đáp án như đợt 30. Script bên dưới không đổi (vẫn gắn .flipped). *@
+<div class="focus-shell">
+
+    <!-- Header -->
+    <header class="focus-top">
+        <a href="/flashcard" class="close-link" title="Thoát phiên ôn">&times;</a>
+        <div class="fx-1">
+            <div class="quiz-progress">
+                <div class="quiz-progress-fill" id="review-progress-fill" style="width:@progress%"></div>
+            </div>
+        </div>
+        <span class="quiz-counter" id="review-progress-counter">0 / @remaining</span>
+        <button class="td-iconbtn" data-act="toggleTheme" title="Đổi giao diện" aria-label="Đổi sáng / tối"><span id="theme-icon">@Icon.Show("moon")</span></button>
+    </header>
+
+    <main class="focus-main">
+
+    <!-- Flashcard -->
+    <div class="flashcard-wrapper" data-act="flipCard" id="flashcard-wrapper">
+        <div class="flashcard-inner is-3d" id="flashcard-inner">
+            <!-- Front -->
+            <div class="flashcard-face">
+                <div class="flashcard-label">Thuật ngữ</div>
+                <div class="flashcard-content">@Model.Front</div>
+
+            </div>
+            <!-- Back -->
+            <div class="flashcard-face back">
+                <div class="flashcard-label u-accent">Định nghĩa</div>
+                <div class="flashcard-content">@Model.Back</div>
+                <div class="flashcard-echo">@Model.Front</div>
+            </div>
+        </div>
+    </div>
+
+    </main>
+
+    <footer class="focus-bar fc-bar">
+    <!-- Hint: before flip -->
+    <div class="fc-reveal" id="hint-text">
+        <p>Tự nhớ lại đáp án trước, rồi mới xem.</p>
+        <button type="button" class="btn btn-primary btn-lg" data-act="flipCard">Hiện đáp án <kbd>Space</kbd></button>
+    </div>
+
+    <!-- Rating buttons — hidden until flipped -->
+    <div class="fc-rate d-none" id="rating-section">
+        <p class="fc-rate-q">Bạn nhớ tốt đến đâu? <span class="td-muted-note">phím 1–4</span></p>
+        @* 🆕 (2026-09-01) Nhãn dưới mỗi nút giờ là KHOẢNG CÁCH THẬT do FSRS tính trước, không
+           còn là "×1.2 / ×EF" — người học nhìn thấy hệ quả của cú bấm trước khi bấm. Làm được
+           điều này vì FsrsScheduler là hàm thuần: chạy thử cả 4 mức không gây tác dụng phụ. *@
+        <div class="rating-buttons">
+            <button class="rating-btn rating-again" data-act="rateCard" data-arg="1">
+                <span class="rating-emoji" aria-hidden="true">😰</span>
+                <b>Quên rồi</b>
+                <small>@(ngay(xem[0]))</small>
+            </button>
+            <button class="rating-btn rating-hard" data-act="rateCard" data-arg="2">
+                <span class="rating-emoji" aria-hidden="true">😅</span>
+                <b>Khó nhớ</b>
+                <small>@(ngay(xem[1]))</small>
+            </button>
+            <button class="rating-btn rating-good" data-act="rateCard" data-arg="3">
+                <span class="rating-emoji" aria-hidden="true">😊</span>
+                <b>Nhớ được</b>
+                <small>@(ngay(xem[2]))</small>
+            </button>
+            <button class="rating-btn rating-easy" data-act="rateCard" data-arg="4">
+                <span class="rating-emoji" aria-hidden="true">😄</span>
+                <b>Dễ lắm!</b>
+                <small>@(ngay(xem[3]))</small>
+            </button>
+        </div>
+        @* 🔧 (2026-10-22, đợt 28) Giữ MỘT con số người ôn cần (khả năng còn nhớ); trạng thái, độ bền, độ khó
+           là thông số thuật toán — chuyển vào nút "?". *@
+        <div class="fc-retention">
+            Còn nhớ khoảng <b class="td-em">@nhoPhanTram%</b>
+            @Hint.Tip("FSRS-6 · " + Model.StateLabel + "\nĐộ bền trí nhớ: " + Model.Stability.ToString("F1") + " ngày\nĐộ khó: " + Model.Difficulty.ToString("F1") + "/10" + (Model.Lapses > 0 ? "\nĐã quên " + Model.Lapses + " lần" : "") + "\nCon số là xác suất bạn còn nhớ thẻ ngay lúc này, tính từ đường quên của FSRS.", "thông số thẻ")
+        </div>
+    </div>
+
+    <!-- Loading overlay -->
+    <div class="d-none u-center mt-16" id="rating-loading">
+        <div class="loading-spinner m-auto"></div>
+        <div class="fs-13 u-muted mt-8">Đang lưu...</div>
+    </div>
+    </footer>
+</div>
+
+<script src="~/js/zenith.js" asp-append-version="true"></script>
+<script nonce="@CspNonce.Of(Context)">
+let isFlipped = false;
+
+// 🆕 (2026-10-21, đợt 25) Cờ "đang gửi đánh giá". Ẩn khối nút bấm KHÔNG đủ để chặn gửi hai lần:
+// phím tắt 1–4 ở cuối trang vẫn gọi rateCard dù nút đã ẩn, và giữ phím hơi lâu thì trình duyệt
+// tự lặp phím. Hai yêu cầu cách nhau vài mili-giây khiến máy chủ chấm thẻ HAI LẦN — lần thứ hai
+// tính với khoảng cách ôn ~0 giây nên làm lệch lịch FSRS của chính thẻ đó.
+let dangGuiDanhGia = false;
+
+// 🆕 (2026-08-25) Baseline của phiên ôn tập — ♻️ cùng pattern sessionStorage đã dùng cho
+// quiz timer (xem startQuizTimer trong zenith.js). Reset baseline nếu remaining hôm nay lớn
+// hơn baseline cũ (vd user rời trang rồi quay lại sau khi có thêm thẻ đến hạn).
+(function updateSessionProgress() {
+    const currentRemaining = @remaining;
+    let baseline = parseInt(docPhien('flashcard-session-baseline') || '0');
+    if (!baseline || currentRemaining > baseline) {
+        baseline = currentRemaining;
+        luuPhien('flashcard-session-baseline', String(baseline));
+    }
+    const doneCount = Math.max(0, baseline - currentRemaining);
+    const pct = baseline > 0 ? (doneCount / baseline * 100) : 100;
+    const fillEl = document.getElementById('review-progress-fill');
+    const counterEl = document.getElementById('review-progress-counter');
+    if (fillEl) fillEl.style.width = pct.toFixed(0) + '%';
+    if (counterEl) counterEl.textContent = doneCount + ' / ' + baseline;
+})();
+
+function flipCard() {
+    if (!isFlipped) {
+        isFlipped = true;
+        document.getElementById('flashcard-inner').classList.add('flipped');
+        document.getElementById('hint-text').style.display = 'none';
+        document.getElementById('rating-section').style.display = 'block';
+        document.getElementById('flashcard-wrapper').style.cursor = 'default';
+
+        // 🔧 (2026-09-28, đợt 18) Gỡ data-act, thay cho `onclick = null` của bản cũ.
+        //
+        // Từ đợt 17 thẻ lật bằng data-act nên không còn thuộc tính onclick nào để xoá — dòng cũ
+        // không làm gì cả. Nó vô hại vì `if (!isFlipped)` ở trên đã chặn lần lật thứ hai, nhưng
+        // nó khiến người đọc tin rằng lật xong thì thẻ không còn nhận cú bấm nào, trong khi bộ
+        // định tuyến sự kiện vẫn bắt mọi cú bấm vào wrapper. Gỡ thuộc tính là làm ĐÚNG điều mà
+        // dòng cũ chỉ trông như đang làm.
+        document.getElementById('flashcard-wrapper')?.removeAttribute('data-act');
+    }
+}
+
+async function rateCard(ratingThoInput) {
+    // 🔧 (2026-09-20, đợt 17) ÉP KIỂU SỐ ngay tại cửa — bắt buộc sau khi bỏ onclick.
+    //
+    // Trước đây onclick="rateCard(3)" truyền SỐ 3. Nay giá trị đến từ thuộc tính data-arg,
+    // mà mọi thuộc tính HTML đều là CHUỖI, nên hàm nhận "3". Hai chỗ hỏng, cả hai đều im lặng:
+    //
+    //  ① `rating === 1` so sánh nghiêm ngặt nên "1" === 1 là sai ⇒ bộ đếm "Quên rồi" không
+    //     bao giờ tăng, và trang Hoàn thành báo 0 thẻ cần học lại dù người học bấm "Quên rồi"
+    //     cả buổi.
+    //  ② rating đi thẳng vào thân JSON gửi lên máy chủ. System.Text.Json KHÔNG tự đọc số từ
+    //     chuỗi JSON, nên "3" làm lời gọi hỏng với mã 400 và mọi đánh giá đều không lưu được.
+    //
+    // Ép một lần tại đây, phần còn lại của hàm giữ nguyên ngữ nghĩa số như cũ.
+    const rating = Number(ratingThoInput);
+    if (!Number.isInteger(rating) || rating < 1 || rating > 4) {
+        console.warn('[Zenith] rateCard nhận mức đánh giá không hợp lệ:', ratingThoInput);
+        return;
+    }
+
+    // 🆕 (2026-10-21, đợt 25) Đang có một lượt gửi chưa xong ⇒ bỏ qua lượt này (xem dangGuiDanhGia).
+    if (dangGuiDanhGia) return;
+    dangGuiDanhGia = true;
+
+    document.getElementById('rating-section').style.display = 'none';
+    document.getElementById('rating-loading').style.display = 'block';
+
+    // "Quên rồi" (rating=1) — đếm lại để hiện thống kê ở trang Hoàn thành
+    if (rating === 1) {
+        // 🔧 (2026-09-02, đợt 3) Qua hàm bọc — sessionStorage NÉM LỖI khi trình duyệt chặn
+        // dữ liệu trang web, và dòng này nằm TRƯỚC khối try bên dưới, nên lỗi ở đây khiến
+        // màn hình đứng im ở trạng thái 'đang lưu' và người học không ôn tiếp được.
+        const again = parseInt(docPhien('flashcard-session-again') || '0') + 1;
+        luuPhien('flashcard-session-again', String(again));
+    }
+
+    try {
+        const res = await zenithFetch('/flashcard/rate', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ flashcardId: '@Model.Id', rating })
+        });
+
+        if (res.ok) {
+            const data = await res.json();
+            // 🔧 (2026-09-03) PHẢI xét data.success, không chỉ res.ok.
+            // Controller trả HTTP 200 kèm { success:false, remaining:0 } khi thẻ không thuộc
+            // về người dùng hoặc lưu hỏng. Bản cũ chỉ đọc remaining nên hiểu nhầm thành "đã
+            // hết thẻ" và nhảy sang trang Hoàn thành với thống kê sai — người học tưởng đã
+            // ôn xong trong khi thực tế đánh giá vừa rồi KHÔNG được lưu.
+            if (data.success === false) {
+                showToast(data.message || 'Không lưu được đánh giá', 'error');
+                document.getElementById('rating-section').style.display = 'block';
+                document.getElementById('rating-loading').style.display = 'none';
+                dangGuiDanhGia = false;   // lượt gửi hỏng ⇒ cho phép bấm lại
+                return;
+            }
+            if (data.remaining > 0) {
+                // Còn thẻ cần ôn — tải thẻ tiếp theo
+                window.location.href = '/flashcard/review';
+            } else {
+                // Hết thẻ — sang trang Hoàn thành kèm thống kê phiên vừa ôn
+                const total = docPhien('flashcard-session-baseline') || '0';
+                const again = docPhien('flashcard-session-again') || '0';
+                xoaPhien('flashcard-session-baseline');
+                xoaPhien('flashcard-session-again');
+                window.location.href = `/flashcard/complete?total=${total}&again=${again}`;
+            }
+        } else {
+            showToast('Lỗi lưu đánh giá', 'error');
+            document.getElementById('rating-section').style.display = 'block';
+            document.getElementById('rating-loading').style.display = 'none';
+            dangGuiDanhGia = false;   // lượt gửi hỏng ⇒ cho phép bấm lại
+        }
+    } catch (e) {
+        showToast('Lỗi kết nối', 'error');
+        document.getElementById('rating-section').style.display = 'block';
+        document.getElementById('rating-loading').style.display = 'none';
+        dangGuiDanhGia = false;   // lượt gửi hỏng ⇒ cho phép bấm lại
+    }
+}
+
+// Keyboard shortcuts
+document.addEventListener('keydown', function(e) {
+    if (!isFlipped) {
+        if (e.code === 'Space' || e.code === 'Enter') { e.preventDefault(); flipCard(); }
+    } else {
+        if (e.key === '1') rateCard(1);
+        else if (e.key === '2') rateCard(2);
+        else if (e.key === '3') rateCard(3);
+        else if (e.key === '4') rateCard(4);
+    }
+});
+</script>
+@* 🆕 (2026-10-27, đợt 31) Hệ chuyển động (zenith-motion.js) — nạp CUỐI CÙNG, sau mọi script của trang, để đo được
+   nội dung đã dựng xong (ví dụ thanh tiến độ ôn thẻ do script trang đặt độ rộng). *@
+<script src="~/js/zenith-motion.js" asp-append-version="true"></script>
+</body>
+</html>

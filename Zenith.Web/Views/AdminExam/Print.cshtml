@@ -1,0 +1,130 @@
+@model Zenith.Web.Models.ExamPrintViewModel
+@using Zenith.Application.Features.Exams
+@using Zenith.Domain.Enums
+@{
+    Layout = null;
+    var vn = System.Globalization.CultureInfo.GetCultureInfo("vi-VN");
+}
+@* 🆕 (2026-10-08, đợt 24) TRANG IN ĐỀ — tự đứng (không dùng _Layout): thứ đi ra máy in phải chỉ có đề.
+
+   Cố ý KHÔNG nạp zenith.css / thien-dinh.css: trang này luôn là chữ đen trên nền trắng, phông có
+   chân, bất kể người dùng đang để giao diện tối. Toàn bộ kiểu dáng nằm trong một khối <style> ngay
+   dưới đây (CSP của dự án cho phép style nội tuyến; chỉ thẻ <script> mới cần nonce).
+
+   Mỗi mã đề bắt đầu ở trang giấy mới (break-before: page). Nút "In" bị ẩn khi in (@@media print). *@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>@(Model.Papers.Count > 0 ? Model.Papers[0].Title : "Đề thi") — bản in</title>
+    <style>
+        * { box-sizing: border-box; }
+        body { font: 13pt/1.45 "Times New Roman", Times, serif; color: #000; background: #fff; margin: 0; padding: 24px; }
+        .bar { display: flex; gap: 12px; align-items: center; justify-content: space-between; flex-wrap: wrap; font: 14px/1.4 system-ui, sans-serif; background: #f2f4f8; border: 1px solid #cfd6e4; border-radius: 10px; padding: 10px 14px; margin: 0 auto 20px; max-width: 800px; }
+        .bar button { font: inherit; padding: 8px 16px; border-radius: 8px; border: 1px solid #1f3a8a; background: #1f3a8a; color: #fff; cursor: pointer; }
+        .bar a { color: #1f3a8a; }
+        .paper { max-width: 800px; margin: 0 auto 40px; }
+        .paper + .paper, .key { break-before: page; page-break-before: always; }
+        h1 { font-size: 15pt; text-align: center; margin: 0 0 4px; text-transform: uppercase; }
+        .sub { text-align: center; margin: 0 0 2px; }
+        .meta { text-align: center; font-weight: bold; margin: 0 0 10px; }
+        .name { margin: 0 0 16px; }
+        .q { margin: 0 0 10px; break-inside: avoid; page-break-inside: avoid; }
+        .q p { margin: 0 0 4px; }
+        .q i { font-weight: normal; }
+        .opts { margin: 0; padding: 0 0 0 22px; list-style: none; }
+        .opts li { margin: 0 0 2px; }
+        .blank { padding-left: 22px; }
+        .end { text-align: center; font-weight: bold; margin-top: 18px; }
+        .key h1 { margin-bottom: 12px; }
+        table { border-collapse: collapse; margin: 0 auto 18px; }
+        th, td { border: 1px solid #000; padding: 2px 8px; text-align: center; font-size: 11pt; overflow-wrap: anywhere; }
+        @@media print {
+            body { padding: 0; }
+            .bar { display: none; }
+            .paper { max-width: none; margin: 0; }
+            @@page { size: A4; margin: 18mm 16mm; }
+        }
+    </style>
+</head>
+<body>
+    <div class="bar">
+        <span>Bản xem trước khi in — @Model.Papers.Count mã đề@(Model.ShowKey ? ", kèm bảng đáp án" : ""). <a href="/admin/exams/@Model.PaperId">← Về trang đề</a></span>
+        <button type="button" id="nut-in">In / Lưu PDF</button>
+    </div>
+
+    @foreach (var de in Model.Papers)
+    {
+        <section class="paper">
+            <h1>@de.Title</h1>
+            @if (!string.IsNullOrWhiteSpace(de.Subject)) { <p class="sub">Môn: @de.Subject</p> }
+            <p class="meta">Thời gian làm bài: @de.DurationMinutes phút · Số câu: @de.Questions.Count · Mã đề: @de.Code</p>
+            <p class="name">Họ và tên: ........................................................ &nbsp; Mã số: ........................</p>
+
+            @foreach (var cau in de.Questions)
+            {
+                <div class="q">
+                    <p><b>Câu @cau.Number</b> <i>(@ExamPrintModel.PointsOnScale(cau.Points, de.TotalPoints).ToString("0.##", vn) điểm).</i> @cau.Content</p>
+                    @if (cau.Type == QuestionType.FillInBlank)
+                    {
+                        <p class="blank">Trả lời: ....................................................................</p>
+                    }
+                    else
+                    {
+                        <ul class="opts">
+                            @foreach (var pa in cau.Options)
+                            {
+                                <li><b>@pa.Letter.</b> @pa.Text</li>
+                            }
+                        </ul>
+                    }
+                </div>
+            }
+            <p class="end">— HẾT —</p>
+        </section>
+    }
+
+    @if (Model.ShowKey && Model.Key.Count > 0)
+    {
+        var soCau = Model.Key.Max(k => k.Answers.Count);
+        // 🔧 (đợt 24 — soát lỗi) Mỗi bảng tối đa 8 mã đề: 24 cột trên một bảng thì tràn khổ A4 dọc.
+        var moiBang = 8;
+        <section class="paper key">
+            <h1>Bảng đáp án</h1>
+            @for (var dau = 0; dau < Model.Key.Count; dau += moiBang)
+            {
+                var nhom = Model.Key.Skip(dau).Take(moiBang).ToList();
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Câu</th>
+                            @foreach (var k in nhom)
+                            {
+                                <th>Mã @k.Code</th>
+                            }
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @for (var i = 0; i < soCau; i++)
+                        {
+                            <tr>
+                                <th>@(i + 1)</th>
+                                @foreach (var k in nhom)
+                                {
+                                    <td>@(i < k.Answers.Count ? k.Answers[i] : "")</td>
+                                }
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            }
+        </section>
+    }
+
+    <script nonce="@CspNonce.Of(Context)">
+        document.getElementById('nut-in').addEventListener('click', function () { window.print(); });
+    </script>
+</body>
+</html>

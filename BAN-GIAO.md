@@ -1,0 +1,2003 @@
+# 📋 BÀN GIAO — Dự án Zenith
+
+> **Dành cho phiên trò chuyện MỚI.** Đọc hết file này trước khi làm bất cứ việc gì.
+> Cập nhật: 22/10/2026 · Sau đợt 27 · Phiên bản service worker `zenith-v22-2026-10-22-dot27`
+
+---
+
+## 0. VIỆC ĐẦU TIÊN CỦA PHIÊN MỚI
+
+```
+1. Gọi get_device_info → xác nhận thư mục dự án đã được nối.
+2. Nếu chưa nối: bảo August bấm "Add folder" trong app desktop, trỏ vào thư mục dự án.
+3. Chạy: bash tools/kiem-tra/check_all.sh   (xem mục 7 — phải có bản đối chiếu SẠCH trước khi sửa gì)
+   Nếu phiên KHÔNG có lệnh chạy trên máy August (đợt 22 gặp đúng trường hợp này): kéo mã nguồn
+   về workspace bằng device_stage_files (≤50 tệp mỗi lượt; bỏ bin/ obj/ .vs/ Logs/ wwwroot/lib/),
+   chạy bộ kiểm ở đó, sửa ở đó, rồi ghi từng tệp đã đổi về bằng device_commit_files.
+   KHÔNG mở appsettings.json — không việc gì ở đợt 22 cần tới nó.
+4. Đọc TINH-NANG.md để nắm danh mục tính năng kèm tệp nguồn.
+```
+
+**Đường dẫn dự án trên máy August (Windows):**
+```
+C:\Users\August\Downloads\ĐỒ ÁN\Zenith-skeleton-final\ZenithFinal
+```
+⚠️ August hay di chuyển thư mục. Mỗi lần đổi chỗ là **phải nối lại**, nếu không mọi công cụ
+`device_*` đều báo "does not exist". Cầu nối chỉ sống khi **app desktop đang mở**.
+
+⚠️ Workspace đám mây của phiên là **tạm** — đừng coi bản sao ở đó là nguồn chính thức.
+Nguồn chính thức duy nhất là thư mục trên máy August.
+
+---
+
+## 1. NGƯỜI DÙNG & BỐI CẢNH
+
+| | |
+|---|---|
+| Tên | August (Huỳnh Huy) |
+| Trường | HUTECH TP.HCM — ngành CNTT/Kỹ thuật phần mềm, năm 3 |
+| MSSV / lớp | 2380600811 · 23DTHJA1 |
+| GVHD | ThS. Trịnh Đông Thạch Trúc |
+| Dự án | **Zenith** — nền tảng học tập cá nhân hoá có AI. Vừa là đồ án chuyên ngành vừa là khoá luận |
+| Cách làm việc | Trực tiếp, lặp nhanh. Giao yêu cầu → đánh giá khắt khe → thường yêu cầu **làm lại trọn vẹn** thay vì vá |
+| Ngôn ngữ | **Tiếng Việt trong mọi thứ**: trả lời, chú thích mã, chữ trên giao diện |
+
+---
+
+## 2. LUẬT BẤT DI BẤT DỊCH
+
+### ⛔ 2.1 KHÔNG BAO GIỜ ghi đè `Zenith.Web/appsettings.json` bằng giá trị mẫu
+
+File này chứa **khoá thật đang bị tính tiền**. Ghi đè là August mất buổi làm việc để dựng lại.
+
+Phải còn đủ 8 khoá sau mỗi lần đóng gói:
+```
+ConnectionStrings.DefaultConnection · Gemini.ApiKey (OpenRouter) · Cohere.ApiKey
+Qdrant.ApiKey · Qdrant.Host · Cloudinary.ApiKey · Cloudinary.ApiSecret · Jwt.Secret
+```
+Kiểm bằng cách đọc file và xác nhận không khoá nào rỗng, **trước khi** báo đã xong.
+
+> 📌 **Nợ cần August tự xử lý:** `Jwt.Secret` hiện là chuỗi đọc được bằng mắt
+> (`ZenithSuperSecretKey2026MustBe32Chars!!`). Ai cầm bài nộp đều có thể tự ký JWT làm Admin.
+> Trước khi nộp: **xoay lại cả 4 khoá dịch vụ + đổi Jwt.Secret**, chuyển sang `dotnet user-secrets`.
+> Đã có sẵn `appsettings.Example.json` để kèm theo bài nộp.
+
+### 2.2 Chú thích mã — bắt buộc giải thích **VÌ SAO**
+
+Không viết chú thích mô tả mã đang làm gì (đọc mã là biết). Viết:
+- vì sao chọn cách này, **đã loại cách nào và lý do**
+- hỏng thì hỏng kiểu gì, **triệu chứng nhìn thấy trên màn hình là gì**
+- lỗi đã từng xảy ra ở đây (ghi 🔧 + ngày) để người sau không lặp lại
+
+Đây là điểm mạnh nhất của dự án khi bảo vệ. Giữ đúng văn phong đang có.
+
+### 2.3 CSS
+
+- **Không đổi tên biến** đã có. Không dùng `!important` (dùng selector nhân đôi `.td.td`)
+- Dùng `--on-accent` / `--on-grad` cho chữ trên nền màu nhấn — không hardcode `#fff`
+- Tiền tố `lp-` dành riêng cho trang giới thiệu; `td-` cho lớp giao diện "Thiên đỉnh"
+- Playfair chỉ cho tiêu đề ≥ 20px, **luôn có Georgia dự phòng**
+- Mọi màu phải định nghĩa ở cả hai chế độ sáng/tối
+
+### 2.4 Kỷ luật kiểm tra trước khi giao
+
+1. Chạy `bash tools/kiem-tra/check_all.sh`
+2. **Thử công cụ kiểm trên một ca hỏng cố ý trước khi tin nó** — đã nhiều lần công cụ
+   im lặng vì chính nó hỏng
+3. Thuật toán mới → **mô phỏng lại bằng Python** để kiểm từng kỳ vọng trong test
+   (xem `tools/kiem-tra/prereq_sim.py`, `exam_sim.py`, `demo_check.py`)
+4. Dùng agent soi độc lập cho phần nhiều rủi ro
+5. Bump `CACHE_VERSION` trong `sw.js` mỗi khi đụng CSS/JS
+6. **Soi lại chính bản vá.** Vá xong là lúc mã NON NHẤT, không phải lúc mã chắc nhất.
+   - Đợt 17: lượt soi độc lập tìm ra 5 lỗi *sau khi* đã "làm xong", trong đó có một lỗ nằm ngay
+     trong công cụ canh gác vừa viết (`csp_check.py` thiếu `drag`/`drop`, báo "không có" trong khi
+     lỗi còn nguyên). **Canh gác im lặng còn tệ hơn không có canh gác.**
+   - Đợt 18: ba lượt soi tìm ra 21 lỗi, trong đó **4 lỗi do chính đợt 17 tạo ra** và **2 lỗi do
+     chính đợt 18 tạo ra** — một trong hai là `Response.Clear()`, API không tồn tại trong ASP.NET
+     Core, tức CS1061 làm cả solution không biên dịch được.
+8. **Mô phỏng phải nằm trong `check_all.sh`, không để chạy tay.** Đợt 20 để `shooter_sim.py` ngoài
+   bộ kiểm, và một lỗi thiết kế (cấp 5–8 không bao giờ tới được) sống qua cả một vòng soi độc lập —
+   nó chỉ lộ ra khi mô phỏng **nổ** vì một phép đo phụ, không phải vì có ai đi tìm nó. Và vòng lặp
+   gọi mô phỏng phải xét **mã thoát**, không chỉ đếm dòng FAIL: bản đầu báo xanh cho một script nổ
+   ở đoạn cuối — canh gác im lặng, đúng thứ bài học đợt 17 nói còn tệ hơn không có canh gác.
+7. **Mọi API .NET dùng lần đầu phải đối chiếu với một chỗ dự án ĐÃ dùng từ trước.** Trong môi
+   trường không chạy được `dotnet build`, đây là cách duy nhất bắt được kiểu lỗi "gọi một phương
+   thức không tồn tại" — mà bộ kiểm tĩnh **không** bắt được (xem mục ⚠️ trong
+   `tools/kiem-tra/README.md`).
+
+### 2.5 Ưu tiên đào sâu tính năng có sẵn hơn là thêm màn hình mới
+
+---
+
+## 3. KIẾN TRÚC
+
+**Clean Architecture 4 tầng**, ASP.NET Core 8 MVC:
+
+```
+Zenith.Domain          Thực thể (18), interface kho dữ liệu, enum. Không phụ thuộc ai
+Zenith.Application     LUẬT NGHIỆP VỤ. Lớp static thuần + handler. Không biết EF Core
+Zenith.Infrastructure  EF Core, dịch vụ ngoài, Hangfire, SignalR hub
+Zenith.Web             Controller (23), View (44), wwwroot
+Zenith.Application.Tests  53 tệp test (xUnit)
+```
+
+### Quy ước cốt lõi
+
+- **Không dùng MediatR.** Handler đăng ký tay trong `Program.cs`
+- Handler trả `Result<T>` (`IsSuccess`, `Data`, `Message`, `StatusCode`)
+- **Mọi quyết định nghiệp vụ nằm trong lớp `static` THUẦN**: không chạm cơ sở dữ liệu,
+  **thời gian luôn là tham số truyền vào** (không gọi `DateTime.UtcNow` bên trong).
+  Nhờ vậy test trực tiếp, không cần mock. Đây là nguyên tắc quan trọng nhất của dự án
+- Migration **viết tay** (cả `.Designer.cs` lẫn `AppDbContextModelSnapshot.cs`) —
+  xem `tools/kiem-tra/mig.py`
+- Kiểm quyền tập trung ở `CourseRules.CanRead*Async` — gọi nó, đừng chép tay điều kiện
+
+### Các lớp luật thuần chính
+
+```
+Phân tích:  MasteryEstimate · TopicCanonicalizer · ResponseDiagnosis · DistractorAnalysis
+            PrerequisiteMap · AttemptScoring · StudyPlanBuilder
+Quiz:       AnswerMatcher · AdaptiveQuizEngine · AbilityEstimator · ItemCalibration
+            MockExamRules · DuelRules · MistakeCoach · DailyChallengeRules
+Thẻ nhớ:    FsrsScheduler · FsrsOptimizer
+RAG:        HybridSearch · Bm25Ranker · GroundednessAnalyzer · RetrievalExplain
+            ConversationMemory · FullTextQuery · SemanticChunker
+Khác:       ReminderRules · ExamCountdown · PlanSuggester · CourseRules · CourseExamRules
+            MonitorRules · CsvBuilder · TextCleanup · DemoPlan · NotificationRules
+```
+
+---
+
+## 4. CÔNG NGHỆ & DỊCH VỤ NGOÀI
+
+```
+Backend     ASP.NET Core 8 MVC · EF Core 8 · SQL Server Express
+Sinh văn bản OpenRouter (google/gemini-3.5-flash-lite)      → Gemini:ApiKey
+Embed       Cohere embed-v4.0                               → Cohere:ApiKey
+Xếp hạng lại Cohere rerank-v3.5 (có bộ chặn nhịp 10 lượt/phút)
+Kho vector  Qdrant Cloud, gRPC cổng 6334                    → Qdrant:Host/ApiKey
+Lưu tệp     Cloudinary (raw + đường lui tải có ký)
+Việc nền    Hangfire (4 job định kỳ + 1 job hàng đợi)
+Realtime    SignalR — 4 hub: notification (gồm cả sự kiện tài liệu, từ đợt 22), support, duel, wordshooter
+Xác thực    JWT trong cookie HttpOnly · BCrypt · access token tự làm mới ở JwtCookieMiddleware (đợt 22)
+PDF         PdfPig (thuần C#)
+```
+
+⚠️ **Qdrant Cloud hay tự ngủ** khi không dùng. Trước buổi bảo vệ nên chạy Docker cục bộ:
+`docker run -p 6333:6333 -p 6334:6334 qdrant/qdrant` rồi đổi `Qdrant:Host` sang `localhost`.
+Qdrant chết **không** làm hỏng xử lý tài liệu (đã vá đợt 11) — chỉ mất nhánh tìm theo vector.
+
+---
+
+## 5. TÍNH NĂNG
+
+Danh mục đầy đủ kèm tệp nguồn: **`TINH-NANG.md`** (9 nhóm, luôn cập nhật).
+
+Tóm tắt 12 nhóm: tài liệu (PDF/DOCX/PPTX: upload → chunk → embed → Qdrant, nhận ra PDF quét, trình đọc,
+**màn đọc + hỏi song song**, bản tóm lược để học, ghi chú, mục lục) ·
+hỏi đáp RAG (tìm kiếm lai, đệm ngữ nghĩa, chip nguồn, kiểm chứng bám nguồn, Socratic,
+**hỏi trên nhiều tài liệu / cả khoá học**, **bộ đánh giá Recall/MRR ở `/admin/eval`**,
+bảng "vì sao AI trả lời vậy") · quiz (sinh, thích ứng, thi thử, làm lại câu sai,
+"vì sao mình sai", hiệu chuẩn độ khó, **thi đấu 1-1 realtime**) · thẻ nhớ FSRS v5 ·
+phân tích điểm yếu · động lực học (XP, chuỗi ngày, 15 huy hiệu, xếp hạng, thử thách) ·
+lịch học + **lịch ôn ngược từ ngày thi** · khoá học & quản trị · hỗ trợ ·
+**chế độ trình diễn** · PWA · tìm kiếm ⌘K.
+
+---
+
+## 6. ĐỢT 15–16 (17–19/09) — NỀN CỦA PHẦN PHÂN TÍCH, CẦN NẮM KỸ
+
+### 6.1 Đại tu phân tích điểm yếu
+
+Trước đợt 15, "% yếu" chỉ là **tỉ lệ đúng thô gộp toàn bộ lịch sử, nhóm theo chuỗi Topic thô**.
+Sáu lỗ hổng đã vá:
+
+| Vấn đề | Cách xử lý | Tệp |
+|---|---|---|
+| Chủ đề vỡ vụn ("Chuẩn hoá" ≠ "Chuẩn hoá dữ liệu" ≠ "Chuẩn hóa") | Gom nhãn: chuẩn hoá Unicode NFC + so khớp mờ Jaccard 0.5 | `TopicCanonicalizer.cs` |
+| Kết luận từ 2 câu → "rất yếu 0%" | Khoảng tin cậy **Wilson**; gọi "yếu" phải xét **cận trên** | `MasteryEstimate.cs` |
+| Không trừ may rủi (Đúng/Sai đoán bừa = 50%) | Trừ theo số phương án thật của từng câu | `MasteryEstimate.ChanceFromOptionCount` |
+| Không thấy sự tiến bộ | Trọng số suy giảm, nửa đời 14 ngày + cỡ mẫu hiệu dụng Kish | `MasteryEstimate.Weight` |
+| Không tính độ khó (bài thích ứng đẩy người giỏi về 70%) | Năng lực **IRT (θ)** theo từng chủ đề, cùng thang với độ khó câu hỏi | `AbilityEstimator` + `GetWeaknessReportQuery` |
+| Không phân biệt "không biết" / "ẩu" / "không kịp" | Ghi thời gian **từng câu** + cờ `RanOutOfTime`; z-score log thời gian chuẩn hoá theo từng người | `ResponseDiagnosis.cs` |
+
+**Trường mới trên `TopicStatDto`:** `AdjustedPercent`, `LowerBound`, `UpperBound`,
+`EffectiveCount`, `IsConfident`, `Confidence`, `AbilityTheta`, `AbilityError`,
+`PredictedPercent`, `Level`, `LevelColor`, `RangeText`.
+
+> ⚠️ `AccuracyPercent` vẫn là **tỉ lệ thô** để nơi gọi cũ không gãy.
+> **Kết luận "yếu" phải dùng `UpperBound` + `IsConfident`, không dùng `AccuracyPercent`.**
+
+### 6.2 Hai tính năng AI mới
+
+- **`DistractorAnalysis` + `/analysis/misconceptions`** — tìm phương án sai người học chọn
+  đi chọn lại (≥3 lần, ≥40% số lần sai) rồi hỏi AI **một lượt cho cả báo cáo**:
+  *"bạn đang nhầm khoá ngoại với khoá chính"* thay vì *"bạn yếu 45%"*. Đệm 1 giờ, quét 60 lượt gần nhất.
+- **`PrerequisiteMap` + `/analysis/rootcauses`** — dựng đồ thị "A cần biết trước B" bằng một
+  lượt gọi AI (đệm 24h theo bộ chủ đề), rồi **truy ngược** chỗ yếu xuống kiến thức nền:
+  *"sai ở 3NF nhưng gốc rễ là phụ thuộc hàm — học theo thứ tự: phụ thuộc hàm → 3NF"*.
+  Chống chu trình bắt buộc (đồ thị do AI sinh có thể nói A cần B và B cần A).
+
+### 6.3 Bảo mật & toàn vẹn đã vá
+
+| Lỗi | Cách vá |
+|---|---|
+| XSS lưu trữ nhắm Admin qua `showToast` | Dựng nút bằng `createElement` + `textContent` |
+| Cookie `Secure = false` trong khi bật HSTS | `Secure = dungHttps` theo môi trường |
+| Đăng xuất không huỷ refresh token | Xoá `RefreshToken`/`RefreshTokenExpiry` ở máy chủ |
+| Thiếu antiforgery ở 4 endpoint Auth | Đã thêm |
+| Nộp quiz 2 lần → cộng XP 2 lần | `User.RowVersion` + vòng thử lại 3 lần, lần cuối bỏ XP để giữ bài làm |
+| **Hạn mức AI chia theo IP** (cả phòng máy dùng chung) | `UseRateLimiter()` chuyển xuống **sau** `UseAuthentication()` |
+| Đáp án tự do chèn vào lời nhắc AI | `LamSachDapAn` — trắc nghiệm phải khớp phương án của chính câu đó |
+
+### 6.4 Hiệu năng
+
+Admin: `ToLookup` thay vì quét lồng (10 triệu → 4 chỉ mục) · Bảng xếp hạng: gộp dưới SQL ·
+Chuông: bỏ N+1 · Hangfire: `[AutomaticRetry(Attempts = 2)]` thay vì mặc định 10 lần.
+
+---
+
+## 6b. ĐỢT 17 (20/09) — THANG ĐO · NĂNG LỰC LÊN MÀN HÌNH · CSP ĐÓNG HẲN
+
+### 6b.1 Ảnh chụp điểm yếu giờ có ĐÓNG DẤU THANG ĐO
+
+Thêm cột `WeaknessSnapshots.ScaleVersion` (migration `20260920000000_SnapshotScaleVersion`,
+mặc định 0). `WeaknessSnapshotScale.Current = 2`; chỉ ảnh chụp cùng thang mới được dùng.
+
+| Nơi dùng | Trước đợt 17 | Nay |
+|---|---|---|
+| Biểu đồ xu hướng | Vẽ lẫn ảnh thang thô và thang hiệu chỉnh ⇒ cú rơi giả 25–50 điểm đúng ngày đổi cách tính | Bỏ ảnh khác thang, **đếm** vào `SkippedLegacyPoints` và nói rõ trên màn hình |
+| Kế hoạch ôn tập | Lấy ảnh cũ trừ tỉ lệ hiện tại ⇒ **mọi** chủ đề thành "đang tụt", sai toàn bộ thứ tự ưu tiên | Không có ảnh cùng thang ⇒ coi như chưa có kỳ trước |
+
+> ⚠️ Lỗi kế hoạch ôn tập **không có trong danh sách nợ của đợt 16** — tìm ra khi sửa lệch thang đo.
+> Nó không ném lỗi nào, chỉ âm thầm xếp sai thứ tự ôn tập.
+>
+> Đã LOẠI phương án "chờ vài ngày cho ảnh cũ trôi hết": chỉ đúng khi dữ liệu chạy liên tục.
+> Gieo lại `/demo` trước buổi bảo vệ là lệch lại từ đầu.
+
+### 6b.2 Năng lực IRT (θ) ĐÃ LÊN MÀN HÌNH
+
+Tính từ đợt 15 nhưng chưa từng hiện. Bốn thành viên mới trên `TopicStatDto`:
+`AbilityIsReliable` · `AbilityPredicted` · `AbilityText` · `AbilityVsAccuracyNote`.
+
+**Hai cổng an toàn, phải qua CẢ HAI:** `IsConfident` (đủ chứng cứ theo Wilson) **và**
+`AbilityError < 0.7` (các câu đã làm có rải đúng quanh trình độ không). Hai thứ đo hai chuyện
+khác nhau — làm 30 câu cùng một mức dễ thì Wilson rất chắc mà θ vẫn mù mờ.
+
+> Vì sao cần cổng: `AbilityTheta` **luôn** có giá trị, kể cả khi chưa trả lời câu nào — lúc đó
+> θ = 0 do tiên nghiệm, quy ra đúng 50%. Hiện thẳng là nói với người chưa làm bài rằng họ ở
+> mức trung bình.
+
+Điều nó nói mà tỉ lệ đúng không nói được: bài thích ứng kéo mọi người về quanh 70%, nên người
+giỏi và người yếu có thể cùng ra một con số. Mô phỏng cho thấy người θ=1,5 chỉ đúng **50%**
+trên đề họ gặp nhưng trình độ thật là **82%** trên câu độ khó trung bình.
+
+**KHÔNG BAO GIỜ in logit thô ra màn hình** — có test chốt điều này.
+
+### 6b.3 CSP đã đóng hẳn — `script-src-attr 'none'`
+
+Đợt 6 để ngỏ `script-src-attr 'unsafe-inline'` và ghi "khi làm xong chỉ phải xoá đúng một dòng".
+Đợt 17 làm xong việc đó.
+
+⚠️ **Bàn giao đợt 16 đếm thiếu.** Ghi "31 `onclick`", thực tế còn **16 thuộc tính sự kiện khác**
+(`onsubmit`, `onchange`, `oninput`, `onmouseover`) và **3 thuộc tính kéo–thả** (`ondragover`,
+`ondragleave`, `ondrop`). Siết CSP mà bỏ sót chúng thì:
+- **7 form xác nhận xoá sẽ xoá THẲNG, không hỏi lại** — mất dữ liệu, không hoàn tác
+- 3 bộ lọc quản trị ngừng phản hồi · 3 thanh trượt ngừng cập nhật số
+- kéo–thả tải tài liệu chết im lặng
+
+Không cái nào ném lỗi. Trình duyệt chỉ ghi một dòng vào console.
+
+**Cách viết mới — dùng `data-*`, bộ định tuyến ở CUỐI `zenith.js`:**
+
+```html
+<button data-act="toggleTheme">                         → toggleTheme()
+<button data-act="rateCard" data-arg="3">               → rateCard("3")  ⚠️ CHUỖI
+<button data-act="selectOption" data-pass-self="true">  → fn(phầnTử, arg, arg2)
+<a      data-act="nav" data-arg="/chat?sessionId=1">    → chuyển trang (chặn "//" ra ngoài)
+<form   data-confirm="Xoá?">                            → hỏi lại trước khi gửi
+<select data-act-change="submitForm">                   → requestSubmit() form chứa nó
+<input  data-mirror-text="id-nhan">                     → chép value sang textContent
+<input  data-mirror-value="id-o-an">                    → chép value sang value
+```
+
+> ⚠️ **`data-arg` LUÔN là CHUỖI.** Hàm nào so `===` với số phải tự ép kiểu. Đã dính đúng bẫy này
+> lúc chuyển đổi: `rateCard(3)` thành `rateCard("3")` làm `rating === 1` sai ⇒ bộ đếm "Quên rồi"
+> chết im, và `rating` đi thẳng vào JSON gửi lên máy chủ ⇒ `System.Text.Json` từ chối bind vào
+> `int` ⇒ **mọi đánh giá thẻ ghi nhớ hỏng với mã 400**. Nay ép kiểu ngay tại cửa hàm.
+
+> Phần thưởng ngoài dự tính: đáp án quiz đi qua `data-arg` nên Razor tự thoát ký tự theo luật
+> HTML — bỏ được đoạn tự thoát dấu nháy thủ công ở `Take.cshtml` mà đợt 15 từng phải vá.
+
+### 6b.4 Bảo mật khác
+
+| Việc | Chi tiết |
+|---|---|
+| `Jwt:Secret` | Chương trình **từ chối khởi động** ngoài Development nếu khoá là chuỗi mẫu / rỗng / < 32 byte. Cảnh báo trong log vô dụng — không ai đọc log khởi động. Máy dev không ảnh hưởng; `dotnet ef` cũng không (AppDbContextFactory không chạy qua Program.cs) |
+| `/health` | Người lạ thấy đúng một chữ trạng thái; Admin thấy đầy đủ. Vai trò đọc từ **CSDL** chứ không từ claim JWT — dự án không phát claim vai trò, nên `IsInRole` sẽ luôn false (lỗi này do lượt soi độc lập tìm ra) |
+| Upload DOCX | `PK\x03\x04` chỉ chứng minh là ZIP. Nay đòi thêm dấu vết Open XML **neo vào tên mục ZIP thật** (`[Content_Types].xml` hoặc `word/`), không tìm chuỗi con tự do — nếu không thì ZIP chứa `keywords/`, `password/` đều lọt |
+
+### 6b.5 Hiệu năng & dọn dẹp
+
+- Bảng xếp hạng: nạp hồ sơ **theo lô 1.000**. Bản cũ truyền cả danh sách vào một `Contains`, EF
+  dịch thành IN với mỗi ID một tham số — SQL Server trần 2.100 ⇒ vượt ngưỡng là trang **ném lỗi
+  và trắng**, không phải chậm đi
+- Xoá mã chết `GetAllAttemptsSinceAsync`
+- Xoá `_ValidationScriptsPartial.cshtml`. Bàn giao ghi nguyên nhân là "không view nào tham chiếu";
+  nguyên nhân **thật** là các DTO không có DataAnnotation nào, nên nạp partial vào cũng không sinh
+  ra luật gì. Thay bằng thuộc tính HTML5 (`required`, `minlength`, `type`, `autocomplete`) — trình
+  duyệt tự kiểm, không kéo 3 tệp jQuery từ CDN vào một dự án đang bỏ jQuery
+- Chuông thông báo: nối client vào `NotificationHub` (trước đây hub được map mà **không client nào
+  nối**). Cảnh báo của giảng viên nay đẩy realtime. Lượt hỏi định kỳ 2 phút **giữ nguyên** vì hầu
+  hết thông báo khác được tính từ thời gian, không phải sự kiện
+- Hiệu ứng di chuột thẻ flashcard chuyển sang CSS (`.card-hover-lift`) — bản JS cũ không phản ứng
+  với bàn phím và bỏ qua thiết lập "giảm chuyển động"
+
+---
+
+## 6c. ĐỢT 18 (28/09) — 21 LỖI TỪ BA LƯỢT SOI ĐỘC LẬP
+
+Đợt này KHÔNG thêm tính năng. Toàn bộ là lỗi do ba lượt soi độc lập tìm ra **sau khi đợt 17 đã
+"làm xong" và đã đóng gói**. Ghi lại đầy đủ vì con số này nói một điều quan trọng: bộ kiểm tĩnh
+sạch và mô phỏng PASS hết **không có nghĩa là không còn lỗi**.
+
+### 6c.1 Bốn lỗi NGHIÊM TRỌNG
+
+| # | Lỗi | Triệu chứng nếu không vá |
+|---|---|---|
+| 1 | **Kế hoạch ôn tập chưa bao giờ hoạt động đúng.** `AnalysisController` gọi báo cáo điểm yếu TRƯỚC kế hoạch, mà báo cáo đó GHI ảnh chụp mới nếu quá 6 giờ. Nên "kỳ trước" là ảnh vừa ghi trong cùng lần tải trang | Hiệu số luôn 0 ⇒ phần cộng/trừ 20 điểm ưu tiên chết hẳn, không bao giờ hiện "đang tụt / đang tiến bộ". Nghịch lý: chỉ chạy đúng trong 6 giờ sau lần mở trang trước — càng dùng đều càng không thấy |
+| 2 | **Hai màn hình nói hai con số.** Kế hoạch ôn tập in "Bạn mới đúng X% câu hỏi", nhưng từ đợt 16 X là tỉ lệ ĐÃ TRỪ MAY RỦI | Làm 10 câu Đúng/Sai đúng 6: trang Kết quả ghi **60%**, kế hoạch ghi **"mới đúng 20%"** kèm lời khuyên "đọc lại tài liệu gốc" |
+| 3 | **Ô tìm kiếm tài liệu làm biến mất cả danh sách.** Selector `span[style*="font-weight:700"]` không còn khớp gì từ đợt 6 | Gõ một ký tự là danh sách trắng xoá, hiện "Không tìm thấy tài liệu nào khớp". Bộ lọc trạng thái vẫn chạy nên trông như "tìm kiếm chưa làm" |
+| 4 | **Mọi lỗi 500 trong lời gọi nền báo sai thành "lỗi kết nối".** Middleware xét `Accept` nhưng `zenithFetch` gửi `X-Requested-With` | Lỗi ở `/flashcard/rate`, `/chat/send`, `/alert/read` trả 302 ⇒ fetch đi theo ⇒ nhận HTML kèm mã 200 ⇒ hiện "Lỗi kết nối", bấm lại vô ích |
+
+### 6c.2 Năm lỗi NẶNG
+
+- **Vi phạm luật `UpperBound` + `IsConfident` ở 5 nơi** (`MonitorRules`, `ExportRevisionPackQuery`,
+  `PlanSuggester`, `ExamCountdown`, và record `WeakTopic` thiếu dữ liệu nên **buộc** mọi nơi dùng
+  tỉ lệ thô). Triệu chứng: sinh viên trả lời 2 câu Đúng/Sai sai cả hai ⇒ trang Phân tích hiện
+  "Chưa rõ" (xám), nhưng bảng giám sát xếp em ấy YẾU NHẤT LỚP và giảng viên gửi cảnh báo oan.
+  → Đã mở rộng record `WeakTopic` thêm `UpperBound` + `IsConfident` để hình dạng dữ liệu không
+  còn buộc người viết vi phạm luật.
+- **`GetStudyPlanQuery` thiếu guard `Quiz` null** mà `GetWeaknessReportQuery` cố tình có. Cùng
+  trang, cùng dữ liệu, một handler chịu được một handler nổ 500 — kiểu hỏng lệch rất khó lần.
+  → Đã guard cả `ExportRevisionPackQuery`, `ExportStudyGuideQuery`, `GetDocumentOutlineQuery`.
+- **`GlobalExceptionMiddleware` không kiểm `Response.HasStarted`** → `/chat/stream` là SSE, lỗi
+  giữa dòng làm ngoại lệ gốc bị THAY bằng `InvalidOperationException`, nhật ký ghi sai nguyên nhân.
+- **`Zenith.Web/Hubs/` chưa hề bị xoá** dù chú thích đợt 7 nói "đã xoá". Hai lớp trùng tên vẫn nằm
+  đó suốt, chỉ biên dịch được vì `Program.cs` tình cờ không có `using Zenith.Web.Hubs;`.
+- **`zenith.js` là tệp duy nhất thiếu `asp-append-version`** — mà từ đợt 17 nó chứa TOÀN BỘ bộ định
+  tuyến sự kiện, và `sw.js` dùng stale-while-revalidate cho `/js/`. Một bản cũ trong bộ đệm làm
+  **mọi nút `data-act` trên mọi trang** chết im lặng.
+
+### 6c.3 Lỗi tương phản màu — đo được, không phải ý kiến
+
+5 chỗ hardcode chữ trắng trên nền `--danger`/`--success`. Ở chế độ TỐI hai màu đó là màu SÁNG
+(`#FB7185`, `#34D399`), nên chữ trắng chỉ đạt **2,69:1** và **1,92:1** — dưới hẳn mức 4,5:1.
+Con số trên chuông thông báo và bong bóng chat gần như không đọc được.
+
+→ Thêm token `--on-status` đảo theo chế độ (`#08111F` tối / `#FFFFFF` sáng): đạt 7,03:1 và 9,84:1.
+Bỏ luôn lớp `.u-white` — một lớp tiện ích tên "trắng" là cái bẫy mời người ta hardcode màu.
+
+### 6c.4 Ba lỗi do CHÍNH ĐỢT 17 tạo ra
+
+| Lỗi | Chi tiết |
+|---|---|
+| `SkippedLegacyPoints` đếm BẢN GHI thay vì MỐC | Một ngày có 4–5 bản ghi ⇒ 8 ngày dữ liệu cũ hiện thành "40 mốc cũ không hiện". Đúng dòng chữ dựng ra để trấn an lại thành con số vô lý |
+| `csp_check.py` liệt kê tên sự kiện theo danh sách, THIẾU `dragover`/`dragleave`/`drop` | Công cụ báo "không có" trong khi 3 thuộc tính kéo–thả còn nguyên ⇒ kéo tệp vào khung tải lên không có phản ứng gì. **Canh gác im lặng tệ hơn không có canh gác** |
+| Chú thích nói quá về EF Core và về closure C# | "EF dịch Contains thành mỗi ID một tham số" đúng với EF Core ≤7, không đúng với EF Core 8 (gói thành một tham số JSON). Và "bao đóng bắt BIẾN" sai từ C# 5. Người phản biện kiểm ra sai thì mất tin cả bài |
+
+### 6c.5 Và một lỗi do CHÍNH ĐỢT 18 tạo ra, bắt được ở lượt soi cuối
+
+`Response.Clear()` — **không tồn tại trong ASP.NET Core** (đó là API System.Web thời ASP.NET cổ
+điển). Viết sai là CS1061 và **cả solution không biên dịch được**. Đúng là `Response.Headers.Clear()`.
+
+Đây là lý do mục 9b (bảng bấm thử tay) và việc `dotnet build` trên máy thật là **bắt buộc**: trong
+môi trường không biên dịch được, một lỗi CS1061 chỉ lộ ra ở máy người dùng.
+
+Cùng lượt soi đó còn bắt một lỗi trình bày cũng do đợt 18 tạo: `#file-preview` khi chuyển từ
+`style="display:none"` sang `class="d-none"` bị mất luôn `display:flex`, làm khung xem trước tệp
+xếp DỌC thay vì một hàng ngang.
+
+### 6c.6 Bài học đã ghi vào luật 2.4
+
+Thêm bước 6: **soi lại chính bản vá**. Ba lượt soi của đợt 18 tìm ra 21 lỗi, trong đó 4 lỗi nằm
+trong mã vừa được vá ở cùng đợt. Vá xong là lúc mã non nhất, không phải lúc mã chắc nhất.
+
+---
+
+## 6d. ĐỢT 19 (28/09) — 3 LỖI TỪ `dotnet test` THẬT (5 ca đỏ / 1159)
+
+`dotnet build` **thành công** (1 cảnh báo) — nhưng 5 ca test đỏ. Đây là loại lỗi mà bộ kiểm tra
+tĩnh trong `tools/kiem-tra/` **không thể** bắt, đúng như mục 7 đã ghi. Ba nguyên nhân:
+
+**① `CsvBuilder.ToFileBytes` chưa bao giờ ghi BOM** (`CsvBuilderTests:36`) — lỗi CŨ, không phải
+do đợt nào gần đây. Bản cũ viết `new UTF8Encoding(encoderShouldEmitUTF8Identifier: true).GetBytes(csv)`
+và tin rằng cờ đó thêm BOM. **Không hề**: cờ ấy chỉ đổi kết quả `GetPreamble()`, tức chỉ có tác
+dụng qua `StreamWriter`/`XmlWriter`; `GetBytes` luôn trả đúng byte của chuỗi. Triệu chứng: CSV xuất
+từ trang quản trị mở bằng Excel thì tiếng Việt thành `TÃªn`. Đã ghép 3 byte `EF BB BF` bằng tay.
+
+**② `TopicSignal.AccuracyPercent` chứa tỉ lệ ĐÃ HIỆU CHỈNH, không phải tỉ lệ thô**
+(`TargetedPracticeTests:164` và `:206`) — lỗi do **đợt 16** tạo ra và chỉ lộ ra khi chạy test thật.
+Đợt 16 nhồi `MasteryEstimate.Adjusted` vào chính trường tên `AccuracyPercent`, nên một trường tên
+"tỉ lệ đúng" lại mang một đại lượng khác — và khác hẳn về giá trị: 1/4 câu trắc nghiệm 2 lựa chọn
+ra **25% thô nhưng 0% sau khi trừ may rủi**. Radar ghi 25%, kế hoạch ôn tập ghi 0% cho cùng chủ đề
+— đúng kiểu lệch số mà cả hai bên đều thề đã đồng bộ.
+
+Đã **tách làm hai trường**, theo đúng cách `GetWeaknessReportQuery` vốn làm (`AccuracyPercent` +
+`AdjustedPercent`). Quy ước từ đây:
+
+| Việc | Trường dùng |
+|---|---|
+| HIỂN THỊ cho người học | `AccuracyPercent` (thô — đếm tay đối chiếu được) |
+| QUYẾT ĐỊNH: xếp ưu tiên, chọn hành động, kết luận "đã vững", so với mốc trước | `DecisionPercent` (= `AdjustedPercent`) |
+
+So với mốc trước **buộc phải** dùng `DecisionPercent`, vì ảnh chụp lưu `AdjustedPercent` — trừ tỉ lệ
+thô cho tỉ lệ hiệu chỉnh là so hai thước đo khác nhau, xu hướng lệch một khoảng cố định.
+
+Kèm theo: `Reason(...)` nhận thêm `tyLeHienThi`, **chọn nhánh theo số quyết định nhưng hiện số thô**.
+Nếu để một con số làm cả hai việc thì thẻ việc ghi "gần vững rồi, làm quiz ngắn" trong khi `Action`
+— tính theo số hiệu chỉnh — lại là "Đọc lại tài liệu": hai câu trái nhau trong cùng một thẻ.
+
+**③ Hàm phụ `T(...)` trong test mặc định `duChungCu = true` cứng**
+(`ExamCountdownTests:163`, `PlanSuggesterTests:60`) — lỗi do **đợt 18** tạo ra. Khi thêm
+`UpperBound` + `IsConfident` vào `WeakTopic`, hàm phụ mặc định coi MỌI chủ đề là đủ chứng cứ, nên
+hai ca "chủ đề chỉ có 1 câu thì không tính là yếu" mất ý nghĩa. Đã đổi thành `duChungCu ?? soCau >= 2`
+— khớp hành vi thật của `MasteryEstimate`, và **không** nới luật sản phẩm.
+
+> Bài học: 1154/1159 ca xanh vẫn che được một trường mang sai đại lượng suốt 3 đợt. `dotnet test`
+> trên máy thật là bước **không thể thay thế** — bộ kiểm tra tĩnh chỉ là lưới đỡ.
+
+---
+
+## 6e. ĐỢT 20 (29/09) — TÍNH NĂNG MỚI: GAME "BẮN CHỮ"
+
+Typing shooter học từ tài liệu: chữ trôi xuống, gõ đúng thì bắn vỡ. Gợi nhắc (nghĩa) hiện ở đỉnh
+màn hình; chữ chạy có thể là bất kỳ ngôn ngữ nào, tuỳ tài liệu người dùng gửi lên.
+
+**Chuỗi tệp:** `WordPack` / `WordPackItem` / `WordShooterRun` (3 bảng) → `WordShooterRules`,
+`WordPackExtraction`, `WordShooterKnowledge` (3 lớp thuần) → 3 lệnh + 2 truy vấn →
+`WordShooterRoomStore` + `WordShooterHub` (đấu tay đôi) → `WordShooterController` → 3 view +
+`word-shooter-engine.js` (bộ máy vẽ dùng chung) + `word-shooter.js`, `word-shooter-duel.js` +
+mục 16 trong `thien-dinh.css`.
+
+**♻️ (đợt 21) Lớp trình bày đã được viết lại hoàn toàn** — chủ đề *biển đêm, thuyền & pháo*. Luật
+chơi (`WordShooterRules`), hub và toàn bộ phần máy chủ **không đổi một dòng**; chỉ phần thấy được
+đổi. Vì sao: bản đợt 20 chạy đúng luật nhưng mở lên thì chỉ có chữ trôi xuống rồi biến mất — không
+thuyền, không đạn, và quan trọng nhất là **không thấy mình đang nhắm chữ nào**. Đó là dựng *cơ chế*,
+không phải dựng *game*.
+
+Ba thứ đợt 21 thêm, theo thứ tự quan trọng:
+1. **Ngắm theo tiền tố.** Gõ tới đâu, khẩu pháo xoay theo thuyền đang khớp tới đó, phần chữ đã gõ đổi
+   màu (`.ws-typed`) và ô nghĩa tương ứng ở đỉnh sáng lên (`.ws-chip.is-locked`). Khi có 5 thuyền
+   trên màn hình, thiếu ba dấu hiệu này là gõ mù.
+2. **Bắn tự động** khi gõ trọn đáp án, thay vì bắt nhấn `Enter` từng chữ. `Enter` vẫn dùng được và là
+   cách **duy nhất** bắn thuyền vàng. Bắn tự động bị chặn trong lúc bộ gõ tiếng Việt đang soạn
+   (`compositionstart`/`compositionend`) — nếu không thì "cá" gõ Telex sẽ bắn oan thuyền "ca".
+3. **Canvas + DOM.** Canvas (dưới) vẽ trời/sao/nước/pháo/đạn/mảnh vỡ; DOM (trên) giữ thân thuyền và
+   CHỮ. Chữ buộc phải là DOM vì dấu tiếng Việt, trình đọc màn hình và phần tô sáng từng ký tự. Canvas
+   **đọc màu từ biến CSS** (`docMauTheoGiaoDien` + `MutationObserver` trên `data-theme`) nên chế độ
+   tối vẫn đúng — đó là điều làm nó không phạm luật 2.3.
+
+Hai chỗ khác nhau giữa solo và đấu, đều có lý do:
+* Solo tạm dừng được bằng `Esc`; **ván đấu thì không** — lịch rơi chạy theo đồng hồ máy chủ, dừng một
+  bên chỉ làm thuyền bên đó rơi hết trong lúc "đang dừng".
+* Ở ván đấu, `onBan` trả về `false` = "chưa biết đúng sai": pháo kêu nhưng thuyền **không vỡ** cho tới
+  khi `BanChuKetQuaBan` về với `correct = true`. Nổ ngay rồi mới biết gõ sai thì thuyền đã biến mất và
+  không bao giờ bắn lại được — đúng thứ mà hub cố ý tránh khi gỡ thẻ khỏi `DaXuLy` lúc gõ sai.
+
+### 6e.1 Ba quyết định thiết kế đáng nói khi bảo vệ
+
+**① Miền khái niệm là "CẶP GỢI NHẮC → ĐÁP ÁN NGẮN", không phải "từ vựng".**
+Thuật ngữ → định nghĩa, sự kiện → năm, ký hiệu → tên đại lượng, công thức → tên định lý đều rơi vào
+đúng khuôn đó. Đặt tên là "từ vựng" thì mỗi loại tài liệu mới đòi một chế độ chơi riêng
+(`GameMode.Terminology`, `GameMode.Dates`…) và một đường mã riêng. Đây là câu trả lời cho "tài liệu
+học thuật thì sao" mà không phải viết thêm dòng nào.
+
+**② Game này luyện NHẬN DIỆN, không luyện TRUY XUẤT — và nói thẳng điều đó.**
+Vật thể mang sẵn đáp án nên người chơi gõ lại chữ họ đang nhìn thấy. Lựa chọn có chủ đích: khi có
+3–5 vật thể cùng rơi thì nhận diện là kỹ năng duy nhất khả thi. Hệ quả phải chấp nhận: game **không
+thay thế** flashcard, nó bổ sung — flashcard lo phần nhớ ra, game lo phần nhận ra nhanh.
+
+Phần truy xuất thật nằm ở **THUYỀN VÀNG**: cứ 5 lượt sinh có một vật thể chỉ hiện gợi nhắc, người
+chơi phải tự nhớ đáp án, điểm nhân đôi. Ở chế độ đấu, đáp án thuyền vàng **không rời máy chủ**.
+
+**③ Thẻ bắn trượt chảy vào CHÍNH lịch ôn FSRS, không có danh sách riêng.**
+Cuối ván hiện danh sách thẻ trượt, người học tick chọn, bấm một nút → thẻ chưa có thì tạo mới đến hạn
+hôm nay; thẻ đã có thì ghi nhận **một lần ôn thất bại** (`Rating = 1`, đi qua đúng
+`RateFlashcardCommandHandler` chứ không chép lại phép tính FSRS).
+
+Phương án đầu là một danh sách "từ cần ôn" riêng của game, và nó **sai**: Zenith sẽ có hai hệ thống
+ôn tập song song, lệch nhau trong vòng một tuần — cùng một khái niệm mà flashcard bảo "đã vững" còn
+game bảo "còn sai", không có cách nào biết bên nào đúng. Đúng loại lỗi lệch số vừa phải sửa ở
+`AccuracyPercent` đợt 19.
+
+> Nhờ vậy có một câu mạnh cho thesis: *game và flashcard dùng chung một bộ lập lịch, nên chơi game là
+> một hình thức ôn tập được hệ thống ghi nhận, không phải giải trí bên lề.*
+
+### 6e.2 Các luật cứng, và vì sao không nới được
+
+| Luật | Con số | Vì sao |
+|---|---|---|
+| Đáp án tối đa | **20 ký tự** | Dài hơn thì gõ không kịp lúc chữ đang rơi. "điều kiện cây AVL cân bằng → hiệu chiều cao hai cây con không vượt quá 1" bị **loại**, và đó là đúng |
+| Sàn thời gian rơi | 3,0 + 0,2·n giây | Hằng số sàn là bẫy: 4 giây thoải mái cho "cat" nhưng với 20 ký tự là đòi 300 ký tự/phút |
+| Tăng khó bằng | **số vật thể cùng lúc** | 4 từ rơi chậm khó hơn 1 từ rơi nhanh, mà vẫn đọc kịp. Tăng bằng tốc độ thì đến một lúc game hết chỗ khó, chỉ còn bất khả thi |
+| Gõ sai | đứt chuỗi, **KHÔNG mất mạng** | Mất mạng vì gõ sai thì không ai dám thử thuyền vàng — phần duy nhất luyện tự nhớ |
+| Chuẩn hoá khi chấm | hoa/thường + khoảng trắng, **KHÔNG bỏ dấu** | Bỏ dấu thì "hoc" khớp "học"; người học gõ sai dấu vẫn được tính đúng ⇒ xoá sạch mục đích với tài liệu tiếng Việt |
+| Thẻ mỗi ván | 20 | Dài hơn thì người học mệt và bắt đầu gõ bừa, lúc đó dữ liệu "bắn trượt" cuối ván không còn phản ánh chuyện họ nhớ hay không |
+
+**Chế độ đấu chặn được gì / không chặn được gì** (ghi rõ vì dễ bị hiểu quá lên): máy chủ giữ điểm và
+chấm bằng đồng hồ của nó, nên chặn được sửa biến điểm, ăn điểm thưởng bằng cách bắn thẻ chưa xuất
+hiện, bắn muộn rồi báo là sớm, và gian lận ở thuyền vàng. **Không** chặn được một trình duyệt bị sửa
+có công cụ tự gõ hộ đáp án thẻ thường — chặn được nó đòi máy chủ mô phỏng cả ván, cái giá không tương
+xứng với một ván đấu giữa hai người bạn.
+
+### 6e.3 Bảy lỗi tìm ra bằng ba lượt soi + mô phỏng
+
+| # | Lỗi | Tìm ra bằng |
+|---|---|---|
+| 1 | `ReferentialAction.Restrict` sinh ra `ON DELETE RESTRICT` — **SQL Server không có cú pháp đó**, `database update` chết ngay, không bảng nào được tạo | tự đối chiếu API (luật 2.4 bước 7) |
+| 2 | **Cấp 5–8 là cấp chết**: ván 20 thẻ chỉ tới cấp 4, cả đường tăng khó được hiệu chỉnh cho vùng game chưa từng bước vào | mô phỏng **NỔ** vì một phép đo phụ |
+| 3 | Nhịp sinh cố định 2200 ms ⇒ 6 vật thể ngay đầu ván (vượt trần 5), rồi **giảm** dần khi lên cấp — tăng khó chạy ngược | lượt soi ① |
+| 4 | Gõ sai ở chế độ đấu bị tính **mất mạng**: 3 lần đoán sai thuyền vàng là hết ván, dù chưa thẻ nào rơi | lượt soi ① |
+| 5 | `[hidden]` bị lớp có `display` đè ⇒ sân đấu hiện sẵn dưới sảnh, sảnh không ẩn, nút "Bắt đầu" hiện cho mọi người | lượt soi ② |
+| 6 | Animation nổ ghi đè `transform` ⇒ vật thể **teleport lên đỉnh sân** rồi mới nổ | lượt soi ② |
+| 7 | Ván **treo vĩnh viễn** khi một người chuyển tab: `requestAnimationFrame` bị tạm dừng nên không ai gửi sự kiện nào nữa | lượt soi ③ |
+
+Kèm theo: **4 chú thích nói sai sự thật** về việc "đáp án không rời máy chủ ở chế độ đấu" (sai — chỉ
+thuyền vàng là không rời); chọn mục tiêu theo thời điểm sinh mà chú thích ghi là "gần đáy nhất" (hai
+chuyện khác nhau vì thời gian rơi phụ thuộc độ dài đáp án); số mạng xuống âm khi hai thẻ rơi cùng một
+khung hình; và `Math.Round` của .NET (làm tròn về số chẵn) lệch `Math.round` của JS (nửa lên) đúng
+1 điểm ở các mốc x,5 — đã đồng bộ cả ba bản C# / JS / Python.
+
+### 6e.4 Lượt soi THỨ TƯ — 8 lỗi nữa, một trong đó chặn biên dịch
+
+Lượt bốn tập trung vào **tầng nghiệp vụ và luồng dữ liệu đầu-cuối** (ba lượt trước soi
+Hub/JS/CSS/migration). Kết quả:
+
+| # | Lỗi | Mức |
+|---|---|---|
+| 8 | Đường ôn lại ghép thẻ game với flashcard **chỉ tra một mặt**, nên thẻ sinh từ tài liệu KHÔNG BAO GIỜ khớp ⇒ nhánh `Rating = 1` — thứ được gọi là quan trọng nhất của cả game — gần như chết, và bộ flashcard nhân đôi khái niệm theo hai chiều | NẶNG |
+| 9 | Tài liệu nguồn đã bị xoá ⇒ `Flashcards.DocumentId` vi phạm khoá ngoại ⇒ endpoint JSON trả **500**, người học mất cả cú bấm lẫn kết quả ván | NẶNG |
+| 10 | `dto.Count` người dùng nhập **không có tác dụng gì**: bộ luôn cắt ở 60 vì nơi gọi không truyền trần cho bộ lọc | VỪA |
+| 11 | Không kẹp độ dài `Name`/`Request`/`Prompt`/`Hint` ⇒ vỡ ở SQL **sau khi đã trả tiền gọi AI** | VỪA |
+| 12 | Trần kẹp con số lỏng **gấp 25 lần** luật thật (`Hits` kẹp 500 khi một ván nhiều nhất 20 thẻ) — vẫn nhận đúng loại dữ liệu rác mà phép kẹp sinh ra để chặn | VỪA |
+| 13 | Tên tài liệu tra trong tập **không chứa nó**: bộ tạo từ tài liệu khoá học thì tên nguồn biến mất khỏi danh sách | VỪA |
+| 14 | Mỗi lần bấm Chơi nạp **toàn bộ** flashcard của người học, có theo dõi thay đổi, chỉ để dựng một tập chuỗi — mà bộ thẻ tăng vô hạn theo thời gian | VỪA |
+| 15 | **CS0841 — dùng biến cục bộ trước điểm khai báo.** Do chính bản vá lỗi #12 gây ra: dời khối tính trần xuống dưới chỗ dùng. **Cả solution không biên dịch được** | CHẾT BIÊN DỊCH |
+
+Cộng thêm 5 chú thích nói sai sự thật, trong đó hai cái nguy hiểm: `MissedJson` ghi PascalCase mà
+chú thích ghi camelCase (người sau viết script sửa dữ liệu theo đó sẽ không khớp gì), và lý do của
+cổng chống trùng nói "`_rate` trả NotFound" — sai, vì `DbSet.FindAsync` tra change tracker trước nên
+nó TÌM THẤY thực thể đang chờ lưu.
+
+**Và lượt vá của lượt bốn lại sinh thêm 4 lỗi nữa**, bắt được ở vòng soi lại: cổng chống trùng chặn
+**oan** những khoá dưới 3 ký tự (tick 2 thẻ nhận về 1); `soTao = 0` trong khối `catch` báo "không
+thêm được thẻ nào" cho cả những thẻ **đã ghi thật** (vì `_rate` tự gọi `SaveChangesAsync` và flush hộ);
+trần vẫn suy từ **tổng** thẻ thay vì thẻ chơi được; và lý do loại mới `GoiNhacQuaDai` **thiếu nhánh**
+trong câu giải thích nên báo sai thành "thiếu nội dung".
+
+> Con số đáng nhớ của đợt này: **16 lỗi + 9 chú thích sai**, trong đó **5 lỗi do chính các bản vá
+> tạo ra**. Luật 2.4 bước 6 nói "vá xong là lúc mã NON NHẤT" — đợt 20 là bằng chứng rõ nhất tới nay.
+
+### 6e.5 Lỗi thứ 16 — `dotnet build` THẬT bắt được, sau cả bốn lượt soi
+
+```
+Duel.cshtml(69,52): error CS1526: A new expression requires an argument list
+```
+
+`placeholder="@new string('•', DuelRules.CodeLength)"` — Razor **không** cho biểu thức ngầm bắt đầu
+bằng `new`; phải viết `@(new ...)`. Một lỗi chặn biên dịch, nằm trong một tệp đã qua **bốn** lượt
+soi (một lượt soi riêng phần Razor), và không lượt nào thấy.
+
+Vì sao không ai thấy: mọi lượt soi đều tìm lỗi *logic* và lỗi *khớp* (tên id, tên sự kiện, tên
+trường JSON), còn đây là lỗi *cú pháp Razor* — thứ chỉ trình biên dịch biết. Và bộ kiểm tĩnh mù hẳn:
+bốn script kiểm C# chỉ đọc `.cs`, còn `razor_js_check` chỉ kiểm phần JavaScript trong `.cshtml`.
+
+> Bài học, nói thẳng: **đọc mã không thay được trình biên dịch.** Bốn lượt soi tìm ra 15 lỗi mà
+> `dotnet build` không bao giờ thấy được — và `dotnet build` tìm ra 1 lỗi mà bốn lượt soi không thấy.
+> Hai thứ bắt hai lớp lỗi khác nhau, không thứ nào thay được thứ nào.
+
+Phần còn lại của bản dựng: **1248/1248 ca test xanh**, 0 cảnh báo (cảnh báo xUnit2017 cuối cùng đã
+được tắt hẹp tại chỗ, kèm lý do — xem `DemoPlanTests.cs`).
+
+### 6e.6 Hai công cụ mới: `decl_order_check.py` và `razor_expr_check.py`
+
+Lỗi #15 (CS0841) **lọt qua cả ba** script bắt lỗi biên dịch đang có: `resolve_check` tìm kiểu thiếu
+`using`, `ctor_check` tìm sai số đối số, `uow_check` tìm thành viên `IUnitOfWork` không tồn tại. Một
+lớp lỗi làm cả solution không biên dịch được mà không có gì gác, trong môi trường không chạy được
+`dotnet build` — nên đã viết công cụ cho nó.
+
+Đã thử trên ca hỏng cố ý (dời lại đúng khối đã gây lỗi): bắt đúng dòng. Và **0 cảnh báo giả** trên
+toàn bộ hơn 200 tệp `.cs` — con số này quan trọng ngang việc nó bắt được lỗi, vì một công cụ ồn ào
+thì sẽ bị bỏ qua.
+
+**`razor_expr_check.py`** gác lỗi #16 (CS1526). Cùng tình huống: một lớp lỗi chặn biên dịch mà không
+script nào đọc tới, vì tất cả đều chỉ đọc `.cs`. Nó bắt `@new`, `@typeof`, `@default`, `@sizeof`,
+`@checked`, `@unchecked`, `@stackalloc`, `@await` khi thiếu ngoặc; bỏ qua đúng `@@` đã thoát và phần
+trong chú thích `@* *@` (không bỏ qua thì nó báo oan ngay ở tệp đã cẩn thận ghi chú về chính lỗi này).
+Đã thử: bắt đúng dòng đã gây lỗi, **0 cảnh báo giả** trên toàn bộ view của dự án.
+
+### 6e.7 Lỗi thứ 17 — trang lỗi hiện to chữ "200"
+
+Ảnh chụp lúc chạy thật của August lộ một lỗi **có sẵn từ trước**, không phải của game, nhưng đường
+hỏng của game làm nó hiện ra:
+
+```
+HTTP GET /wordshooter responded 302 in 9831 ms
+HTTP GET /Home/Error  responded 200 in  126 ms
+```
+
+`GlobalExceptionMiddleware` bắt ngoại lệ rồi `Redirect("/Home/Error")`, và action đó chỉ
+`return View()`. Sai ở ba chỗ cùng lúc:
+
+1. Trình duyệt nhận **302 rồi 200** cho một request đã nổ. Không công cụ nào — kể cả nhật ký của
+   chính dự án — biết được đã có lỗi 500. Đúng kiểu hỏng im lặng mà chú thích của
+   `HomeController.Status` cảnh báo bằng **chính câu đó**.
+2. Trang lỗi lấy số từ `Context.Response.StatusCode`, sau chuyển hướng là 200 ⇒ màn hình ghi to
+   **"200"** ngay dưới chữ "Lỗi hệ thống".
+3. Thanh địa chỉ thành `/Home/Error` ⇒ **mất** thông tin trang nào vừa hỏng — thứ cần nhất khi
+   đang chẩn đoán.
+
+Sửa: middleware đặt `StatusCode = 500` và **không** ghi thân phản hồi, để
+`UseStatusCodePagesWithReExecute` (đăng ký ở `Program.cs` **trước** nó, tức lớp ngoài) dựng
+`/Home/Status/500` **ngay tại URL gốc**. Giữ đúng mã, giữ đúng địa chỉ, và dùng lại đúng trang lỗi
+mà 404/403 đang dùng — thay vì hai trang lỗi song song nói hai kiểu.
+
+> Đáng chú ý: lỗi này sống qua 19 đợt vì **chưa từng có ngoại lệ chưa xử lý nào xảy ra lúc đang xem
+> màn hình**. Nó chỉ lộ ra khi một tính năng mới cố đọc một bảng chưa có.
+
+### 6e.8 Bài học ghi vào luật 2.4 (bước 8 mới)
+
+**Mô phỏng phải nằm trong `check_all.sh`.** Đợt này để `shooter_sim.py` chạy tay, và hậu quả là lỗi
+"cấp chết" sống qua cả một vòng soi độc lập — nó chỉ lộ ra khi mô phỏng nổ vì một phép đo phụ.
+
+Và vòng lặp gọi mô phỏng **tự nó** cũng từng là canh gác im lặng: bản đầu chỉ đếm dòng `PASS`/`FAIL`
+nên báo xanh cho một script nổ ở đoạn cuối. Phải xét **mã thoát**. Bắt được bằng cách tự làm hỏng có
+ý — đúng bước 2.
+
+---
+
+## 6f. ĐỢT 22 (04/10) — SOI TOÀN DỰ ÁN: 13 LỖI + DỌN CHO GỌN
+
+Đợt này KHÔNG thêm tính năng. August yêu cầu soi toàn bộ rồi "làm tất cả, làm từ từ và thật hoàn
+chỉnh". Bộ kiểm tĩnh sạch từ đầu; mọi lỗi dưới đây tìm ra bằng ĐỌC MÃ.
+
+> ⚠️ **Đợt này chưa có `dotnet build` nào chạy trên mã đã sửa.** Phiên làm việc không có lệnh chạy
+> trên máy August (chỉ đọc/ghi tệp). Việc đầu tiên sau khi nhận: `dotnet build` → `dotnet test` →
+> đi bảng 9b từ dòng 39. Không có migration mới.
+
+### 6f.1 Hai lỗi NẶNG
+
+| # | Lỗi | Triệu chứng trước khi vá | Vá ở |
+|---|---|---|---|
+| 1 | **Phiên đăng nhập chết ở phút 60 dù đang học.** `zenith.js` làm mới token bằng `setInterval` 50 phút, nhưng Zenith là ứng dụng nhiều trang — mỗi lần chuyển trang bộ đếm về 0, nên lời gọi không bao giờ chạy. Cookie access lại hết hạn đúng lúc token hết hạn, mà endpoint làm mới đòi chính cookie đó | Đúng 60 phút sau khi đăng nhập, cú bấm kế tiếp về trang đăng nhập. Nếu cú bấm đó là NỘP BÀI: chuyển hướng kèm `returnUrl=/quiz/submit`, đăng nhập xong GET vào action chỉ nhận POST ⇒ **mất toàn bộ đáp án** | `JwtCookieMiddleware` (viết lại), `RefreshTokenCommand` (viết lại), `AuthCookies` (mới), bỏ `startTokenAutoRefresh` và action `/auth/refreshtoken` |
+| 2 | **Link đặt lại mật khẩu không bao giờ mở được.** `return View(token)` với `token` là `string` ⇒ C# chọn `View(string viewName)`, MVC đi tìm view tên là chuỗi token | Bấm link trong email ⇒ trang 500. Sống lâu vì dịch vụ email chưa từng được cấu hình nên chưa ai bấm link thật | `AuthController` (4 chỗ) |
+
+**Thiết kế làm mới token — cần nắm:** tìm người dùng theo *refresh token* (không theo access token
+đã hết hạn); **không xoay** refresh token và **không ghi CSDL** khi làm mới. Lý do không xoay: hai
+tab cùng làm mới thì tab sau cầm token vừa bị đổi ⇒ 401, và `User.RowVersion` làm lượt ghi thứ hai
+ném `DbUpdateConcurrencyException`. Hệ quả chấp nhận: hạn 7 ngày tính từ lúc đăng nhập, không trượt.
+Token vẫn bị huỷ khi đăng xuất, đặt lại mật khẩu, đăng nhập lại.
+
+> Giới hạn CÒN LẠI, chưa sửa (cần thêm bảng): mỗi người chỉ có MỘT refresh token. Đăng nhập ở máy
+> thứ hai làm máy thứ nhất mất phiên sau tối đa 60 phút.
+
+### 6f.2 Sáu lỗi VỪA
+
+| # | Lỗi | Triệu chứng | Vá ở |
+|---|---|---|---|
+| 3 | Trang lỗi 404/403/500 lệch nonce CSP: `SecurityHeadersMiddleware` chạy hai lần khi re-execute, lần hai sinh nonce mới nhưng tiêu đề giữ nonce cũ | Ở trang "Không tìm thấy", menu người dùng và ⌘K chết im | `SecurityHeadersMiddleware` — dùng lại nonce đã có |
+| 4 | Bốn job Hangfire lệch 7 tiếng (cron hiểu theo UTC) | Thử thách hằng ngày sinh lúc 15:00; huấn luyện FSRS chạy 10:00 sáng Chủ nhật | `Program.cs` — cron ghi bằng UTC, có bảng quy đổi |
+| 5 | Đặt lại mật khẩu không kiểm độ dài ở máy chủ, không huỷ refresh token | Gửi tay là đặt được mật khẩu rỗng; phiên của kẻ đang giữ tài khoản vẫn sống | `ForgotPasswordCommand`, hằng số chung `AuthLimits` |
+| 6 | Đăng nhập/đăng ký với ô trống gửi tay ⇒ 500 (`BCrypt.Verify(null)`, `FullName` NOT NULL) | Trang lỗi thay vì câu báo | `LoginCommand`, `RegisterCommand` |
+| 7 | Nhãn radar ghép chuỗi tay (đúng thứ chú thích cùng tệp nói đã bỏ) | Tên chủ đề có `\` hoặc xuống dòng ⇒ cả khối script trang Phân tích chết | `Analysis/Index.cshtml` |
+| 8 | Chín trang tự đứng (Đăng nhập, Làm quiz, Ôn thẻ…) ở chế độ sáng vẫn dùng dải màu xanh→TÍM trước đợt 8 | Đăng nhập xong thấy nút chính đổi màu | `zenith.css` — ba biến `--grad-*` chế độ sáng |
+
+### 6f.3 Năm lỗi NHẸ
+
+- Khối mã trong chat có `$$`, `$&`, `$'` hiện sai — `String.replace` diễn giải chuỗi thay thế. Đã thử
+  bằng node trước và sau khi vá.
+- Đăng nhập phân biệt "Email không tồn tại" / "Mật khẩu không đúng" ⇒ dò được email đã đăng ký.
+- Mười chỗ nạp `zenith.css` thiếu `asp-append-version` ⇒ sau cập nhật, CSS cũ ghép CSS mới.
+- 14 chuỗi thông báo KHÔNG DẤU hiện lên màn hình ("Upload thanh cong! Dang xu ly...", "Da tao N
+  flashcard"…); "Loi parse: …" còn dán nguyên thông báo ngoại lệ. Nút Đúng/Sai có thể hiện "Dung"
+  vì lời nhắc AI ghi mẫu không dấu.
+- Chuỗi ngày ôn thẻ (trang Hoàn thành) tính ngày theo UTC ⇒ lệch trong khoảng 0–7 giờ sáng.
+
+### 6f.4 Giao diện
+
+- **Nháy tối ở chế độ sáng:** `data-theme` nay đặt bằng script có nonce ngay trong `<head>`.
+- **`_HeadCommon.cshtml` (mới):** `_Layout` và 9 trang `Layout = null` dùng chung phần đầu trang.
+- **Thanh trên còn 6 mục** (Tổng quan · Tài liệu · Hỏi tài liệu · Quiz · Ôn thẻ · Điểm yếu); Khoá
+  học, Lịch học, Thi đấu, Bắn Chữ, Xếp hạng (+ Quản trị, Trình diễn) vào menu **Thêm**. Bản cũ 11–13
+  mục cuộn ngang với thanh cuộn ẩn: trên 1366px các mục cuối nằm ngoài mép. Menu là `<details>` đặt
+  NGOÀI `.td-nav` (vì `.td-nav` cuộn ngang sẽ xén menu). Đã chụp thử bằng Playwright ở 1366 / 1024 /
+  420px, cả hai chế độ — **nhưng trên một bản dựng tĩnh của thanh trên, không phải ứng dụng thật.**
+- Icon thanh trên: bỏ emoji, dùng `Icon.Show` cho mọi mục.
+- Tên gọi thống nhất: "RAG Chat" → "Hỏi tài liệu", "Dashboard" → "Tổng quan", "Flashcard" → "Ôn thẻ"
+  ở tiêu đề trang, bảng lệnh, manifest. Bảng lệnh ⌘K thêm 5 trang còn thiếu.
+- Biểu đồ trang Phân tích đọc màu từ biến CSS và đổi theo khi bấm đổi sáng/tối.
+
+### 6f.5 Dọn cho gọn
+
+- **Gộp `DocumentHub` vào `NotificationHub`** — hai lớp giống nhau từng dòng; mỗi trang bớt một
+  WebSocket. `SupportHub` giữ riêng (có nhóm admin + tra CSDL lúc nối).
+- **`zenith.css` bớt 370 dòng**: 87 quy tắc của 45 lớp không view / JS / C# nào dùng (thanh bên cũ,
+  banner Dashboard cũ, trang chủ cũ…). Kiểm bằng cách so tập (bộ chọn, khai báo) trước và sau: không
+  bộ chọn sống nào mất.
+- Bỏ `AddResponseCaching`/`UseResponseCaching` (không action nào dùng); `EnableDetailedErrors` chỉ
+  bật ở Development.
+- `ZenithControllerBase` bỏ 2 truy vấn (thẻ đến hạn, cảnh báo) cho lời gọi nền.
+- Khối chú thích CSRF chép nguyên văn ở 4 action ⇒ còn một bản.
+- Bốn tệp **làm rỗng** (không xoá được từ phiên làm việc) — xem mục 9.
+
+### 6f.6 Lỗi do CHÍNH ĐỢT 22 tạo ra, bắt được ở lượt soi lại
+
+Khi dọn CSS, ba lớp `top1` / `top2` / `top3` bị xếp nhầm vào danh sách "không ai dùng" và bị xoá.
+Chúng được dùng — nhưng tên lớp được GHÉP lúc chạy: `$"top{entry.Rank}"` trong
+`Leaderboard/Index.cshtml`, nên tìm nguyên chữ `top1` không thấy. Triệu chứng nếu không bắt: ba hạng
+đầu bảng xếp hạng mất cỡ chữ lớn, không lỗi nào hiện ra. Đã khôi phục, và soi lại cả 45 lớp còn lại
+theo mọi tiền tố đứng trước `{`, `${`, `@(`, `" +`.
+
+> Bài học: **"không thấy chuỗi này trong mã" không có nghĩa là "không ai dùng".** Trước khi xoá một
+> lớp CSS phải tìm cả các TIỀN TỐ của nó đứng cạnh phép nội suy chuỗi.
+
+### 6f.7 Bài học khác
+
+- **`return View(biếnChuỗi)` là bẫy:** overload `View(string viewName)` thắng `View(object model)`.
+  Luôn viết `View("TênView", model)` khi model là chuỗi. Bộ kiểm tĩnh không bắt được loại này, và
+  `dotnet build` cũng không — nó biên dịch sạch.
+- **Một tính năng chưa từng được chạy thật thì coi như chưa viết.** Lỗi #2 sống từ đầu dự án vì
+  email chưa bao giờ được cấu hình. Lỗi #1 sống vì không ai ngồi đủ 60 phút trong một lần thử.
+
+### 6f.8 Việc ĐÃ CÂN NHẮC và KHÔNG làm trong đợt này
+
+| Việc | Vì sao không làm |
+|---|---|
+| Chặn gian lận giờ thi (`TimeTakenSeconds` do trình duyệt tự khai) | Làm đúng cần cột `StartedAt` + migration. Làm bằng bộ đệm trong RAM thì khởi động lại là mất, và người bỏ dở rồi làm lại bị tính oan |
+| Dựng lại ~15 màn hình còn dùng lớp cũ (Phân tích, Tài liệu, Quiz, Flashcard, Chat, Hồ sơ, Xếp hạng) theo `td-` | Không mở được ứng dụng thật để nhìn. Đổi giao diện mà không nhìn là đoán |
+| Gom 40 cỡ chữ / 33 kiểu bo góc về một thang | Cùng lý do |
+| Bỏ `!important` ở `.u-mb-0` (25 chỗ dùng) và `.hidden` | Đổi độ ưu tiên của một lớp tiện ích dùng ở 25 chỗ mà không nhìn được màn hình là rủi ro lớn hơn lợi ích |
+| Cắt bớt chú thích (≈40% số dòng C#) | Trái luật 2.2 nếu làm hàng loạt; và sửa 400 tệp khi không biên dịch được là tự tạo rủi ro. Chỉ gỡ khối chép lặp |
+| Nạp `thien-dinh.css` cho 9 trang tự đứng | Tệp đó có quy tắc không gắn `.td` (`.card`, `.btn-secondary` chế độ sáng) ⇒ đổi diện mạo 9 trang mà không nhìn được |
+
+---
+
+## 6g. ĐỢT 23 (07/10) — BỘ ĐÁNH GIÁ RAG · VÁ NỀN · HỌC THEO TÀI LIỆU · MÀN ĐỌC + HỎI
+
+August duyệt cả năm nhóm đề xuất sau lượt rà "dự án còn thiếu gì" và yêu cầu "làm tất cả". Đây là
+đợt THÊM TÍNH NĂNG lớn nhất kể từ đợt 20: 1 migration, 3 bảng mới, 2 cột mới, 1 controller mới,
+≈35 tệp mới, ≈65 tệp sửa, 158 ca test mới.
+
+> ⚠️ **Đợt này CHƯA có `dotnet build` nào chạy trên mã đã sửa** (cùng tình trạng đợt 22: phiên chỉ
+> đọc/ghi được tệp; NuGet bị chặn ở workspace). Việc đầu tiên sau khi nhận:
+> `dotnet build` → **`dotnet ef database update`** (BẮT BUỘC — xem mục 8) → `dotnet test` → đi bảng
+> 9b từ dòng 53. Bộ kiểm tĩnh sạch, mô phỏng xanh, và toàn bộ C#/Razor mới đã được đọc lại từng
+> dòng "bằng mắt trình biên dịch" (lượt đó bắt được 1 lỗi chặn biên dịch — mục 6g.7) — nhưng không
+> thứ nào trong đó là trình biên dịch.
+
+### 6g.1 Nhóm 1 — Bộ đánh giá RAG + số đo hiệu năng (`/admin/eval`)
+
+Lỗ hổng lớn nhất của đồ án trước đợt này: hệ thống có tìm kiếm lai + xếp hạng lại + kiểm chứng bám
+nguồn, nhưng **không có con số nào** chứng minh chúng tốt hơn tìm vector thường. Chương thực nghiệm
+không có gì để viết.
+
+| Thành phần | Tệp | Làm gì |
+|---|---|---|
+| Độ đo | `Features/Evaluation/RagEvalMetrics.cs` | Recall@1/3/5, MRR, bản "nới lỏng" (tính cả đoạn kề — các đoạn chồng nhau 50 token). `K = 5` **bằng đúng** `RagRetrievalService.FinalChunkCount` (có test + mô phỏng canh) |
+| Sinh câu hỏi | `Features/Evaluation/EvalQuestionGenerator.cs` | Chọn đoạn RẢI ĐỀU khắp tài liệu (tất định, không ngẫu nhiên ⇒ chạy lại ra cùng bộ), mỗi lô 4 đoạn một lượt gọi mô hình; bỏ đoạn ngắn < 200 ký tự và đoạn mô tả hình. Thêm tay được |
+| Báo cáo | `Features/Evaluation/RagEvalReport.cs` | Gộp ba cấu hình **chỉ vector · lai · lai + xếp hạng lại**; câu không embed được bị loại khỏi cả ba, câu không xin được lượt xếp hạng lại chỉ bị loại khỏi cột ba. Xuất CSV |
+| Truy hồi để đo | `RagRetrievalService.RetrieveForEvalAsync` | Chạy **đúng đường mã thật** (cùng `SearchByVectorAsync`, `SearchByKeywordsAsync`, `Fuse`, `RerankCoreAsync`) — không có bản sao riêng cho đánh giá. Chờ suất xếp hạng lại tối đa 75 giây (khoá Cohere dùng thử: 10 lượt/phút) |
+| Việc nền | `Background/RagEvalJob.cs` | Hai job Hangfire, `AutomaticRetry(0)`: chạy lại nửa chừng sẽ nhân đôi câu hỏi / ghi đè kết quả |
+| Bám nguồn thật | `Features/Evaluation/GroundednessStats.cs` | Tổng hợp `ChatMessage.GroundednessJson` 30 ngày của **người dùng thật** (không phải của bộ câu hỏi) |
+| Số đo NF-P | `Common/PerfStats.cs` | `PerfTimer` nay tự ghi vào một bảng trong RAM: p50/p95/max/số lần vượt mốc cho mọi thao tác đã gắn `PerfTimer` từ các đợt trước + 2 mốc mới của chat streaming (tới chữ đầu tiên 4 s · trọn câu 8 s) |
+| Màn hình | `AdminEvalController.cs`, `Views/AdminEval/Index.cshtml` | Tab "🧪 Đánh giá" trong khu quản trị. Tự hỏi lại trạng thái mỗi 4 giây |
+
+**Cách lấy số cho báo cáo:** đăng nhập Admin → `/admin/eval` → chọn tài liệu → "Sinh câu hỏi tự
+động" (30 câu ≈ 1–2 phút) → "Chạy đánh giá" (≈ n/9 phút) → "Tải CSV". Số đo hiệu năng: dùng thử
+các tính năng một buổi rồi tải `perf.csv`.
+
+**Giới hạn PHẢI ghi trong báo cáo** (trang đã tự ghi ở mục "Cách đọc bảng này"):
+- Câu hỏi sinh tự động hay dùng lại từ ngữ của đoạn nguồn ⇒ **nhánh từ khoá được lợi** so với câu
+  hỏi của người thật. Hãy viết tay thêm 10–15 câu và nêu tỉ lệ hai loại.
+- Đo ở mức ĐOẠN (đoạn đúng có vào prompt không), không chấm câu trả lời cuối cùng.
+- `PerfStats` nằm trong RAM: khởi động lại là mất, giữ 500 mẫu gần nhất mỗi thao tác.
+
+### 6g.2 Nhóm 2 — Vá ba lỗ nền
+
+**① Số câu quiz / số thẻ do trình duyệt tự khai, máy chủ tin luôn.** `QuestionCount=5000` gửi tay
+là một lượt gọi mô hình khổng lồ tính tiền thật. Nay `Common/GenerationLimits.cs` kẹp ở MÁY CHỦ
+(quiz 5–30, thẻ 5–40; ≤ 0 ⇒ mặc định 10), và hai thanh trượt đọc min/max **từ chính các hằng số
+đó** nên không thể lệch nhau.
+
+**② Không có trần số lượt AI theo ngày.** Bộ giới hạn "ai" cũ chỉ chặn theo PHÚT; một tài khoản
+chạy kịch bản 24 giờ vẫn đốt được hàng chục nghìn lượt. Nay `Common/AiQuota.cs`:
+`AiDailyQuota` (singleton, đếm theo người + ngày **giờ Việt Nam**), mặc định **200 lượt/ngày**,
+cấu hình `Ai:DailyQuotaPerUser` (0 = tắt; giá trị hỏng ⇒ về mặc định, tức hỏng theo hướng CÓ chặn).
+Thi hành ở **một chỗ**: `ZenithControllerBase.OnActionExecutionAsync` nhìn vào đúng dấu
+`[EnableRateLimiting("ai")]` đã có sẵn trên 20 action — không phải nhớ gắn thêm gì khi viết action
+AI mới. Admin không bị đếm. Lời gọi nền nhận 429 JSON (`quota: true`), biểu mẫu thường được đưa về
+trang cũ kèm thông báo. Trang Hồ sơ hiện thanh "Lượt AI hôm nay".
+
+**③ Thời gian làm bài do trình duyệt tự khai** (việc đợt 22 ghi là "đã cân nhắc, không làm" vì
+cần migration). Nay có bảng `QuizStarts` + `Features/Quizzes/ExamClock.cs` (thuần, 21 ca test):
+- Mở câu đầu ⇒ máy chủ ghi mốc. Mở lại khi còn giờ ⇒ **làm tiếp, không được thêm giờ**.
+- Nộp bài ⇒ thời gian = máy chủ đo; con số trình duyệt gửi lên bị **bỏ qua hoàn toàn** khi có mốc.
+- Trễ quá `GraceSeconds = 20` ⇒ bị gán hết giờ. Khai "hết giờ" mà máy chủ thấy còn nhiều giờ ⇒ không tin.
+- Không có mốc (bài mở trước khi chạy migration) ⇒ lùi về luật cũ, có kẹp. Không ai bị mất bài.
+- Trang làm bài dựng đồng hồ bằng "bây giờ − số mili-giây đã trôi do máy chủ gửi", không nhận
+  thẳng thời điểm bắt đầu (đồng hồ hai máy hiếm khi trùng). Tải lại trang / mở tab khác / xoá
+  sessionStorage không còn làm đồng hồ quay về đầu.
+
+### 6g.3 Nhóm 3 — Học theo tài liệu
+
+| Việc | Tệp chính | Ghi chú |
+|---|---|---|
+| **Nhận ra PDF quét** | `Features/Documents/ExtractionQuality.cs`, `DocumentProcessingJob.cs` | Trước: PDF ảnh chụp "xử lý xong" với 0 đoạn dùng được, người học hỏi gì cũng "không tìm thấy" mà không biết vì sao. Nay: dưới 25 ký tự chữ mỗi trang ⇒ dừng, trạng thái Lỗi kèm **hướng dẫn OCR cụ thể**, hiện ngay trên thẻ tài liệu. Ngưỡng đã mô phỏng trên 6000 bản quét + 6000 tài liệu thật giả lập: không lọt, không oan |
+| **PPTX** | `DocumentTextExtractor.DocTuPptx`, `UploadDocumentCommand.cs` | Đọc theo `SlideIdList` (thứ tự trình chiếu, không phải thứ tự tệp trong gói), gồm cả ghi chú diễn giả. Mỗi slide tính là một "trang" |
+| **Tiến độ xử lý** | `DocumentProcessingJob.BaoTienDoAsync`, `zenith.js` (`capNhatTienDoTaiLieu`) | 7 bước đẩy qua `/hubs/notification` (sự kiện `DocumentProgress`). Trang chi tiết bỏ kiểu tự tải lại mỗi 5 giây |
+| **Hỏi nhiều tài liệu / cả khoá học** | `RagRetrievalService.Scope` + `ResolveScopeAsync`, `IVectorService.SearchInDocumentsAsync`, `ChatController.DungPhamViAsync`, `ChatSession.CourseId` | Ô "Phạm vi" trên khung chat: mọi tài liệu của tôi · một tài liệu · cả khoá học. Chip nguồn ghi kèm tên tài liệu khi phạm vi > 1. Quyền kiểm lại ở máy chủ mỗi lượt hỏi (bị gỡ khỏi khoá ⇒ chỉ còn tài liệu của chính mình). Bộ đệm ngữ nghĩa dùng khoá phạm vi `DocumentId ?? CourseId` |
+| **Bản tóm lược để học** | `Features/Documents/StudyBrief.cs`, `Commands/GenerateStudyBriefCommand.cs`, `Views/Document/Detail.cshtml` | 5 ý chính + ≤ 8 thuật ngữ + 5 câu hỏi gợi ý; soạn một lần, lưu `Documents.StudyBriefJson`. Bấm một câu hỏi ⇒ mở màn đọc + hỏi với câu đó điền sẵn. Trang chi tiết viết lại hoàn toàn |
+| **"Hôm nay học gì"** | `Features/Dashboard/TodaySession.cs`, `Views/Dashboard/Index.cshtml` | Người mới: **ba bước đầu tiên** có đánh dấu tiến độ, chỉ bước tới lượt có nút. Người đang học: phiên ≤ 3 việc theo mức cần kíp (lịch tới giờ → thẻ đến hạn → chủ đề mờ → thử thách) kèm ước lượng phút. Thuần, 22 ca test |
+
+Tiện thể sửa: Dashboard tính "hôm nay đã làm bài chưa" theo **ngày UTC** — làm bài lúc 6 giờ sáng
+giờ Việt Nam (23 giờ UTC hôm trước) bị coi là chưa làm. Nay theo giờ Việt Nam.
+
+### 6g.4 Nhóm 5 — Màn chia đôi "Đọc + hỏi" (`/document/study/{id}`)
+
+Trước đợt này đọc và hỏi là hai trang; bấm chip nguồn mở một hộp thoại nhỏ chứa đúng một đoạn, mất
+ngữ cảnh xung quanh. Nay tài liệu bên trái, khung hỏi bên phải:
+- Bấm chip nguồn / trích dẫn `[1]` ⇒ nửa trái **cuộn tới đúng đoạn và tô sáng** (nạp trang chứa
+  đoạn đó nếu chưa có). `zenith.js` mở một móc `window.zenithSourceChipHook`; không có móc (trang
+  Chat thường) thì vẫn mở hộp thoại như cũ.
+- Bôi đen một đoạn ⇒ nút nổi "Hỏi về đoạn này" đưa đoạn đó sang ô hỏi.
+- Nửa phải là **đúng partial `_ChatPanel`** của trang Chat, chạy bằng đúng `initChat()` — không có
+  bản chat thứ hai để lệch nhau.
+- Nửa trái nạp lười từng trang đoạn qua `GET /document/chunks/{id}?page=`; nội dung dựng bằng
+  `textContent`, không `innerHTML` (mô phỏng canh).
+- Dưới 960px: hai tab "Đọc | Hỏi"; bấm nguồn tự chuyển sang tab Đọc.
+
+Tệp: `Views/Document/Study.cshtml`, `wwwroot/js/study.js`, `Views/Shared/_ChatPanel.cshtml`,
+`DocumentController.Study` / `.Chunks`. Trình đọc cũ (`/document/read`) vẫn là nơi ghi chú, tô
+sáng, tạo thẻ — hai màn có nút sang nhau.
+
+### 6g.5 Nhóm 4 — Giao diện
+
+| Việc | Cách làm |
+|---|---|
+| Trạng thái rỗng 5 kiểu khác nhau | Một partial `Shared/_EmptyState.cshtml` (cái gì trống · làm gì tiếp · MỘT nút), áp cho Quiz, Thẻ, Xếp hạng, Phân tích, Khoá học, Tài liệu, Bắn Chữ |
+| **Thông báo TempData biến mất im lặng** (lỗi có sẵn, tìm ra khi làm nhóm này) | Hơn 20 action đặt `TempData["Error"/"Success"]` nhưng chỉ ~15 view in ra. Sinh quiz thất bại ⇒ người dùng bị đưa về trang cũ **không một lời giải thích**. Nay `_Layout` luôn mang thông báo xuống (`#td-flash`), `zenith.js` hiện thành toast trừ khi trang đã tự in đúng câu đó |
+| 9 trang tự đứng không dùng bảng màu Thiên đỉnh | `thien-dinh.css` nạp trong `_HeadCommon`. Đã xem ảnh chụp trang đăng nhập sau khi đổi |
+| 40 cỡ chữ / 33 kiểu bo góc | Thang token trong `:root` (`--td-fs-1..6`, `--radius-sm/md/lg/xl`); thay cơ học 130 cỡ chữ + 70 bo góc trong `thien-dinh.css` về giá trị gần nhất |
+| ~15 màn còn lớp cũ | **KHÔNG viết lại từng màn.** Thêm một lớp "cầu nối" trong `thien-dinh.css` (dưới `.td.td`) để `.card`, `.form-input`, `.btn`, bảng, modal cũ mặc đúng token mới ở cả hai chế độ. Tài liệu / Chi tiết tài liệu / Chat thì dựng lại đầu trang theo `td-` |
+| Nút gửi biểu mẫu AI không phản hồi | `data-busy-label="Đang soạn…"`: nút tự khoá và đổi chữ khi gửi |
+
+Giao diện đợt này **đã được nhìn**: dựng bản mô phỏng tĩnh của 7 màn (đọc + hỏi, chi tiết tài liệu,
+đánh giá, chat có ô phạm vi, tổng quan người mới trên điện thoại, đăng nhập, một màn lớp cũ) bằng
+đúng hai tệp CSS thật, chụp bằng Chromium ở cả hai chế độ sáng/tối và 3 bề rộng — không tràn ngang,
+không chữ chìm nền. Đó là ảnh của HTML dựng tay, **không phải** của ứng dụng đang chạy.
+
+### 6g.6 Bộ kiểm mới
+
+| Công cụ | Canh gì | Đã thử ca hỏng cố ý |
+|---|---|---|
+| `eval_sim.py` (25) | Recall/MRR/phân vị tính tay; chọn đoạn rải đều, tái lập; `K` khớp số đoạn vào prompt; lời hứa "≈ n/9 phút" | Đổi `K` 5→50 ⇒ FAIL · đổi công thức phân vị về "chia trước nhân sau" ⇒ FAIL |
+| `dongho_sim.py` (32) | Mô hình bảng `QuizStarts` trước một người cố phá (tải lại, hai tab, nộp trễ, khai gian); hạn mức ngày > hạn mức phút; kẹp số câu đi qua đúng hàm | `GraceSeconds` 20→2000 ⇒ FAIL · hạn mức 200→5 ⇒ 2 FAIL · bỏ `ClampQuizQuestions` ⇒ FAIL |
+| `hoc_sim.py` (26) | Ngưỡng PDF quét trên 12000 mẫu; "hôm nay học gì"; bước tiến độ 1..7 liên tục; móc chip nguồn; khoá phạm vi bộ đệm; phiên mặc định loại phiên khoá học | Ngưỡng 25→0 và 25→900 ⇒ FAIL cả hai chiều · đổi số bước ⇒ FAIL · đổi tên móc ⇒ FAIL · bỏ `?? CourseId` ⇒ FAIL · `CourseId == null`→`!= null` ⇒ FAIL |
+| `upload_sim.py` (30→37) | Thêm nhánh PPTX | — |
+| `razor_ctx_check.py` | `@{ }` lồng trong khối mã Razor (**RZ1010**) | Có `--tu-thu`, chạy mỗi lần trong `check_all.sh` |
+| `dynamic_pattern_check.py` | Biến mẫu (`is int x`) nối `&&`/`||` với phép so sánh trên `ViewBag` (**CS0165**) | Có `--tu-thu`; đặt lại đúng dòng hỏng của đợt này ⇒ báo đúng tệp, đúng dòng |
+
+Ba phép thử KHÔNG làm sim đỏ, và vì sao điều đó đúng: đổi tên một phương thức
+(`SearchInDocumentsAsync`), đổi tên `CardMinutes`, bỏ `nonce` ở một view — đó là việc của trình
+biên dịch / `csp_check`, không phải của mô phỏng thuật toán.
+
+### 6g.7 Lỗi do CHÍNH ĐỢT 23 tạo ra, bắt được trước khi giao
+
+| # | Lỗi | Bắt bằng |
+|---|---|---|
+| 1 | **Chặn biên dịch (CS0165).** `Profile/Index.cshtml`: `ViewBag.AiLimit is int gioiHanAi && … && ViewBag.IsAdmin != true` — vế cuối là dynamic nên cả chuỗi `&&` thành phép toán động, biến mẫu bị coi là chưa gán trong khối | Lượt đọc lại cuối. Sửa thành `!(ViewBag.IsAdmin is true)`; viết `dynamic_pattern_check.py` |
+| 2 | Công thức phân vị `p / 100 * n` lệch một bậc ở vài đầu vào (sai số dấu phẩy động trước `Ceiling`) | `eval_sim.py` đối chiếu với cách tính số nguyên. Sửa thành `p * n / 100.0` |
+| 3 | `StudyBrief.Deserialize("{}")` ném `NullReferenceException` (bản lưu thiếu trường ⇒ `KeyPoints` null) ⇒ trang chi tiết tài liệu 500 | Viết test cho ca đó trước khi tin. `IsUsable` nay tự chịu null |
+| 4 | Bản đầu `razor_ctx_check.py` báo oan mọi `@if` trong khối mã — tức là chính canh gác sai | Chạy trên các view ĐÃ biên dịch được từ đợt trước: báo hàng loạt ⇒ luật sai, thu hẹp về đúng `@{` lồng |
+| 5 | Ba chỗ đặt tên trùng tên kiểu ở namespace khác (`Brief`, `Verdict`) làm `resolve_check` báo | Đổi tên (`GenerateBrief`, `BriefData`, `TextQuality`) thay vì thêm vào danh sách lọc |
+| 6 | Hai chú thích nói sai (một chú thích về xoá dây chuyền của `ChatSession`, một trích dẫn tới ghi chú không tồn tại) | Lượt đọc lại |
+| 7 | Nút "Hỏi về đoạn này" căn giữa bằng `left:50% + transform` ⇒ lệch khi nửa trái có thanh cuộn | Ảnh chụp bản mô phỏng |
+
+### 6g.8 Việc CHƯA làm / giới hạn đã biết
+
+| Việc | Tình trạng |
+|---|---|
+| Xác minh email khi đăng ký | **Chưa làm.** Cần SMTP thật để thử; `Email:*` trên máy August đang là placeholder. Ghi vào báo cáo như một giới hạn |
+| Phòng đấu (Duel, Bắn Chữ) nằm trong RAM | **Giữ nguyên.** Khởi động lại là mất phòng đang đấu; chạy nhiều máy chủ thì phải có Redis backplane. Với một máy chủ trình diễn thì đúng thiết kế |
+| Hạn mức AI + `PerfStats` trong RAM | Khởi động lại ⇒ bộ đếm về 0. Chấp nhận được cho mục đích chặn lạm dụng; muốn chặt thì chuyển sang bảng |
+| Bộ đệm ngữ nghĩa của phiên KHOÁ HỌC | Khi Admin thêm/xoá tài liệu của khoá, câu đã đệm của người khác chỉ hết sau 30 phút (TTL), không bị xoá ngay như với tài liệu riêng |
+| ~15 màn lớp cũ | Thống nhất bằng token + lớp cầu nối, **không** viết lại cấu trúc HTML từng màn |
+| `!important` ở `.u-mb-0` và `.hidden` | Vẫn để nguyên (lý do ở 6f.8 còn đúng) |
+| OCR cho PDF quét | Chỉ PHÁT HIỆN và hướng dẫn; không tự nhận dạng chữ |
+
+---
+
+## 6h. ĐỢT 24 (08/10) — HỆ THỐNG RA ĐỀ THI: NGÂN HÀNG · MA TRẬN · TRỘN MÃ ĐỀ · CA THI · PHÂN TÍCH
+
+August đưa đề tài "C27 — Hệ thống tạo đề thi, bài kiểm tra" và muốn thêm vào Zenith. Làm thành **phần
+mở rộng phía giảng viên** (giảng viên = Admin, không thêm vai trò), sáu phần nối nhau:
+
+```
+Ngân hàng câu hỏi ──▶ Ma trận đề ──▶ Đề gốc (bản CHỤP) ──▶ Trộn N mã đề ──▶ In / Word
+   /admin/bank        /admin/exams/new   /admin/exams/{id}        │
+                                                                  ▼
+                              Phân tích câu hỏi ◀── Ca thi (/exam, vào bằng mã)
+```
+
+⚠️ **Chưa có `dotnet build`** trên mã đợt này (workspace không có SDK). Đã soi bằng bộ kiểm tĩnh, mô
+phỏng Python và **bốn lượt đọc độc lập** (mục 6h.5). Việc đầu tiên trên máy August:
+`dotnet build` → `dotnet ef database update` → `dotnet test`.
+
+### 6h.1 Tìm hiểu hệ thống có sẵn trước khi thiết kế
+
+| Nguồn | Lấy gì |
+|---|---|
+| McMIX (phần mềm trộn đề quen thuộc ở VN) | Đề gốc → "đề hoán vị" nhiều mã; đảo câu + đảo phương án; có câu **không được đảo phương án** |
+| Hướng dẫn biên soạn ngân hàng câu hỏi — Học viện KT Mật mã (2021) | Ngân hàng chia **kho câu tương đương** (chủ đề × độ khó); **ma trận đề** = số câu rút từ mỗi kho; 4 mức nhận thức; **đề lưu riêng** để sửa ngân hàng không làm đổi đề đã ra |
+| Item analysis (ĐH Ohio State) | Nhóm trên/dưới **27%**; D ≥ 0,30 tốt · 0,10–0,29 tạm · âm = câu hỏng |
+| Moodle Quiz statistics | Facility index, discrimination, độ tin cậy nội tại (ở đây dùng **KR-20**) |
+
+Tìm "iTexam" không ra sản phẩm cụ thể nào ⇒ coi C27 là **tên đề tài**, không phải thứ để bắt chước.
+
+### 6h.2 Năm quyết định thiết kế đáng nói khi bảo vệ
+
+1. **Đề là BẢN CHỤP** (`ExamPaperItem` chép nội dung câu hỏi). Sửa hay xoá câu trong ngân hàng sau
+   đó KHÔNG đổi đề đã in, đã thi. Đổi lại: sửa lỗi chính tả phải "đổi câu" trong đề (và chỉ được
+   khi đề chưa có bài làm).
+2. **Mã đề KHÔNG có bảng.** Mã 101, 102… suy **tất định** từ `(ExamPapers.Seed, số mã)` bằng bộ sinh
+   số tự viết (`SeededRandom` = SplitMix64). Không dùng `System.Random` vì thuật toán của nó không
+   được cam kết giữ nguyên giữa các bản .NET — đề in hôm nay phải dựng lại y hệt sau khi nâng cấp.
+   Ba luật: ① Đúng/Sai, điền khuyết, câu có "Cả A và B" không bị đảo phương án; ② hai mã không trùng
+   thứ tự câu khi còn đủ hoán vị; ③ tăng số mã thì các mã cũ giữ nguyên.
+3. **Bài làm lưu CHỈ SỐ GỐC của phương án**, không lưu chữ cái A/B/C/D ⇒ chấm và phân tích không
+   phụ thuộc mã đề. Nhưng trang làm bài gửi **vị trí hiển thị** và máy chủ đổi lại
+   (`ExamGrading.FromDisplayed`) — lý do ở 6h.5 #1.
+4. **Máy chủ giữ đồng hồ**, cùng dung sai với thi thử (`ExamClock.GraceSeconds`). Hạn của mỗi người =
+   min(giờ vào + thời lượng, giờ đóng ca). Nộp trễ quá dung sai ⇒ chấm bản lưu tự động. Trạng thái
+   ca (sắp mở / đang mở / đã đóng) là **hàm của đồng hồ**, không có cột Status để quên cập nhật.
+5. **Phân tích chỉ GẮN CỜ, không tự sửa.** Dưới 10 bài thì không tính độ phân biệt và KR-20 (nhóm
+   27% chỉ có một hai người). Trang ghi rõ đây là mốc quy ước để rà soát trên một lớp cụ thể.
+
+Vào ca thi: **luôn** phải nhập mã 6 ký tự (bảng 31 chữ, không có 0/O/1/I/L); ca gắn khoá học thì
+thêm điều kiện đã ghi danh. Mỗi người một lượt — do chỉ mục duy nhất `(ExamSessionId, UserId)`.
+
+### 6h.3 Tệp
+
+| Tầng | Tệp |
+|---|---|
+| Domain | `BankQuestion`, `ExamPaper` (+`ExamPaperItem`), `ExamSession` (+`ExamSubmission`) |
+| Luật thuần `Application/Features/Exams/` | `BankRules` · `ExamBlueprint` · `ExamShuffler` (+`SeededRandom`) · `ExamSessionRules` · `ExamGrading` · `ItemAnalysis` · `ExamPaperMap` · `ExamPrintModel` |
+| Infrastructure | `ExamConfigurations` · migration `20261008000000_ExamSystem` (5 bảng) · `Services/Exams/ExamDocxWriter` (OpenXml) |
+| Web | `ExamAdminControllerBase` · `AdminBankController` (`/admin/bank`) · `AdminExamController` (`/admin/exams`) · `ExamController` (`/exam`) · 12 view · `wwwroot/js/exam.js` · CSS `td-bank-` / `td-de-` / `td-thi-` |
+| Kiểm | `tools/kiem-tra/de_sim.py` (102 ca) · `ExamSystemTests.cs` (160 ca) |
+
+Chính sách hạn mức mới trong `Program.cs`: `"examcode"` (10 lượt/phút **theo người dùng**, gắn cho
+`Join` và `Start`) — không dùng `"auth"` vì nó chia theo IP, cả phòng máy chung một IP.
+
+### 6h.4 Luật cứng — đừng nới
+
+- Đề đã có bài làm ⇒ **khoá**: không đổi câu, không tắt/bật trộn, không giảm số mã (chỉ được tăng).
+- Ca **đã huỷ** không bao giờ hiện đáp án và không gia hạn được. Ca "chờ đóng mới cho xem" chỉ mở
+  đáp án sau `ClosesAt + dung sai`, và không gia hạn được nữa khi đã có người nộp.
+- Lưu tự động và nộp bài ghi qua `TrySaveChangesAsync` với `ExamSubmission.RowVersion` — lượt đến
+  sau **thua**, không đè.
+- Trang làm bài không chứa `AnswerLabel`, `CorrectAnswer`, giải thích, hay chỉ số gốc của phương án.
+- Mọi phép "hai chuỗi có là một" của ngân hàng dùng `BankRules.DistinctKey` (giữ ký hiệu), **không**
+  dùng `AnswerMatcher.Normalize` (bỏ ký hiệu — chỉ để chấm điền khuyết).
+
+### 6h.5 Lỗi do CHÍNH ĐỢT 24 tạo ra, bắt được trước khi giao (bốn lượt đọc độc lập)
+
+Ba lượt đầu chạy song song trên ba phần mã (luật thuần + test · controller + CSDL · view + JS), lượt
+thứ tư đọc lại **chính các bản vá**. Không lượt nào thấy lỗi chặn biên dịch; các lỗi logic:
+
+| # | Lỗi | Hậu quả nếu lọt | Sửa |
+|---|---|---|---|
+| 1 | Ô chọn ở trang làm bài mang `value` = chỉ số GỐC | Giảng viên hay gõ đáp án đúng vào ô đầu ⇒ `value="0"` chính là đáp án, đọc bằng F12; hai người khác mã dóng được phương án | Gửi vị trí hiển thị, máy chủ đổi lại (`FromDisplayed`) |
+| 2 | Luật ② chỉ "trộn lại 31 lần" | Đề 4 câu xin 24 mã: 1/3 số hạt giống ra hai mã trùng nhau | Lưới cuối `NextPermutation` — tất định, giữ luật ③ |
+| 3 | So phương án bằng `AnswerMatcher.Normalize` | "C" / "C++" / "C#", "x > 0" / "x < 0" bị coi là trùng ⇒ câu lập trình hợp lệ bị từ chối; ba chủ đề đó gộp một ô ma trận | `BankRules.DistinctKey` |
+| 4 | `DistinctKey` bản đầu gom ký hiệu về CUỐI chuỗi | "i++" và "++i" vẫn trùng — **mô phỏng bắt được ngay lượt chạy đầu** | Giữ ký hiệu tại chỗ |
+| 5 | `DistinctKey` bản hai bỏ mọi dấu tổ hợp | "x ≠ 0" thành "x = 0" (≠ tách FormD ra "=" + gạch) — lượt đọc thứ tư bắt | Chỉ bỏ dấu đứng trên chữ cái |
+| 6 | Ca bị huỷ không được kiểm ở Take/Save/Submit; huỷ ca làm HIỆN đáp án | Người đang thi vẫn làm tiếp; giảng viên huỷ vì lộ đề thì thao tác huỷ phát đáp án | `IsLocked`, `CanSeeResult` mới |
+| 7 | Đáp án mở đúng `ClosesAt` trong khi còn nhận bài 20 giây | Người nộp rồi đọc đáp án cho người chưa nộp | Chờ qua dung sai |
+| 8 | Gia hạn bỏ luôn cờ huỷ và mở lại ca đã lộ đáp án | Thi với đáp án trong tay | `CanExtend` |
+| 9 | Lưu tự động đang bay ghi SAU lượt nộp | `AnswersJson` bị đè bằng bản cũ: điểm đã chốt một đằng, bài xem lại + phân tích một nẻo | `RowVersion` + ngắt lượt lưu ở JS |
+| 10 | Mỗi lượt lưu gửi TOÀN BỘ câu trả lời | Mở hai tab: tab cũ cứ 20 giây lật ngược câu vừa sửa ở tab kia | Chỉ gửi câu đã đổi |
+| 11 | Giá trị hỏng gửi lên đè câu đã lưu rồi bị lọc mất | Mất câu trả lời hợp lệ | Lọc bản gửi lên TRƯỚC khi gộp |
+| 12 | Ma trận gửi ba danh sách song song | Một ô để trống ⇒ mọi ô sau lệch chủ đề; ~85 chủ đề chạm trần 1024 trường của ASP.NET Core | Mỗi ô một trường `c_{hàng}_{mức}` + `RequestFormLimits` |
+| 13 | `double pointsLevelN` đọc theo văn hoá máy chủ | Windows tiếng Việt: "0.25" thành 25 | Nhận chuỗi, đọc bất biến |
+| 14 | Tạo đề bị từ chối ⇒ chuyển hướng về trang trống | Điền 40 ô rồi mất sạch | Dựng lại trang với giá trị đã nhập |
+| 15 | Enter trong biểu mẫu soạn câu = "Lưu và duyệt" | Câu chưa đọc lại đã vào kho rút đề | Nút "Lưu" đứng trước trong mã nguồn |
+| 16 | Chú thích nói "tắt JS vẫn nộp được" — sai | Tắt JS là nộp bài trắng | `Submit` đọc `q-{mã câu}` khi JSON rỗng |
+| 17 | KR-20 kỳ vọng tính tay sai (phương sai 2,0 chứ không phải 2,4) | Test đỏ oan | Sửa kỳ vọng ở mô phỏng và test |
+| 18 | Mã vào thi sinh từ `Random.Shared`; `/state` thiếu kiểm phạm vi; bảng đáp án 24 cột tràn A4; bảng DOCX thiếu `tblGrid` | Nhẹ | Đã sửa cả bốn |
+
+Bảng thử ca hỏng cố ý của `de_sim.py` (13 ca, **bắt được cả 13**, mã thoát 1): bỏ lưới cuối của luật
+② · đổi một hằng SplitMix64 · trả `value` về chỉ số gốc · bỏ nhánh "ca huỷ" của `CanSeeResult` · gỡ
+`[ValidateAntiForgeryToken]` khỏi `Save` · trả `DuplicateKey` về `Normalize` · xoá `RowVersion` khỏi
+snapshot · bỏ `FromDisplayed` ở `Save` · đổi tên trường ma trận ở controller · bỏ `IsLocked` · đổi
+`GroupShare` thành 0,5 · đảo hai nút biểu mẫu · bỏ lưới cuối trong chính bản Python.
+
+### 6h.6 Việc CHƯA làm / giới hạn đã biết
+
+| Việc | Tình trạng |
+|---|---|
+| `dotnet build` / `dotnet test` | **Chưa chạy.** 160 ca test mới của đợt này + 158 ca đợt 23 chưa từng chạy thật |
+| Giám sát chống gian lận (khoá trình duyệt, camera, phát hiện đổi tab) | **Không làm** — ngoài phạm vi; hệ thống dựa vào mã đề khác nhau + giám thị |
+| Câu hỏi có hình, công thức, câu chùm (một đoạn văn nhiều câu), tự luận | Chưa có. Ba loại: trắc nghiệm, Đúng/Sai, điền khuyết |
+| Nhập ngân hàng từ Word/Excel | Chưa có. Hai đường vào: soạn tay và nhập từ quiz AI đã sinh |
+| Kết quả ca thi → phân tích điểm yếu của sinh viên | **Cố ý tách**: bài thi là đo lường, không trộn vào dữ liệu luyện tập |
+| Vai trò Giảng viên riêng | Không thêm — giảng viên = Admin. "Ngân hàng riêng" phân theo `OwnerId` |
+| Trang danh sách đề nạp mọi câu của mọi đề để đếm | Chấp nhận ở quy mô đồ án; muốn gọn thì thêm truy vấn đếm theo nhóm |
+| Số trong view định dạng theo văn hoá máy chủ ("7,25" trên máy tiếng Việt) | Giống phần còn lại của ứng dụng |
+| 429 của `"examcode"` trả về chữ thuần | Giống chính sách `"auth"` |
+
+---
+
+## 6i. ĐỢT 25 (21/10) — SOI LỖI THEO ĐỢT · ĐO THẬT · CHẠY ỔN ĐỊNH KHI BẢO VỆ
+
+Không thêm tính năng học. Ba nhóm:
+
+- **9 lỗi đã sửa**: câu trả lời stream bị đứt vẫn vào bộ nhớ đệm ngữ nghĩa (`AnswerIncomplete`) ·
+  chế độ gợi mở không áp ở đường không stream · RAG cắt `Take` TRƯỚC khi lọc chỉ số hợp lệ ·
+  chấm thẻ trùng trong 3 giây làm lệch FSRS (`RateFlashcardCommand.KhoangChongChamTrung` + cờ
+  `dangGuiDanhGia` ở Review.cshtml) · tiêu đề tài liệu/quiz/chủ đề quá dài làm SQL ném lỗi
+  (`ChuanHoaTieuDe`, `ChuanHoaChuDe`, `ChuanHoaTenQuiz`) · Gemini thử lại cả lỗi 4xx vô ích
+  (`NenThuLai`) · rò `JsonDocument`/`HttpRequestMessage` ở 5 nơi · tóm tắt hỏng làm hỏng cả lượt xử lý
+  tài liệu · điểm Qdrant mồ côi khi xử lý lỗi giữa chừng (`diemDaGhi`).
+- **Xử lý lại tài liệu** (`ReprocessDocumentCommand`, nút ở trang Tài liệu): lỗi tạm thời không còn
+  buộc xoá rồi tải lên lại (mất ghi chú/quiz/thẻ). Tài liệu kẹt "đang xử lý" ≥ 30 phút cũng xử lý lại được.
+- **Bảo vệ**: `docker-compose.yml` (Qdrant cục bộ 1.12.4) + `tools/bao-ve/chay-demo.ps1` chạy được khi
+  mất mạng/Qdrant Cloud lỗi; `do-phu-test.ps1` đo độ phủ; `tools/bao-ve/HUONG-DAN.md`.
+
+## 6j. ĐỢT 26 (21/10) — BỐN TÍNH NĂNG LỚN + GIAO DIỆN THIÊN ĐỈNH MỚI
+
+⚠️ **Chưa có `dotnet build`** trên mã đợt này (workspace không có SDK). Đã soi bằng toàn bộ
+`check_all.sh` (sạch, 11 mô phỏng xanh), parse cây cú pháp mọi tệp C#, `node --check` + ESLint, và mô
+phỏng Python cho bố cục sơ đồ (không nút nào đè nút nào ở mọi cỡ 3–7 nhánh × 0–5 ý con).
+Việc đầu tiên trên máy August: `dotnet build` → `dotnet ef database update` (migration
+`20261021000000_DocumentMindMap`) → `dotnet test`.
+
+### 6j.1 Bấm nguồn mở đúng trang — tô sáng CÂU làm bằng chứng
+
+Trước: bấm chip nguồn chỉ mở nguyên đoạn (chunk) — người học tự dò xem câu nào là căn cứ.
+Nay `EvidenceFinder` (thuần, có test) chấm từng câu của đoạn theo tỉ lệ từ khoá trùng với câu trả lời
+và trả 1–3 câu; `/chat/evidence` (POST, kiểm quyền như `/chat/source`) trả kèm đoạn văn đã tách ĐÚNG như
+trình đọc. Trình duyệt bọc câu bằng `<mark class="td-evidence">` (chỉ `textContent`). "Mở trong trình
+đọc →" mang chữ câu trả lời sang màn Đọc + hỏi (sessionStorage, dùng một lần) và tô lại đúng các câu đó.
+Tài liệu không có số trang PDF nên "trang" = đoạn.
+
+### 6j.2 Sơ đồ tư duy tự sinh — `/document/mindmap/{id}`
+
+- `MindMap` (thuần): lời nhắc, đọc JSON AI khoan dung (khối ```, lời dẫn, ý con dạng chuỗi, nhãn trùng,
+  quá nhiều nhánh), dựng từ MỤC LỤC khi AI hỏng, lưu/đọc JSON, **bố cục cân hai bên** (đã thử hướng tâm
+  và bỏ — chữ đè nhau ở hướng 12/6 giờ, xem chú thích mục 4 trong tệp). Toạ độ in bằng `MindMap.Num`
+  (luôn dấu chấm — văn hoá vi-VN in "190,5" là HAI số trong SVG).
+- `GenerateMindMapCommand`: dùng lại bản lưu → AI → mục lục → báo lỗi. Cột mới `Documents.MindMapJson`.
+- Trang: SVG vẽ bằng Razor (không thư viện, không nới CSP) + danh sách đầy đủ kể cả tầng 3. Bấm nhánh ⇒
+  nhánh khác mờ, danh sách cuộn tới; mỗi nhánh có Hỏi AI · Quiz nhanh · Tạo thẻ · Học với gia sư (nhãn
+  nhánh thành CHỦ ĐỀ quiz ⇒ trang Điểm yếu theo dõi được từng nhánh). Thu phóng, in/lưu PDF.
+
+### 6j.3 Báo cáo tiến bộ tuần — `/report`
+
+`WeeklyReport` (thuần, có test): tuần thứ Hai–Chủ nhật GIỜ VIỆT NAM, so với tuần trước — ngày học (cùng
+danh sách trắng `StudyStreak`), quiz + điểm TB, lượt ôn thẻ + tỉ lệ nhớ (mức FSRS ≥ 2), câu hỏi AI, thời
+gian ước tính; chủ đề tiến/lùi giữa hai mốc điểm chủ đề CÙNG THANG ĐO; điểm sáng và việc nên làm sinh
+bằng luật cố định (không AI). `?week=1..12` xem lại; **`?student={id}` cho Admin = góc nhìn giảng viên**
+(lối vào ở Quản trị → Người dùng và ở danh sách học viên của khoá). Sinh viên xem mã của người khác ⇒ 404.
+"In / lưu PDF" = in của trình duyệt với `@media print` (A4, giấy trắng chữ đen).
+
+### 6j.4 Gia sư AI theo phiên — `/tutor` (mục thứ bảy trên thanh trên)
+
+Chẩn đoán (chủ đề yếu nhất từ `BuildReport` — cùng số trang Điểm yếu) → **giảng** từ chính các đoạn tài
+liệu (BM25 như bài luyện nhắm chủ đề, có trích [n] bấm ra đoạn tô sáng) → **kiểm tra 5 câu** (chính
+`GenerateTargetedPracticeCommand`, thêm tham số `QuestionCount`) → **nộp qua `SubmitQuizCommand`** (nên tự
+vào Điểm yếu/báo cáo tuần/chuỗi ngày) → `TutorPolicy.Decide`: ≥ 80% sang chủ đề mới · 60–79% tạo thẻ từ
+câu sai rồi sang · < 60% giảng lại theo CÁCH KHÁC (trực tiếp → so sánh đời thường → từng bước nhỏ, nhắm
+đúng câu vừa sai) · hết 3 cách ⇒ tạo thẻ + gợi ý đọc nguyên văn, sang chủ đề khác. Luật bước tiếp là mã
+viết tay có test, KHÔNG giao cho mô hình. Máy chủ không giữ trạng thái phiên (xem đầu `TutorController`).
+Nhật ký mới `TutorLesson` (đã thêm vào `StudyActionPrefixes` và `ActivityText`). Việc "chủ đề yếu" ở
+Tổng quan nay mở thẳng gia sư về đúng chủ đề.
+
+### 6j.5 Giao diện Thiên đỉnh mới — `wwwroot/css/thien-dinh-moi.css`
+
+Lớp thứ ba, nạp SAU `thien-dinh.css` trong `_HeadCommon` (bỏ một dòng `<link>` là về giao diện đợt 25).
+Token theo bản mẫu đã duyệt (đêm sâu #060A14, nhấn #5CC4FF / #0369A1, chàm, hổ phách; đo tương phản ghi
+ở đầu khối A1) ⇒ mọi trang kể cả chín trang tự đứng đổi theo. Thanh trên dạng viên thuốc (gạch sáng trượt
+giữ nguyên cơ chế), tiêu đề Playfair 44px, cụm số liệu Tổng quan thành một khối, nút chính màu đặc + mực
+tối, câu trả lời AI đọc như bài viết (không nhốt trong bong bóng). Cùng tệp: CSS của bốn tính năng và
+`@media print` dùng chung. Icon mới: `mindmap`, `tutor`, `report`, `print`. Service worker lên v21.
+
+### 6j.6 Tệp
+
+| Lớp | Tệp mới | Tệp sửa |
+|---|---|---|
+| Domain/Infra | migration `20261021000000_DocumentMindMap` (+ Designer) | `Document.cs`, `AppDbContextModelSnapshot.cs` |
+| Application | `Chat/EvidenceFinder.cs` · `Documents/MindMap.cs` · `Documents/Commands/GenerateMindMapCommand.cs` · `Reports/WeeklyReport.cs` · `Reports/Queries/GetWeeklyReportQuery.cs` · `Tutor/TutorPolicy.cs` · `Tutor/Commands/TutorTeachCommand.cs` · `Tutor/Queries/GetTutorHomeQuery.cs` | `GenerateTargetedPracticeCommand.cs` (QuestionCount) · `StudyStreak.cs` · `ActivityText.cs` · `TodaySession.cs` · `RateFlashcardCommand.cs` (đọc tham số FSRS một lần) |
+| Web | `ReportController` · `TutorController` · `Views/Document/MindMap` · `Views/Report/Index` · `Views/Tutor/Index` · `js/mindmap.js` · `js/tutor.js` · `css/thien-dinh-moi.css` | `ChatController` (/chat/evidence) · `DocumentController` · `Program.cs` · `DocumentViewModels.cs` · `Icon.cs` · `_IconSprite` · `_Layout` · `_HeadCommon` · `Document/Index` · `Document/Detail` · `Admin/Users` · `AdminCourse/Manage` · `zenith.js` · `study.js` · `sw.js` |
+| Test | `EvidenceFinderTests` · `MindMapTests` · `WeeklyReportTests` · `TutorPolicyTests` | `StudyFlowTests` |
+| Công cụ | — | `check_all.sh` (2 cảnh báo giả đã kiểm tay: tên action `Evidence`, `MindMap`) |
+
+### 6j.7 Việc CHƯA làm / giới hạn đã biết
+
+- Gia sư và bài luyện nhắm chủ đề chỉ tìm đoạn trong tài liệu CỦA CHÍNH người học — sinh viên chỉ có tài
+  liệu khoá học (của Admin) sẽ nhận lời báo "chưa có tài liệu". Muốn mở cho tài liệu khoá học thì sửa
+  `GetChunksForKeywordSearchAsync` theo `CourseRules.CanReadDocumentAsync`.
+- Bề rộng nhãn sơ đồ là ƯỚC LƯỢNG theo số ký tự (máy chủ không đo được phông) — nhãn toàn chữ hoa rộng có
+  thể sát mép khung một chút.
+- Báo cáo tuần của tuần đã qua chỉ có phần "chủ đề tiến/lùi" nếu job ảnh chụp 2 giờ sáng chạy trong tuần đó.
+
+## 6k. ĐỢT 27 (22/10) — FSRS-6 · CONTEXTUAL RETRIEVAL · TỔNG QUAN ÂM THANH · TÍNH NĂNG TRÌNH DUYỆT MỚI
+
+August yêu cầu "tận dụng những gì có trên mạng" cho cả mã lẫn giao diện, chọn ba nhóm: thuật toán theo
+nghiên cứu mới, tính năng học kiểu NotebookLM, và giao diện bằng tính năng trình duyệt mới (thư viện ngoài
+được phép nếu làm giao diện đẹp hơn). KHÔNG nâng .NET 10 (August không chọn).
+
+⚠️ **Chưa có `dotnet build`** trên mã đợt này. Đã soi: `check_all.sh` sạch (13 mô phỏng xanh, thêm
+`fsrs6_sim.py` 54 ca và `audio_sim.py` 39 ca), parse cây cú pháp 26 tệp C# đã đổi (0 lỗi), `node --check`
+mọi tệp JS, chạy máy phát âm thanh trong Chromium thật với speechSynthesis giả lập (phát nối lượt, dừng,
+tua, J/K/L, nhớ tốc độ, chọn đúng giọng nam/nữ), chụp màn hình trang mới ở hai chủ đề × hai cỡ màn.
+Việc đầu tiên trên máy August: `dotnet build` → `dotnet ef database update` (migration
+`20261022000000_ContextualAudioOverview`) → `dotnet test`.
+
+### 6k.1 FSRS-6 (thay FSRS-5) — `Features/Flashcards/FsrsScheduler.cs`
+
+- 21 tham số mặc định của py-fsrs 6.3.2. Hai tham số mới: **w20 = độ dốc đường quên học được** (số mũ
+  −w20, mặc định −0,1542 thay vì −0,5 cố định — người ta quên chậm hơn mô hình cũ nói ở khoảng cách dài)
+  và **w19** (thẻ càng bền thì ôn lại trong ngày càng ít tác dụng). Ôn trong ngày mà nhớ được thì độ bền
+  KHÔNG BAO GIỜ giảm (FSRS-5 cho phép điều vô lý đó). Quên: độ bền mới ≤ S / e^(w17·w18). Độ khó kéo về
+  D₀(Dễ) không kẹp — đúng bản gốc.
+- **Đã đối chiếu từng công thức lõi với py-fsrs 6.3.2** (sai khác < 1e-9): `pip install fsrs==6.3.2` rồi
+  `python3 tools/kiem-tra/fsrs6_sim.py` (không cài thì phần đối chiếu tự bỏ qua, phần tính chất vẫn chạy).
+- **Tương thích ngược:** bộ 19 tham số cá nhân đã lưu được nâng thành 21 bằng cách nối [0; 0,5] —
+  `NormalizeParameters` — giữ ĐÚNG đường quên −0,5 mà chúng được huấn luyện cho (cách fsrs-rs làm).
+  `FsrsPersonalization.Parse` nhận cả 19 và 21; cột DB giữ chuỗi cũ tới lần huấn luyện được chấp nhận kế
+  tiếp. Thẻ có sẵn giữ nguyên lịch: ở mốc 90% khoảng cách = S với mọi w20 (có test).
+- `FsrsOptimizer` học cả 21 tham số (bảng chặn của py-fsrs: w19 ∈ [0; 0,8], w20 ∈ [0,1; 0,8]); dự đoán dùng
+  đường quên của bộ đang thử. "% còn nhớ" hiển thị dùng tham số của chính người học.
+- **Bản đồ sao (`SkyMap`) giữ đường −0,5 cố định**: với đường FSRS-6, 200 ngày vẫn còn R ≈ 0,59 nên sao
+  không bao giờ mờ vì thời gian nữa (test `SkyMapAndActivityTextTests` sẽ đỏ). Đó là hàm suy giảm minh
+  hoạ, không phải mô hình trí nhớ — xem chú thích đợt 27 trong tệp.
+- Test đổi giá trị: thẻ mới 1/1/**2/8** ngày (FSRS-5: 1/1/3/16) · FACTOR không còn là 19/81 · 21 tham số.
+  Chữ "FSRS v5 · 19 tham số" trên trang chủ / trang Ôn thẻ đổi thành "FSRS-6 · 21 tham số".
+
+### 6k.2 Contextual Retrieval (Anthropic, 09/2024) — `Features/Documents/ContextualRetrieval.cs`
+
+Lúc xử lý tài liệu (bước mới 5/8 "Đang đặt từng đoạn vào ngữ cảnh tài liệu"), AI viết cho mỗi đoạn 1–2
+câu "đoạn này thuộc phần nào, nói về gì, gọi đúng tên thứ mà đoạn chỉ nhắc bằng đại từ". Câu đó được ghép
+trước đoạn khi **nhúng vector** và khi **chấm BM25** — bài gốc đo giảm 49% số lần tìm trượt khi làm cả
+hai, 67% khi thêm rerank (dự án đã có Cohere Rerank). Điều chỉnh: gộp 8 đoạn/lượt + "bản đồ tài liệu"
+(tên, mở đầu, mục lục) thay vì gửi cả tài liệu cho từng đoạn; tối đa 240 đoạn, 3 lượt song song; mọi lỗi
+chỉ làm đoạn rơi về ngữ cảnh tối thiểu ("Trích từ «tên tài liệu»."), không bao giờ làm hỏng việc đánh chỉ
+mục. Câu ngữ cảnh nằm ở **cột riêng `DocumentChunks.Context`** — trích dẫn, chip "Đoạn #n", rerank vẫn
+dùng chữ gốc. Trình đọc hiện câu đó thu gọn dưới đoạn ("Hệ thống hiểu đoạn này là"). Tắt bằng
+`"Documents:ContextualRetrieval": false`. **Tài liệu cũ phải bấm "Xử lý lại"** mới có ngữ cảnh.
+Giới hạn: nếu SQL Server có chỉ mục toàn văn, bước lọc trước của nó chỉ nhìn cột `Content` (BM25 sau đó
+thì nhìn cả hai) — mặc định dự án không tạo chỉ mục toàn văn nên không ảnh hưởng.
+
+### 6k.3 Tổng quan âm thanh kiểu NotebookLM — `/document/audio/{id}`
+
+Hai người dẫn: **Minh** hỏi như sinh viên, **Lan** giải thích như trợ giảng. Ba kiểu: Đào sâu (6–8 phút),
+Tóm nhanh (2–3), Phản biện (5–6) + ô "muốn tập trung vào chủ đề nào". AI viết KỊCH BẢN (một lượt gọi
+`GenerateStructuredJsonAsync` mới — JSON mode, 8 192 token, vì kịch bản 24 lượt chạm trần 2 048 của
+`GenerateTextAsync`); trình duyệt đọc bằng **Web Speech API** với giọng tiếng Việt có sẵn (Edge:
+HoaiMy/NamMinh tự nhiên; Windows: An; Android: Google). Không lưu tệp âm thanh, không dịch vụ TTS trả phí.
+Kịch bản hiện song song, bấm câu nào nghe câu đó, mỗi câu có căn cứ mang chip "Đoạn N" mở đúng chỗ trong
+trình đọc + nút "Hỏi AI". Đọc JSON khoan dung: **vá kịch bản bị cắt cụt** (giữ tới lượt trọn vẹn cuối),
+nhận tên người nói lạ, bỏ markdown và "[12]" chèn trong câu, bỏ số đoạn mô hình bịa. Tải kịch bản `.txt`
+(UTF-8 có BOM). Cột mới `Documents.AudioOverviewJson`; lối vào ở trang tài liệu và nút tai nghe trên thẻ
+tài liệu. Ba bẫy của speechSynthesis đã xử lý — xem đầu `js/audio-overview.js`.
+
+### 6k.4 Giao diện — tính năng trình duyệt mới + thư viện tự lưu trữ
+
+- `css/hien-dai.css` (lớp thứ tư, nạp sau `thien-dinh-moi.css`): **chuyển trang mượt** bằng View
+  Transitions cấp tài liệu (`@view-transition`, thanh trên đứng yên) · **đổi sáng/tối bằng vòng tròn lan
+  ra từ nút bấm** (`document.startViewTransition`, trong `toggleTheme`) · **vạch tiến độ đọc** dưới thanh
+  trên và hiện dần khi cuộn bằng Scroll-driven Animations (không JS) · `<details>` mở mượt
+  (`interpolate-size`, `::details-content`) · ô nhiều dòng tự giãn (`field-sizing`) · `@starting-style` ·
+  `text-wrap: pretty/balance` · `scrollbar-gutter: stable`. Tất cả sau `@supports` /
+  `prefers-reduced-motion`. Hiện dần khi cuộn CHỈ cho lớp opt-in (`.td-reveal`, `.mm-item`) — lý do ngữ
+  cảnh xếp lớp ghi ở mục A4 của tệp.
+- **Phông tự lưu trữ** (`wwwroot/fonts`, `css/fonts.css`, @fontsource, OFL): bỏ `@import` Google Fonts
+  khỏi `zenith.css` — hết ba vòng mạng nối tiếp, chạy được khi mất mạng lúc bảo vệ, không gửi IP sang bên
+  thứ ba. Preload hai tệp hay dùng nhất.
+- **Icon Lucide** (ISC) sinh lại toàn bộ `_IconSprite` từ gói lucide-static, GIỮ mọi tên cũ (không view nào
+  phải sửa); thêm `headphones`, `pause`, `skip-back`, `skip-forward`, `volume`, `wave`.
+- **canvas-confetti** (ISC, `wwwroot/lib`) cho `fireConfetti()` — tải khi cần, `useWorker: false` (CSP chặn
+  worker từ blob:), lùi về bản tự viết nếu tải hỏng. Danh sách giấy phép: `wwwroot/lib/THIRD-PARTY-NOTICES.md`.
+- Service worker v22: đệm thêm `fonts.css`, hai tệp phông preload, `hien-dai.css`, `audio-overview.js`;
+  `/fonts/` và `/lib/` vào nhánh tài nguyên tĩnh.
+
+### 6k.5 Tệp
+
+| Lớp | Tệp mới | Tệp sửa |
+|---|---|---|
+| Domain/Infra | migration `20261022000000_ContextualAudioOverview` (+ Designer) | `DocumentChunk.cs` (Context) · `Document.cs` (AudioOverviewJson) · `AppDbContextModelSnapshot.cs` · `DocumentProcessingJob.cs` (bước ngữ cảnh, 8 bước) · `GeminiAiService.cs` (`GenerateStructuredJsonAsync`) |
+| Application | `Documents/ContextualRetrieval.cs` · `Documents/AudioOverview.cs` · `Documents/Commands/GenerateAudioOverviewCommand.cs` | `FsrsScheduler.cs` · `FsrsOptimizer.cs` · `FsrsPersonalization.cs` · `FlashcardMapper.cs` · `SkyMap.cs` · `RagRetrievalService.cs` (BM25 có ngữ cảnh) · `IAiService.cs` · `GetDocumentReaderQuery.cs` |
+| Web | `Views/Document/AudioOverview.cshtml` · `js/audio-overview.js` · `css/hien-dai.css` · `css/fonts.css` · `fonts/*.woff2` (24) · `lib/canvas-confetti/` · `lib/licenses/` · `lib/THIRD-PARTY-NOTICES.md` | `DocumentController` (Audio, GenerateAudio, AudioTranscript) · `DocumentViewModels.cs` · `Program.cs` · `Icon.cs` · `_IconSprite` · `_HeadCommon` · `_Layout` (vạch tiến độ) · `Document/Detail` · `Document/Index` · `Document/Read` · `Home/Index` · `Flashcard/Index` · `Flashcard/Review` · `Flashcard/Complete` · `zenith.css` (bỏ @import) · `zenith.js` (đổi chủ đề, pháo giấy) · `sw.js` |
+| Test | `ContextualRetrievalTests` · `AudioOverviewTests` | `FsrsSchedulerTests` (+10 ca FSRS-6) · `FsrsOptimizerTests` (+2) |
+| Công cụ | `fsrs6_sim.py` · `audio_sim.py` | `check_all.sh` |
+
+### 6k.6 Việc CHƯA làm / giới hạn đã biết
+
+- Chất giọng phụ thuộc máy người nghe: Chrome trên Windows không có giọng tiếng Việt tự nhiên (trang báo
+  rõ và gợi ý mở bằng Edge). Không có nút "tải MP3" — muốn có thì cần dịch vụ TTS phía máy chủ.
+- Contextual Retrieval tốn thêm ~1 lượt AI cho mỗi 8 đoạn khi tải lên (tài liệu 100 đoạn ≈ 13 lượt).
+- Chưa đo lại Recall@k bằng `/admin/eval` sau khi bật ngữ cảnh — nên chạy một lượt trên máy August (Xử lý
+  lại tài liệu mẫu trước) để có con số "trước/sau" cho báo cáo.
+- View Transitions cấp tài liệu chỉ có trên Chrome/Edge 126+ và Safari 18.2+; Firefox điều hướng như cũ.
+
+## 6l. ĐỢT 28 (22/10) — GIAO DIỆN GỌN: ÍT CHỮ, NỔI BẬT TRỌNG TÂM
+
+**Yêu cầu của August:** "giao diện quá nhiều chữ, gây rối — gọn hơn, cái không quan trọng thì ẩn, bấm mới hiện;
+làm sao cho người dùng nắm đúng trọng tâm". Không đổi chức năng, không migration — chỉ Views, CSS và một helper.
+
+### 6l.1 Bốn thành phần dùng chung (`css/hien-dai.css` mục D)
+
+| Thành phần | Dùng thế nào | Thay cho |
+|---|---|---|
+| **Nút "?"** — `@Hint.Tip("lời giải thích", "tên thứ được giải thích")` (`Helpers/Hint.cs`) | Đặt ngay sau chữ cần giải thích. `\n` để xuống dòng. Chữ được mã hoá HTML nên đưa dữ liệu người dùng vào vẫn an toàn | Đoạn chữ xám "vì sao / tính thế nào" nằm sẵn trên trang |
+| **Khối "Xem thêm"** — `<details class="td-fold">` (+ `is-panel` cho cả một khung) | Phần phụ: thuật ngữ, đáp án thẻ, tuỳ chỉnh nâng cao, mục thứ 5 trở đi của danh sách | Danh sách dài và form nhiều ô hiện hết |
+| **Dải trọng tâm** — `.td-focus` (+ `is-warn`, `is-ok`) | MỘT câu quan trọng nhất + MỘT nút | Thanh cảnh báo viết bằng style nội tuyến |
+| **Nhấn chữ** — `<b class="td-em">` | Con số / từ khoá trong câu | Câu đều màu, mắt phải đọc hết mới thấy số |
+
+Thêm: menu **"⋯"** (`.td-menu-pop`, Popover API) gom nút phụ của thẻ tài liệu; lưới ô (`.td-doc-actions.is-tiles`)
+cho trang chi tiết tài liệu. Nút "?" và menu **không dùng một dòng JavaScript nào** (Popover API gốc của trình
+duyệt) và neo bằng CSS Anchor Positioning; trên điện thoại bong bóng "?" thành tấm ngang đáy màn hình.
+
+### 6l.2 Quy ước nội dung (áp cho trang mới về sau)
+
+1. Lời dẫn dưới tiêu đề trang: **tối đa một câu ngắn** (`td-lead is-short`). Phần còn lại → "?".
+2. Câu giải thích **cơ chế** (thuật toán, cách tính, vì sao) → "?". Câu nói **người dùng phải làm gì** thì giữ.
+3. Danh sách dài → hiện vài mục đầu + "Xem thêm N".
+4. Mỗi trang **một nút chính** (`btn-primary`); nút phụ là `btn-secondary`/`btn-ghost` hoặc vào menu "⋯".
+5. Nút "?" đặt trong `<label>` bọc ô nhập thì label **phải có `for=`** — nếu không nút cướp nhãn của ô.
+   `tools/kiem-tra/hint_check.py` gác luật này cùng hai lỗi khác (Tip trong giá trị thuộc tính; nháy/ngoặc lệch).
+
+### 6l.3 Trang đã làm gọn
+
+Tổng quan · Tài liệu (thẻ: 7 nút → "Đọc + hỏi", "Chi tiết", "⋯") · Chi tiết tài liệu (lưới 6 ô, thuật ngữ thu lại) ·
+Trình đọc (tóm tắt thu lại) · Sơ đồ tư duy · Âm thanh · Lộ trình · Quiz/Create (tuỳ chỉnh thu lại) · Quiz/Result ·
+Thẻ (dải trọng tâm, đáp án thu lại) · Ôn thẻ (chỉ còn "Còn nhớ khoảng X%") · Phân tích điểm yếu · Báo cáo tuần ·
+Gia sư · Bắn chữ (+ đấu) · Thi đấu · Khoá học · Lịch học · Lịch ôn thi · Ca thi · Hỗ trợ · Xếp hạng · Trình diễn ·
+và lời dẫn các trang Admin (Giám sát, Người dùng, Khoá học, Duyệt, Ngân hàng, Đề thi, Đánh giá).
+Sửa kèm: thẻ tài liệu trên điện thoại trước đây bị hàng nút bóp cột tên còn vài chữ một dòng — nay hàng nút xuống dòng riêng.
+
+## 6m. ĐỢT 29 (25–26/10) — BẢN ĐỒ SAO GỌN · TRÌNH ĐỌC CÓ CẤU TRÚC · HỒ SƠ ĐIỂM YẾU + VÒNG CHỮA
+
+**Yêu cầu của August (theo ảnh chụp):** (1) bản đồ sao nhiều chòm thì rối; (2) trình đọc thành một khối chữ dài, vỡ
+định dạng; (3) trang Phân tích "không liên quan gì tới điểm yếu của người dùng" — cần phân tích THẬT theo nhiều yếu tố
+(chức năng signature); (4) "yếu chủ đề này thì làm đi làm lại cũng điểm cao thôi, đâu khắc phục hoàn toàn".
+
+### 6m.1 Bản đồ sao + trình đọc (đã chạy thật 25/10)
+- `Dashboard/SkyLayout.cs`: trang "Chính" = 3 chòm lớn nhất; sau đó Hơi yếu (vàng) → Yếu vừa (cam) → Cực yếu (đỏ), 3 chòm
+  mỗi trang (radio + CSS, không JS); nhãn chỉ hiện ở sao mờ, rê chuột mới hiện tên sao khác.
+- `SemanticChunker` / `TextCleanup` / `DocumentTextExtractor`: giữ BẢNG (`| a | b |`), SƠ ĐỒ chữ (khung U+2500), tiêu đề,
+  danh sách. `ReaderFormat` dựng khối đúng loại + mục lục bên phải. Tài liệu cũ (`TextFormatVersion < 2`) có dải báo +
+  nút "Xử lý lại". Migration `DocumentTextFormatVersion`.
+
+### 6m.2 Hồ sơ điểm yếu — 6 yếu tố (`Analysis/WeaknessDiagnosis.cs`, thuần, có test)
+| Yếu tố | Dấu hiệu (so với CHÍNH người học) | Cách chữa |
+|---|---|---|
+| Chưa nắm | sai câu dễ (độ khó Rasch ≤ 0) | giảng lại + tự giải thích (bắt buộc) |
+| Hiểu nhầm | cùng một đáp án sai ≥ 2 lần | giảng đúng chỗ khác nhau + câu "bẫy" đúng hướng nhầm + tự giải thích (bắt buộc) |
+| Quên | ≥ 70% trước khoảng nghỉ ≥ 7 ngày rồi tụt ≥ 30 điểm | ôn gọn + kiểm giãn cách |
+| Hổng nền | chủ đề tiên quyết (bản đồ tiên quyết đã dựng) còn yếu | nút "Chữa «nền» →" |
+| Vội | câu sai trả lời < 0.5 × trung vị thời gian của người đó | nhắc đọc chậm |
+| Lung lay | đúng nhưng chậm > 1.5 × trung vị, hoặc cùng câu lúc đúng lúc sai | luyện cho chắc |
+Nhãn rỗng nghĩa ("Thông tin tài liệu", "Mục lục", "Giới thiệu"…) bị loại (`TopicFilter`); prompt sinh quiz nay dặn
+topic là KHÁI NIỆM (`GeminiAiService`).
+
+### 6m.3 Vòng chữa (`RemediationPolicy` thuần + `Remediation/RemediationService` + `RemediationController`)
+`Phát hiện → Đang chữa → Đạt tạm → Đã vững` (+ `Tái phát`), lưu ở bảng **WeaknessCases** (migration `WeaknessRemediation`,
+kèm cột `Questions.CognitiveLevel`). Bốn chốt chặn để "làm lại cũng điểm cao" KHÔNG còn qua được:
+1. **Câu mới** — kho riêng của ca (quiz ẩn `IsActive=false, IsAdaptive=true`, 14 câu sinh sẵn khi mở ca); mỗi câu hỏi một lần.
+2. **Đổi dạng + nâng mức** — lượt đầu 5 câu, đạt khi ≥ 4 đúng, ≥ 2 dạng câu đúng, ≥ 1 câu Vận dụng đúng.
+3. **Tự giải thích** — bắt buộc với Chưa nắm / Hiểu nhầm, AI chấm theo ý, cần ≥ 60.
+4. **Kiểm trễ 1 · 3 · 7 ngày** — mỗi lần 3 câu mới, ≥ 2 đúng. Trượt ⇒ về Đang chữa, giảng cách khác, vòng trễ làm lại.
+Sau khi vững, quiz thường sai ≥ 2/3 lần gần nhất chủ đề đó ⇒ tự chuyển **Tái phát**. Cờ **"Thuộc đáp án"**: câu cũ
+≥ 80% đúng mà câu mới ≤ 50%. Lượt kiểm là QuizAttempt THẬT (SubmitQuizCommand) ⇒ số liệu chảy về mọi trang phân tích.
+Đường dẫn: `/analysis` (hồ sơ ở đầu trang) · `/tutor/case/{id}` (trang ca) · `/tutor/due` (kiểm trễ, câu các chủ đề
+XEN KẼ, cố ý không ghi tên chủ đề) · `/tutor` (danh sách ca đang mở). Test: `WeaknessRemediationTests.cs`.
+
+## 6n. ĐỢT 30 (26/10) — HỆ GIAO DIỆN MỚI "ZENITH UI": MỘT TỆP CSS · KHUNG KIỂU LINEAR
+
+**Yêu cầu của August:** giữ bộ màu, còn giao diện thì "không ưng bất kì cái nào", thêm vài animation làm **nghiêng tài
+liệu**. Chốt 26/10: kết hợp ba mẫu — **khung Linear** (phẳng, viền mảnh) + **không gian tài liệu ba cột kiểu
+NotebookLM** + **làm quiz / ôn thẻ kiểu Duolingo** (một việc mỗi màn); giữ thanh trên; chuyển động chỉ khi có mục đích,
+riêng nền sao chuyển động ở Tổng quan thì giữ; làm toàn bộ một lần. Không đổi chức năng, không migration.
+
+### 6n.1 Một tệp thay bốn — `wwwroot/css/zenith-ui.css`
+Thay `zenith.css` → `thien-dinh.css` → `thien-dinh-moi.css` → `hien-dai.css` (**đã xoá**). `_HeadCommon` chỉ nạp
+`fonts.css` + `zenith-ui.css`; `sw.js` lên `zenith-v26-…-dot30`.
+**Vì sao viết lại thay vì đắp lớp thứ năm:** mỗi đợt thiết kế đè lên đợt trước, cùng một nút có bốn bộ quy tắc, phải nhân
+đôi bộ chọn (`.td.td`, `.btn-primary.btn-primary`) mới thắng — sửa chỗ này vỡ chỗ khác. Từ đợt 30 **mỗi lớp CSS chỉ
+định nghĩa ở MỘT nơi**.
+
+| Mục | Nội dung |
+|---|---|
+| 1 Token | Giữ TÊN biến cũ (`--bg-*`, `--text-*`, `--accent*`, `--wf-*`…) vì JS/canvas đọc chúng; đổi GIÁ TRỊ: bề mặt đục (trước là rgba trên nền tinh vân) ⇒ tương phản chữ ổn định. Tối `#060A14 / #0C1424 / #121C30`, nhấn `#5CC4FF`; sáng `#EEF4FB / #FFFFFF`, nhấn `#0369A1`. Bo góc 6/8/10/14/20; thời lượng 120/180/240 ms. `--font-display` = phông chính (bỏ Playfair) |
+| 2 Nền tảng · 3 Tiện ích | Đặt lại, chữ, cuộn; các lớp `u-*`/tiện ích cũ giữ đúng NGHĨA cũ (đã soát từng cái) |
+| 4 Khung | Thanh trên 56 px; ≤ 980 px thành hai hàng, hàng mục cuộn ngang có mờ mép |
+| 5 Thành phần | Nút, ô nhập, `.td-panel`, `.td-seg` (nhóm chọn — radio HOẶC liên kết `aria-current`), `.td-kpis`, `.td-page-head`, `.td-empty`, nút "?" (đợt 28 — trước là `hien-dai.css` mục D)… |
+| 7.1–7.14 | Viết tay: Tổng quan · Tài liệu · Trình đọc · Đọc + hỏi · Hỏi tài liệu · danh sách hàng · chế độ tập trung · tạo/kết quả quiz · ca thi · đăng nhập · hồ sơ điểm yếu + ca chữa (trước là `hien-dai.css` D9) · xếp hạng |
+| 7.20 | Mô-đun trang riêng (báo cáo tuần, sơ đồ tư duy, âm thanh, Bắn Chữ, quản trị, khoá học, lịch học…) **chuyển một lần** từ bốn tệp cũ: gộp theo đúng thứ tự cascade thành một khai báo/bộ chọn rồi làm sạch (bỏ kính mờ, quầng sáng, nổi khi rê chuột, hoạt ảnh trang trí, bóng nhuộm màu nhấn, đốm sáng giả-phần-tử; thay token cũ). Công cụ chuyển KHÔNG cần chạy lại — sửa thẳng ở đây |
+| 7.99 · 8 | Sửa sau cùng (neo `position:relative` cho khung bảng cuộn) · in ấn |
+
+### 6n.2 Đổi gì trên màn hình
+- **Tổng quan:** khối "việc tiếp theo" to ở đầu (một nút lớn) → bầu trời sao + việc hôm nay + chuỗi ngày → nhiệt đồ + hoạt động → huy hiệu.
+- **Tài liệu:** thẻ lưới → **danh sách hàng** kiểu Linear (biểu tượng loại tệp, tên, thông tin phụ, trạng thái, "⋯"). Hộp tải lên mở bằng lớp `.is-open`, Esc đóng.
+- **Đọc + hỏi:** **ba cột** mục lục | đọc (~72 ký tự) | hỏi (400 px). Mục lục lấy từ `ReaderFormat.BuildToc` (thêm `DocumentStudyViewModel.Toc`, gán ở `DocumentController.Study`); bấm mục ⇒ `study.js` nhảy tới đoạn. < 1180 px bỏ cột mục lục, < 900 px hai tab Đọc/Hỏi như cũ.
+- **Hỏi tài liệu:** danh sách phiên là LIÊN KẾT thật (`/chat?sessionId=…`), tiêu đề gọn.
+- **Làm quiz / Ôn thẻ:** khung tập trung `.focus-shell` — thanh trên mảnh, nội dung giữa, thanh hành động to ở đáy. Thẻ **không lật 3D** nữa: bấm "Hiện đáp án" thì mặt sau hiện ngay dưới mặt trước. Mọi id/lớp JS giữ nguyên.
+- **Danh sách quiz:** hàng `.row-list` có thanh điểm màu theo mức. **Xếp hạng:** thẻ "hạng của bạn" phẳng (trước là khối xanh đặc) + nhóm chọn kỳ.
+- **Hồ sơ điểm yếu:** sửa dòng bằng chứng vỡ mỗi chữ một dòng (lỗi có sẵn từ đợt 29: lưới 2 cột nhưng `<li>` có 3 con); bỏ viền trái 4 px.
+- **Đăng nhập + trang chủ:** cùng dấu sao với thanh trên. Bỏ mọi `<style>` riêng và style nội tuyến trình bày ở ~12 view.
+
+### 6n.3 Chuyển động — bỏ gì, giữ gì
+> 🔧 **Đợt 31 đã thay mục này** — August muốn hiệu ứng đẹp cho mọi chức năng; xem **6o**. Luật "không nghiêng thẻ theo chuột" vẫn giữ.
+
+**Bỏ:** nghiêng 3D thẻ theo chuột (chính là cái "nghiêng tài liệu"), nút nam châm, quầng sáng theo con trỏ, mực loang khi
+bấm, chuyển trang trượt/mờ, vạch tiến độ cuộn, sao băng + thị sai, vòng tròn lan khi đổi sáng/tối, kính mờ, chữ dải màu.
+**Giữ (có mục đích):** xoay chờ, khung tải nhấp nháy, con trỏ gõ, chấm ghi âm, đếm ngược, rung khi gõ sai (Bắn Chữ), sóng
+âm, thanh tiến độ, tô nguồn trích dẫn, pháo giấy khi đạt; đổi sáng/tối mờ chéo 180 ms. **Nền sao** trôi chậm + nhấp nháy
+CHỈ ở Tổng quan: view đặt `ViewData["Sky"] = true` ⇒ `_Layout` thêm `body.has-sky` và vẽ `<canvas id="td-sky">`.
+`prefers-reduced-motion` ⇒ tắt hết.
+
+### 6n.4 Luật khi sửa giao diện về sau
+1. Sửa thẳng `zenith-ui.css`; tìm lớp trước khi thêm — **một lớp, một nơi**. Không `!important`, không `.td.td`.
+2. Biến mới khai ở **cả hai** chế độ. Trang mới dùng sẵn `.td-page-head`, `.td-kpis`, `.td-panel`, `.row-list`, `.td-seg`, `.td-empty`, `.btn-*`.
+3. ⚠️ **`[hidden]`:** quy tắc `[hidden]:not(#_) { display: none; }` (mục 2) làm thuộc tính `hidden` thắng mọi lớp có
+   `display`. Đừng "rút gọn" thành `[hidden]` — đợt 30 đo được 8 phần tử lẽ ra ẩn mà vẫn hiện (nút chính, hộp lỗi, ô
+   biểu mẫu, thanh công cụ trình đọc) khi thiếu nó. Muốn hiện lại bằng JS thì **gỡ** thuộc tính, đừng gán `style.display`.
+4. Một tên lớp chỉ cho MỘT tính năng: `.rc-item` đang dùng cho cả chuỗi gốc rễ (Phân tích) lẫn ô câu hỏi (ca chữa) ⇒
+   kiểu chuỗi gốc rễ phải giới hạn trong `.rootcause-out`. Tên mới thì đặt tiền tố riêng.
+5. Bộ kiểm **`tools/kiem-tra/css_check.py`** (đã nối vào `check_all.sh`, chỉ dùng thư viện chuẩn): `!important` · ngoặc
+   lệch · mất quy tắc `[hidden]` · view còn nạp CSS cũ · lớp dùng trong view/JS mà không có kiểu (danh sách `CHO_PHEP` là
+   móc JS đã kiểm tay). Tự thử bốn ca hỏng cố ý đều bắt được.
+
+### 6n.5 Tệp
+| Lớp | Tệp |
+|---|---|
+| CSS | `css/zenith-ui.css` (mới) · **xoá** `css/zenith.css`, `css/thien-dinh.css`, `css/thien-dinh-moi.css`, `css/hien-dai.css` |
+| JS | `js/thien-dinh.js` (chỉ còn nền sao + chuông + bong bóng) · `js/zenith.js` (đổi sáng/tối) · `js/study.js` (bấm mục lục) · `sw.js` |
+| Khung | `Shared/_Layout` · `_HeadCommon` · `_IconSprite` (+ `arrow-left`, `x`, `bell`) · `Shared/Error` |
+| Trang | `Dashboard/Index` · `Document/Index` · `Document/Study` · `Chat/Index` · `Quiz/Index` · `Quiz/Take` · `Quiz/Create` · `Flashcard/Review` · `Flashcard/Index` · `Flashcard/Complete` · `Leaderboard/Index` · `Profile/Index` · `Auth/*` (4) · `Home/Index` · chú thích: `Analysis/Index`, `Document/Outline` |
+| C# | `Models/DocumentViewModels.cs` (`Toc`) · `Controllers/DocumentController.cs` (Study gán `Toc`) · chú thích: `ReportController.cs`, `Helpers/Hint.cs` |
+| Kiểm | `tools/kiem-tra/css_check.py` (mới) · `check_all.sh` |
+
+### 6n.6 Đã kiểm / CHƯA kiểm
+- **Đã:** chụp Playwright 1440 px và 390 px × sáng/tối cho Tổng quan, Tài liệu, Đọc + hỏi (cả 1024 px), Làm quiz, Ôn
+  thẻ (lật/chưa lật), Danh sách quiz, Điểm yếu, ba trang Gia sư, Xếp hạng, trang chủ, bộ thành phần; quét **43 view còn
+  lại** bằng bản dựng phẳng — không trang nào tràn ngang ở 390 px (hai ca báo tràn là do bản dựng phẳng in lộ mã C#, đã
+  kiểm từng ca). Sửa trong lúc quét: đốm sáng của trình phát âm thanh làm tràn ngang điện thoại · bảng nhiệt điểm yếu
+  tràn vì chữ ẩn cho trình đọc màn hình neo sai khung · bong bóng chat che nút gửi · 4 quy tắc chuỗi gốc rễ bị bỏ sót.
+  `check_all.sh` sạch (trừ cảnh báo giả đã biết `Step`/`Grade` và hàm dựng nhiều dòng).
+- **CHƯA:** `dotnet build` + `dotnet test` thật với mã đợt 30 (đổi C# chỉ có một thuộc tính + một dòng gán, còn lại là
+  Razor) · bấm thử tay **mục 119–130** ở 9b · Safari/Firefox chưa thử (tràn ngang và `:has()` đã thử trên Chromium).
+
+## 6o. ĐỢT 31 (27/10) — HỆ CHUYỂN ĐỘNG CHO MỌI CHỨC NĂNG
+> 🔧 Đợt 32 đổi vài chỗ vì hiệu năng (xem **6p.3**): bản đồ sao hiện cả khối (không vẽ từng đường), nhiệt đồ quét một lần,
+> nền sao thành CSS, thanh số liệu mọc bằng scale. Màu/giao diện nói ở 6n nay theo Aurora (6p.1).
+
+
+**Yêu cầu của August:** "tôi cần hiệu ứng animation đẹp cho tất cả chức năng" (sau khi đợt 30 cắt về chỉ chuyển động có
+mục đích). Giữ nguyên luật gốc: **không nghiêng / xoay thẻ hay tài liệu theo chuột**. Không đổi chức năng, không migration.
+
+### 6o.1 Hai tệp
+- **`zenith-ui.css` mục 7.30** (~400 dòng) — token mới ở mục 1: `--dur-4/5/6`, `--ease-out`, `--ease-in`, `--ease-back`,
+  `--spring` (lò xo thật bằng `linear()`; trình duyệt cũ rơi về `ease`).
+- **`wwwroot/js/zenith-motion.js`** (mới, ~310 dòng, không gọi mạng, không đụng dữ liệu) — nạp CUỐI mọi trang (`_Layout`
+  sau `RenderSection("Scripts")`; 9 trang `Layout = null` trước `</body>`). `_HeadCommon` gắn `html.z-motion` ngay trong
+  `<head>` để khối cấp trang được giấu sẵn, không chớp "hiện → ẩn → hiện".
+
+### 6o.2 Có những gì
+| Nhóm | Hiệu ứng |
+|---|---|
+| Chuyển trang | View Transitions giữa hai trang (Chrome/Edge 126+, Safari 18.2+): trang cũ mờ đi, thanh trên **đứng yên**, mục điều hướng đang chọn **trượt** sang mục mới; thẻ câu hỏi / thẻ ghi nhớ **trượt ngang** sang câu kế |
+| Vào trang | Khối của trang hiện dần + trượt lên **so le** khi cuộn tới; mục trong danh sách/lưới (thẻ, hàng, KPI) xuất hiện lần lượt; ô số liệu nảy; **số đếm từ 0 lên**; **thanh số liệu chạy từ 0** |
+| Rê · bấm | Thẻ bấm được nhấc 3px + bóng; hàng danh sách trượt 2px, biểu tượng đầu hàng phóng nhẹ; mọi nút **co 3% rồi bật lò xo**; nút chính có vệt sáng quét; mũi tên → nhích phải; viên nền **trượt theo mục điều hướng** đang rê; viên chọn **trượt trong nhóm `.td-seg`** |
+| Mở/đóng | Menu, chuông, bảng lệnh, thực đơn bung ra bằng lò xo, mục bên trong so le; hộp thoại nảy lên; **mọi `<details>` mở/đóng trượt chiều cao thật** (Chrome 131+); thông báo nhỏ trượt vào + vạch thời gian còn lại; chuông lắc khi có thông báo mới |
+| Đổi sáng/tối | **Vòng tròn lan từ chính nút bấm** (quay lại kiểu đợt 27) |
+| Tổng quan | Đường chòm sao **vẽ dần**, sao nở so le, nhiệt đồ bật theo cột, vệt sáng quét khối "Việc nên làm ngay" |
+| Tài liệu | Kéo tệp vào: viền nét đứt chạy quanh; chấm "đang xử lý" lan sóng; thanh tiến độ sọc chạy; nhảy tới đoạn: đoạn loé sáng; vạch mục lục trượt; tin nhắn của bạn trượt từ phải, của AI từ trái; ba chấm "đang nghĩ" nhảy sóng |
+| Quiz | Đáp án hiện so le, chọn thì **nảy**; thanh tiến độ chạy từ câu trước tới câu này; đồng hồ < 1 phút đập như nhịp tim; trang kết quả: biểu tượng rơi nảy, điểm đếm lên |
+| Ôn thẻ | **Lật 3D** khi bấm "Hiện đáp án" (mặt sau có dòng nhắc thuật ngữ `.flashcard-echo`); 4 nút đánh giá nảy so le; biểu tượng cảm xúc nhún khi rê |
+| Khác | Điểm yếu: ô màu loang chéo, vạch bước ca chữa đầy dần; Xếp hạng: huy chương rơi nảy, hàng của bạn loé; Sơ đồ tư duy: nhánh **vẽ ra từ gốc**, nút nở theo tầng; Báo cáo tuần: cột mọc từ đáy; Âm thanh: vòng sóng quanh người đang nói; đăng nhập: dấu sao xoay vào; ô nhập sai rung một nhịp |
+
+### 6o.3 Luật kỹ thuật (đọc trước khi sửa)
+1. **Ba thuộc tính dời hình tách việc:** `translate` = hiện dần (lớp `.z-rv/.z-st`), `transform` = nhấc khi rê, `scale` =
+   nhấn/nảy. Trộn hai việc vào cùng một thuộc tính là chúng đè nhau (ví dụ nút "Hỏi về đoạn này" tự căn giữa bằng
+   `transform: translateX(-50%)` — nhấc nút chính vì thế dùng `translate`).
+2. **Lớp tạm tự gỡ:** `.z-rv/.z-st/.z-bar` bị gỡ ở `animationend`/`transitionend` — hoạt ảnh thắng mọi khai báo thường, để
+   lại thì nó đè độ mờ của nút đang khoá (`op-40`), rung khi gõ sai, thanh tiến độ cập nhật trực tiếp.
+3. **Mỗi `view-transition-name` chỉ một lần mỗi trang** — trùng tên là trình duyệt bỏ cả lượt chuyển (trang vẫn chạy).
+4. **Mọi `transition`/`animation` dài phải nằm trong `@media (prefers-reduced-motion: no-preference)`** — khai báo riêng
+   của một lớp luôn thắng luật giảm chuyển động chung (`*` có độ ưu tiên 0). Đợt 31 bắt được thẻ ghi nhớ vẫn quay
+   0,76 giây khi bật "giảm chuyển động" vì lý do này.
+5. **Lưới an toàn:** `html.z-motion` gắn trong `<head>` mà `zenith-motion.js` không chạy (lỗi mạng, chặn script) ⇒ CSS
+   tự cho khối hiện lại sau 1,2 giây (hoạt ảnh `zShow`).
+6. Danh sách nào được so le: JS tự nhận (tên lớp kết thúc `-list/-grid/-cards/-kpis/-tasks/-row…` hoặc `ul/ol`, con
+   cùng loại ≥ 60%); không dò bên trong bảng, SVG, nội dung tài liệu, khung chat, trình đơn.
+
+### 6o.4 Sửa kèm (lỗi có sẵn)
+- Sao trên bản đồ phóng to khi rê **từ góc SVG** chứ không từ tâm (thiếu `transform-box: fill-box`, có từ đợt 30).
+
+### 6o.5 Tệp
+`css/zenith-ui.css` (mục 1, 2, 7.1, 7.30) · `js/zenith-motion.js` (mới) · `js/zenith.js` (`showToast` ghi `--z-toast-dur`;
+chú thích `toggleTheme`) · `sw.js` (v27, thêm `zenith-motion.js` vào precache) · `Shared/_Layout` · `Shared/_HeadCommon` ·
+`Shared/Error` · `Quiz/Take` · `Flashcard/Review` (`.is-3d` + `.flashcard-echo`) · `Flashcard/Complete` · `Auth/*` (4) ·
+`Home/Index` · `tools/kiem-tra/css_check.py` (bỏ `td-bell` khỏi `CHO_PHEP`).
+
+### 6o.6 Đã kiểm / CHƯA kiểm
+- **Đã:** quay video Playwright (Chromium 141, qua máy chủ HTTP cục bộ để chạy được chuyển trang): Tổng quan → rê thanh
+  điều hướng → đổi sáng/tối → Tài liệu → lọc → thông báo → Điểm yếu (cuộn) → Xếp hạng (đổi kỳ) → Làm quiz (chọn, sang
+  câu) → Ôn thẻ (lật, chấm, thẻ kế); soi từng khung hình. `reduced_motion='reduce'`: không lớp nào gắn, 0 hoạt ảnh, nội
+  dung hiện ngay, thẻ lật tức thì. 390 px: không trang nào tràn ngang. Không lỗi console. `check_all.sh` sạch (trừ cảnh
+  báo giả đã biết).
+- **CHƯA:** chạy trên máy August với dữ liệu thật · Safari/Firefox (không có chuyển trang — tự rơi về chuyển thường) ·
+  điện thoại thật (hiệu năng lật 3D, vẽ đường trên máy yếu) · bấm tay mục 131–142 ở 9b.
+
+## 6p. ĐỢT 32 (27/10) — GIAO DIỆN "AURORA" + TỐI ƯU HIỆU NĂNG
+
+**Yêu cầu của August:** "làm lại một cách hoàn chỉnh nhất… giao diện cho đẹp, animation đẹp mắt nhưng phải đảm bảo tối
+ưu". Chốt qua câu hỏi: phong cách **Aurora cao cấp** (Linear/Raycast/Vercel 2025); chưa ưng cả bốn điểm của đợt 30–31 —
+**đơn điệu/phẳng quá · chữ và khoảng cách · màu thiếu điểm nhấn · hiệu ứng chưa đã**. Bộ màu GIỮ. Không migration.
+
+### 6p.1 Aurora — cách dùng màu và chiều sâu (`zenith-ui.css` mục 1, 2, 4, 5, 7)
+- **Nền quầng** (`body::before`): ba radial-gradient xanh trời / tím / ngọc + hạt nhiễu 3% (`body::after`, chống sọc
+  gradient). Lớp cố định, vẽ MỘT lần — không animation, không JS.
+- **Bề mặt hơi trong**: `--bg-secondary` có alpha ⇒ quầng lộ nhẹ qua thẻ, có chiều sâu mà KHÔNG cần `backdrop-filter`
+  (chỉ thanh trên dùng kính mờ, 12px). Thẻ có vệt sáng mép trên (`--surface-sheen`) + viền sáng trong (`--edge-light`)
+  + bóng hai lớp (`--shadow-md`).
+- **Lớp nổi ĐỤC**: menu, hộp thoại, bảng lệnh, thông báo, bong bóng "?" dùng `--bg-elevated`; thanh dính dùng `--bg-solid`.
+  ⚠️ Lớp nổi mới phải dùng hai biến này, KHÔNG dùng `--bg-secondary` (chữ sẽ lẫn với nội dung bên dưới).
+- **Một gradient thương hiệu** `--grad-brand` (xanh trời → tím): nút chính, mục đang chọn, tên người học ở lời chào
+  (`.td-grad`), điểm quiz, viền **thẻ nổi bật** — mỗi trang MỘT thẻ: "Việc nên làm ngay" (Tổng quan), kết luận điểm yếu,
+  điểm quiz, hạng của bạn, thẻ đăng nhập (công thức `.td-feature`: nền `--feature-fill` + viền gradient).
+- **Chữ & khoảng cách**: thang chữ mới (tiêu đề trang 34px/800, h2 18px/700, thân 14.5px), nhãn nhỏ chữ hoa thưa có
+  chấm gradient (`.td-eyebrow`), ô số liệu 28px/800 với vạch gradient mép trên; bo góc lớn hơn một bậc; khoảng cách
+  khối `--gap-section` 28px, đệm thẻ `--card-pad` 22px; trang rộng 1220px.
+- **Tương phản đã TÍNH** (công thức WCAG, có ghép lớp alpha lên điểm quầng sáng nhất): tối 14.6 / 8.2 / 5.2 : 1 (chữ chính /
+  phụ / mờ), sáng 16.6 / 7.0 / 5.0 : 1; chữ trên nút chính ≥ 8.1 (tối) / ≥ 5.7 (sáng). Bản đầu gradient sáng đạt 4.1:1 —
+  đã đổi màu đầu dải.
+
+### 6p.2 Hiệu ứng mới (thêm vào 6o)
+Quầng sáng theo con trỏ trên thẻ nổi bật (`.z-spot`, chỉ khi có chuột) · gợn sóng lan từ điểm bấm trên nút / ô đáp án /
+nút chấm thẻ (`.z-ripple`) · vạch gradient đầu ô số liệu tự vẽ ra · thanh trên đổ bóng khi đã cuộn · mặt sau thẻ ghi nhớ
+có ánh gradient.
+
+### 6p.3 Tối ưu — đo được, có số
+**Cách đo** (`ui30/prev/perf3.py`, giữ ngoài dự án): Chromium 141, bản ghi Chrome tracing 4 giây từ lúc mở trang, CPU chậm
+4×, trung vị 3 lần, so với bản đợt 31 trên cùng nội dung. "Luồng chính" = script + tính kiểu + bố cục + vẽ (thứ gây giật).
+
+Đo HAI lượt cách nhau ~10 phút (lượt 2 trên CSS đã ghép lại lần cuối); cột "đổi" ghi cả hai lượt để thấy độ dao động.
+
+| Trang | Luồng chính lượt 2 (ms) | Đổi lượt 1 / lượt 2 | Khung hình trong 4 s (lượt 2) |
+|---|---|---|---|
+| Tổng quan | 1168 → 1199 | −3% / +3% (≈ ngang) | 126 → 156 (+24%) |
+| Điểm yếu (có cuộn) | 2605 → 1321 | −44% / −49% | 280 → 241 (−14%) |
+| Tài liệu | 941 → 830 | −10% / −12% | 199 → 235 |
+| Làm quiz | 638 → 446 | −28% / −30% | 52 → 58 |
+| Ôn thẻ | 454 → 289 | −13% / −36% | 50 → 59 |
+
+⚠️ Nói thẳng: (a) Tổng quan **không nhẹ hơn** về luồng chính — phần tiết kiệm (bỏ canvas, đếm số chung nhịp) bị lớp Aurora ăn
+lại; cái được là số khung hình tăng (chuyển động mượt hơn). (b) Thời gian **tô điểm ảnh** (raster) TĂNG (Tổng quan
+245 → 1034 ms, Điểm yếu 178 → 760 ms) vì Aurora có nhiều lớp gradient/bán trong và hiệu ứng vào trang tách lớp; ở Điểm yếu
+điều đó làm số khung khi cuộn giảm 14%. Môi trường đo không có GPU nên raster chạy bằng CPU; trên máy thật Chrome tô bằng
+GPU nên chi phí này nhỏ hơn nhiều — nhưng CHƯA đo trên máy thật (xem 9b mục 147). Nếu máy yếu thấy cuộn Điểm yếu giật:
+tắt `body::after` (hạt nhiễu) trước, rồi giảm alpha `--bg-secondary` về đục.
+
+**Đã làm để có các số trên:**
+1. **Nền sao canvas → CSS.** Canvas đợt 30–31 vẽ lại cả màn (gradient nền + 3 tinh vân + 160 sao) ở MỌI khung hình bằng CPU —
+   chiếm luồng chính liên tục. Nay ba lớp ô sao lặp trôi bằng `transform` + nhấp nháy bằng
+   `opacity`; mỗi ô sao là MỘT ảnh SVG nhỏ. (Bản đầu dùng radial-gradient cho từng sao ⇒ ~380 lần tô gradient toàn ô, raster
+   tăng 7 lần — bắt được bằng bản ghi, đã đổi sang SVG.) `thien-dinh.js` không còn vòng `requestAnimationFrame` nào.
+2. **Chỉ hoạt cảnh transform / translate / scale / opacity**: thanh số liệu (width → scale), thanh tiến độ quiz (width →
+   scale từ `--z-from`), sọc tiến độ xử lý (background-position → lớp giả trượt), vòng "đang làm/đang nói" (box-shadow →
+   lớp giả scale+opacity), khung chờ (background-position → translate).
+3. **Bản đồ sao hiện cả khối** thay cho "vẽ từng đường, nở từng sao" của đợt 31 — phần tử BÊN TRONG SVG không tách lớp được,
+   mỗi khung hình phải tính kiểu + vẽ lại cả bản đồ (~500 ms raster trong 4 giây đầu). Sơ đồ tư duy vẫn giữ hiệu ứng vẽ
+   nhánh (trang mở thỉnh thoảng, nhánh mọc ra chính là thông tin).
+4. **Nhiệt đồ quét một lần** (clip-path cả khối) thay cho 112 ô nở riêng.
+5. **Đếm số dùng chung MỘT nhịp** `requestAnimationFrame` và chỉ ghi chữ khi chữ số thật sự đổi (đợt 31: mỗi số một vòng).
+6. Danh sách chỉ so le **8 mục đầu** (mỗi mục so le là một lớp ghép tạm).
+7. **Tải trang** (`Program.cs`): bật nén **Brotli/Gzip cho CSS/JS/SVG/manifest** (KHÔNG nén HTML/JSON — tránh BREACH vì
+   trang có token CSRF) và `Cache-Control: public, max-age=31536000, immutable` cho tệp có `?v=` (asp-append-version), 30
+   ngày cho `/fonts`, `/lib`. Lượng tải CSS+JS lần đầu: ~460 KB nguyên trạng → ~120 KB nén gzip (CSS 294 → 61 KB, zenith.js
+   151 → 46 KB); các lần sau không tải lại.
+
+### 6p.4 Luật thêm (bổ sung 6n.4 / 6o.3)
+- Hoạt ảnh chạy lặp hoặc dài: CHỈ `transform`/`translate`/`scale`/`opacity`. Không animate `width`, `box-shadow`,
+  `background-position`, `filter`, thuộc tính SVG bên trong. Cần hiệu ứng kiểu đó ⇒ dùng lớp giả rồi scale/opacity nó.
+- Không thêm `backdrop-filter` cho thẻ; không thêm canvas vẽ liên tục.
+- `parts/20-modules.css` (bản chuyển từ hệ cũ) nay là NGUỒN: `build.sh` không còn chạy `port.py`.
+
+### 6p.5 Tệp
+`css/zenith-ui.css` · `js/zenith-motion.js` · `js/thien-dinh.js` (bỏ canvas) · `sw.js` (v28) · `Program.cs` (nén + cache) ·
+`Shared/_Layout` (nền sao `<div>` thay `<canvas>`) · `Dashboard/Index` (tên gradient) · `BAN-GIAO.md`.
+
+### 6p.6 Đã kiểm / CHƯA kiểm
+- **Đã:** chụp 1440/390 sáng/tối các trang chính + quét 43 view (không tràn ngang; một ca báo là do bản dựng phẳng in lộ mã
+  C#); phần tử `[hidden]` vẫn ẩn (0/0); quay video toàn bộ tương tác (`xem-truoc-aurora.mp4`); `check_all.sh` sạch (trừ
+  cảnh báo giả đã biết).
+- **CHƯA:** `dotnet build`/`test` với `Program.cs` mới (API nén có sẵn trong ASP.NET Core 8, không thêm gói NuGet) · đo trên
+  máy thật có GPU · Safari/Firefox.
+
+## 6q. ĐỢT 33 (29/10) — RÀ LỖI TOÀN BỘ + SẴN SÀNG DEPLOY RENDER
+
+**Yêu cầu của August:** "check toàn bộ code kiểm lỗi hay bug thật kỹ càng và chuẩn bị sẵn sàng mọi thứ để deploy lên
+render". Chốt qua câu hỏi: CSDL đặt ở **Azure SQL** (bản miễn phí), không chuyển sang PostgreSQL của Render. Hướng dẫn từng
+bước: **HUONG-DAN-DEPLOY-RENDER.md** (tệp riêng ở gốc dự án). Không migration mới.
+
+### 6q.1 Cách rà
+Bộ kiểm cũ (`check_all.sh`, 21 công cụ: sạch, chỉ còn các cảnh báo giả đã biết) cộng các lượt quét MỚI nhắm đúng những lớp
+lỗi mà bộ cũ không bắt được:
+- **Sửa thực thể đọc AsNoTracking rồi SaveChanges mà không Update.** Quét trong từng hàm và lần theo các thực thể được truyền
+  sang hàm khác → lỗi 1.
+- **Giờ UTC in thẳng ra giao diện, hoặc dùng `ToLocalTime()`.** Máy chủ Render chạy giờ UTC, máy August chạy UTC+7 → lỗi 3.
+- **Dữ liệu lớn để trong TempData.** TempData nằm trong cookie → lỗi 2.
+- **Hành vi chỉ có ở Production.** Liệt kê mọi chỗ gọi `IsDevelopment()` rồi xét đường chạy khi biểu thức đó sai → lỗi 4.
+- **Liên kết giữa view và JS:** mọi `id` mà JS tìm đều có trong view (0 thiếu), mọi `data-act` đều có hàm xử lý (29/29),
+  đối chiếu thuộc tính `id`/`name`/`asp-*`/`data-*` của 29 view đã sửa ở đợt 30–32 với bản trước đợt 30 (không mất móc nối nào).
+- **93/93 action POST** đều có `[ValidateAntiForgeryToken]`.
+- **Tham chiếu tệp tĩnh đúng HOA/thường** (Linux phân biệt): 67 tham chiếu, không sai. Có 5 tham chiếu tới `icons/` và
+  `favicon.ico` không có trong bản sao của Claude, cần kiểm trên máy.
+
+### 6q.2 Lỗi tìm được và đã sửa
+| # | Lỗi | Hậu quả | Sửa |
+|---|---|---|---|
+| 1 | `RemediationService.EnsurePoolAsync` gán `ca.PoolQuizId` trên bản AsNoTracking mà không Update | Lần sinh kho đầu thất bại thì nút "Sinh lại kho câu" **không bao giờ** hoạt động: mỗi lần bấm tạo một quiz mồ côi (tốn một lượt AI), trang ca vẫn báo chưa có kho | Gọi `UpdateAsync(ca)` sau khi gán |
+| 2 | Kết quả lượt kiểm (5 câu kèm lời giải) và bản nháp tự giải thích (tới 4000 ký tự) đặt trong **TempData = cookie** | JSON thoát chữ có dấu thành `\uXXXX` nên cookie lên 15–20 KB. Proxy Render/Cloudflare (khoảng 16 KB mỗi tiêu đề) chặn yêu cầu; cookie không được đọc nên không bị xoá, và **mọi trang sau đó cùng lỗi** tới khi đóng trình duyệt | Chuyển sang `IMemoryCache` theo khoá (người, ca), 10–30 phút, đọc một lần |
+| 3 | Giờ hiển thị không đổi sang giờ Việt Nam: giờ tin nhắn chat khi tải lại, "Cập nhật lúc" ở Phân tích, ngày tạo tài liệu/quiz, hạn ôn thẻ tiếp, hồ sơ dùng `ToLocalTime()` | Trên **mọi** máy, giờ chat lùi 7 tiếng sau khi tải lại trang (tin vừa gửi thì JS in đúng). Trên Render, hồ sơ cũng lệch 7 tiếng | `VietnamTime.FromUtc` ở 6 view |
+| 4 | **Chỉ ở Production:** `RecurringJob.AddOrUpdate` chạy trước khi Hangfire được khởi tạo; ở Development thì `UseHangfireDashboard` vô tình khởi tạo hộ | Trên Render, 4 việc định kỳ (thử thách hằng ngày, ảnh chụp điểm yếu, huấn luyện FSRS, hiệu chuẩn độ khó) **không bao giờ được đăng ký**; nhật ký chỉ có một dòng cảnh báo | `GetRequiredService<JobStorage>()` trước khi đăng ký. Đã đối chiếu mã nguồn Hangfire 1.8.14 |
+| 5 | Trang Đăng ký không có chỗ in lỗi từ máy chủ | Email trùng hay mật khẩu không đạt thì biểu mẫu hiện lại y nguyên, không một lời giải thích | Thêm khối lỗi như trang Đăng nhập |
+| 6 | Link đặt lại mật khẩu dựng từ `Request.Host` | Password reset poisoning: kẻ xấu gửi Host giả để thư thật của Zenith trỏ sang máy của họ | `App:PublicBaseUrl`, rồi `RENDER_EXTERNAL_URL`; trên máy cá nhân vẫn dùng cách cũ |
+| 7 | `SmtpClient.SendMailAsync` không có hạn thời gian | Cổng SMTP bị chặn (Render Free) thì bấm "Gửi" phải chờ khoảng 2 phút | Giới hạn 20 giây |
+
+### 6q.3 Chuẩn bị cho Render (đều TẮT mặc định; máy cá nhân chạy y như cũ)
+| Cấu hình | Làm gì | Vì sao |
+|---|---|---|
+| `Proxy:TrustCloudflareHeaders` | `RenderProxyHeadersMiddleware` lấy IP thật từ `True-Client-IP`/`CF-Connecting-IP`, `X-Forwarded-Proto` → https | Sau proxy, mọi người dùng chung một IP nội bộ, nên giới hạn "auth" 10 lần/phút thành 10 lần/phút **cho cả thế giới**. `X-Forwarded-For` trên Render nối thêm chứ không ghi đè, nên giả được |
+| `Database:AutoMigrate` | Áp dụng migration lúc khởi động, trước AdminSeeder; lỗi thì dừng tiến trình | Render không có chỗ gõ lệnh. Dừng thì Render giữ bản cũ đang chạy |
+| `DataProtection:PersistToDatabase` | Khoá ký token CSRF/TempData lưu ở bảng `dbo.DataProtectionKeys` (lớp tự tạo bảng, **không** cần migration) | Container mất khoá mỗi lần khởi động lại (gói Free còn ngủ 15 phút), nên trang đang mở bị lỗi 400 khi nộp |
+| `EnableRetryOnFailure` (luôn bật) | Thử lại 6 lần, chờ tối đa 30 giây | Azure SQL miễn phí ngủ sau 15 phút, lúc thức dậy trả lỗi 40613. Không có `BeginTransaction` tay nào nên an toàn |
+| `Hangfire:WorkerCount`, `Hangfire:QueuePollSeconds` | 2 luồng, 10 giây trên Render | Máy 0,1 CPU, còn Azure tính hạn mức theo giây CPU |
+| `Auth:AllowRegistration` | `false` thì đóng đăng ký (chặn cả GET lẫn POST) | Khoá OpenRouter là tiền nạp trước |
+| `Ai:GlobalDailyQuota` | Trần lượt AI **chung** mỗi ngày (Render: 1000); có 5 test mới | Hạn mức từng người không chặn được nhiều tài khoản |
+| `/healthz` | Chỉ trả "tiến trình còn sống" | Render khởi động lại máy khi kiểm tra lỗi hoặc quá 5 giây. `/health` có kiểm CSDL nên sẽ lặp vòng khởi động lại khi Azure đang ngủ |
+| Ghi tệp nhật ký | Bỏ khi chạy trong container | Đĩa tạm, tài khoản không phải root. Render thu nhật ký Console |
+
+**Tệp mới:**
+- `Dockerfile`: hai tầng, Debian (cần ICU cho `vi-VN`), chạy bằng tài khoản `app`, đọc cổng từ `PORT`, `DOTNET_gcServer=0`.
+- `.dockerignore`: loại mọi `appsettings*.json` thật.
+- `render.yaml`: 38 biến, bí mật để `sync: false`, `Jwt__Secret` để Render tự sinh, `healthCheckPath: /healthz`,
+  `autoDeployTrigger: checksPass`.
+- ⚠️ `.github/workflows/ci.yml` **chưa có trên máy**: công cụ ghi từ xa bị chặn ghi vào `.github/`, kể cả bản đợt 29.
+  Bản đầy đủ nằm ở `tools/ci/ci.yml`; August chép tay vào `.github/workflows/` (xem HUONG-DAN-DEPLOY-RENDER.md bước 2.0).
+- CI thêm job **docker**: dựng image, chạy cạnh SQL Server 2022 **trống** (AutoMigrate), rồi chạy
+  `tools/kiem-tra/smoke_test.py` mở khoảng 30 trang (đăng ký thật qua token CSRF, các trang sinh viên, đăng nhập Admin
+  do AdminSeeder tạo, các trang quản trị).
+
+### 6q.4 Đã kiểm / CHƯA kiểm
+- **Đã kiểm:**
+  - `check_all.sh` sạch (chỉ còn cảnh báo giả đã biết).
+  - Cú pháp C# của 10 tệp sửa/mới bằng tree-sitter, sau khi thử công cụ trên một tệp cố ý hỏng.
+  - YAML của `render.yaml` và `ci.yml` đọc được, không trùng khoá.
+  - Bộ đọc token của `smoke_test.py` thử trên HTML mẫu.
+  - Hành vi Hangfire đối chiếu mã nguồn thật (v1.8.14).
+- **CHƯA kiểm:**
+  - `dotnet build`/`test` với các thay đổi đợt 33 (cùng các đợt 30–32 chưa build). CI trên GitHub sẽ build lần đầu ngay khi đẩy mã.
+  - Job docker chưa chạy lần nào.
+  - Chưa deploy thật lên Render/Azure.
+  - Bản sao của Claude **không đủ** dự án: thiếu `Zenith.sln`, các `.csproj` của Domain/Application/Tests, migration trước
+    20261007, `icons/`, `manifest.webmanifest`. Phần rà dựa trên các tệp có trong bản sao.
+
+## 7. BỘ KIỂM TRA — `tools/kiem-tra/`
+
+```bash
+bash tools/kiem-tra/check_all.sh
+```
+
+| Script | Bắt lỗi gì |
+|---|---|
+| `resolve_check_m.py` | Dùng kiểu mà thiếu `using` |
+| `ctor_check_m.py` | Gọi hàm dựng sai số đối số |
+| `uow_check_m.py` | Gọi thành viên `IUnitOfWork` không tồn tại |
+| `razor_js_check.py` | Lỗi cú pháp JS nhúng trong `.cshtml` |
+| `xunit_check.py` | Tệp test có `[Fact]` mà thiếu `using Xunit;` |
+| `precedence_check.py` | Bẫy `x % 3 switch {...}` → `x % (3 switch {...})` |
+| `csp_check.py` | Thuộc tính `on*` nội tuyến — từ đợt 17 bị CSP chặn, nút IM LẶNG không phản ứng |
+| `decl_order_check.py` | 🆕 (đợt 20) Dùng biến cục bộ TRƯỚC điểm khai báo (**CS0841**). Lớp lỗi này lọt qua cả ba script trên và làm **cả solution không biên dịch được** — đợt 20 mắc đúng nó khi dời một khối tính toán xuống dưới chỗ dùng |
+| `razor_expr_check.py` | 🆕 (đợt 20) Biểu thức Razor NGẦM bắt đầu bằng `new`/`typeof`/`default`… (**CS1526**). Cũng làm cả solution không biên dịch được, và cũng lọt qua mọi script khác: chúng chỉ đọc `.cs`, còn `razor_js_check` chỉ kiểm phần JavaScript trong `.cshtml` |
+| `hint_check.py` | 🆕 (đợt 28) Nút "?" (`@Hint.Tip`): nằm trong `<label>` không `for=` bọc ô nhập (cướp nhãn), nằm trong giá trị thuộc tính HTML, nháy/ngoặc lệch. `--tu-thu` chạy 10 ca hỏng cố ý |
+| `mig.py` | Hỗ trợ viết migration tay. 🔧 (đợt 20) Đường dẫn nay suy từ vị trí tệp — bản cũ ghi cứng một workspace đã không còn, nên `snapshot()` nổ ngay dòng đầu và công cụ đã **chết trong im lặng** mấy đợt |
+| `phien_sim.py` | 🆕 (đợt 22) Quyết định làm mới access token (`JwtCookieMiddleware.SapHetHan`) + lịch Hangfire **đọc từ chính `Program.cs`** rồi quy về giờ Việt Nam. Đã thử trên ca hỏng cố ý (đổi một cron về giờ cũ): FAIL đúng dòng, mã thoát 1 |
+| `razor_ctx_check.py` | 🆕 (đợt 23) Khối `@{ }` lồng trong khối mã Razor (**RZ1010**). Có `--tu-thu`, `check_all.sh` chạy tự thử trước mỗi lần quét |
+| `dynamic_pattern_check.py` | 🆕 (đợt 23) Biến mẫu (`is int x`) nối `&&`/`||` với phép so sánh trên `ViewBag` (**CS0165**) — từng vế hợp lệ, ghép lại thì không biên dịch được. Đợt 23 dính đúng lỗi này |
+| `eval_sim.py` · `dongho_sim.py` · `hoc_sim.py` | 🆕 (đợt 23) Độ đo đánh giá RAG · đồng hồ làm bài ở máy chủ + hạn mức AI + kẹp số câu · ngưỡng PDF quét + "hôm nay học gì" + màn đọc–hỏi + phạm vi khoá học. Bảng thử ca hỏng cố ý ở mục 6g.6 |
+| `de_sim.py` | 🆕 (đợt 24) Hệ thống ra đề: SplitMix64 khớp vectơ thử · trộn mã đề (ba luật) · rút theo ma trận · chấm + đổi vị trí hiển thị về chỉ số gốc · phân tích câu hỏi (p, D, r, KR-20) · luật ca thi · khoá phân biệt của ngân hàng · 28 mối nối view ↔ controller. `--vecto` in vectơ cho test C#. Bảng thử ca hỏng ở 6h.5 |
+| `fsrs6_sim.py` · `audio_sim.py` | 🆕 (đợt 27) Bộ lập lịch FSRS-6 (mọi tính chất trong `FsrsSchedulerTests`, nâng bộ 19 tham số; có `fsrs==6.3.2` thì đối chiếu từng công thức) · đọc kết quả AI của Tổng quan âm thanh và Contextual Retrieval (vá JSON cụt, làm sạch lời đọc, bỏ số đoạn bịa) |
+| `shooter_sim.py` · `prereq_sim.py` · `exam_sim.py` · `scale_sim.py` · `ability_sim.py` · `upload_sim.py` | Mô phỏng thuật toán bằng Python. 🆕 (đợt 20) **Đã gộp vào `check_all.sh`** — xem luật 2.4 bước 8 |
+| `demo_check.py` | Kiểm dữ liệu mẫu (chạy tay, cần DB) |
+
+**Kết quả SẠCH hiện tại** (mọi con số dưới đây là cảnh báo giả đã xác minh từng cái):
+```
+phân giải tên: TONG 37   (chi tiết bị lọc hết — 2 dòng thêm từ đợt 26: tên action Evidence/MindMap, đã kiểm tay)
+hàm dựng:      TONG 7    (hàm dựng nhiều dòng)
+unit of work:  UOW TONG 0
+js:            không lỗi
+xunit:         không thiếu
+switch:        chỉ 1 dòng — nằm trong CHÚ THÍCH ở DemoSeeder.cs:50
+CSP nội tuyến: không có
+biến trước khai báo:  DUNG TRUOC KHAI BAO: 0
+Razor thiếu ngoặc:    BIEU THUC RAZOR THIEU NGOAC: 0
+@{ lồng:              RAZOR @{ LONG TRONG KHOI MA: 0
+biến mẫu + dynamic:   BIEN MAU + SO SANH DYNAMIC: 0
+mô phỏng:      shooter 117 · scale 11 · ability 16 · upload 37 · exam 20 · prereq 20 · phien 29
+               · eval 25 · dongho 32 · hoc 26 · de 102 · fsrs6 54 · audio 39  — toàn ✓
+```
+Khác con số này ⇒ có lỗi thật, phải soi.
+
+> 🔧 (2026-09-30) "phân giải tên" đi từ 49 lên **51**: hai cảnh báo mới đều là `Response.StatusCode`
+> trong `HomeController.Error()` — công cụ nhầm thuộc tính `Response` của Controller với một *kiểu*
+> cùng tên trong `Features.Dashboard`. Cùng lớp cảnh báo giả đã nằm sẵn trong bộ lọc, đã xác minh
+> từng cái.
+
+> 🔧 (2026-10-04, đợt 22) "phân giải tên" từ 51 xuống **35**: 16 dòng mất đi đều là cảnh báo giả
+> `Response.Cookies` ở `AuthController` và `ZenithControllerBase` — các lời gọi đó nay nằm trong
+> `AuthCookies` (tham số tên `response`, không còn trùng tên kiểu `Response`). Không dòng MỚI nào
+> xuất hiện; đã đối chiếu hai danh sách trước/sau.
+
+> 🔧 (2026-10-07, đợt 23) "phân giải tên" và "hàm dựng" GIỮ NGUYÊN 35 / 7 dù thêm ≈35 tệp: mọi
+> cảnh báo mới đều được sửa ở mã (đổi tên trùng, viết lời gọi hàm dựng trên một dòng) chứ không
+> thêm vào danh sách lọc. `ctor_check_m` đếm nhầm lời gọi `new X(` xuống dòng — giữ một dòng.
+
+> 🔧 (2026-10-08, đợt 24) Vẫn 35 / 7 sau khi thêm ≈40 tệp. Sáu tên trùng kiểu ở không gian tên khác
+> đã được ĐỔI TÊN (`DrawnItem`, `PaperVersion`, `ItemAnalysis.Answer`, `ExamGrading.Graded`, action
+> `Monitor` và `Score`); `Response.Headers` viết thành `HttpContext.Response.Headers`.
+
+⚠️ Vòng lặp mô phỏng xét **mã thoát**, không chỉ đếm dòng FAIL. Đừng đổi `ra=$(…)` thành
+`local ra=$(…)`: khi đó `$?` là mã thoát của chính `local` (luôn 0) và canh gác chết im.
+
+⚠️ `dotnet` **không chạy được** trong workspace đám mây (proxy chặn NuGet).
+Muốn biên dịch thật thì nhờ August chạy `dotnet build` trên máy rồi gửi log.
+
+---
+
+## 8. CHẠY DỰ ÁN
+
+```powershell
+cd "C:\Users\August\Downloads\ĐỒ ÁN\Zenith-skeleton-final\ZenithFinal"
+dotnet ef database update --project Zenith.Infrastructure --startup-project Zenith.Web
+dotnet build
+dotnet run --project Zenith.Web
+```
+
+**14 migration**, mới nhất `20261008000000_ExamSystem` (đợt 24): năm bảng `BankQuestions`,
+`ExamPapers`, `ExamPaperItems`, `ExamSessions`, `ExamSubmissions`. Chỉ THÊM bảng ⇒ chưa chạy thì phần
+còn lại của ứng dụng vẫn chạy; riêng `/admin/bank`, `/admin/exams`, `/exam` báo `Invalid object name`.
+
+Trước đó: `20261007000000_EvalExamClockStudyBrief` (đợt 23): bảng `EvalQuestions`,
+`EvalRuns`, `QuizStarts`; cột `Documents.StudyBriefJson`, `ChatSessions.CourseId`.
+
+> ❗ **Migration đợt 23 CHƯA chạy trên máy August — và lần này thiếu nó là hỏng NHIỀU chỗ**, vì hai
+> cột mới nằm trên hai bảng đang dùng hằng ngày: mọi truy vấn `Documents` và `ChatSessions` sẽ ném
+> `Invalid column name 'StudyBriefJson'` / `'CourseId'` (trang Tài liệu, Chat, Tổng quan đều 500),
+> và mở một bài quiz ném `Invalid object name 'QuizStarts'`. Chạy `dotnet ef database update`
+> TRƯỚC khi `dotnet run`.
+
+Cấu hình mới (không bắt buộc): `"Ai": { "DailyQuotaPerUser": 200 }` — số lượt AI mỗi người mỗi
+ngày; bỏ trống = 200, `0` = tắt. Đã thêm vào `appsettings.Example.json`; **không cần** sửa
+`appsettings.json` nếu chấp nhận mặc định.
+
+Migration trước đó: `20260929000000_WordShooter` (3 bảng của game Bắn Chữ).
+
+> ⚠️ Migration này **chưa chạy** trên máy August. Chưa chạy thì mở `/wordshooter` sẽ ném
+> `SqlException: Invalid object name 'WordPacks'` và trang trả 500. Chạy `dotnet ef database update`
+> ở dòng trên là xong. (Đợt 19 đã gặp đúng chuyện này với cột `ScaleVersion`.)
+(thêm `WeaknessSnapshots.ScaleVersion`, mặc định 0 — xem đợt 17).
+
+> ✅ Đã chạy `database update` tới `20260918000000_ResponseDiagnostics` (August xác nhận 20/09).
+> ❗ Migration MỚI của đợt 17 (`20260920000000_SnapshotScaleVersion`) thì **chưa chạy** — phải chạy,
+> nếu không trang Phân tích sẽ ném lỗi "cột ScaleVersion không tồn tại".
+
+Sau khi cập nhật CSS/JS: bảo August `Ctrl + Shift + R` một lần (service worker giữ bản cũ).
+
+**Chế độ trình diễn:** `/demo` (chỉ Admin thấy trên menu) gieo 30 ngày dữ liệu mẫu —
+nhiều tính năng chỉ hiện khi có dữ liệu, nên dùng nó trước khi đi một vòng thử.
+
+---
+
+### 8b. Kiểm tra thật bằng một cú bấm (🆕 25/10, đợt 29)
+
+Ba tệp ở thư mục gốc, bấm đúp trong File Explorer (đừng bấm thẳng từ khung chat — sẽ chạy ở thư mục tạm):
+
+| Tệp | Làm gì | Ghi ra |
+|---|---|---|
+| `KIEM-TRA-THAT.cmd` | build → `ef database update` → kiểm mô hình khớp snapshot → test | `log-build/ef/ef-model/test.txt` |
+| `TAO-MIGRATION-THAT.cmd` | mẫu: để **`dotnet ef` tự sinh** migration, rồi build/update/kiểm/test | thêm `log-ef-add.txt`, `log-build2.txt` |
+| `KIEM-LECH-MO-HINH.cmd` | khi mô hình lệch: sinh thử migration để xem lệch ở đâu, rồi dọn sạch | `log-lech-*.txt` |
+
+**Luật migration đổi từ đợt 29:** migration mới do `dotnet ef migrations add` sinh trên máy August (sửa
+tên migration trong `TAO-MIGRATION-THAT.cmd`), **không viết tay nữa**. Lần chạy thật đầu tiên (25/10) cho
+thấy snapshot viết tay đã lệch mô hình từ đợt 7 (chỉ mục thừa `IX_UserActivityLogs_UserId`) mà không công
+cụ nào bắt được. Đã sửa bằng `20261025021657_DropRedundantActivityLogIndex` — do EF sinh.
+
+Kết quả 25/10: build 0 lỗi 0 cảnh báo · **1.764/1.764 test đạt** · `has-pending-model-changes`: không lệch.
+
+---
+
+## 9. NỢ KỸ THUẬT CÒN LẠI (chưa làm, đã biết)
+
+### Cần August tự làm
+
+> 🆕 (25/10, đợt 29) **Để dành tới sát ngày bảo vệ (khoảng 8 tuần nữa, giữa tháng 12/2026)** — August đã chốt
+> chưa làm bây giờ:
+> - **Đóng gói bản nộp bằng `DONG-GOI-NOP.ps1`** (chuột phải → Run with PowerShell). Nó chép mã nguồn, bỏ mọi
+>   `appsettings*.json` thật, bin/obj/log, rồi quét tìm chuỗi giống khoá — thấy là dừng, không tạo zip. Kết
+>   quả ở `nop-bai\`. **Không nén tay cả thư mục**: `.gitignore` chỉ chặn Git, không chặn zip.
+> - **Xoay khoá** ở từng nhà cung cấp nếu khoá từng rời khỏi máy (bản nộp nháp, gửi người khác, GitHub).
+> - Khoá vẫn để trong `appsettings*.json` (August chọn giữ tại chỗ, không chuyển sang User Secrets).
+
+- 🔴 **Xoay 4 khoá API + đổi `Jwt.Secret`** trước khi nộp (xem 2.1)
+- 🟡 **Xoá tay 5 tệp đã được làm rỗng ở đợt 22** (chỉ còn chú thích, không ảnh hưởng bản dựng, nhưng
+  là rác): `Zenith.Web\Hubs\DocumentHub.cs`, `Zenith.Web\Hubs\NotificationHub.cs`,
+  `Zenith.Infrastructure\Services\Notification\Hubs\DocumentHub.cs`,
+  `Zenith.Web\Views\Shared\_ValidationScriptsPartial.cshtml`; và
+  `Zenith.Application\Common\Interfaces\IZenithHubMarker.cs` (interface rỗng, không ai dùng)
+- 🟡 Xoá `log.txt` ở gốc dự án và `tools\kiem-tra\resolve_check_m.py` (trùng từng byte với
+  `resolve_check.py` — bản `check_all.sh` gọi là bản KHÔNG có `_m`)
+- 🔴 **Cấu hình `Email:Username` / `Email:Password`** nếu muốn trình diễn Quên mật khẩu: tệp mẫu để
+  `placeholder`, khi đó trang vẫn báo "đã gửi" nhưng KHÔNG có thư nào đi (chỉ một dòng cảnh báo
+  trong log). Từ đợt 22 link trong thư mới mở được form — trước đó là trang 500
+- 🟡 Chuyển thư mục "Claude outputs" (7,5 MB zip cũ) và `Zenith.Web\Logs\` ra ngoài dự án
+
+### Nợ mã
+
+✅ **Đợt 17 đã xử lý hết danh sách nợ mã của đợt 16** — xem mục 6b. Cụ thể: thuộc tính sự kiện
+nội tuyến (31 + 19 chỗ không ai đếm), lệch thang đo, `AbilityTheta` lên màn hình,
+`GetAllAttemptsSinceAsync`, bảng xếp hạng > 2.100 người, `_ValidationScriptsPartial`,
+chữ ký tệp DOCX, `/health`, `NotificationHub`.
+
+Còn lại:
+- `wwwroot/lib/` (bootstrap, jquery ~40 tệp) hoàn toàn không dùng — **chỉ xoá được trên máy**,
+  không chỗ nào tham chiếu tới (đã kiểm `.cshtml`, `.js`, `.csproj`)
+- 35 thuộc tính `style=""` còn lại mang giá trị do dữ liệu quyết định (`width:@pct%`) — không
+  bỏ được, và `nonce` không áp dụng cho thuộc tính style. Đây là giới hạn của chuẩn CSP, không
+  phải nợ kỹ thuật
+
+### Gợi ý nâng cấp chưa làm
+- Xác minh email khi đăng ký · OCR cho PDF quét · lưu hạn mức AI và số đo hiệu năng xuống bảng ·
+  Redis backplane cho phòng đấu (xem 6g.8)
+- Chấm câu tự luận ngắn bằng rubric (`QuestionType.ShortAnswer`)
+- Phát hiện mâu thuẫn giữa các tài liệu trong cùng khoá
+- Ghi âm bài giảng → Whisper → vào thẳng pipeline xử lý tài liệu
+- Xuất gói ôn thi ra PDF / `.apkg` (Anki)
+
+---
+
+## 9b. ❗ PHẢI BẤM THỬ TAY TRƯỚC KHI BẢO VỆ (đợt 17–26)
+
+Đợt 17 đụng vào **cách mọi nút bấm hoạt động**. Bộ kiểm tĩnh và mô phỏng Python đều sạch, nhưng
+không thứ nào trong đó mở được trình duyệt thật. Nếu CSP chặn nhầm chỗ nào, nút đó **im lặng
+không phản ứng** — không lỗi, không thông báo, chỉ một dòng trong console.
+
+**Mở DevTools (F12) → tab Console, để mở suốt lượt thử. Có dòng đỏ "Refused to execute inline
+event handler" là còn sót một chỗ.**
+
+Chạy `/demo` trước để có dữ liệu, rồi đi hết danh sách:
+
+| # | Bấm thử | Phải thấy |
+|---|---|---|
+| 1 | Nút 🌙 đổi sáng/tối trên thanh trên · trang chủ · trang ôn thẻ | Giao diện đổi màu |
+| 2 | Nút 🔍 mở bảng lệnh · nút cài ứng dụng · menu người dùng | Mở ra, bấm ra ngoài thì đóng |
+| 3 | 👁 hiện/ẩn mật khẩu ở Đăng nhập, Đăng ký, Đặt lại mật khẩu | Chữ hiện ra rồi ẩn lại |
+| 4 | **Đăng ký để trống ô** rồi bấm Tạo tài khoản | Trình duyệt tự báo "vui lòng điền" — KHÔNG mất cả biểu mẫu |
+| 5 | Trang thẻ ghi nhớ: Tạo flashcard → đóng hộp thoại | Hộp thoại mở/đóng bình thường |
+| 6 | **Ôn thẻ: bấm đủ cả 4 mức** "Quên rồi / Khó / Được / Dễ" | Lưu được, sang thẻ tiếp. ⚠️ Đây là chỗ tôi từng làm hỏng — mã 400 nếu ép kiểu sai |
+| 7 | Ôn hết thẻ, bấm "Quên rồi" vài lần | Trang Hoàn thành đếm **đúng** số thẻ cần học lại (không phải 0) |
+| 8 | Làm quiz: chọn phương án, bấm Câu tiếp, Nộp bài | Chọn được, **đáp án không mất khi sang câu** |
+| 9 | Quiz tự luận: gõ vào ô trả lời | Chữ được lưu (ô ẩn nhận giá trị) |
+| 10 | Kéo thanh trượt số câu ở Tạo quiz và Tạo flashcard | Con số bên cạnh đổi theo |
+| 11 | **Kéo–thả một tệp PDF vào khung tải tài liệu** | Viền đổi màu, hiện tên tệp. ⚠️ Chỗ này lượt soi độc lập tìm ra còn sót |
+| 12 | Bấm vào khung tải tài liệu (không kéo) | Mở hộp chọn tệp |
+| 13 | **Thử tải lên một tệp .zip đổi tên thành .docx** | Bị từ chối kèm câu "Nội dung tệp không phải DOCX thật" |
+| 14 | **Xoá tài liệu / quiz / ghi chú / khoá học / câu hỏi** | **Phải hỏi lại trước khi xoá** — 7 chỗ, thử ít nhất 3 |
+| 15 | Trang quản trị: đổi bộ lọc khoá học, loại, trạng thái | Trang tự nạp lại theo lựa chọn |
+| 16 | Danh sách phiên chat bên trái | Bấm vào chuyển đúng phiên |
+| 17 | Trang lỗi: nút "← Quay lại" | Quay lại trang trước |
+| 18 | **Trang Phân tích** | Thấy dòng "🎯 Trình độ: …%" dưới chủ đề; con số ở biểu đồ và ở danh sách **cùng thang** |
+| 19 | Gửi cảnh báo từ tài khoản Admin cho một học viên đang mở Zenith | Chuông của học viên nhảy **ngay**, không chờ 2 phút |
+| 20 | Mở `/health` khi **chưa đăng nhập**, rồi khi đăng nhập Admin | Chưa đăng nhập: chỉ `{"status":"..."}`. Admin: đầy đủ tên dịch vụ |
+| 21 | **Gõ vào ô "Tìm tài liệu theo tên"** | Danh sách lọc đúng theo tên. ⚠️ Trước đợt 18, gõ một chữ là danh sách trắng xoá |
+| 22 | Chọn một tệp trong hộp thoại tải lên | Khung xem trước hiện **một hàng ngang**: icon · tên tệp · kích thước (không phải 3 dòng dọc) |
+| 23 | Mở hộp thoại tải lên **trước khi chọn tệp** | KHÔNG có dải xám rỗng nào hiện sẵn |
+| 24 | **Chế độ TỐI**: xem số trên chuông thông báo và trên bong bóng chat | Đọc được rõ. ⚠️ Trước đợt 18 chữ trắng trên nền đỏ chỉ đạt 2,69:1 |
+| 25 | **Trang Phân tích + bảng giám sát Admin**: so con số của cùng một chủ đề | Hai chỗ phải ra **cùng một số** (đều là tỉ lệ đã hiệu chỉnh) |
+| 26 | Tài khoản mới trả lời **đúng 2 câu** rồi mở bảng giám sát Admin | KHÔNG bị xếp là "chủ đề yếu" (chứng cứ chưa đủ). Trang Phân tích hiện "Chưa rõ" |
+| 27 | **Lịch ôn ngược từ ngày thi** với tài khoản chỉ có ít dữ liệu | Không nhắc chủ đề mà trang Phân tích đang nói "Chưa rõ"; câu chữ là "Mức nắm ... khoảng X%", KHÔNG phải "Bạn mới đúng X%" |
+| 28 | Mở trang Phân tích **hai lần cách nhau hơn 6 giờ** | Kế hoạch ôn tập hiện được chữ "đang tụt" hoặc "đang tiến bộ" ở ít nhất một chủ đề (trước đợt 18 luôn im) |
+
+| 29 | **Bắn Chữ**: tạo bộ thẻ từ một tài liệu | Hiện "N thẻ chơi được trên M khái niệm AI xét" — M > N là **bình thường**, không phải lỗi |
+| 30 | Chơi một ván, **cố ý để 3 thẻ rơi** | Cuối ván hiện đúng 3 thẻ đó, tick sẵn; bấm "Đưa vào lịch ôn" → mở `/flashcard` thấy chúng **đến hạn hôm nay** |
+| 31 | Trong ván, **gõ sai vài lần liên tiếp** | Ô nhập nháy đỏ, chuỗi về 0, **KHÔNG mất mạng** |
+| 32 | Bắn vỡ một chữ ở **gần đáy** màn hình | Hiệu ứng nổ hiện **đúng tại chỗ chữ đó**, không nhảy lên đỉnh sân |
+| 33 | Bộ có đáp án dài 20 ký tự, chơi tới **cấp 6–7** | Chữ vẫn nằm trong khung (không bị cắt ở rìa), và vẫn gõ kịp |
+| 34 | **Đấu tay đôi**: mở phòng, cho bạn vào, bấm Bắt đầu | Sảnh **ẩn hẳn**; nút "Bắt đầu" chỉ hiện với chủ phòng và chỉ khi đã 2 người |
+| 35 | Đang đấu, **chủ phòng thoát** | Người còn lại được chuyển quyền chủ phòng và **bấm Bắt đầu được** |
+| 36 | Đang đấu, một người **chuyển sang tab khác** cho tới hết ván | Ván **vẫn kết thúc** và hiện kết quả — không treo chờ 20 phút |
+| 37 | Đang đấu, **ngắt Wi-Fi 5 giây** rồi bật lại | Nối lại vào đúng ván; **KHÔNG** hiện lại phòng chờ đè lên sân đấu |
+| 38 | Mở `/wordshooter/duel` bằng **hai cửa sổ cùng một tài khoản** | Không tạo được hai phòng chồng nhau; phòng cũ được rút đúng |
+
+| 39 | **(đợt 22)** Đăng nhập, để yên **hơn 60 phút**, rồi bấm sang trang khác | Trang mở bình thường, KHÔNG về màn đăng nhập. Thử nhanh hơn: đặt `Jwt:ExpiryMinutes` = 2 rồi chờ 3 phút |
+| 40 | Cũng với `ExpiryMinutes` = 2: mở một bài quiz, chờ 3 phút, bấm **Nộp bài** | Ra trang Kết quả. ⚠️ Trước đợt 22 mất bài ở đúng bước này |
+| 41 | Mở Zenith ở **hai tab**, chờ token hết hạn, bấm ở cả hai | Cả hai vẫn đăng nhập |
+| 42 | Đăng xuất ở tab 1, bấm ở tab 2 | Tab 2 về màn đăng nhập (sau tối đa `ExpiryMinutes`) |
+| 43 | Mở `/auth/resetpassword?token=abc` | Hiện FORM đặt lại mật khẩu (token sai thì báo lỗi khi gửi), KHÔNG phải trang 500 |
+| 44 | Mở một đường dẫn không tồn tại (`/khong-co`) khi đã đăng nhập | Trang "Không tìm thấy"; bấm tên mình mở được menu, 🔍 mở được bảng lệnh; console KHÔNG có "Refused to execute inline script" |
+| 45 | Chọn chế độ **sáng**, bấm qua lại 5 trang | Không có nhịp nháy tối nào giữa các trang |
+| 46 | Thanh trên ở cửa sổ 1366px và 1024px | Đủ 6 mục + "Thêm", không mục nào bị cắt. Bấm "Thêm" ⇒ menu 5 mục (7 với Admin); bấm ra ngoài hoặc Esc ⇒ đóng |
+| 47 | Vào Lịch học / Xếp hạng | Nút "Thêm" sáng lên; mở menu thấy đúng mục đang đứng được tô |
+| 48 | Tải một tài liệu lên, chờ xử lý xong | Toast "đã xử lý xong" hiện và nhãn trạng thái đổi KHÔNG cần tải lại trang (sự kiện nay đi qua `/hubs/notification`). DevTools → Network → WS: chỉ còn một kết nối hub trên trang thường |
+| 49 | Trang Phân tích: bấm đổi sáng/tối khi đang xem biểu đồ | Chữ và lưới của biểu đồ đổi màu theo |
+| 50 | Hangfire Dashboard (`/hangfire`, máy dev) → Recurring jobs | Bốn job có cron `0 1 * * *`, `0 19 * * *`, `0 20 * * 6`, `0 21 * * 6`; cột "Next execution" quy ra 08:00 / 02:00 / CN 03:00 / CN 04:00 giờ Việt Nam |
+| 51 | Bảng xếp hạng | Ba hạng đầu vẫn có số hạng CỠ LỚN (lớp `top1`–`top3` — suýt bị xoá ở đợt 22) |
+| 52 | Hỏi AI một câu có khối mã chứa `$$` hoặc `$'` (vd. "viết lệnh bash in PID bằng echo $$") | Khối mã hiện đúng nguyên văn |
+
+| 53 | **(đợt 23)** Sau `database update`: mở Tổng quan, Tài liệu, Chat, một bài quiz | Không trang nào 500. ⚠️ Thiếu migration thì cả bốn đều hỏng |
+| 54 | Tài khoản MỚI tinh mở Tổng quan | "Ba bước đầu tiên 0/3", chỉ bước 1 có nút. Tải tài liệu xong ⇒ 1/3 và nút chuyển sang bước 2 |
+| 55 | Tải một PDF lên, nhìn thẻ tài liệu trong lúc xử lý | Thanh tiến độ chạy qua các bước ("Đang đọc chữ…", "Đang tạo chỉ mục…"), xong thì trang tự nạp lại |
+| 56 | **Tải một PDF QUÉT** (ảnh chụp, không bôi đen được chữ) | Trạng thái Lỗi + đoạn "PDF này có vẻ là BẢN QUÉT… cách xử lý" ngay trên thẻ. KHÔNG phải "Sẵn sàng" với 0 đoạn |
+| 57 | Tải một tệp **.pptx** có ghi chú diễn giả | Xử lý xong; hỏi một câu mà đáp án chỉ nằm trong ghi chú ⇒ trả lời được |
+| 58 | Chi tiết tài liệu → "Soạn bản tóm lược" | Nút đổi thành "Đang soạn…", rồi hiện 5 ý chính + thuật ngữ + câu hỏi. Bấm một câu hỏi ⇒ mở màn đọc + hỏi, câu đó **nằm sẵn trong ô nhập** (bấm → để gửi) |
+| 59 | **Màn đọc + hỏi**: hỏi một câu, bấm chip nguồn "#12" | Nửa trái cuộn tới đoạn 12 và tô sáng nó. Thử với đoạn ở cuối tài liệu (chưa nạp) |
+| 60 | Màn đọc + hỏi: bôi đen một câu trong tài liệu | Hiện nút "Hỏi về đoạn này"; bấm ⇒ đoạn đó vào ô hỏi |
+| 61 | Màn đọc + hỏi ở cửa sổ hẹp < 960px (hoặc điện thoại) | Hai tab "Đọc \| Hỏi"; bấm chip nguồn khi đang ở tab Hỏi ⇒ tự sang tab Đọc |
+| 62 | Chat: đổi ô **Phạm vi** sang "Mọi tài liệu của tôi" (cần ≥ 2 tài liệu), hỏi một câu | Chip nguồn ghi **tên tài liệu · #số**; bấm vẫn mở đúng đoạn |
+| 63 | Sinh viên đã ghi danh: trang khoá học → "Hỏi cả khoá học" | Mở phiên "Khoá: …"; câu trả lời dẫn nguồn từ tài liệu của khoá. Tài khoản CHƯA ghi danh gõ tay `/chat?courseId=…` ⇒ bị đưa về Chat thường |
+| 64 | Làm một bài **thi thử có giờ**: tới câu 2 thì **F5**, rồi mở cùng bài ở tab khác | Đồng hồ KHÔNG quay về đầu ở cả hai nơi |
+| 65 | Thi thử: DevTools → sửa `TimeTakenSeconds` trong request nộp bài thành 5 | Trang kết quả ghi thời gian THẬT (máy chủ đo), không phải 5 giây |
+| 66 | Gửi tay `QuestionCount=5000` tới `/quiz/create` (sửa `max` của thanh trượt trong DevTools) | Bài tạo ra có tối đa 30 câu |
+| 67 | Đặt `Ai:DailyQuotaPerUser` = 3, đăng nhập tài khoản thường, hỏi AI 4 lần | Lần 4: thông báo "đã dùng hết 3 lượt AI của hôm nay". Trang Hồ sơ hiện thanh 3/3. Tài khoản Admin không bị chặn |
+| 68 | Sinh quiz khi **tắt mạng tới OpenRouter** (hoặc sai `Gemini:ApiKey` tạm thời) | Về trang cũ **có toast đỏ** nêu lý do. ⚠️ Trước đợt 23 không hiện gì cả |
+| 69 | Admin → tab **🧪 Đánh giá**: sinh 10 câu, chạy đánh giá | Câu hỏi hiện dần; thanh tiến độ chạy; xong ra bảng 3 hàng (vector · lai · lai + xếp hạng lại) và tải được CSV mở bằng Excel không vỡ dấu |
+| 70 | Trang Đánh giá sau khi dùng thử vài tính năng | Bảng "Số đo hiệu năng (NF-P)" có dòng cho chat, sinh quiz, Qdrant…; tải được `perf.csv` |
+| 71 | Trang đăng nhập / đăng ký / quên mật khẩu, cả sáng và tối | Vẫn đọc được, nút vẫn đúng màu (9 trang này nay nạp thêm `thien-dinh.css`) |
+| 72 | Quiz, Thẻ ghi nhớ, Xếp hạng với tài khoản chưa có gì | Cùng một kiểu ô rỗng: biểu tượng · tiêu đề · một câu giải thích · một nút |
+
+| 73 | Admin → tab **🗃️ Ngân hàng**: soạn một câu trắc nghiệm với 4 phương án `C`, `C++`, `C#`, `Java` | Lưu được (không báo "phương án phải khác nhau"). Bấm **Enter** trong ô chủ đề ⇒ câu ở trạng thái CHỜ DUYỆT, không tự duyệt |
+| 74 | Ngân hàng: "Nhập từ quiz" một bài quiz AI đã sinh, rồi nhập lại lần nữa | Lần 1 báo số câu đã nhập (chờ duyệt); lần 2 báo bỏ qua vì trùng. Chọn cả trang → Duyệt |
+| 75 | Tab **📝 Đề thi** → Tạo đề: điền ma trận, cố ý xin một ô nhiều hơn kho có (sửa `max` bằng DevTools) | Bị từ chối, nêu đúng ô thiếu, và **ma trận vừa điền vẫn còn nguyên** |
+| 76 | Tạo đề với điểm mức Vận dụng = `1.5`, 4 mã đề | Trang đề hiện điểm mỗi câu khác nhau theo mức; tổng quy về 10. (Kiểm trên máy Windows tiếng Việt: không thành 15) |
+| 77 | Trang đề → **Xem bản in** (kèm đáp án) → In / Lưu PDF | Mỗi mã một trang mới; câu Đúng/Sai và câu "Cả A và B" KHÔNG bị đảo phương án; bảng đáp án vừa khổ A4 |
+| 78 | Trang đề → **Tải Word** | Mở được bằng Word, đủ các mã + bảng đáp án. Mở lại sau khi đổi số mã từ 4 lên 6: bốn mã đầu **y hệt** bản trước |
+| 79 | Mở ca thi (mở sau 1 phút, 10 phút làm bài) → màn theo dõi hiện mã 6 ký tự | Tài khoản sinh viên: **Thêm → Ca thi** → gõ mã ⇒ phòng chờ. Gõ sai mã ⇒ báo lỗi. Ca gắn khoá học + tài khoản chưa ghi danh ⇒ bị chặn ở bước bắt đầu |
+| 80 | Hai sinh viên vào cùng ca | Khác mã đề. Màn theo dõi của giảng viên tự hiện thêm người |
+| 81 | Đang thi: chọn vài câu, **F5** | Câu đã chọn còn nguyên, đồng hồ không quay về đầu. F12 xem ô radio: `value` là 0,1,2,3 theo thứ tự HIỆN, không lộ đáp án |
+| 82 | Đang thi: mở cùng bài ở tab thứ hai, đổi một câu ở tab A, chờ 30 giây, F5 tab A | Câu vừa đổi KHÔNG bị tab B lật lại |
+| 83 | Đang thi: tắt mạng 30 giây rồi bật lại | Dòng trạng thái báo "mất kết nối — sẽ thử lại" rồi "đã lưu"; không mất câu nào |
+| 84 | Để hết giờ không bấm nộp | Trang tự nộp, không hỏi xác nhận. Đóng hẳn trình duyệt trước khi hết giờ ⇒ giảng viên mở màn theo dõi sau đó thấy bài "tự chốt" với điểm từ bản lưu tự động |
+| 85 | Ca "chờ đóng mới cho xem": nộp bài khi ca còn mở | Chỉ thấy "bài đã nộp", KHÔNG thấy điểm/đáp án. Sau giờ đóng ~20 giây mới thấy |
+| 86 | Giảng viên **huỷ** một ca khi chưa ai vào; và thử gia hạn một ca đã đóng có người nộp | Ca huỷ: sinh viên không vào được, không có nút gia hạn. Ca đóng có người nộp (loại "chờ đóng"): không có nút gia hạn |
+| 87 | Ca có ≥ 10 bài → **Phân tích câu hỏi** (dùng `/demo` hoặc vài tài khoản thử) | Có điểm TB, phổ điểm, KR-20; mỗi câu có p, D, r và kết luận; mở một câu thấy phân bố phương án. Dưới 10 bài: có dải vàng giải thích vì sao không tính D |
+| 88 | Phân tích → "Ngừng dùng câu này" | Câu chuyển trạng thái trong ngân hàng; đề và điểm hiện tại không đổi |
+| 89 | Tải **bảng điểm CSV** của ca | Mở bằng Excel không vỡ dấu |
+| 90 | Tài khoản sinh viên gõ tay `/admin/bank`, `/admin/exams`; và `/exam/take/{mã bài của người khác}` | 404 cả ba |
+| 91 | **Đợt 26** · Hỏi tài liệu → bấm chip "Đoạn #n" dưới câu trả lời | Ô trích dẫn mở, 1–3 câu được tô vàng có gạch chân; chân ô ghi số câu + "Mở trong trình đọc →" |
+| 92 | Bấm "Mở trong trình đọc →" | Màn Đọc + hỏi cuộn tới đúng đoạn, các câu đó được tô lại; F5 lần nữa thì KHÔNG tô (dùng một lần) |
+| 93 | Trang tài liệu → **Sơ đồ tư duy** → Dựng | 4–7 nhánh hai bên, không chữ nào đè chữ nào. Tắt mạng AI (sai khoá) với tài liệu có mục lục đánh số ⇒ vẫn ra sơ đồ "dựng từ mục lục" |
+| 94 | Sơ đồ: bấm một nhánh / một ý con · Esc · nút + / − / Vừa khung | Nhánh khác mờ, danh sách cuộn tới mục; Esc bỏ chọn; phóng to thì khung cuộn, chữ vẫn nét |
+| 95 | Sơ đồ: "Quiz nhanh" của một nhánh, làm xong vào trang Điểm yếu | Có chủ đề mang đúng tên nhánh |
+| 96 | **Thêm → Báo cáo tuần** · ← Tuần trước · In / lưu PDF | Sáu ô số, biểu đồ 7 ngày (ngày chưa tới mờ), điểm sáng, chủ đề; bản PDF khổ A4 nền trắng, không có thanh trên/nút |
+| 97 | Admin: Quản trị → Người dùng → "Báo cáo" của một sinh viên | Dòng "Góc nhìn giảng viên", tên + email sinh viên; KHÔNG có nút "Luyện ngay". Sinh viên gõ tay `/report?student={mã người khác}` ⇒ 404 |
+| 98 | **Gia sư** (thanh trên) → chọn chủ đề đề nghị | Bài giảng có [1] [2] bấm ra đoạn tô sáng → "kiểm tra thôi" ⇒ 5 câu → nộp ⇒ quyết định đúng luật (≥ 4/5 sang chủ đề; 3/5 tạo thẻ; ≤ 2/5 giảng lại "So sánh đời thường") |
+| 99 | Gia sư: cố tình sai ba lần liền cùng chủ đề | Lần 3 giảng "Từng bước nhỏ"; sau đó "Chuyển sang ôn dài hạn" + thẻ được tạo + nút đọc nguyên văn |
+| 100 | Tổng quan có việc "Học lại … với gia sư" → bấm | Mở gia sư và tự bắt đầu giảng đúng chủ đề đó |
+| 101 | Đổi sáng/tối trên mọi trang mới + Đăng nhập + Làm quiz + Ôn thẻ | Không chữ nào chìm vào nền; nút chính chữ tối trên nền xanh (tối) / chữ trắng trên nền xanh đậm (sáng) |
+| 102 | **Đợt 27** · Ôn thẻ: thẻ MỚI bấm Nhớ được / Dễ | Hẹn 2 ngày / 8 ngày (FSRS-6). Nhãn trang ghi "FSRS-6" |
+| 103 | Người dùng đã có tham số cá nhân 19 số (FSRS-5) mở trang Ôn thẻ | Ôn bình thường, KHÔNG rơi về bộ mặc định (xem log: không có cảnh báo tham số hỏng); "% còn nhớ" không nhảy lung tung so với trước |
+| 104 | Trang chủ (đăng xuất) | Ô số "21 tham số FSRS-6"; phông chữ Be Vietnam Pro (🔧 đợt 30: bỏ Playfair) hiện đúng khi **rút dây mạng** rồi F5 (phông tự lưu) |
+| 105 | Tải lên một PDF mới | Thanh tiến độ có bước "Đang đặt từng đoạn vào ngữ cảnh tài liệu" (5/8). Xong ⇒ trình đọc có "Hệ thống hiểu đoạn này là" dưới các đoạn |
+| 106 | Tài liệu cũ → **Xử lý lại** → hỏi một câu dùng tên khái niệm mà đoạn đúng chỉ nhắc bằng đại từ | Câu trả lời trích đúng đoạn đó (trước đợt 27 thường trượt) |
+| 107 | Trang tài liệu → **Tổng quan âm thanh** → Đào sâu → Tạo | 20–40 giây; kịch bản Minh/Lan xen kẽ, có chip "Đoạn N"; đầu trang ghi kiểu · số phút · số lượt |
+| 108 | Trên **Edge**: Phát · K · J · L · kéo thanh tua · đổi tốc độ 1,3× | Giọng NamMinh cho Minh, HoaiMy cho Lan; người đang nói sáng lên + sóng âm; câu đang đọc tô màu, khung kịch bản tự cuộn; F5 vẫn nhớ tốc độ |
+| 109 | Đang phát → bấm sang trang khác | Tiếng tắt ngay (không đọc tiếp ở trang mới) |
+| 110 | Trên **Chrome Windows** (không có giọng Việt) | Dải vàng báo chưa có giọng tiếng Việt + gợi ý Edge; vẫn đọc được kịch bản; "Tải kịch bản" mở được bằng Notepad, đúng dấu |
+| 111 | Bấm qua lại giữa các trang | 🔧 đợt 31: trang cũ mờ đi, thanh trên đứng yên, mục đang chọn trên thanh trượt sang mục mới (Chrome/Edge mới) |
+| 112 | Bấm nút đổi sáng/tối | 🔧 đợt 31: vòng tròn lan ra từ chính nút bấm (~0,6 giây) |
+| 113 | Quiz đạt ≥ 80% / xong phiên ôn thẻ | Pháo giấy bắn chùm từ hai góc dưới, màu theo chủ đề; F12 → Network: `confetti.browser.js` tải từ chính máy chủ |
+| 114 | Bấm một nút "?" bất kỳ (ví dụ cạnh "Ôn đúng lúc sắp quên" ở trang Thẻ) | Bong bóng hiện ngay dưới nút; bấm ra ngoài hoặc Esc thì đóng; trên điện thoại hiện thành tấm ở đáy màn hình |
+| 115 | Trang Tài liệu → nút "⋯" trên một thẻ | Menu mở sang trái, đủ 5 lối học + "Xoá tài liệu" (đỏ, có hộp xác nhận); thẻ chỉ còn "Đọc + hỏi" và "Chi tiết" |
+| 116 | Trang Tutor → bấm vào chữ "Chủ đề" | Con trỏ nhảy vào ô chọn chủ đề (không mở bong bóng "?") |
+| 117 | Thẻ ghi nhớ → "Xem đáp án" trên một thẻ; Quiz/Create → "Tuỳ chỉnh" | Mở mượt, mũi tên xoay; đóng lại gọn như cũ |
+| 118 | Ctrl+P trang Tổng quan âm thanh | Bản in không có nút "?", mọi khối "Xem thêm" mở sẵn |
+| 119 | **Đợt 30** · Ctrl + Shift + R rồi mở mọi mục trên thanh trên | Không trang nào mất kiểu (chữ trần, nút xám mặc định) — nếu có, F12 → Network xem có 404 `zenith.css`/`thien-dinh.css` (còn nạp tệp cũ) |
+| 120 | Tổng quan: rê chuột lên thẻ, nút, tài liệu ở mọi trang | KHÔNG thẻ nào nghiêng/nổi theo chuột; nền sao chỉ trôi ở Tổng quan, các trang khác nền phẳng |
+| 121 | Windows → bật "Hiệu ứng hoạt hình" = Tắt, mở Tổng quan | Sao đứng yên, không nhấp nháy |
+| 122 | Tài liệu: gõ ô tìm · lọc trạng thái · "⋯" · kéo thả tệp vào hộp tải lên · Esc | Lọc đúng; menu mở; viền hộp đổi màu khi kéo vào; Esc đóng hộp |
+| 123 | Đọc + hỏi (màn rộng ≥ 1180 px): bấm một mục ở cột Mục lục | Cột đọc nhảy tới đúng đoạn, mục được tô; thu cửa sổ < 1180 px ⇒ mất cột mục lục; < 900 px ⇒ hai tab Đọc/Hỏi |
+| 124 | Đọc + hỏi: nút "↑ Tải phần trước" lúc mới vào đoạn 0 | KHÔNG hiện (chỉ hiện khi vào giữa tài liệu) — kiểm quy tắc `[hidden]` |
+| 125 | Làm quiz: chọn đáp án → Tiếp → Nộp; Ôn thẻ: "Hiện đáp án" → chấm 1–4 | Thanh đáy không che nội dung trên điện thoại; mặt sau thẻ hiện dưới mặt trước (không lật 3D); phím tắt cũ vẫn chạy |
+| 126 | Hỏi tài liệu: bấm một phiên cũ ở cột trái · nút "+ Mới" | Mở đúng phiên (địa chỉ có `?sessionId=`); bong bóng chat nổi KHÔNG che nút gửi |
+| 127 | Điểm yếu: ba thẻ "Nên chữa trước" + "Dò gốc rễ" | Dòng bằng chứng đọc liền một hàng; chuỗi gốc rễ là các ô bo tròn nối bằng →, ô đầu màu nhấn |
+| 128 | Xếp hạng: bấm Tất cả / Tháng này / Tuần này | Mục đang xem nổi lên trong nhóm chọn; thẻ "hạng của bạn" là thẻ phẳng, số hạng màu nhấn |
+| 129 | Điện thoại (hoặc F12 → 390 px): Tổng quan, Tài liệu, Điểm yếu, Âm thanh, Đánh giá RAG | Không cuộn ngang được cả trang (bảng rộng thì cuộn TRONG khung bảng) |
+| 130 | Đổi sáng/tối ở Đăng nhập, Làm quiz, Ôn thẻ, Lỗi 404 | Không chữ nào chìm vào nền; dấu sao hiện ở đầu trang đăng nhập |
+| 131 | **Đợt 31** · Mở Tổng quan (Ctrl + Shift + R trước) | Khối trang hiện dần từ trên xuống; đường chòm sao vẽ ra, sao nở; số "tài liệu/quiz/thẻ" đếm lên; cuộn xuống thì nhiệt đồ bật theo cột |
+| 132 | Rê chuột dọc thanh trên | Viên nền trượt theo mục đang rê; bỏ chuột ra thì viên mờ đi. KHÔNG thẻ nào nghiêng ở bất kỳ trang nào |
+| 133 | Bấm Tài liệu → Quiz → Điểm yếu liên tục | Chuyển trang mượt, thanh trên đứng yên; không có trang nào trắng/trống quá ~1 giây |
+| 134 | Tài liệu: bấm Tất cả / Sẵn sàng / Đang xử lý | Viên chọn trượt sang mục mới; danh sách lọc đúng |
+| 135 | Làm quiz: chọn đáp án → Câu tiếp | Ô vừa chọn nảy; nút "Câu tiếp" sáng lên; thẻ câu cũ trượt ra trái, câu mới trượt vào; thanh tiến độ chạy thêm một nấc |
+| 136 | Ôn thẻ: rê thẻ → "Hiện đáp án" (hoặc Space) → chấm | Thẻ nhấc nhẹ khi rê; lật 3D, mặt sau có dòng nhắc thuật ngữ; bốn nút đánh giá nảy lần lượt; thẻ kế trượt vào |
+| 137 | Kéo một tệp PDF vào hộp tải lên | Viền nét đứt chạy quanh khung; thả ra tải lên bình thường |
+| 138 | Hỏi tài liệu: gửi một câu | Tin của bạn trượt vào từ phải, ba chấm "đang nghĩ" nhảy sóng, câu trả lời trượt từ trái, chip nguồn nảy |
+| 139 | Mở "Xem thêm" bất kỳ (trang Thẻ, Quiz/Create) | Trượt mở theo chiều cao thật (Chrome/Edge mới); trình duyệt khác mở tức thì — không vỡ |
+| 140 | Windows → Cài đặt → Trợ năng → Hiệu ứng hoạt hình = **Tắt**, tải lại | Không còn hiệu ứng nào (kể cả lật thẻ, nền sao đứng yên), nội dung hiện đủ ngay |
+| 141 | F12 → Network → chặn `zenith-motion.js` (Block request URL), tải lại | Trang vẫn hiện đủ sau ~1 giây (lưới an toàn), không có khối nào kẹt vô hình |
+| 142 | Điện thoại / F12 390 px: Tổng quan, Ôn thẻ, Làm quiz | Không cuộn ngang; lật thẻ không giật |
+| 143 | **Đợt 32** · Ctrl + Shift + R, mở Tổng quan ở chế độ tối và sáng | Nền có quầng xanh–tím mờ phía sau, thẻ hơi trong; tên bạn ở lời chào là chữ gradient; "Việc nên làm ngay" có viền gradient; sao trôi rất chậm |
+| 144 | Rê chuột chậm qua thẻ "Việc nên làm ngay", kết luận Điểm yếu, thẻ đăng nhập | Một quầng sáng nhẹ đi theo con trỏ; rời chuột thì tắt dần. Trên điện thoại không có |
+| 145 | Bấm giữ một nút bất kỳ, một ô đáp án quiz, một nút chấm thẻ | Gợn sóng lan từ đúng chỗ bấm, nằm DƯỚI chữ; nút co nhẹ rồi bật lại |
+| 146 | Cuộn xuống ở trang dài (Điểm yếu, Tài liệu) | Thanh trên đổ bóng khi rời đầu trang, hết bóng khi về đầu |
+| 147 | F12 → Performance → ghi 5 giây lúc mở Tổng quan (Chrome máy thật) | Không có khối đỏ "Long task" kéo dài > 200 ms; FPS giữ gần 60 khi sao trôi |
+| 148 | F12 → Network → tải lại (bỏ Disable cache) → bấm `zenith-ui.css` | Response Headers có `content-encoding: br` (hoặc `gzip`) và `cache-control: public, max-age=31536000, immutable`; tải lại lần nữa thì cột Size ghi "(memory cache)" / "(disk cache)" |
+| 149 | Mở `/document`, F12 → Network → bấm một trang HTML | KHÔNG có `content-encoding` (HTML cố ý không nén — xem 6p.3 mục 7) |
+| 150 | Chế độ sáng: đọc chữ trên nút chính, nhãn nhỏ, chữ mờ ở mọi trang | Đọc rõ, không chữ nào chìm vào nền quầng |
+| 151 | **Đợt 33** · Mở `/chat`, gửi một câu, rồi tải lại trang (F5) | Giờ của tin nhắn sau khi tải lại **trùng** với giờ lúc gửi (trước đây lùi 7 tiếng) |
+| 152 | Đăng ký bằng một email đã có | Dải đỏ "Email đã được sử dụng" (trước đây biểu mẫu hiện lại không lời nào) |
+| 153 | Vòng chữa: ngắt mạng lúc mở ca để AI không sinh được kho, rồi bấm "Sinh lại kho câu" khi có mạng | Lần bấm đầu là có kho; tải lại trang thì nút biến mất |
+| 154 | Vòng chữa: làm một lượt kiểm 5 câu rồi nộp | Kết quả hiện ngay, F5 thì kết quả biến mất (chỉ hiện một lần); không trang nào lỗi sau đó |
+| 155 | Trên Render: sau lần deploy đầu, tab Logs | Có dòng "✅ Hangfire recurring jobs registered" (trước đợt 33, Production không có dòng này) |
+| 156 | Trên Render: đặt `Auth__AllowRegistration=false`, mở `/auth/register` | Có thông báo "đang tạm đóng", nút Tạo tài khoản bị mờ |
+| 157 | Trên Render: mở `/healthz` | `Healthy` (kể cả lúc Qdrant đang tạm dừng) |
+
+Sau khi đổi CSS/JS nhớ **Ctrl + Shift + R** một lần (service worker giữ bản cũ).
+
+---
+
+## 10. LỊCH SỬ CÁC ĐỢT
+
+| Đợt | Nội dung chính |
+|---|---|
+| ~1–10 | Dựng nền: RAG, quiz, FSRS, phân tích, khoá học, quản trị, hỗ trợ, PWA, giao diện Thiên đỉnh |
+| 11 | Tách đoạn khi đọc tài liệu (`TextCleanup`) · gọn trang Phân tích · xuất CSV · đại tu chế độ sáng |
+| 12 | 6 tính năng: huy hiệu · gợi ý lịch ôn · đề cuối khoá + xếp hạng · "vì sao mình sai" · gói ôn thi · **thi đấu 1-1** |
+| 13 | Đồng bộ 10 trang còn dùng khung cũ · bỏ style nội tuyến ở trang Kết quả |
+| 14 | Bảng "vì sao AI trả lời vậy" · **lịch ôn ngược từ ngày thi** · **chế độ trình diễn** |
+| 15 | Wilson + trừ may rủi + trọng số thời gian + IRT · gom nhãn chủ đề · thời gian từng câu · 5 lỗi bảo mật |
+| 16 | **Bản đồ khái niệm tiên quyết** · vá 20 lỗi phát sinh từ 3 lượt soi độc lập · hiệu năng · cỡ chữ |
+| 17 | **Đóng dấu thang đo ảnh chụp** · đưa năng lực IRT lên màn hình · **CSP đóng hẳn** (50 thuộc tính sự kiện) · chặn khởi động khi khoá JWT yếu · `/health` theo vai trò · neo chữ ký DOCX · bảng xếp hạng chia lô · nối chuông SignalR |
+| 20 | **Game "Bắn Chữ"** (typing shooter từ tài liệu) — 3 bảng mới, 3 lớp luật thuần, hub SignalR đấu tay đôi, thẻ trượt chảy vào lịch ôn FSRS. **16 lỗi + 9 chú thích nói sai** tìm ra bằng bốn lượt soi, mô phỏng và `dotnet build` thật; **5 lỗi do chính các bản vá tạo ra**. Hai công cụ kiểm mới (`decl_order_check`, `razor_expr_check`) cho hai lớp lỗi chặn biên dịch mà bộ kiểm cũ mù hẳn; mô phỏng nay nằm trong `check_all.sh`. Kết quả: **1248/1248 test xanh, 0 cảnh báo** |
+| 19 | 3 lỗi từ `dotnet test` thật (5 ca đỏ/1159): CSV chưa bao giờ ghi BOM · `TopicSignal.AccuracyPercent` mang tỉ lệ đã hiệu chỉnh suốt từ đợt 16 · hàm phụ test mặc định sai |
+| 22 | **Soi toàn dự án: 13 lỗi + dọn cho gọn** — không thêm tính năng. Phiên chết ở phút 60 (mất bài đang nộp) · link đặt lại mật khẩu ra 500 · nonce CSP lệch ở trang lỗi · Hangfire lệch 7 tiếng · thanh trên 11 mục còn 6 + menu Thêm · hết nháy tối · gộp 2 hub · `zenith.css` bớt 370 dòng · **1 lỗi do chính đợt 22 tạo ra** (xoá nhầm lớp `top1`–`top3`), bắt được ở lượt soi lại. ⚠️ Chưa có `dotnet build` trên mã đã sửa |
+| 23 | **Năm nhóm việc trong một đợt**: bộ đánh giá RAG (Recall@k, MRR, độ trễ ba cấu hình truy hồi, bám nguồn thật, số đo NF-P) ở `/admin/eval` · kẹp số câu ở máy chủ + hạn mức AI theo ngày + **đồng hồ làm bài ở máy chủ** · nhận ra PDF quét + PPTX + tiến độ xử lý + hỏi cả khoá học + bản tóm lược để học + "hôm nay học gì" · **màn chia đôi đọc + hỏi** · trạng thái rỗng dùng chung, thang cỡ chữ/bo góc, vá lỗi TempData biến mất im lặng. 1 migration (3 bảng, 2 cột), 158 ca test mới, 3 mô phỏng + 2 công cụ kiểm mới. **7 lỗi do chính đợt 23 tạo ra bắt được trước khi giao, 1 trong đó chặn biên dịch.** Chưa có `dotnet build` thật |
+| 24 | **Hệ thống ra đề thi** (đề tài C27): ngân hàng câu hỏi 4 mức nhận thức · ma trận đề · đề là bản chụp · trộn tới 24 mã đề tất định (SplitMix64) · bản in + Word · ca thi vào bằng mã, máy chủ giữ đồng hồ, lưu tự động · phân tích câu hỏi (p, D 27%, r, KR-20, phương án nhiễu). 5 bảng, 1 migration, 160 ca test, `de_sim.py` 102 ca. **18 lỗi do chính đợt 24 tạo ra bắt được bằng bốn lượt đọc độc lập + mô phỏng**, trong đó 1 lỗi lộ đáp án qua mã nguồn trang. Chưa có `dotnet build` thật |
+| 25 | **Soi lỗi theo đợt**: 9 lỗi (cache câu trả lời đứt, Socratic thiếu ở đường thường, RAG cắt trước khi lọc, chấm thẻ trùng, tiêu đề quá dài, thử lại 4xx, rò JsonDocument, tóm tắt hỏng cả lượt, điểm Qdrant mồ côi) · **xử lý lại tài liệu** · Qdrant cục bộ + kịch bản chạy demo + đo độ phủ |
+| 26 | **Bốn tính năng + giao diện mới**: tô sáng câu bằng chứng · sơ đồ tư duy tự sinh · báo cáo tiến bộ tuần (+ góc nhìn giảng viên, in PDF) · gia sư AI theo phiên (chẩn đoán → giảng → kiểm tra → quyết định → củng cố) · lớp `thien-dinh-moi.css` cho mọi trang. 1 migration (1 cột), 4 tệp test mới. Chưa có `dotnet build` thật |
+| 27 | **Theo nghiên cứu và nền tảng mới**: lịch ôn **FSRS-6** (21 tham số, đối chiếu py-fsrs 6.3.2, giữ được tham số cá nhân cũ) · **Contextual Retrieval** (câu ngữ cảnh cho từng đoạn, vào cả vector lẫn BM25) · **Tổng quan âm thanh** kiểu NotebookLM (hai người dẫn, Web Speech, kịch bản bám nguồn) · lớp `hien-dai.css` (View Transitions, Scroll-driven Animations, @starting-style, field-sizing) · phông + icon Lucide + canvas-confetti tự lưu trữ. 1 migration (2 cột), 2 tệp test mới + 12 ca FSRS-6, 2 mô phỏng mới. Chưa có `dotnet build` thật |
+| 28 | **Giao diện gọn**: nút "?" (`Hint.Tip`, Popover API, không JS) thay ~60 đoạn giải thích · khối "Xem thêm" · dải trọng tâm · menu "⋯" trên thẻ tài liệu · lời dẫn mọi trang còn một câu. Thêm `hint_check.py` (tự thử 10 ca). Không đổi chức năng, không migration. Chưa có `dotnet build` thật |
+| 29 | **Bản đồ sao gọn · trình đọc có cấu trúc (bảng, sơ đồ chữ, mục lục) · hồ sơ điểm yếu 6 yếu tố + vòng chữa có kiểm trễ 1·3·7 ngày.** 2 migration (`DocumentTextFormatVersion`, `WeaknessRemediation`). `dotnet build` + `dotnet test` thật: 1848/1848 xanh |
+| 30 | **Hệ giao diện mới "Zenith UI"**: một tệp `zenith-ui.css` thay bốn tệp chồng nhau · khung kiểu Linear · Đọc + hỏi ba cột kiểu NotebookLM · làm quiz/ôn thẻ kiểu Duolingo · bỏ nghiêng thẻ và mọi chuyển động trang trí (giữ nền sao ở Tổng quan) · vá `[hidden]` thua lớp có `display` (8 phần tử) · bộ kiểm `css_check.py`. Không migration. Chưa có `dotnet build` thật |
+| 31 | **Hệ chuyển động cho mọi chức năng** (`zenith-motion.js` + mục 7.30): chuyển trang bằng View Transitions, hiện dần so le khi cuộn, đếm số, thanh chạy từ 0, viên nền trượt theo điều hướng/nhóm chọn, lật thẻ 3D, vẽ chòm sao/sơ đồ tư duy, vòng lan đổi sáng/tối · vẫn không nghiêng thẻ theo chuột · giảm chuyển động tắt hết (đo bằng Playwright). Không migration. Chưa có `dotnet build` thật |
+| 33 | **Rà lỗi toàn bộ + sẵn sàng deploy Render/Azure SQL**: 7 lỗi đã sửa (4 việc định kỳ Hangfire không đăng ký ở Production; nút sinh lại kho của vòng chữa không lưu; TempData quá cỡ sau proxy; giờ chat lùi 7 tiếng; trang Đăng ký nuốt lỗi; link đặt lại mật khẩu tin Host; SMTP treo 2 phút) · Dockerfile, render.yaml, CI dựng Docker + chạy thử trên SQL Server trống, IP thật sau proxy, migration lúc khởi động, khoá Data Protection trong CSDL, `/healthz`, công tắc đăng ký, trần AI chung · HUONG-DAN-DEPLOY-RENDER.md. Không migration |
+| 32 | **Giao diện Aurora + tối ưu hiệu năng**: nền quầng tĩnh, bề mặt hơi trong, một gradient thương hiệu cho điểm nhấn, thang chữ mới, thẻ nổi bật viền gradient · quầng sáng theo chuột, gợn sóng khi bấm · nền sao canvas → CSS (Tổng quan ~30 → ~40 khung/giây khi CPU chậm 4×), chỉ hoạt cảnh transform/opacity, luồng chính giảm 10–49% (Tổng quan ≈ ngang) · máy chủ nén CSS/JS + cache dài hạn (~460 → ~120 KB lần đầu). Không migration. Chưa có `dotnet build` thật |
+| 18 | **21 lỗi từ ba lượt soi độc lập** — không thêm tính năng. Kế hoạch ôn tập chưa bao giờ chạy đúng · hai màn hình nói hai con số · ô tìm kiếm tài liệu làm mất cả danh sách · mọi lỗi 500 nền báo thành "lỗi kết nối" · 5 nơi vi phạm luật cận trên · lỗi tương phản màu đo được · **4 lỗi do chính đợt 17 tạo ra**, 2 lỗi do chính đợt 18 tạo ra |
+
+---
+
+## 11. CÁCH LÀM VIỆC HỢP VỚI AUGUST
+
+- **Trả lời thẳng, không rào đón.** August đọc kỹ và sẽ bắt lỗi nếu nói quá
+- Làm xong thì **nói rõ đã vá lỗi gì, ở tệp nào, hỏng thế nào nếu không vá** — August coi
+  trọng phần này hơn danh sách tính năng
+- Khi August nói *"check lỗi check logic check bug"* nghĩa là muốn một **lượt soi thật sự**:
+  chạy bộ kiểm, mô phỏng thuật toán, dùng agent soi độc lập — không phải đọc lướt
+- Tìm được lỗi thì **nói thẳng, kể cả lỗi do chính mình vừa tạo ra**. Đợt 16 có 20 lỗi
+  được tìm thấy sau khi đã "làm xong" — đó là chuyện bình thường và August chấp nhận được
+- Đừng tự ý thu hẹp phạm vi. August nói *"làm hết"* là làm hết, làm cẩn thận

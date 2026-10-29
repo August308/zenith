@@ -1,0 +1,133 @@
+@model Zenith.Web.Models.ExamSessionViewModel
+@using Zenith.Application.Common
+@using Zenith.Application.Features.Exams
+@{
+    var ca = Model.Session;
+    ViewData["Title"] = ca.Title;
+    var dangMo = Model.State == ExamSessionRules.SessionState.Open;
+    var daNop = Model.Rows.Count(r => r.Submission.SubmittedAt != null);
+    var lopCa = dangMo ? "is-ready" : Model.State == ExamSessionRules.SessionState.Scheduled ? "is-mid" : "is-weak";
+    var diemDaNop = Model.Rows.Where(r => r.Submission.SubmittedAt != null).Select(r => r.Submission.Score).ToList();
+}
+
+@* 🆕 (2026-10-08, đợt 24) MÀN THEO DÕI MỘT CA THI — xem AdminExamController.Monitor.
+   Trang tự hỏi lại /state mỗi 5 giây (initSessionMonitor trong exam.js) và tải lại khi con số đổi,
+   nên giảng viên để mở trên máy chiếu là thấy ai vừa vào, ai vừa nộp. *@
+
+@await Html.PartialAsync("_AdminTabs", "exams")
+
+<div class="td-page-head">
+    <div>
+        <div class="td-eyebrow"><a href="/admin/exams/@Model.Paper.Id#ca-thi">← @Model.Paper.Title</a></div>
+        <h1 class="td-h1">@ca.Title</h1>
+        <p class="td-lead">
+            @VietnamTime.FromUtc(ca.OpensAt).ToString("HH:mm dd/MM") → @VietnamTime.FromUtc(ca.ClosesAt).ToString("HH:mm dd/MM/yyyy")
+            · mỗi người @ca.DurationMinutes phút · @Model.QuestionCount câu
+            · @(Model.CourseTitle != null ? "sinh viên khoá " + Model.CourseTitle : "bất kỳ ai có mã")
+        </p>
+    </div>
+    <span class="td-chip @lopCa">@ExamSessionRules.StateLabel(Model.State)</span>
+</div>
+
+@if (TempData["Success"] != null) { <div class="td-alert is-ok" role="status">✅ @TempData["Success"]</div> }
+@if (TempData["Error"] != null) { <div class="td-alert is-err" role="alert">⚠️ @TempData["Error"]</div> }
+
+<section class="td-panel td-mb" id="session-root" data-sid="@ca.Id" data-state="@Model.State" data-started="@Model.Rows.Count" data-submitted="@daNop">
+    <div class="td-de-codebox">
+        <div>
+            <small>Mã vào thi — đọc cho cả phòng</small>
+            <b class="td-de-bigcode">@ca.AccessCode</b>
+            <small>Sinh viên vào <b>Thêm → Ca thi</b>, gõ mã này.</small>
+        </div>
+        <div class="td-kpis">
+            <div class="td-kpi"><b>@Model.Rows.Count</b><small>đã vào thi</small></div>
+            <div class="td-kpi"><b>@daNop</b><small>đã nộp</small></div>
+            <div class="td-kpi"><b>@(Model.Rows.Count - daNop)</b><small>đang làm</small></div>
+            <div class="td-kpi"><b>@(diemDaNop.Count > 0 ? diemDaNop.Average().ToString("0.0") : "—")</b><small>điểm trung bình</small></div>
+        </div>
+    </div>
+
+    <div class="td-bank-actions">
+        <a class="btn btn-secondary btn-sm" href="/admin/exams/session/@ca.Id/analysis">@Icon.Show("chart", "icon-sm") Phân tích câu hỏi</a>
+        <a class="btn btn-secondary btn-sm" href="/admin/exams/session/@ca.Id/csv">@Icon.Show("download", "icon-sm") Tải bảng điểm CSV</a>
+
+        @* Chỉ hiện khi máy chủ sẽ nhận (cùng luật ExamSessionRules.CanExtend): ca đã huỷ, hoặc đã đóng mà người nộp đã xem đáp án, thì không gia hạn được. *@
+        @if (ExamSessionRules.CanExtend(Model.State, ca.ShowResultImmediately, daNop > 0))
+        {
+            <form method="post" action="/admin/exams/session/@ca.Id/control" class="td-inline-form u-mb-0">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="act" value="extend" />
+                <input type="number" name="minutes" class="td-input td-de-cell" value="10" min="1" max="120" aria-label="Số phút gia hạn" />
+                <button type="submit" class="btn btn-ghost btn-sm">Gia hạn (phút)</button>
+            </form>
+        }
+
+        @if (Model.State == ExamSessionRules.SessionState.Open || Model.State == ExamSessionRules.SessionState.Scheduled)
+        {
+            <form method="post" action="/admin/exams/session/@ca.Id/control" class="u-mb-0" data-confirm="Đóng ca thi ngay bây giờ? Mọi bài đang làm dở sẽ được chốt từ bản lưu tự động.">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="act" value="close" />
+                <button type="submit" class="btn btn-sm td-btn-danger">Đóng ca ngay</button>
+            </form>
+        }
+        @if (Model.State != ExamSessionRules.SessionState.Cancelled && Model.Rows.Count == 0)
+        {
+            <form method="post" action="/admin/exams/session/@ca.Id/control" class="u-mb-0" data-confirm="Huỷ ca thi này?">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="act" value="cancel" />
+                <button type="submit" class="btn btn-ghost btn-sm td-btn-danger">Huỷ ca</button>
+            </form>
+        }
+    </div>
+</section>
+
+<section class="td-panel td-mb">
+    <h2 class="td-h2">Bài làm</h2>
+    @if (Model.Rows.Count == 0)
+    {
+        <div class="td-empty">
+            <div class="td-empty-art" aria-hidden="true">🪑</div>
+            <b>Chưa ai vào thi</b>
+            <p>@(dangMo ? "Ca đang mở. Danh sách tự cập nhật khi có người nhập mã và bắt đầu làm bài." : "Khi ca mở và có người vào thi, họ sẽ hiện ở đây.")</p>
+        </div>
+    }
+    else
+    {
+        <div class="td-table-wrap">
+            <table class="td-table">
+                <thead><tr><th>Họ tên</th><th>Email</th><th class="td-num">Mã đề</th><th>Bắt đầu</th><th>Nộp lúc</th><th class="td-num">Đúng</th><th class="td-num">Điểm</th></tr></thead>
+                <tbody>
+                @foreach (var r in Model.Rows)
+                {
+                    var b = r.Submission;
+                    <tr>
+                        <td><b>@r.FullName</b></td>
+                        <td>@r.Email</td>
+                        <td class="td-num">@r.Code</td>
+                        <td>@VietnamTime.FromUtc(b.StartedAt).ToString("HH:mm:ss")</td>
+                        @if (b.SubmittedAt is DateTime nop)
+                        {
+                            <td>@VietnamTime.FromUtc(nop).ToString("HH:mm:ss")@if (b.AutoSubmitted) { <small class="td-muted-note" title="Máy chủ tự chốt từ bản lưu tự động khi hết giờ"> · tự chốt</small> }</td>
+                            <td class="td-num">@b.CorrectCount/@b.TotalCount</td>
+                            <td class="td-num"><b>@b.Score.ToString("0.##")</b></td>
+                        }
+                        else
+                        {
+                            <td><span class="td-state is-warn">đang làm</span></td>
+                            <td class="td-num">—</td>
+                            <td class="td-num">—</td>
+                        }
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    }
+</section>
+
+@section Scripts {
+    <script src="~/js/exam.js" asp-append-version="true"></script>
+    <script nonce="@CspNonce.Of(Context)">
+        initSessionMonitor();
+    </script>
+}

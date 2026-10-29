@@ -1,0 +1,127 @@
+@model Zenith.Web.Models.ChatPageViewModel
+@* 🔧 (2026-10-07, đợt 23) Mô hình là một LỚP (ChatPageViewModel) thay cho tuple năm phần tử: trang
+   có thêm ô chọn phạm vi, mô tả phạm vi và bảng tên tài liệu — thêm nữa vào tuple thì không ai đọc
+   nổi thứ tự các phần tử. *@
+@{
+    ViewData["Title"] = "Hỏi tài liệu";
+    Layout = "~/Views/Shared/_Layout.cshtml";
+}
+
+@* 🔧 (2026-10-26, đợt 30) Bỏ khối <style> riêng: khung toàn màn do zenith-ui.css tự nhận (.page-container:has(> .chat-layout)).
+   Bố cục mới: cột hội thoại trái (danh sách gọn kiểu Linear) | cuộc trò chuyện ở giữa với cột chữ giới hạn bề rộng. *@
+
+<div class="chat-layout">
+    <aside class="chat-sidebar" aria-label="Các cuộc hội thoại">
+        <div class="chat-sidebar-head">
+            <b>Hội thoại</b>
+            <a href="/chat" class="btn btn-secondary btn-sm">@Icon.Show("plus") Mới</a>
+        </div>
+        <div class="chat-session-list">
+        @foreach (var session in Model.Sessions)
+        {
+            <a class="chat-session-item @(session.Id == Model.SessionId ? "active" : "")" href="/chat?sessionId=@session.Id"
+               aria-current="@(session.Id == Model.SessionId ? "page" : null)">
+                <div class="chat-session-title">@session.Title</div>
+                <div class="chat-session-meta">
+                    @if (session.IsSocratic)
+                    {
+                        <span class="badge badge-purple">Socratic</span>
+                    }
+                    <span>@session.TotalMessages tin nhắn</span>
+                    @if (session.DocumentTitle != null)
+                    {
+                        <span>· @session.DocumentTitle</span>
+                    }
+                    else if (session.CourseTitle != null)
+                    {
+                        <span>· Khoá: @session.CourseTitle</span>
+                    }
+                </div>
+            </a>
+        }
+        </div>
+    </aside>
+
+    <div class="chat-main">
+        <div class="chat-header">
+            <div class="td-chat-title">
+                <b>Hỏi tài liệu</b>
+                <small>@Model.ScopeDescription</small>
+            </div>
+            <label class="td-scope">
+                <span class="td-scope-label">Phạm vi</span>
+                <select class="td-input td-scope-select" data-act-change="chatDoiPhamVi" aria-label="Phạm vi hỏi đáp">
+                    @foreach (var nhom in Model.Scopes.GroupBy(muc => muc.Group))
+                    {
+                        if (string.IsNullOrEmpty(nhom.Key))
+                        {
+                            foreach (var o in nhom)
+                            {
+                                <option value="@o.Value" selected="@(o.Value == Model.CurrentScope)">@o.Label</option>
+                            }
+                        }
+                        else
+                        {
+                            <optgroup label="@nhom.Key">
+                                @foreach (var o in nhom)
+                                {
+                                    <option value="@o.Value" selected="@(o.Value == Model.CurrentScope)">@o.Label</option>
+                                }
+                            </optgroup>
+                        }
+                    }
+                </select>
+            </label>
+
+            @* 🆕 (2026-09-03, đợt 5) CÔNG TẮC CHẾ ĐỘ SOCRATIC.
+               Là form POST có antiforgery chứ không phải thẻ <a>: nó TẠO một phiên hội thoại
+               mới trong cơ sở dữ liệu. Xem ChatController.ToggleSocratic để biết vì sao đổi
+               chế độ lại mở phiên mới thay vì sửa phiên đang mở. *@
+            @{
+                // Tính sẵn ra biến thay vì nhét biểu thức ba ngôi nhiều dòng vào trong thuộc
+                // tính HTML: chuỗi tiếng Việt ở đây có dấu nháy kép lồng bên trong một thuộc
+                // tính cũng dùng nháy kép, và Razor rất dễ hiểu sai chỗ kết thúc thuộc tính.
+                var batSocratic = (!Model.IsSocratic).ToString().ToLowerInvariant();
+                var nhanSocratic = Model.IsSocratic ? "Đang học kiểu Socratic" : "Học kiểu Socratic";
+                var chuThichSocratic = Model.IsSocratic
+                    ? "Đang ở chế độ Socratic — AI hỏi ngược để bạn tự tìm ra đáp án. Bấm để mở phiên trả lời thẳng."
+                    : "Bật chế độ Socratic — AI sẽ hỏi ngược dẫn dắt thay vì đưa đáp án ngay.";
+                var lopSocratic = Model.IsSocratic ? "btn btn-sm btn-primary" : "btn btn-sm btn-ghost";
+            }
+            <form asp-controller="Chat" asp-action="ToggleSocratic" method="post" class="u-row socratic-switch">
+                <input type="hidden" name="socratic" value="@batSocratic" />
+                @if (Model.DocumentId.HasValue)
+                {
+                    <input type="hidden" name="documentId" value="@Model.DocumentId" />
+                }
+                else if (Model.CourseId.HasValue)
+                {
+                    <input type="hidden" name="courseId" value="@Model.CourseId" />
+                }
+                <button type="submit" class="@lopSocratic" title="@chuThichSocratic">@nhanSocratic</button>
+            </form>
+        </div>
+
+        @* 🔧 (2026-10-07, đợt 23) Danh sách bong bóng + ô nhập nay nằm ở partial dùng chung với màn
+           chia đôi "đọc + hỏi" — xem Shared/_ChatPanel.cshtml. *@
+        @await Html.PartialAsync("_ChatPanel", Model.Panel)
+    </div>
+</div>
+
+@section Scripts {
+    <script nonce="@CspNonce.Of(Context)">
+        // 🔧 (2026-08-25) BUG: dấu nháy đơn tự chèn trong chuỗi C# ("'{Model.DocumentId}'") bị
+        // Razor HTML-encode thành "&#x27;" khi ghi ra <script> (encoder mặc định của ASP.NET Core
+        // encode luôn cả dấu nháy đơn). Trình duyệt KHÔNG giải mã HTML entity bên trong thẻ
+        // <script>, nên JS thật sự nhận được literal "&#x27;...&#x27;" → lỗi cú pháp
+        // "Uncaught SyntaxError: Unexpected token '&'" → cả khối script hỏng → initChat() không
+        // bao giờ chạy → nút gửi/Enter không gắn được sự kiện. Chỉ xảy ra khi DocumentId có giá
+        // trị (nhánh dùng dấu nháy đơn lồng bên trong); chat chung (DocumentId null → "null",
+        // không có dấu nháy) nên không bị. Fix: bọc Html.Raw để Razor KHÔNG encode — an toàn vì
+        // DocumentId là Guid do hệ thống sinh ra, không phải input người dùng.
+        initChat('@Model.SessionId', @Html.Raw(Model.DocumentId.HasValue ? $"'{Model.DocumentId}'" : "null"));
+
+        // 🆕 (2026-08-27) Gắn nút micro vào ô nhập chat.
+        initVoiceInput('voice-btn', 'chat-input');
+    </script>
+}

@@ -1,0 +1,203 @@
+@model List<Zenith.Application.Common.DTOs.Flashcard.FlashcardDto>
+@{
+    ViewData["Title"] = "Ôn thẻ";
+    var dueCount = Model.Count(f => f.IsDueToday);
+    var documents = ViewBag.Documents as List<Zenith.Application.Common.DTOs.Document.DocumentDto> ?? new();
+
+    // 🆕 (2026-09-07, đợt 7) Tài liệu người dùng vừa bấm "Tạo Flashcard" từ trang Tài liệu.
+    // Tính RA BIẾN ở đây thay vì nhúng cả biểu thức vào giữa khối kịch bản: biểu thức Razor
+    // lồng nhiều tầng ngoặc trong mã JavaScript vừa khó đọc vừa là chỗ dễ sinh lỗi cú pháp
+    // mà thông báo của Razor không chỉ được đúng dòng.
+    var chonSanId = ViewBag.PreselectDocumentId as Guid?;
+    var moSanHopThoai = chonSanId != null ? "true" : "false";
+}
+
+<div class="page-header">
+    <div class="page-header-row">
+        <div>
+            <h1>@Icon.Show("cards") Flashcard</h1>
+            <p>Ôn đúng lúc sắp quên @Hint.Tip("Lịch ôn tính bằng FSRS-6: mỗi thẻ có độ bền trí nhớ riêng, thẻ được hẹn lại đúng lúc khả năng nhớ sắp tụt dưới 90%.", "lịch ôn")</p>
+        </div>
+        <div class="d-flex g-8">
+            @* 🔧 (2026-10-22, đợt 28) Nút "Ôn tập ngay" ở đây đã trùng với dải cảnh báo bên dưới (và con số trong ô
+               thống kê) — ba chỗ nói cùng một việc. Nay chỉ còn MỘT: dải trọng tâm ngay dưới thống kê. *@
+            @* 🆕 (2026-09-03, đợt 5) XUẤT SANG ANKI.
+               Sinh viên đã có sẵn Anki trên điện thoại để ôn lúc di chuyển. Một hệ thống giữ
+               khư khư dữ liệu của người dùng bên trong nó là hệ thống người dùng sẽ bỏ — cho
+               họ mang dữ liệu đi làm TĂNG khả năng họ ở lại. Xuất TSV thay vì .apkg: đó là
+               đường nhập chính thức của Anki và ổn định hơn hẳn qua nhiều phiên bản (xem
+               ExportFormatter). *@
+            @if (Model.Any())
+            {
+                <a href="/flashcard/export" class="btn btn-ghost"
+                   title="Tải bộ thẻ về dạng tệp Anki nhập được (phân tách bằng Tab)">
+                    @Icon.Show("download") Xuất Anki
+                </a>
+            }
+            <button class="btn btn-secondary" data-act="openGenerateModal">+ Tạo flashcard</button>
+        </div>
+    </div>
+</div>
+
+<!-- Stats -->
+<div class="grid-4 mb-24">
+    <div class="stat-card">
+        <div class="stat-value">@Model.Count</div>
+        <div class="stat-label">Tổng flashcard</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-value @(dueCount > 0 ? "u-warning" : "u-success")">@dueCount</div>
+        <div class="stat-label">Cần ôn hôm nay</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-value u-success">@Model.Count(f => f.Repetitions >= 3)</div>
+        <div class="stat-label">Đã thuộc</div>
+    </div>
+    @* 🔧 (2026-09-01) Thay "Ease TB" (chỉ số nội bộ của SM-2, người học không hiểu nghĩa)
+       bằng độ bền trí nhớ trung bình theo FSRS — đơn vị là NGÀY nên đọc được ngay:
+       "trung bình mỗi thẻ giữ được 18 ngày trước khi cần ôn lại". *@
+    <div class="stat-card">
+        <div class="stat-value">@(Model.Any(f => f.Stability > 0) ? Model.Where(f => f.Stability > 0).Average(f => f.Stability).ToString("F0") : "—")</div>
+        <div class="stat-label">Độ bền TB (ngày) @Hint.Tip("Độ bền trí nhớ: số ngày để khả năng nhớ một thẻ tụt còn 90%. Càng cao càng nhớ lâu.", "độ bền")</div>
+    </div>
+</div>
+
+@if (dueCount > 0)
+{
+    @* 🔧 (2026-10-22, đợt 28) Dải TRỌNG TÂM thay cho khung vàng tự vẽ bằng style nội tuyến. *@
+    <div class="td-focus is-warn">
+        <span class="td-focus-ic" aria-hidden="true">@Icon.Show("clock")</span>
+        <div class="td-focus-tx"><b><span class="td-em is-warn">@dueCount thẻ</span> cần ôn hôm nay</b><small>Khoảng @(Math.Max(1, (int)Math.Ceiling(dueCount * 8 / 60.0))) phút</small></div>
+        <a href="/flashcard/review" class="btn btn-primary">▶ Bắt đầu ôn</a>
+    </div>
+}
+
+@if (!Model.Any())
+{
+    @* 🔧 (2026-10-07, đợt 23) Trạng thái rỗng dùng chung — xem Shared/_EmptyState.cshtml. *@
+    @await Html.PartialAsync("_EmptyState", new Zenith.Web.Models.EmptyStateViewModel(
+        "🃏", "Chưa có thẻ ghi nhớ nào",
+        "Chọn một tài liệu, Zenith rút các khái niệm chính thành thẻ hỏi–đáp và hẹn lịch ôn đúng lúc bạn sắp quên.",
+        "Tạo bộ thẻ đầu tiên →", ActionAct: "openGenerateModal"))
+}
+else
+{
+    <!-- Flashcard grid -->
+    <div class="grid-3">
+        @foreach (var card in Model.OrderBy(f => f.NextReviewAt))
+        {
+            @* 🔧 (2026-09-20, đợt 17) Hiệu ứng di chuột chuyển sang CSS (.card-hover-lift).
+               Đây vốn là việc của CSS chứ không phải của JS: bản cũ viết bằng hai thuộc tính
+               sự kiện nên nó không chạy khi người dùng đi bằng bàn phím, và cũng không tôn
+               trọng thiết lập "giảm chuyển động" của hệ điều hành. *@
+            <div class="card card-hover-lift">
+                <div class="d-flex ai-center jc-between mb-10">
+                    <span class="badge @(card.IsDueToday ? "badge-yellow" : card.Repetitions >= 3 ? "badge-green" : "badge-blue")">
+                        @(card.IsDueToday ? "⏰ Cần ôn" : card.Repetitions >= 3 ? "✅ Đã thuộc" : $"📅 {card.NextReviewAt:dd/MM}")
+                    </span>
+                    <span class="fs-11 u-muted">Lv.@card.Repetitions</span>
+                </div>
+
+                <!-- Front -->
+                <div class="fs-13 fw-bold u-primary-text mb-8 lh-tight">
+                    @(card.Front.Length > 80 ? card.Front.Substring(0, 80) + "…" : card.Front)
+                </div>
+
+                @* 🔧 (2026-10-22, đợt 28) Mặt sau thu vào "Xem đáp án": bớt một nửa lượng chữ trên lưới thẻ, và lướt danh
+                   sách cũng thành một lần tự kiểm tra nhỏ thay vì đọc sẵn đáp án. *@
+                <details class="td-fold">
+                    <summary>@Icon.Show("chevron-down") Xem đáp án</summary>
+                    <div class="fs-12 u-muted lh-tight p-8 bg-tertiary r-md">
+                        @(card.Back.Length > 160 ? card.Back.Substring(0, 160) + "…" : card.Back)
+                    </div>
+                </details>
+
+                @* 🔧 (2026-09-01) Hiện trạng thái FSRS thật thay cho EaseFactor của SM-2. *@
+                @* 🔧 (2026-10-22, đợt 28) Dòng phụ chỉ giữ thứ người học dùng để quyết định (hẹn bao lâu, quên mấy lần);
+                   trạng thái và độ bền vào title của chính dòng đó. *@
+                <div class="mt-10 fs-11 u-muted d-flex g-10 u-wrap" title="@(card.StateLabel + (card.Stability > 0 ? " · bền " + card.Stability.ToString("F0") + " ngày" : ""))">
+                    <span>Hẹn @card.Interval ngày</span>
+                    @if (card.Lapses > 0)
+                    {
+                        <span class="u-danger" title="Số lần bạn đã quên thẻ này">Quên @card.Lapses×</span>
+                    }
+                </div>
+            </div>
+        }
+    </div>
+}
+
+<!-- ── GENERATE MODAL ───────────────────────── -->
+<div class="modal-backdrop" id="generate-modal">
+    <div class="modal-panel maxw-440">
+        <div class="d-flex ai-center jc-between mb-24">
+            <h3 class="modal-title">@Icon.Show("cards") Tạo Flashcard từ tài liệu</h3>
+            <button class="bg-none bd-none cur-pointer fs-18 u-muted" data-act="closeGenerateModal">✕</button>
+        </div>
+
+        <form asp-action="Generate" method="post" id="gen-form">
+            <div class="form-group">
+                <label class="form-label">Tài liệu nguồn</label>
+                @if (!documents.Any())
+                {
+                    <p class="fs-13 u-muted">Chưa có tài liệu sẵn sàng. <a class="u-accent" href="/document">Upload trước →</a></p>
+                }
+                else
+                {
+                    <select name="DocumentId" class="form-input" required>
+                        <option value="">-- Chọn tài liệu --</option>
+                        @* Chọn sẵn tài liệu người dùng vừa bấm từ trang Tài liệu — xem
+                           FlashcardController.Index để biết vì sao tham số đó trước đây bị
+                           vứt đi im lặng. *@
+                        @foreach (var doc in documents.Where(d => d.Status == Zenith.Domain.Enums.DocumentStatus.Ready))
+                        {
+                            <option value="@doc.Id" selected="@(chonSanId == doc.Id)">@doc.Title</option>
+                        }
+                    </select>
+                }
+            </div>
+
+            <div class="form-group">
+                <label class="form-label">Số flashcard: <span class="u-accent fw-bold" id="fc-count-display">@Zenith.Application.Common.GenerationLimits.DefaultFlashcards</span></label>
+                @* 🔧 (2026-10-07, đợt 23) min/max đọc từ GenerationLimits, máy chủ kẹp bằng cùng hằng số. *@
+                <input class="w-full ac-accent" type="range" name="Count"
+                       min="@Zenith.Application.Common.GenerationLimits.MinFlashcards"
+                       max="@Zenith.Application.Common.GenerationLimits.MaxFlashcards"
+                       value="@Zenith.Application.Common.GenerationLimits.DefaultFlashcards"
+                       data-mirror-text="fc-count-display" />
+                <div class="d-flex jc-between fs-11 u-muted">
+                    <span>@Zenith.Application.Common.GenerationLimits.MinFlashcards (cơ bản)</span><span>@Zenith.Application.Common.GenerationLimits.MaxFlashcards (toàn diện)</span>
+                </div>
+            </div>
+
+            <div class="d-flex g-10 mt-8">
+                <button type="button" data-act="closeGenerateModal" class="btn btn-secondary fx-1">Hủy</button>
+                <button type="submit" class="btn btn-primary fx-2 jc-center" id="gen-btn"
+                        @(!documents.Any(d => d.Status == Zenith.Domain.Enums.DocumentStatus.Ready) ? "disabled" : "")>
+                    @Icon.Show("sparkle") Sinh với AI
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+@section Scripts {
+<script nonce="@CspNonce.Of(Context)">
+function openGenerateModal() { document.getElementById('generate-modal').style.display = 'flex'; }
+
+// 🆕 (2026-09-07, đợt 7) Vào trang kèm ?documentId= thì MỞ SẴN hộp thoại. Không có bước
+// này thì việc chọn sẵn ở trên vô hình: hộp thoại đang đóng, và người dùng vẫn phải bấm
+// thêm một nút nữa mới thấy thứ mình vừa yêu cầu.
+if (@moSanHopThoai) {
+    openGenerateModal();
+}
+function closeGenerateModal() { document.getElementById('generate-modal').style.display = 'none'; }
+document.getElementById('generate-modal').addEventListener('click', function(e) {
+    if (e.target === this) closeGenerateModal();
+});
+document.getElementById('gen-form').addEventListener('submit', function() {
+    document.getElementById('gen-btn').disabled = true;
+    document.getElementById('gen-btn').textContent = 'Đang sinh...';
+});
+</script>
+}

@@ -1,0 +1,524 @@
+@using Zenith.Application.Features.Quizzes
+@model Zenith.Web.Models.TakeQuizViewModel
+@{
+    ViewData["Title"] = "Làm bài Quiz";
+    Layout = null;  // Full screen focus mode
+
+    // 🆕 (2026-09-01) Quiz thích ứng — xem AdaptiveQuizEngine. Các tên Model.Quiz /
+    // Model.Question / Model.QuestionIndex / Model.TotalQuestions giữ nguyên như bản tuple cũ
+    // nên phần thân view bên dưới gần như không phải sửa.
+    var mucKho   = Model.DifficultyLevel;
+    var nhanKho  = AdaptiveQuizEngine.LevelLabel(mucKho);
+    var iconKho  = AdaptiveQuizEngine.LevelIcon(mucKho);
+
+    // 🆕 (2026-09-04, đợt 6) Định dạng năng lực RA BIẾN, không nhúng thẳng lời gọi ToString có
+    // chuỗi định dạng vào giữa phần đánh dấu — dấu nháy lồng trong nháy là loại lỗi Razor báo
+    // rất khó hiểu, và ở đây không có gì để đánh đổi lấy rủi ro đó.
+    var nangLuc = Model.Ability.ToString("+0.00;-0.00;0.00", System.Globalization.CultureInfo.InvariantCulture);
+}
+<!DOCTYPE html>
+<html lang="vi" data-theme="dark">
+<head>
+    @await Html.PartialAsync("_HeadCommon")
+    <title>@ViewData["Title"] — Zenith</title>
+</head>
+<body>
+@* 🔧 (2026-09-03, đợt 5) NHÚNG SPRITE ICON.
+   Trang này đặt Layout = null nên KHÔNG đi qua _Layout.cshtml — nơi duy nhất nhúng
+   _IconSprite. Thiếu nó thì mọi @@Icon.Show(...) trên trang render ra <svg><use
+   href="#i-..."> trỏ vào một id KHÔNG TỒN TẠI: trình duyệt không báo lỗi, không ghi
+   gì ra console, chỉ hiện một ô trống. Đây là lỗi có sẵn từ trước đợt 5, phát hiện
+   khi thêm icon vào trang làm bài. *@
+@await Html.PartialAsync("_IconSprite")
+@* 🔧 (2026-10-26, đợt 30) CHẾ ĐỘ TẬP TRUNG kiểu Duolingo: thanh tiến độ trên cùng, câu hỏi giữa màn, nút đi tiếp
+   to và cố định ở ĐÁY (thanh .focus-bar) — ngón cái chạm được trên điện thoại, mắt không phải tìm nút. Mọi id,
+   data-act và lớp khoá nút (op-40 pe-none) giữ nguyên cho script bên dưới. *@
+<div class="focus-shell quiz-layout">
+    <!-- HEADER: Progress + Timer -->
+    <header class="focus-top quiz-header">
+        <a href="/quiz" class="close-link" title="Thoát bài làm">&times;</a>
+        <div class="quiz-progress">
+            @* 🔧 (2026-09-03) PHẢI định dạng bằng InvariantCulture.
+               Đây là số THẬP PHÂN đi thẳng vào một giá trị CSS. Nếu culture của máy chủ là
+               vi-VN — rất có khả năng ở môi trường chạy thật — thì 33.33 render thành "33,33",
+               CSS đọc "width:33,33%" là không hợp lệ và bỏ qua cả khai báo ⇒ thanh tiến trình
+               tụt về 0 và trông như tính năng bị hỏng. Lỗi chỉ xuất hiện trên máy có culture
+               khác máy phát triển, nên gần như không thể phát hiện khi tự chạy thử. *@
+            <div class="quiz-progress-fill" style="width:@((((double)Model.QuestionIndex / Math.Max(1, Model.TotalQuestions)) * 100).ToString("F2", System.Globalization.CultureInfo.InvariantCulture))%"></div>
+        </div>
+        <span class="quiz-counter">@(Model.QuestionIndex + 1)/@Model.TotalQuestions</span>
+        @* 🆕 (2026-09-03, đợt 5) Ở đề thi thử, đồng hồ ĐẾM NGƯỢC và có nhãn riêng — người
+           làm phải nhận ra ngay đây không phải bài ôn tập bình thường. *@
+        @if (Model.Quiz.IsMockExam)
+        {
+            <span class="badge badge-purple" title="Đề thi thử — hết giờ sẽ tự nộp bài">
+                @Icon.Show("hourglass") Thi thử
+            </span>
+        }
+        <div class="quiz-timer @(Model.Quiz.IsMockExam ? "is-countdown" : "")" id="quiz-timer">0:00</div>
+    </header>
+
+    <!-- QUESTION CARD -->
+    <main class="focus-main">
+    <div class="question-card">
+        <div class="d-flex ai-center jc-between g-10 u-wrap">
+            <div class="question-topic">@Model.Question.Topic</div>
+            @* 🆕 (2026-09-01) Hiện mức khó của chính câu này. Ở bài thích ứng đây là phản hồi
+               tức thời quan trọng: người học thấy được bài đang tự nâng lên hay hạ xuống theo
+               mình, thay vì có cảm giác câu hỏi ra ngẫu nhiên. *@
+            <span class="badge @(mucKho >= 3 ? "badge-red" : mucKho == 2 ? "badge-yellow" : "badge-green")"
+                  title="Mức khó của câu hỏi này">
+                @iconKho @nhanKho
+            </span>
+        </div>
+        <div class="question-text">@Model.Question.Content</div>
+
+        @* 🆕 (2026-09-02, đợt 4) Câu ĐIỀN KHUYẾT không có gì để chọn — người học phải TỰ NHỚ
+           RA và gõ. Đó chính là điểm khác biệt so với trắc nghiệm: trắc nghiệm đo khả năng
+           NHẬN RA đáp án khi nhìn thấy nó, điền khuyết đo khả năng gọi ra từ trí nhớ. Mức thứ
+           hai mới là thứ cần trong phòng thi.
+
+           Ô nhập ghi thẳng vào cùng ô ẩn answer-{id} mà nút chọn của trắc nghiệm vẫn dùng, nên
+           collectAnswers() / saveAnswer() / submitQuiz() bên dưới không phải biết có dạng câu
+           hỏi mới nào cả. *@
+        @if (Model.Question.Type == Zenith.Domain.Enums.QuestionType.FillInBlank)
+        {
+            <div class="fill-blank">
+                <input type="text" id="fill-input" class="form-input fill-blank-input"
+                       autocomplete="off" autocapitalize="off" spellcheck="false"
+                       placeholder="Gõ từ còn thiếu vào đây…"
+                       data-mirror-value="answer-@Model.Question.Id" />
+                <p class="fill-blank-hint">
+                    Không phân biệt chữ hoa/thường và dấu tiếng Việt — gõ "giao thuc" hay
+                    "Giao Thức" đều được tính đúng.
+                </p>
+            </div>
+        }
+        else
+        {
+        <div class="options-grid">
+            @{
+                var options = System.Text.Json.JsonSerializer.Deserialize<List<string>>(Model.Question.OptionsJson) ?? new();
+                var labels = new[] { "A", "B", "C", "D" };
+                for (int i = 0; i < options.Count; i++)
+                {
+                    var label = i < labels.Length ? labels[i] : (i + 1).ToString();
+                    @* 🔧 (2026-09-20, đợt 17) BỎ HẲN việc tự thoát dấu nháy — và cùng với nó,
+                       bỏ cả lớp lỗi đó.
+                       Lịch sử chỗ này: (2026-08-25) đáp án AI sinh có dấu nháy đơn làm vỡ cú
+                       pháp JS trong onclick, bấm vào không phản ứng gì; bản vá khi ấy là tự
+                       thoát bằng "\\'". Cách đó đúng nhưng mong manh — nó bắt người viết view
+                       phải nhớ luật thoát chuỗi của JS mỗi lần chạm vào dòng này.
+                       Nay nội dung đi qua thuộc tính data-arg, nên Razor tự thoát theo luật
+                       HTML. Dấu nháy, dấu ngoặc nhọn hay thẻ <script> trong đáp án đều chỉ còn
+                       là chữ, không có đường nào thành mã chạy được. *@
+                    <button class="option-btn"
+                            data-question-id="@Model.Question.Id"
+                            data-act="selectOption" data-pass-self="true"
+                            data-arg="@Model.Question.Id"
+                            data-arg2="@options[i]"
+                            type="button">
+                        <span class="option-label">@label</span>
+                        @options[i]
+                    </button>
+                }
+            }
+        </div>
+        }
+
+        <div class="kbd-hint">
+            @if (Model.Question.Type != Zenith.Domain.Enums.QuestionType.FillInBlank)
+            {
+                <span><kbd>1</kbd>-<kbd>4</kbd> hoặc <kbd>A</kbd>-<kbd>D</kbd> để chọn</span>
+            }
+            <span><kbd>Enter</kbd> để tiếp tục</span>
+        </div>
+    </div>
+    </main>
+
+    <!-- NAVIGATION -->
+    <footer class="focus-bar quiz-nav-row">
+        @if (Model.IsAdaptive)
+        {
+            @* 🔧 (2026-09-04, đợt 6) Nói rõ hệ thống đang chọn câu theo cách nào.
+               Người học có quyền biết vì sao bài đang dễ đi hay khó lên; một hộp đen tự đổi
+               độ khó mà không giải thích thì rất dễ bị hiểu là hệ thống lỗi. Chỉ hiện con số
+               năng lực khi nó ĐƯỢC ĐO THẬT (UsesIrt) — xem TakeQuizViewModel.UsesIrt. *@
+            <span class="u-sm u-muted">
+                @if (Model.UsesIrt)
+                {
+                    <text>🎯 Thích ứng theo mô hình IRT — năng lực ước lượng: <strong>@nangLuc</strong> logit</text>
+                }
+                else
+                {
+                    <text>🎯 Bài thích ứng — độ khó tự điều chỉnh theo bạn</text>
+                }
+            </span>
+        }
+        else
+        {
+            <span></span>
+        }
+
+        @if (!Model.IsLastQuestion && Model.IsAdaptive)
+        {
+            @* 🆕 (2026-09-01) Bài thích ứng phải đi qua POST: máy chủ cần biết đã trả lời đúng
+               hay sai mới chọn được câu tiếp theo, mà đáp án đúng thì không thể gửi xuống
+               trình duyệt (đưa vậy là đưa luôn đáp án cho người làm bài).
+               Xem QuizController.Next. *@
+            <form class="m-0" method="post" action="/quiz/next" id="adaptive-form">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="quizId" value="@Model.Quiz.Id" />
+                <input type="hidden" name="answersJson" id="adaptive-answers" value="@Model.AnswersJson" />
+                <button id="next-btn" type="button" class="btn btn-primary op-40 pe-none"
+                       
+                        data-act="goNextAdaptive">
+                    Câu tiếp →
+                </button>
+            </form>
+        }
+        else if (!Model.IsLastQuestion)
+        {
+            <a id="next-btn"
+               href="/quiz/take/@Model.Quiz.Id?q=@(Model.QuestionIndex + 1)"
+               class="btn btn-primary op-40 pe-none"
+              
+               @* data-pass-self ⇒ hàm nhận chính thẻ <a>; bộ định tuyến đã chặn cú nhảy
+                  mặc định nên saveAnswer không cần preventDefault nữa. *@
+               data-act="saveAnswer" data-pass-self="true">
+                Câu tiếp →
+            </a>
+        }
+        else
+        {
+            <button id="next-btn"
+                    class="btn btn-primary op-40 pe-none"
+                   
+                    data-act="submitQuiz">
+                Nộp bài ✓
+            </button>
+        }
+    </footer>
+</div>
+
+<!-- Hidden fields -->
+<input type="hidden" id="time-taken-seconds" value="0" />
+<input type="hidden" id="quiz-id" value="@Model.Quiz.Id" />
+<input type="hidden" id="question-id" value="@Model.Question.Id" />
+<input type="hidden" id="current-q" value="@Model.QuestionIndex" />
+<input type="hidden" id="total-q" value="@Model.TotalQuestions" />
+<input type="hidden" id="answer-@Model.Question.Id" value="" />
+
+@* 🔧 (2026-09-03) Token chống CSRF phát VÔ ĐIỀU KIỆN ở đây.
+   Trang này có một token nữa bên trong form của bài thích ứng, nhưng form đó chỉ render khi
+   CHƯA phải câu cuối — trong khi submitQuiz() lại chạy đúng ở CÂU CUỐI. Dựa vào token kia thì
+   mọi lượt nộp bài đều 400. Phát thêm một token độc lập ở đây là cách chắc chắn nhất; hai
+   token cùng trang không xung đột vì cả hai đều hợp lệ với cùng một khoá. *@
+@Html.AntiForgeryToken()
+
+<script src="~/js/zenith.js" asp-append-version="true"></script>
+<script nonce="@CspNonce.Of(Context)">
+    // 🔧 (2026-09-02, đợt 4) Mọi truy cập sessionStorage ở trang này đi qua hàm bọc trong
+    // zenith.js (docPhien/luuPhien/xoaPhien). Lý do: sessionStorage NÉM LỖI khi trình duyệt
+    // chặn dữ liệu trang web, và dòng đầu tiên bên dưới nằm ở cấp cao nhất của khối script —
+    // lỗi ở đó làm dừng toàn bộ phần còn lại, tức đồng hồ không chạy và không có đáp án nào
+    // được ghi nhận. Mất bộ đếm thời gian là chuyện nhỏ; mất cả bài làm thì không.
+    // 🆕 (2026-09-03, đợt 5) Giới hạn thời gian của đề thi thử. null cho mọi quiz thường.
+    // Truyền vào CẢ BA nhánh: đồng hồ được khởi động lại ở mỗi lần tải trang (mỗi câu là một
+    // trang riêng), nên bỏ sót một nhánh là đề thi thử mất đếm ngược từ câu thứ hai trở đi.
+    const gioiHanGiay = @(Model.Quiz.TimeLimitSeconds?.ToString() ?? "null");
+
+    // 🔧 (2026-09-03) GỘP BA NHÁNH THÀNH MỘT.
+    //
+    // Ba nhánh cũ đều gán quizStartTime rồi mới gọi startQuizTimer() — mà hàm đó ghi đè lại
+    // biến ngay dòng đầu, nên cả ba đều vô tác dụng và đồng hồ đếm lại từ đầu ở MỖI CÂU.
+    // Nay mốc bắt đầu truyền vào qua tham số, và luôn được ghi lại vào sessionStorage nên
+    // câu tiếp theo đọc ra đúng mốc của cả bài. Một đường duy nhất ⇒ không còn nhánh nào để
+    // bỏ sót.
+    const khoaMocBatDau = "quiz-start-@Model.Quiz.Id";
+
+    // 🔧 (2026-09-04) VÀO CÂU ĐẦU THÌ LUÔN ĐẶT LẠI MỐC BẮT ĐẦU.
+    //
+    // Lỗi do chính bản sửa hôm qua gây ra: khoá quiz-start-{id} chỉ bị xoá ở MỘT chỗ duy nhất
+    // là submitQuiz(). Người học bỏ dở bài giữa chừng thì khoá còn nguyên trong sessionStorage
+    // của tab.
+    //
+    // Kịch bản hỏng: đề thi thử 30 câu (giới hạn 2700 giây). Làm 3 câu rồi thoát ra. 50 phút
+    // sau vào lại /quiz/take/{id} trong CÙNG TAB ⇒ mốc cũ được khôi phục ⇒ elapsed = 3000 >
+    // 2700 ⇒ ngay tick đầu tiên hiện "Hết giờ!" và TỰ NỘP BÀI với 3 đáp án cũ. Điểm 10/30 ghi
+    // vào QuizAttempt, cộng XP, và vì là đề thi thử nên ItemCalibrationJob ăn luôn dữ liệu rác
+    // đó — làm hỏng độ khó hiệu chuẩn của những câu gốc.
+    //
+    // Bản trước bản sửa hôm qua không có lỗi này vì nó ghi đè quizStartTime = Date.now() ở mọi
+    // lần tải trang (sai kiểu khác: đồng hồ reset mỗi câu, nhưng không tự nộp bài).
+    //
+    // Vào câu 0 nghĩa là BẮT ĐẦU LẠI TỪ ĐẦU — đó là ranh giới tự nhiên để đặt lại đồng hồ.
+    // Các câu sau vẫn khôi phục mốc cũ để đồng hồ chạy liên tục suốt cả bài.
+    //
+    // 🔧 (2026-09-11) NHƯNG CHỈ ĐẶT LẠI KHI LƯỢT CŨ ĐÃ HẾT HẠN — VÀ XOÁ LUÔN ĐÁP ÁN CŨ.
+    //
+    // Bản 09-04 đặt lại ĐỒNG HỒ khi vào câu 0 nhưng GIỮ NGUYÊN đáp án đã lưu. Hai thứ lệch nhau
+    // tạo ra lỗ hổng: đề thi thử 45 phút, làm tới phút 44 thì mở lại /quiz/take/{id} ⇒ đồng hồ
+    // về 45:00 mà mọi đáp án vẫn còn ⇒ thời gian vô hạn, và nhận xét "vấn đề là tốc độ" của
+    // MockExamRules mất hết ý nghĩa.
+    //
+    // Luật mới: vào câu 0 mà lượt cũ CÒN HẠN (chưa hết giờ, hoặc quiz không giới hạn và chưa
+    // bỏ quá 3 tiếng) thì coi là ĐANG LÀM DỞ — giữ mốc cũ. Còn nếu đã hết hạn thì bắt đầu mới
+    // THẬT SỰ: mốc mới VÀ xoá đáp án cũ, để không có trạng thái "đồng hồ mới + bài cũ" nào.
+    // Kịch bản của bản 09-04 (thoát ra 50 phút rồi vào lại) vẫn được xử lý: lượt đó đã quá
+    // giới hạn nên rơi vào nhánh bắt đầu mới chứ không tự nộp.
+    // Đã cân nhắc lưu mốc bắt đầu ở máy chủ (chắc chắn nhất) nhưng phải thêm cột + migration
+    // cho một bảng chưa có khái niệm "lượt đang làm dở" — để dành cho khoá luận.
+    //
+    // 🔧 (2026-10-07, đợt 23) MỐC BẮT ĐẦU NAY NẰM Ở MÁY CHỦ — đúng việc mà đoạn trên ghi là "để
+    // dành". Các đoạn chú thích phía trên được giữ lại vì chúng giải thích LUẬT (vào lại câu đầu
+    // khi lượt cũ hết hạn thì bắt đầu mới và xoá đáp án cũ); luật đó không đổi, chỉ đổi nơi thi
+    // hành: ExamClock.OnOpen ở máy chủ quyết định, trang này chỉ nhận kết quả.
+    //
+    // Hai thứ trước đây đọc từ sessionStorage nay do máy chủ gửi xuống:
+    //   • daTroiMs  — lượt này đã chạy bao lâu (tính từ bảng QuizStart);
+    //   • batDauMoi — request này vừa mở một lượt mới hay đang làm tiếp lượt cũ.
+    // Hệ quả: tải lại trang, mở tab khác, xoá sessionStorage đều KHÔNG còn làm đồng hồ quay về
+    // đầu, và thời gian làm bài ghi vào kết quả là thời gian máy chủ đo chứ không phải con số
+    // trang này gửi lên.
+    //
+    // Dựng mốc bằng "bây giờ − khoảng đã trôi" chứ không nhận thẳng thời điểm bắt đầu: xem
+    // TakeQuizViewModel.ElapsedMs (đồng hồ máy người dùng và máy chủ hiếm khi trùng nhau).
+    const daTroiMs = @Model.ElapsedMs;
+    const batDauMoi = @(Model.FreshStart ? "true" : "false");
+    if (batDauMoi) xoaPhien("quiz-answers-@Model.Quiz.Id");
+    const mocBatDau = Date.now() - daTroiMs;
+
+    // Vẫn ghi mốc vào sessionStorage: không còn ai ĐỌC nó để quyết định gì, nhưng submitQuiz()
+    // và vài chỗ trong zenith.js còn dọn khoá này — giữ cho hai bên khớp nhau.
+    luuPhien(khoaMocBatDau, mocBatDau);
+    startQuizTimer(gioiHanGiay, mocBatDau);
+
+    // Restore saved answers
+    const savedAnswers = JSON.parse(docPhien("quiz-answers-@Model.Quiz.Id") || "{}");
+
+    // 🆕 (2026-09-01) Bài THÍCH ỨNG mang trạng thái theo request (ô ẩn adaptive-answers) chứ
+    // không dùng sessionStorage: máy chủ mới là nơi chấm đúng/sai để chọn câu tiếp theo, nên
+    // nó phải nhận được danh sách đã trả lời cùng lúc với yêu cầu lấy câu mới. Dùng
+    // sessionStorage cho bài thích ứng sẽ tạo ra hai bản trạng thái (trình duyệt và máy chủ)
+    // và chúng chắc chắn sẽ lệch nhau khi người dùng bấm nút Lùi.
+    const isAdaptive = @(Model.IsAdaptive ? "true" : "false");
+
+    // Chuỗi này do máy chủ tuần tự hoá LẠI từ dictionary đã lọc (xem QuizController.Next), nên
+    // chắc chắn là JSON hợp lệ và đã thoát ký tự < > & — an toàn để nhúng vào <script>.
+    const initialAdaptiveAnswers = @Html.Raw(string.IsNullOrWhiteSpace(Model.AnswersJson) ? "{}" : Model.AnswersJson);
+
+    function collectAnswers() {
+        let source;
+        if (isAdaptive) {
+            const raw = document.getElementById("adaptive-answers")?.value;
+            source = raw ? JSON.parse(raw) : Object.assign({}, initialAdaptiveAnswers);
+        } else {
+            source = JSON.parse(docPhien("quiz-answers-@Model.Quiz.Id") || "{}");
+        }
+        const answer = document.getElementById("answer-@Model.Question.Id")?.value;
+        if (answer) source["@Model.Question.Id"] = answer;
+        return source;
+    }
+
+    // ══════════════════════════════════════════════════════════════════════════════════
+    // 🆕 (2026-09-18, đợt 15) ĐO THỜI GIAN TỪNG CÂU
+    //
+    // Vì sao làm được rẻ: mỗi câu hỏi ở đây ĐÃ LÀ một lần tải trang riêng, nên mốc bắt đầu
+    // của câu chính là lúc trang này chạy. Không cần bắt sự kiện gì phức tạp.
+    //
+    // Vì sao cần: không có nó thì dấu hiệu duy nhất về sự cẩu thả là một luật ở mức CẢ BÀI
+    // ("cả bài dưới 45 giây"), không bắt được người vừa suy nghĩ thật vừa bấm bừa vài câu —
+    // mà phân biệt "sai vì ẩu" với "sai vì không biết" mới là điều người học cần biết.
+    //
+    // Lưu vào sessionStorage cùng chỗ với đáp án, và đi qua cùng bộ hàm bọc chịu lỗi.
+    // ══════════════════════════════════════════════════════════════════════════════════
+    const khoaThoiGian = "quiz-timings-@Model.Quiz.Id";
+    const mocCauNay = Date.now();
+
+    if (batDauMoi) xoaPhien(khoaThoiGian);
+
+    /** Cộng dồn thời gian đã ở trên câu hiện tại. Gọi TRƯỚC mọi lần rời trang. */
+    function ghiThoiGianCau() {
+        try {
+            const bang = JSON.parse(docPhien(khoaThoiGian) || "{}");
+            const qid = "@Model.Question.Id";
+            // Cộng dồn chứ không ghi đè: người học bấm Lùi rồi quay lại câu này thì tổng thời
+            // gian thật sự bỏ ra cho nó là tổng của các lần, không phải lần cuối cùng.
+            bang[qid] = (bang[qid] || 0) + (Date.now() - mocCauNay);
+            luuPhien(khoaThoiGian, JSON.stringify(bang));
+        } catch (e) { /* hỏng thì bỏ qua: đây là dữ liệu phụ, không được chặn việc nộp bài */ }
+    }
+
+    function goNextAdaptive() {
+        ghiThoiGianCau();
+        const answers = collectAnswers();
+        document.getElementById("adaptive-answers").value = JSON.stringify(answers);
+        document.getElementById("adaptive-form").submit();
+    }
+
+    // 🔧 (2026-09-20, đợt 17) Chữ ký đổi: không còn nhận đối tượng sự kiện, vì bộ định tuyến
+    // ở zenith.js đã chặn cú nhảy mặc định cho mọi thẻ <a> mang data-act. Vẫn phải tự chuyển
+    // trang ở dòng cuối — chặn rồi thì trình duyệt không tự đi nữa.
+    function saveAnswer(link) {
+        ghiThoiGianCau();
+        const answers = JSON.parse(docPhien("quiz-answers-@Model.Quiz.Id") || "{}");
+        const answer = document.getElementById("answer-@Model.Question.Id")?.value;
+        if (answer) answers["@Model.Question.Id"] = answer;
+        luuPhien("quiz-answers-@Model.Quiz.Id", JSON.stringify(answers));
+        window.location = link.href;
+    }
+
+    function submitQuiz() {
+        // 🔧 (2026-09-01) Lấy đáp án qua collectAnswers() để dùng CHUNG cho cả hai chế độ:
+        // bài thường đọc từ sessionStorage, bài thích ứng đọc từ trạng thái máy chủ gửi kèm.
+        const answers = collectAnswers();
+
+        ghiThoiGianCau();
+        const thoiGianCau = docPhien(khoaThoiGian) || "{}";
+
+        const timeTaken = stopQuizTimer();
+        xoaPhien("quiz-start-@Model.Quiz.Id");
+        xoaPhien("quiz-answers-@Model.Quiz.Id");
+        xoaPhien(khoaThoiGian);
+
+        const form = document.createElement('form');
+        form.method = 'POST';
+        form.action = '/quiz/submit';
+
+        const addField = (name, value) => {
+            const input = document.createElement('input');
+            input.type = 'hidden';
+            input.name = name;
+            input.value = value;
+            form.appendChild(input);
+        };
+
+        // 🔧 (2026-09-03) Gửi kèm token chống CSRF.
+        // QuizController.Submit vừa được gắn [ValidateAntiForgeryToken]. Form này KHÔNG do
+        // Razor dựng mà do JS tạo lúc chạy, nên tag helper không tự chèn token được — phải
+        // lấy từ token do @@Html.AntiForgeryToken() ở dưới trang phát ra và tự thêm vào.
+        // Thiếu dòng này là mọi lượt nộp bài trả về 400 Bad Request.
+        const csrf = document.querySelector('input[name="__RequestVerificationToken"]')?.value;
+        if (csrf) addField('__RequestVerificationToken', csrf);
+
+        addField('QuizId', "@Model.Quiz.Id");
+
+        // 🔧 (2026-09-03) Báo cho máy chủ biết bài này bị HẾT GIỜ chứ không phải người học chủ
+        // động nộp. Hai tình huống cần hai lời khuyên khác hẳn nhau — xem
+        // MockExamRules.BuildVerdict. Thiếu trường này thì hàm đó là mã chết.
+        addField('RanOutOfTime', window.quizRanOutOfTime === true ? 'true' : 'false');
+        addField('TimeTakenSeconds', timeTaken);  // CRITICAL cho WeaknessEngine
+
+        // 🆕 (2026-09-18, đợt 15) Thời gian từng câu, dạng JSON {"questionId": mili_giây}.
+        // Máy chủ coi đây là dữ liệu TỰ KHAI và chỉ dùng để chẩn đoán cho chính người học —
+        // không ảnh hưởng điểm số, XP hay dữ liệu hiệu chuẩn, nên không cần chống gian lận.
+        addField('QuestionTimingsJson', thoiGianCau);
+
+        Object.entries(answers).forEach(([qId, ans], i) => {
+            addField(`Answers[${i}].Key`, qId);
+            addField(`Answers[${i}].Value`, ans);
+        });
+
+        document.body.appendChild(form);
+        form.submit();
+    }
+
+    // 🔧 (2026-09-03) Mở khoá nút "Câu tiếp / Nộp bài".
+    //
+    // LỖI ĐÃ SỬA: bản trước CHỈ gắn sự kiện lên .options-grid. Câu ĐIỀN KHUYẾT không render
+    // khối đó, nên querySelector(".option-btn") trả null, optional chaining lặng lẽ bỏ qua,
+    // và không có đường nào mở khoá nút — nút vĩnh viễn mờ, bấm không ăn, phím Enter cũng bị
+    // chặn. Toàn bộ dạng câu hỏi mới của đợt 4 là một ngõ cụt: gõ xong đáp án rồi không nộp
+    // được bài. Lỗi này không thể hiện ra ở dạng trắc nghiệm nên rất dễ lọt.
+    // 🔧 (2026-09-04, đợt 6) BẬT/TẮT BẰNG LỚP, KHÔNG BẰNG style NỘI TUYẾN.
+    //
+    // Trạng thái khoá của nút nay do hai lớp .op-40 .pe-none quy định (đợt 6 đã chuyển toàn
+    // bộ style nội tuyến sang lớp tiện ích). Khi đó MỞ khoá bằng element.style vẫn chạy —
+    // style nội tuyến thắng lớp — nhưng ĐỌC element.style để biết nút đang khoá hay mở thì
+    // sai hoàn toàn: lúc mới tải trang thuộc tính style trống rỗng, nên phép so "khác none"
+    // trả về true và phím Enter đi lọt khi chưa chọn đáp án nào. Ở bài thích ứng hậu quả là
+    // một vòng lặp câm: POST không thêm đáp án mới ⇒ máy chủ chọn lại đúng câu đó ⇒ trang
+    // hiện y hệt, bấm Enter mãi không nhúc nhích.
+    //
+    // Sửa tận gốc bằng cách để MỘT nguồn sự thật duy nhất là danh sách lớp: ghi và đọc cùng
+    // một chỗ thì không thể lệch nhau nữa.
+    const LOP_KHOA = ["op-40", "pe-none"];
+
+    function nutDangKhoa(nextBtn) {
+        return nextBtn.classList.contains("pe-none");
+    }
+
+    function moKhoaNutTiepTheo() {
+        document.getElementById("next-btn")?.classList.remove(...LOP_KHOA);
+    }
+
+    function khoaLaiNutTiepTheo() {
+        document.getElementById("next-btn")?.classList.add(...LOP_KHOA);
+    }
+
+    // Trắc nghiệm: mở khoá khi chọn một đáp án.
+    document.querySelector(".options-grid")?.addEventListener("click", e => {
+        if (e.target.closest(".option-btn")) moKhoaNutTiepTheo();
+    });
+
+    // Điền khuyết: mở khoá khi ô nhập có nội dung, khoá lại khi bị xoá trắng — để người học
+    // không nộp nhầm một câu bỏ trống mà tưởng đã trả lời.
+    const fillInput = document.getElementById("fill-input");
+    fillInput?.addEventListener("input", () => {
+        const nextBtn = document.getElementById("next-btn");
+        if (!nextBtn) return;
+        if (fillInput.value.trim().length > 0) {
+            moKhoaNutTiepTheo();
+        } else {
+            khoaLaiNutTiepTheo();
+        }
+    });
+
+    // 🆕 (2026-08-25) Phím tắt: 1-4 hoặc A-D chọn đáp án, Enter sang câu tiếp/nộp bài
+    // (chỉ khi nút đã được kích hoạt — tức đã chọn đáp án). Bỏ qua khi người dùng đang gõ
+    // trong 1 ô input/textarea khác (phòng trường hợp mở rộng trang sau này).
+    document.addEventListener("keydown", e => {
+        const tag = document.activeElement?.tagName;
+        if (tag === "INPUT" || tag === "TEXTAREA") {
+            // 🔧 (2026-09-03) Ngoại lệ cho ô ĐIỀN KHUYẾT: gõ xong bấm Enter là phản xạ tự
+            // nhiên nhất của người dùng. Trước bản sửa, Enter trong ô này bị chặn ngay ở dòng
+            // return, nên người học gõ đáp án rồi bấm Enter và KHÔNG có gì xảy ra cả.
+            // Các phím 1-4 / A-D vẫn phải để nguyên cho ô nhập, nếu không thì không gõ được
+            // đáp án nào có chữ a, b, c, d hay chữ số.
+            if (e.key === "Enter" && document.activeElement?.id === "fill-input") {
+                const nextBtn = document.getElementById("next-btn");
+                if (nextBtn && !nutDangKhoa(nextBtn)) {
+                    e.preventDefault();
+                    nextBtn.click();
+                }
+            }
+            return;
+        }
+
+        const key = e.key.toLowerCase();
+        const optionButtons = document.querySelectorAll(".option-btn");
+        const numMap = { "1": 0, "2": 1, "3": 2, "4": 3 };
+        const letterMap = { "a": 0, "b": 1, "c": 2, "d": 3 };
+        const idx = key in numMap ? numMap[key] : (key in letterMap ? letterMap[key] : -1);
+
+        if (idx >= 0 && optionButtons[idx]) {
+            e.preventDefault();
+            optionButtons[idx].click();
+            return;
+        }
+
+        if (key === "enter") {
+            const nextBtn = document.getElementById("next-btn");
+            if (nextBtn && !nutDangKhoa(nextBtn)) {
+                e.preventDefault();
+                nextBtn.click();
+            }
+        }
+    });
+</script>
+@* 🆕 (2026-10-27, đợt 31) Hệ chuyển động (zenith-motion.js) — nạp CUỐI CÙNG, sau mọi script của trang, để đo được
+   nội dung đã dựng xong (ví dụ thanh tiến độ ôn thẻ do script trang đặt độ rộng). *@
+<script src="~/js/zenith-motion.js" asp-append-version="true"></script>
+</body>
+</html>

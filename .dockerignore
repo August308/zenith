@@ -1,0 +1,36 @@
+# 🆕 (2026-10-29, đợt 33) Những thứ KHÔNG được chép vào image Docker (xem Dockerfile).
+
+# ── BÍ MẬT — tuyệt đối không vào image ─────────────────────────────────────────────────────────────────────────────────
+# Render dựng từ GitHub nên vốn không có các tệp này (đã nằm trong .gitignore). Nhưng ai đó chạy "docker build" ngay trên
+# máy của August thì chúng CÓ trên đĩa ⇒ khoá OpenRouter/Cohere/Cloudinary/JWT/mật khẩu Admin bị nướng vào image, và
+# image đẩy lên đâu thì khoá theo tới đó. Cấu hình thật đi bằng biến môi trường lúc chạy.
+**/appsettings.json
+**/appsettings.Development.json
+**/appsettings.Production.json
+**/appsettings.Admin.json
+**/secrets.json
+**/*.pfx
+
+# ── Kết quả build / thư mục của IDE ────────────────────────────────────────────────────────────────────────────────────
+**/bin/
+**/obj/
+**/.vs/
+**/.vscode/
+**/*.user
+**/*.suo
+**/TestResults/
+publish/
+
+# ── Không phải mã nguồn ─────────────────────────────────────────────────────────────────────────────────────────────────
+.git/
+.github/
+**/node_modules/
+**/Logs/
+qdrant_data/
+nop-bai/
+Claude outputs/
+**/*.log
+log-*.txt
+*.zip
+_sao-luu-*/
+_dot*/

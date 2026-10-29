@@ -1,0 +1,172 @@
+@model Zenith.Application.Features.Tutor.Queries.TutorHomeDto
+@using System.Globalization
+@{
+    ViewData["Title"] = "Gia sư AI";
+    var presetTopic = ViewBag.PresetTopic as string;
+    var presetDoc = ViewBag.PresetDocumentId as Guid?;
+    var vi = CultureInfo.InvariantCulture;
+    string So(double v) => Math.Round(v, MidpointRounding.AwayFromZero).ToString("0", vi);
+}
+
+@* 🆕 (2026-10-21, đợt 26) GIA SƯ AI THEO PHIÊN.
+
+   Trang này chỉ dựng KHUNG và màn mở đầu (chọn chủ đề). Bốn bước của phiên — giảng, kiểm tra, quyết
+   định, củng cố — do tutor.js điều khiển, gọi /tutor/teach · /tutor/check · /tutor/submit ·
+   /tutor/reinforce (TutorController). Luật chọn bước tiếp theo nằm ở TutorPolicy (máy chủ, có test);
+   trình duyệt chỉ hiển thị và làm theo.
+
+   Không JavaScript thì màn mở đầu vẫn hiện đủ chủ đề gợi ý — nhưng phiên học cần JavaScript, nên
+   khối <noscript> nói rõ điều đó thay vì để các nút bấm không phản ứng. *@
+
+<div class="td-page-head">
+    <div>
+        <div class="td-eyebrow">Gia sư AI · học kèm từng bước</div>
+        <h1 class="td-h1">@Icon.Show("tutor") Hôm nay học gì?</h1>
+        @* 🔧 (2026-10-22, đợt 28) Lời dẫn một dòng; cách gia sư làm việc vào nút "?". *@
+        <p class="td-lead is-short">Giảng → kiểm tra → củng cố, đúng chỗ bạn đang hổng
+            @Hint.Tip("Gia sư chọn chỗ bạn đang hổng, giảng lại từ chính tài liệu của bạn, kiểm tra bằng 5 câu ngắn rồi tự quyết định bước tiếp: sang chủ đề mới, tạo thẻ ôn, hay giảng lại theo cách khác.", "gia sư AI")</p>
+    </div>
+</div>
+
+<noscript><div class="td-alert is-err">Phiên gia sư cần bật JavaScript.</div></noscript>
+
+<div class="tt-layout" id="tutor-root" data-preset-topic="@presetTopic" data-preset-doc="@presetDoc">
+    @* ── Cột trái: tiến trình phiên ── *@
+    <aside class="tt-side" aria-label="Tiến trình phiên học">
+        <section class="td-panel">
+            <h2 class="td-h2">Phiên học</h2>
+            <ol class="tt-steps" id="tt-steps">
+                <li data-step="diagnose" class="is-active" title="Chọn chủ đề cần học"><span class="tt-step-no">1</span><span><b>Chẩn đoán</b></span></li>
+                <li data-step="teach" title="Từ chính tài liệu, có trích nguồn"><span class="tt-step-no">2</span><span><b>Giảng</b></span></li>
+                <li data-step="check" title="5 câu ngắn đúng chủ đề"><span class="tt-step-no">3</span><span><b>Kiểm tra</b></span></li>
+                <li data-step="decide" title="Thẻ ôn, giảng lại hoặc sang chủ đề mới"><span class="tt-step-no">4</span><span><b>Quyết định &amp; củng cố</b></span></li>
+            </ol>
+            <h3 class="tt-side-sub">Đã học trong phiên</h3>
+            <ul class="tt-covered" id="tt-covered">
+                <li class="td-muted-note">Chưa có chủ đề nào.</li>
+            </ul>
+            <button type="button" class="btn btn-ghost btn-sm tt-reset" id="tt-reset" hidden>Bắt đầu phiên mới</button>
+        </section>
+    </aside>
+
+    @* ── Cột phải: sân khấu ── *@
+    <section class="tt-stage" id="tt-stage" aria-live="polite">
+        @* Màn mở đầu — tutor.js ẩn đi khi phiên bắt đầu và dựng các bước khác vào #tt-work. *@
+        <div id="tt-start">
+            @* 🆕 (2026-10-26, đợt 29) CA CHỮA ĐANG MỞ — phiên gia sư bên dưới là học nhanh một chủ đề; ca chữa là vòng
+               dài (câu mới, tự giải thích, kiểm lại 1 · 3 · 7 ngày) cho tới khi điểm yếu thật sự hết. *@
+            @if (ViewBag.Profile is Zenith.Application.Features.Analysis.Remediation.RemediationService.Profile hoSo && (hoSo.OpenCases.Count > 0 || hoSo.WeakCount > 0))
+            {
+                <section class="td-panel td-mb" aria-labelledby="tt-cases-title">
+                    <h2 class="td-h2" id="tt-cases-title">@Icon.Show("target") Ca chữa điểm yếu
+                        @Hint.Tip("Mỗi ca đi qua: giảng theo đúng loại điểm yếu → tự giải thích → kiểm bằng câu mới → kiểm lại sau 1 · 3 · 7 ngày. Qua đủ mới tính là đã vững.", "ca chữa")</h2>
+                    @if (hoSo.DueCases.Count > 0)
+                    {
+                        <a class="btn btn-primary btn-sm u-mb-sm" href="/tutor/due">Kiểm lại @hoSo.DueCases.Count chủ đề đến hạn →</a>
+                    }
+                    @if (hoSo.OpenCases.Count > 0)
+                    {
+                        <ul class="wp-cases">
+                            @foreach (var c in hoSo.OpenCases)
+                            {
+                                <li class="wp-case">
+                                    <a class="wp-case-link" href="/tutor/case/@c.Case.Id">
+                                        <span class="wp-case-topic">@c.Case.Topic</span>
+                                        <span class="wp-chip @Zenith.Application.Features.Analysis.WeaknessDiagnosis.Css(c.Factor)">@Zenith.Application.Features.Analysis.WeaknessDiagnosis.Label(c.Factor)</span>
+                                    </a>
+                                    <span class="wp-case-next">@(c.Due ? "Đến hạn kiểm lại" : Zenith.Application.Features.Analysis.RemediationPolicy.Label(c.Stage))</span>
+                                </li>
+                            }
+                        </ul>
+                    }
+                    else
+                    {
+                        <p class="td-muted-note">Bạn có @hoSo.WeakCount chủ đề yếu chưa mở ca chữa — <a href="/analysis">xem chẩn đoán và mở ca</a>.</p>
+                    }
+                </section>
+            }
+            @if (Model.Documents.Count == 0)
+            {
+                <section class="td-panel td-mb">
+                    <div class="td-empty">
+                        <div class="td-empty-art" aria-hidden="true">📚</div>
+                        <h2 class="td-h2">Gia sư cần tài liệu để giảng</h2>
+                        <p>Tải lên giáo trình, slide hoặc đề cương — gia sư chỉ giảng những gì có trong tài liệu của bạn.</p>
+                        <a href="/document" class="btn btn-primary">Tải tài liệu lên</a>
+                    </div>
+                </section>
+            }
+            else
+            {
+                @if (Model.Candidates.Count > 0)
+                {
+                    <section class="td-panel td-mb" aria-labelledby="tt-cand-title">
+                        <h2 class="td-h2" id="tt-cand-title">@Icon.Show("target") Gia sư đề nghị
+                            @Hint.Tip("Xếp theo điểm chủ đề thật từ các bài quiz của bạn — cùng số liệu trang Điểm yếu.", "gia sư đề nghị")</h2>
+                        <div class="tt-cands">
+                            @foreach (var c in Model.Candidates)
+                            {
+                                <button type="button" class="tt-cand" data-tutor-topic="@c.Topic">
+                                    <span class="tt-cand-top"><b>@c.Topic</b><span class="tt-cand-pct">@So(c.Percent)%</span></span>
+                                    <svg class="tt-meter" viewBox="0 0 100 6" preserveAspectRatio="none" aria-hidden="true">
+                                        <rect class="tt-meter-bg" width="100" height="6" />
+                                        <rect class="tt-meter-fill @(c.Percent < 50 ? "is-low" : c.Percent < 70 ? "is-mid" : "is-ok")" width="@Math.Clamp(c.Percent, 2, 100).ToString("0.#", vi)" height="6" />
+                                    </svg>
+                                    <small>@c.Reason</small>
+                                    <span class="tt-cand-go" aria-hidden="true">Học chủ đề này →</span>
+                                </button>
+                            }
+                        </div>
+                    </section>
+                }
+                else
+                {
+                    <div class="td-alert is-ok tt-first">@(Model.HasQuizHistory
+                        ? "Các chủ đề bạn đã làm quiz đều đang vững (từ 80% trở lên) — chọn một chủ đề mới từ tài liệu bên dưới nhé."
+                        : "Bạn chưa làm quiz nào nên gia sư chưa biết bạn hổng chỗ nào. Chọn một chủ đề trong tài liệu để bắt đầu — sau bài kiểm tra đầu tiên, gia sư sẽ tự đề nghị.")</div>
+                }
+
+                <section class="td-panel td-mb" aria-labelledby="tt-pick-title">
+                    <h2 class="td-h2" id="tt-pick-title">@Icon.Show("book") Hoặc chọn từ tài liệu</h2>
+                    <label class="td-field">
+                        <span>Tài liệu</span>
+                        <select class="td-input" id="tt-doc">
+                            <option value="">Mọi tài liệu của tôi</option>
+                            @foreach (var d in Model.Documents)
+                            {
+                                <option value="@d.Id" selected="@(presetDoc == d.Id)">@d.Title</option>
+                            }
+                        </select>
+                    </label>
+                    @foreach (var d in Model.Documents.Where(x => x.Branches.Count > 0))
+                    {
+                        @* Nhánh sơ đồ tư duy của từng tài liệu — tutor.js chỉ hiện nhóm của tài liệu đang chọn. *@
+                        <div class="tt-branches" data-doc="@d.Id" hidden>
+                            <span class="td-muted-note">Chủ đề từ sơ đồ tư duy:</span>
+                            @foreach (var b in d.Branches)
+                            {
+                                <button type="button" class="td-chip tt-branch" data-tutor-topic="@b" data-tutor-doc="@d.Id">@b</button>
+                            }
+                        </div>
+                    }
+                    <form class="tt-free" id="tt-free" autocomplete="off">
+                        @* for="tt-topic" là BẮT BUỘC khi trong nhãn có nút "?": thiếu nó, trình duyệt gắn nhãn cho phần tử
+                           "nhãn được" ĐẦU TIÊN bên trong — chính là nút "?" — và ô nhập mất nhãn. *@
+                        <label class="td-field" for="tt-topic">
+                            <span>Chủ đề muốn học @Hint.Tip("Gõ đúng thuật ngữ như trong tài liệu để gia sư tìm trúng đoạn cần giảng.")</span>
+                            <input class="td-input" id="tt-topic" maxlength="120" placeholder="Ví dụ: Bắt tay ba bước TCP" value="@presetTopic" />
+                        </label>
+                        <button type="submit" class="btn btn-primary">@Icon.Show("sparkle", "icon-sm") Bắt đầu phiên</button>
+                    </form>
+                </section>
+            }
+        </div>
+
+        @* Nơi tutor.js dựng bài giảng / bài kiểm tra / kết quả. *@
+        <div id="tt-work"></div>
+    </section>
+</div>
+
+@section Scripts {
+    <script src="~/js/tutor.js" asp-append-version="true"></script>
+}

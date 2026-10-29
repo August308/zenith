@@ -1,0 +1,214 @@
+@model Zenith.Application.Common.DTOs.Profile.ProfileDto
+@{
+    ViewData["Title"] = "Hồ sơ cá nhân";
+}
+
+@* 🆕 (2026-08-29) F-AU-06 — trang hồ sơ. Trước đây Phase 1 thiếu đúng màn hình này. *@
+
+<div class="page-header">
+    <h1>@Icon.Show("user") Hồ sơ cá nhân</h1>
+    <p>Xem và cập nhật thông tin tài khoản của bạn</p>
+</div>
+
+@if (TempData["Success"] != null)
+{
+    <div class="alert-inline is-success mb-20">
+        ✅ @TempData["Success"]
+    </div>
+}
+@if (TempData["Error"] != null)
+{
+    <div class="alert-inline is-danger mb-20">
+        ❌ @TempData["Error"]
+    </div>
+}
+
+<div class="grid-2 ai-start">
+
+    <!-- ── Cột trái: form chỉnh sửa ─────────────────────── -->
+    <div class="card">
+        <h3 class="section-title">@Icon.Show("user") Thông tin cơ bản</h3>
+
+        <form asp-action="Update" method="post" enctype="multipart/form-data" id="profile-form">
+
+            <!-- Ảnh đại diện -->
+            <div class="form-group">
+                <label class="form-label">Ảnh đại diện</label>
+                <div class="d-flex ai-center g-16">
+                    <div class="u-nogrow" id="avatar-preview-wrap">
+                        @if (!string.IsNullOrEmpty(Model.AvatarUrl))
+                        {
+                            <img class="avatar-72 of-cover bd-2" id="avatar-preview" src="@Model.AvatarUrl" alt="Ảnh đại diện"
+                                 />
+                        }
+                        else
+                        {
+                            <div id="avatar-preview-initial" class="user-avatar avatar-72 fs-26"
+                                >@Model.Initial</div>
+                        }
+                    </div>
+                    <div class="fx-1 mw-0">
+                        <input type="file" name="avatar" id="avatar-input" accept="image/png,image/jpeg,image/webp,image/gif"
+                               class="form-input p-8 fs-12" />
+                        <div class="form-hint mt-6">JPG, PNG, WEBP hoặc GIF · tối đa 5MB</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Họ tên -->
+            <div class="form-group">
+                <label class="form-label">Họ và tên</label>
+                <input type="text" name="fullName" value="@Model.FullName" class="form-input"
+                       placeholder="Nguyễn Văn A" required minlength="2" maxlength="128" />
+            </div>
+
+            <!-- Email: chỉ đọc -->
+            <div class="form-group">
+                <label class="form-label">Email</label>
+                <input type="email" value="@Model.Email" class="form-input op-65 cur-no" disabled
+                       />
+                <div class="form-hint">Email dùng để đăng nhập nên không đổi được.</div>
+            </div>
+
+            <button type="submit" class="btn btn-primary w-full jc-center p-12">
+                @Icon.Show("check") Lưu thay đổi
+            </button>
+        </form>
+    </div>
+
+    <!-- ── Cột phải: thống kê ───────────────────────────── -->
+    <div>
+        <div class="card mb-16">
+            <h3 class="section-title">@Icon.Show("star", "icon-solid") Cấp độ</h3>
+
+            <div class="d-flex ai-baseline g-10 mb-10">
+                <span class="pf-level">Lv.@Model.Level</span>
+                <span class="fs-14 u-muted">@Model.XpPoints XP</span>
+            </div>
+
+            @{
+                var pct = Model.XpForNextLevel > 0
+                    ? (int)Math.Round((double)Model.XpIntoLevel / Model.XpForNextLevel * 100)
+                    : 0;
+            }
+            <div class="td-meter"><i style="width:@(pct)%"></i></div>
+            <div class="fs-115 u-muted mt-6">
+                Còn @(Model.XpForNextLevel - Model.XpIntoLevel) XP nữa để lên Lv.@(Model.Level + 1)
+            </div>
+        </div>
+
+        <div class="card mb-16">
+            <h3 class="section-title">@Icon.Show("chart") Bạn đã làm được</h3>
+            <div class="grid-2 g-12">
+                <div class="stat-card card-sm">
+                    <div class="stat-value fs-24">@Model.TotalDocuments</div>
+                    <div class="stat-label">Tài liệu</div>
+                </div>
+                <div class="stat-card card-sm">
+                    <div class="stat-value fs-24">@Model.TotalQuizzes</div>
+                    <div class="stat-label">Quiz đã tạo</div>
+                </div>
+                <div class="stat-card card-sm">
+                    <div class="stat-value fs-24">@Model.TotalAttempts</div>
+                    <div class="stat-label">Lượt làm bài</div>
+                </div>
+                <div class="stat-card card-sm">
+                    <div class="stat-value fs-24">@Model.TotalFlashcards</div>
+                    <div class="stat-label">Flashcard</div>
+                </div>
+            </div>
+
+            @* 🆕 (2026-10-07, đợt 23) Hạn mức AI trong ngày — xem AiQuotaRules. Admin không bị đếm
+               nên không hiện; limit <= 0 nghĩa là hệ thống đang tắt hạn mức. *@
+            @* "ViewBag.IsAdmin is true" chứ KHÔNG viết "ViewBag.IsAdmin != true": phép so sánh trên dynamic
+               biến cả chuỗi && thành phép toán động, và khi đó C# không còn coi biến mẫu gioiHanAi là
+               "chắc chắn đã gán" bên trong khối (lỗi CS0165). Mẫu "is" thì luôn cho bool tĩnh. *@
+            @if (ViewBag.AiLimit is int gioiHanAi && gioiHanAi > 0 && !(ViewBag.IsAdmin is true))
+            {
+                var daDungAi = ViewBag.AiUsed is int d ? d : 0;
+                var phanTramAi = Math.Clamp(100 * daDungAi / gioiHanAi, 0, 100);
+                <div class="td-quota" title="Mỗi lượt hỏi đáp, sinh quiz, sinh thẻ hay phân tích bằng AI tính một lượt. Làm mới lúc 0 giờ.">
+                    <div class="td-quota-head">
+                        <span>@Icon.Show("sparkle", "icon-sm") Lượt AI hôm nay</span>
+                        <b class="td-num">@daDungAi / @gioiHanAi</b>
+                    </div>
+                    <div class="td-bar"><i style="width:@(phanTramAi)%"></i></div>
+                </div>
+            }
+        </div>
+
+        <div class="card">
+            <h3 class="section-title">@Icon.Show("clock") Tài khoản</h3>
+            @* 🔧 (2026-10-29, đợt 33) Bỏ ToLocalTime(): nó đổi theo múi giờ CỦA MÁY CHỦ — máy Windows ở Việt Nam thì đúng,
+               máy chủ Render chạy giờ UTC thì lệch 7 tiếng. VietnamTime.FromUtc cho cùng một kết quả trên mọi máy. *@
+            <div class="d-flex fd-col g-10 fs-13">
+                <div class="d-flex jc-between g-12">
+                    <span class="u-muted">Tham gia từ</span>
+                    <strong>@(Zenith.Application.Common.VietnamTime.FromUtc(Model.CreatedAt).ToString("dd/MM/yyyy"))</strong>
+                </div>
+                <div class="d-flex jc-between g-12">
+                    <span class="u-muted">Đăng nhập gần nhất</span>
+                    <strong>
+                        @(Model.LastLogin.HasValue
+                            ? Zenith.Application.Common.VietnamTime.FromUtc(Model.LastLogin.Value).ToString("dd/MM/yyyy HH:mm")
+                            : "—")
+                    </strong>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@* 🆕 (2026-09-13, đợt 12) BỘ SƯU TẬP HUY HIỆU. Cái chưa đạt vẫn hiện (xám + thanh tiến độ):
+   một mục tiêu nhìn thấy được mới có tác dụng, còn giấu đi thì người học không biết có gì để với. *@
+@if (ViewBag.Badges is List<Zenith.Application.Features.Dashboard.Achievements.Badge> huyHieu && huyHieu.Any())
+{
+    <section class="td-panel u-mt-md">
+        <h2 class="td-h2">🏅 Huy hiệu <span class="td-chip">@huyHieu.Count(b => b.Earned)/@huyHieu.Count</span></h2>
+        <div class="td-ach-grid">
+            @foreach (var b in huyHieu)
+            {
+                <div class="td-ach @(b.Earned ? "is-on" : "")" title="@b.Description">
+                    <span class="td-ach-ico">@b.Icon</span>
+                    <b>@b.Name</b>
+                    <small>@b.Description</small>
+                    @if (b.Earned)
+                    {
+                        <small>✓ Đã đạt</small>
+                    }
+                    else
+                    {
+                        <small>@b.Progress/@b.Target</small>
+                        <div class="td-bar"><i style="width:@b.Percent%"></i></div>
+                    }
+                </div>
+            }
+        </div>
+    </section>
+}
+
+@section Scripts {
+    <script nonce="@CspNonce.Of(Context)">
+        // Xem trước ảnh ngay khi chọn file — không phải bấm Lưu rồi mới biết chọn nhầm ảnh nào.
+        document.getElementById('avatar-input')?.addEventListener('change', function () {
+            const file = this.files && this.files[0];
+            if (!file) return;
+
+            if (file.size > 5 * 1024 * 1024) {
+                showToast('Ảnh vượt quá 5MB — hãy chọn ảnh nhỏ hơn', 'error', 5000);
+                this.value = '';
+                return;
+            }
+
+            const url = URL.createObjectURL(file);
+            const wrap = document.getElementById('avatar-preview-wrap');
+            // Thay cả thẻ <img> lẫn ô chữ cái dự phòng bằng ảnh vừa chọn
+            wrap.innerHTML = '<img id="avatar-preview" alt="Ảnh đại diện" ' +
+                'class="avatar-72" />';
+            const img = wrap.querySelector('img');
+            // Giải phóng bộ nhớ sau khi trình duyệt đã vẽ xong — object URL không tự thu hồi
+            img.onload = () => URL.revokeObjectURL(url);
+            img.src = url;
+        });
+    </script>
+}

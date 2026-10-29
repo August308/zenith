@@ -1,0 +1,51 @@
+@model List<Zenith.Domain.Entities.SupportThread>
+@using Zenith.Application.Features.Support
+@{
+    ViewData["Title"] = "Hộp thư";
+    var ten = (Dictionary<Guid, string>)ViewBag.Names;
+    int? kind = ViewBag.Kind; int? status = ViewBag.Status;
+}
+
+@await Html.PartialAsync("_AdminTabs", "support")
+
+<div class="td-page-head">
+    <div>
+        <div class="td-eyebrow">Quản trị</div>
+        <h1 class="td-h1">Hộp thư hỗ trợ &amp; góp ý</h1>
+        <p class="td-lead">Thư chưa đọc đứng đầu. Mặc định ẩn thư đã xong — chọn bộ lọc "Đã xong" để xem lại.</p>
+    </div>
+    <form method="get" class="td-filter">
+        <select name="kind" class="td-input" aria-label="Loại" data-act-change="submitForm">
+            <option value="">Mọi loại</option>
+            @if (kind == 0) { <option value="0" selected>🛟 Hỗ trợ</option> } else { <option value="0">🛟 Hỗ trợ</option> }
+            @if (kind == 1) { <option value="1" selected>💡 Góp ý</option> } else { <option value="1">💡 Góp ý</option> }
+        </select>
+        <select name="status" class="td-input" aria-label="Trạng thái" data-act-change="submitForm">
+            <option value="">Chưa xong</option>
+            @for (var s = 0; s <= 2; s++)
+            {
+                if (status == s) { <option value="@s" selected>@SupportRules.StatusLabel(s)</option> } else { <option value="@s">@SupportRules.StatusLabel(s)</option> }
+            }
+        </select>
+        <noscript><button class="btn btn-secondary">Lọc</button></noscript>
+    </form>
+</div>
+
+<section class="td-panel td-table-wrap">
+    <table class="td-table">
+        <thead><tr><th>Chủ đề</th><th>Sinh viên</th><th>Loại</th><th>Trạng thái</th><th>Tin cuối</th></tr></thead>
+        <tbody>
+        @if (!Model.Any()) { <tr><td colspan="5" class="td-muted-note">Không có thư nào khớp bộ lọc.</td></tr> }
+        @foreach (var t in Model)
+        {
+            <tr>
+                <td><a href="/admin/support/@t.Id"><b>@t.Subject</b></a> @if (t.AdminUnread) { <span class="td-chip is-hot">Mới</span> }</td>
+                <td>@ten.GetValueOrDefault(t.UserId, "(đã xoá)")</td>
+                <td>@SupportRules.KindIcon(t.Kind) @SupportRules.KindLabel(t.Kind)</td>
+                <td><span class="td-state @(t.Status == 2 ? "is-ok" : t.Status == 1 ? "is-warn" : "is-bad")">@SupportRules.StatusLabel(t.Status)</span></td>
+                <td class="td-num">@Zenith.Application.Common.VietnamTime.FromUtc(t.LastMessageAtUtc).ToString("HH:mm dd/MM")</td>
+            </tr>
+        }
+        </tbody>
+    </table>
+</section>

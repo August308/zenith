@@ -1,0 +1,104 @@
+@model Zenith.Web.Models.ExamPlanViewModel
+@{
+    ViewData["Title"] = "Lịch ôn thi";
+    var vi = new System.Globalization.CultureInfo("vi-VN");
+    var homNay = Zenith.Application.Common.VietnamTime.Now.Date;
+    string NhanNgay(DateTime d) => d.Date == homNay ? "Hôm nay"
+        : d.Date == homNay.AddDays(1) ? "Ngày mai"
+        : d.ToString("dddd, dd/MM", vi);
+    string IconChang(string p) => p switch { "Học" => "📘", "Lặp lại" => "🔁", _ => "🎯" };
+}
+
+@* 🆕 (2026-09-15, đợt 14) LỊCH ÔN NGƯỢC TỪ NGÀY THI.
+
+   Trang này khác trang Lịch học ở chỗ người dùng KHÔNG đặt từng buổi: họ đưa ra một cái mốc
+   (ngày thi) và hệ thống chia ngược. Vì thế bố cục là hai bước rõ rệt — nhập mốc, rồi XEM
+   TRƯỚC toàn bộ lịch trước khi đồng ý. Tạo thẳng mười mấy lời nhắc mà không cho xem trước là
+   cách nhanh nhất khiến người dùng mất lòng tin vào phần thông báo. *@
+
+<div class="td-page-head">
+    <div>
+        <div class="td-eyebrow">Đếm ngược tới ngày thi</div>
+        <h1 class="td-h1">Lịch ôn thi</h1>
+        @* 🔧 (2026-10-22, đợt 28) Lời dẫn một dòng + nút "?". *@
+        <p class="td-lead is-short">Chọn ngày thi — lịch ôn tự chia ngược từ hôm nay
+            @Hint.Tip("Chủ đề yếu nhất học trước, gặp lại sau vài ngày, và để dành hai buổi cuối cho tổng ôn.", "lịch ôn thi")</p>
+    </div>
+    <a class="btn btn-secondary btn-sm" asp-controller="Reminder" asp-action="Index">← Lịch học</a>
+</div>
+
+@if (TempData["Success"] != null) { <div class="td-alert is-ok" role="status">✅ @TempData["Success"]</div> }
+@if (TempData["Error"] != null) { <div class="td-alert is-err" role="alert">⚠️ @TempData["Error"]</div> }
+
+@* Form XEM TRƯỚC dùng GET có chủ ý: nó không thay đổi gì trên máy chủ, nên phải xem trước được
+   bằng cách dán lại đường dẫn, và bấm F5 không được tạo ra lời nhắc nào. *@
+<form class="td-panel td-exam-form" method="get" asp-controller="Reminder" asp-action="Exam">
+    <div class="td-field">
+        <label for="examDate">Ngày thi</label>
+        <input type="date" id="examDate" name="examDate" required
+               value="@(Model.ExamDate?.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture))"
+               min="@homNay.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)" />
+    </div>
+
+    <div class="td-field">
+        <label for="quizId">Đề luyện (không bắt buộc)</label>
+        <select id="quizId" name="quizId">
+            <option value="">— Trang quiz chung —</option>
+            @foreach (var q in Model.Quizzes)
+            {
+                <option value="@q.Id" selected="@(Model.QuizId == q.Id)">@q.Title</option>
+            }
+        </select>
+    </div>
+
+    <button type="submit" class="btn btn-primary">Xem trước lịch</button>
+</form>
+
+@if (Model.Plan is { } ke)
+{
+    foreach (var canhBao in ke.Problems)
+    {
+        <div class="td-alert is-warn" role="status">💡 @canhBao</div>
+    }
+
+    if (ke.Sessions.Count > 0)
+    {
+        <section class="td-panel" aria-labelledby="plan-title">
+            <h2 class="td-h2" id="plan-title">Lịch đề xuất</h2>
+            <p class="td-muted-note">@ke.Summary · bạn đang có @Model.ActiveReminders lời nhắc chờ (tối đa @Zenith.Application.Features.Reminders.ReminderRules.MaxActivePerUser).</p>
+
+            <ol class="td-list td-exam-list">
+                @foreach (var b in ke.Sessions)
+                {
+                    <li class="td-list-row td-exam-row">
+                        <span class="td-exam-when">
+                            <b>@NhanNgay(b.WhenLocal)</b>
+                            <small>@b.WhenLocal.ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture)</small>
+                        </span>
+                        <span class="td-list-main">
+                            <b>@IconChang(b.Phase) @b.Title</b>
+                            <small>@b.Reason</small>
+                        </span>
+                        <span class="td-exam-phase">@b.Phase</span>
+                    </li>
+                }
+            </ol>
+
+            @* Nút tạo thật: POST có token, và máy chủ DỰNG LẠI lịch từ chính ngày thi này chứ
+               không nhận danh sách buổi từ form — xem ReminderController.CreateExamPlan. *@
+            <form method="post" asp-controller="Reminder" asp-action="CreateExamPlan" class="u-mb-0">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="examDate" value="@(Model.ExamDate?.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture))" />
+                <input type="hidden" name="quizId" value="@Model.QuizId" />
+                <button type="submit" class="btn btn-primary">📅 Tạo @ke.Sessions.Count lời nhắc</button>
+            </form>
+        </section>
+    }
+}
+else
+{
+    <div class="card u-empty">
+        <div class="u-empty-art">📅</div>
+        <p>Chọn ngày thi ở trên để xem lịch ôn đề xuất. Chưa có gì được lưu cho tới khi bạn bấm tạo.</p>
+    </div>
+}

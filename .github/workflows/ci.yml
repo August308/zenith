@@ -1,0 +1,105 @@
+# ⚠️ BẢN SAO ĐỂ CÀI TAY (🆕 2026-10-29, đợt 33). Chép tệp này thành .github/workflows/ci.yml ở gốc ZenithFinal.
+# Công cụ ghi tệp từ xa của Claude không được ghi vào thư mục .github/ (quy trình CI đọc được bí mật của kho) nên tệp
+# phải đi đường vòng này. Sửa CI thì sửa ở .github/workflows/ci.yml rồi chép ngược về đây cho khớp.
+# 🆕 (2026-10-25, đợt 29) KIỂM TRA TỰ ĐỘNG MỖI LẦN ĐẨY MÃ LÊN GITHUB.
+#
+# VÌ SAO: bốn đợt 25–28 trôi qua mà không lần nào được build thật — đó là rủi ro số 1 trong bản đánh giá.
+# Tệp này để GitHub tự build và chạy toàn bộ test trên máy của GitHub mỗi lần push hoặc mở pull request,
+# miễn phí với repo riêng tư (giới hạn phút chạy hằng tháng dư sức cho dự án này). Đỏ là biết ngay, không
+# phải chờ tới lúc mở máy demo.
+#
+# Không cần khoá nào: build không đọc appsettings.json, còn test chỉ chạy các lớp luật thuần (không gọi AI,
+# không cần SQL Server). Vì vậy appsettings.json thật KHÔNG bao giờ phải lên GitHub.
+name: build-va-test
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Khôi phục gói
+        run: dotnet restore Zenith.sln
+
+      - name: Build
+        run: dotnet build Zenith.sln --no-restore -c Release
+
+      - name: Chạy test
+        run: dotnet test Zenith.sln --no-build -c Release --logger "trx;LogFileName=ket-qua.trx"
+
+      - name: Lưu kết quả test (xem được cả khi đỏ)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ket-qua-test
+          path: '**/TestResults/*.trx'
+
+  # 🆕 (2026-10-29, đợt 33) DỰNG IMAGE DOCKER Y NHƯ RENDER + CHẠY THỬ TRÊN SQL SERVER TRỐNG.
+  #
+  # VÌ SAO: Render dựng web từ Dockerfile — một lỗi trong Dockerfile hay trong chuỗi migration chỉ lộ ra SAU khi đẩy mã và
+  # chờ Render build vài phút, rồi đọc log trên web. Job này làm đúng việc đó ngay trên GitHub, trước khi Render đụng tới:
+  #   1. docker build — cùng Dockerfile Render dùng;
+  #   2. chạy container cạnh một SQL Server 2022 TRỐNG, bật Database:AutoMigrate ⇒ chứng minh migration dựng được CSDL
+  #      từ con số 0 (đúng tình huống lần đầu lên Azure SQL), kèm khoá Data Protection trong CSDL và AdminSeeder;
+  #   3. tools/kiem-tra/smoke_test.py mở thật ~30 trang (đăng ký, đăng nhập, mọi trang chính, trang quản trị).
+  # render.yaml đặt autoDeployTrigger: checksPass ⇒ job này đỏ thì Render KHÔNG deploy bản đó.
+  # Không cần khoá AI/Cloudinary/Qdrant nào: các trang GET không gọi dịch vụ ngoài.
+  docker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    services:
+      mssql:
+        image: mcr.microsoft.com/mssql/server:2022-latest
+        env:
+          ACCEPT_EULA: "Y"
+          MSSQL_SA_PASSWORD: "Ci_Zenith_Pass_2026!"
+        ports:
+          - 1433:1433
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Dựng image Docker (giống hệt Render)
+        run: docker build -t zenith:ci .
+
+      - name: Chờ SQL Server sẵn sàng
+        run: |
+          for i in $(seq 1 60); do
+            if docker exec ${{ job.services.mssql.id }} bash -c \
+                 "/opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P 'Ci_Zenith_Pass_2026!' -Q 'SELECT 1' || /opt/mssql-tools/bin/sqlcmd -S localhost -U sa -P 'Ci_Zenith_Pass_2026!' -Q 'SELECT 1'" >/dev/null 2>&1; then
+              echo "SQL Server sẵn sàng sau ~$((i*2)) giây"; exit 0
+            fi
+            sleep 2
+          done
+          echo "SQL Server không lên"; exit 1
+
+      - name: Chạy container trên CSDL trống
+        run: |
+          docker run -d --name zenith --network host \
+            -e PORT=8080 \
+            -e "ConnectionStrings__DefaultConnection=Server=localhost,1433;Database=ZenithCi;User ID=sa;Password=Ci_Zenith_Pass_2026!;TrustServerCertificate=True;Encrypt=False" \
+            -e Database__AutoMigrate=true \
+            -e DataProtection__PersistToDatabase=true \
+            -e Proxy__TrustCloudflareHeaders=true \
+            -e Jwt__Secret=ci-chi-dung-cho-kiem-thu-khong-phai-khoa-that-0123456789 \
+            -e Jwt__Issuer=Zenith -e Jwt__Audience=ZenithUsers -e Jwt__ExpiryMinutes=60 \
+            -e Admin__Email=admin-ci@example.com -e Admin__Password=AdminCi123! -e "Admin__FullName=Admin CI" \
+            -e Hangfire__WorkerCount=2 -e Hangfire__QueuePollSeconds=10 \
+            zenith:ci
+
+      - name: Mở thử các trang
+        run: python3 tools/kiem-tra/smoke_test.py http://localhost:8080 admin-ci@example.com 'AdminCi123!'
+
+      - name: Nhật ký container (xem được cả khi đỏ)
+        if: always()
+        run: docker logs zenith 2>&1 | tail -n 300

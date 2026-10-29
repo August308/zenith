@@ -1,0 +1,229 @@
+@model Zenith.Web.Controllers.RemediationController.CaseViewModel
+@using System.Globalization
+@using Zenith.Application.Features.Analysis
+@{
+    // 🆕 (2026-10-26, đợt 29) TRANG CA CHỮA — một điểm yếu, đi từ "phát hiện" tới "đã vững". Mọi trạng thái đọc từ
+    // CSDL (WeaknessCases) nên đóng máy hôm nay, mai mở lại vẫn đúng bước. Luật chuyển bước: RemediationPolicy.
+    var ca = Model.Case;
+    ViewData["Title"] = "Chữa: " + ca.Topic;
+    var vi = CultureInfo.InvariantCulture;
+    var buoc = RemediationPolicy.Step(Model.Stage);
+    var nhanBuoc = new[] { "Phát hiện", "Đang chữa", "Đạt tạm", "Đã vững" };
+    string Ngay(DateTime? utc) => utc is DateTime t ? Zenith.Application.Common.VietnamTime.FromUtc(t).ToString("HH:mm 'ngày' dd/MM") : "—";
+    var daGiang = !string.IsNullOrWhiteSpace(ca.LessonText);
+    var lanDau = Model.Stage != RemediationPolicy.Stage.DatTam;
+    // 🔧 (2026-10-29, đợt 33) Bản nháp lấy từ bộ nhớ đệm máy chủ (Model.Draft), không qua cookie TempData — xem
+    // chú thích đầu RemediationController.
+    var nhap = Model.Draft ?? ca.ExplanationText ?? "";
+    var dangKiem = Model.Check is { Count: > 0 };
+}
+
+<div class="td-page-head">
+    <div>
+        <div class="td-eyebrow"><a href="/analysis">Hồ sơ điểm yếu</a> · ca chữa</div>
+        <h1 class="td-h1">@ca.Topic</h1>
+        <p class="td-lead is-short">
+            <span class="wp-chip @WeaknessDiagnosis.Css(Model.Factor)">@WeaknessDiagnosis.Label(Model.Factor)</span>
+            @if (Model.Stage == RemediationPolicy.Stage.TaiPhat) { <span class="wp-flag">Tái phát</span> }
+            @if (ca.RoteFlag) { <span class="wp-flag" title="Đúng nhiều ở câu cũ nhưng sai ở câu mới cùng ý">Thuộc đáp án, chưa hiểu</span> }
+        </p>
+    </div>
+</div>
+
+<ol class="rc-steps" aria-label="Tiến trình ca chữa">
+    @for (var i = 0; i < 4; i++)
+    {
+        <li class="@(i < buoc ? "is-done" : i == buoc ? "is-now" : "")"><span class="rc-step-no">@(i + 1)</span>@nhanBuoc[i]</li>
+    }
+</ol>
+
+@* ── Kết quả lượt kiểm vừa nộp (hiện một lần; 🔧 đợt 33: qua bộ nhớ đệm máy chủ thay cho TempData) ── *@
+@if (Model.LastResult is { } kq)
+{
+    <section class="td-panel td-mb rc-result @(kq.Passed ? "is-pass" : "is-fail")" id="ket-qua">
+        <h2 class="td-h2">@kq.Title</h2>
+        <p>@kq.Message</p>
+        @if (kq.Rote)
+        {
+            <div class="td-alert is-warn">Bạn làm đúng hầu hết câu CŨ của chủ đề này nhưng sai ở câu MỚI cùng ý — dấu hiệu nhớ đáp án chứ chưa hiểu. Đọc lại phần giảng thật chậm, tự giải thích lại bằng lời của bạn.</div>
+        }
+        <ol class="rc-review">
+            @foreach (var r in kq.Review)
+            {
+                <li class="@(r.Correct ? "is-ok" : "is-bad")">
+                    <div class="rc-q">@r.Content <span class="rc-level">@(r.Level >= 3 ? "Vận dụng" : r.Level == 2 ? "Hiểu" : "Nhớ")</span></div>
+                    <div class="rc-a">Bạn chọn: <b>@(string.IsNullOrWhiteSpace(r.Chosen) ? "(bỏ trống)" : r.Chosen)</b>@if (!r.Correct) { <span> · Đáp án: <b>@r.CorrectAnswer</b></span> }</div>
+                    @if (!string.IsNullOrWhiteSpace(r.Explanation)) { <div class="rc-x">@r.Explanation</div> }
+                </li>
+            }
+        </ol>
+    </section>
+}
+
+<div class="rc-grid">
+    @* ── ① Vì sao yếu ── *@
+    <section class="td-panel rc-sec" id="buoc-chan-doan">
+        <h2 class="td-h2">Vì sao bạn yếu ở đây</h2>
+        @if (Model.Evidence.Lines.Count > 0)
+        {
+            <ul class="wp-evidence">
+                @foreach (var e in Model.Evidence.Lines)
+                {
+                    var f = (WeaknessDiagnosis.Factor)e.Factor;
+                    <li><span class="wp-dot @WeaknessDiagnosis.Css(f)" aria-hidden="true"></span><b>@WeaknessDiagnosis.Label(f):</b> @e.Text</li>
+                }
+            </ul>
+        }
+        @if (!string.IsNullOrWhiteSpace(Model.Evidence.Misconception))
+        {
+            <p class="rc-misc">Đáp án sai bạn hay chọn: <b>«@Model.Evidence.Misconception»</b></p>
+        }
+        @if (Model.Evidence.WeakPrerequisites.Count > 0)
+        {
+            <p>Chủ đề nền còn yếu — nên chữa trước:</p>
+            <div class="rc-prereq">
+                @foreach (var p in Model.Evidence.WeakPrerequisites)
+                {
+                    <form method="post" action="/tutor/case/open">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="topic" value="@p" />
+                        <button type="submit" class="btn btn-ghost btn-sm">Chữa «@p» →</button>
+                    </form>
+                }
+            </div>
+        }
+    </section>
+
+    @* ── ② Giảng ── *@
+    <section class="td-panel rc-sec" id="buoc-giang">
+        <h2 class="td-h2">Giảng lại @(ca.LessonAttempt > 1 ? "(cách " + ca.LessonAttempt + ")" : "")</h2>
+        @if (daGiang)
+        {
+            <div class="rc-lesson">@ca.LessonText</div>
+        }
+        else
+        {
+            <p class="td-muted-note">Gia sư giảng từ chính tài liệu của bạn, nhắm đúng những câu bạn từng sai.</p>
+        }
+        @if (Model.Stage != RemediationPolicy.Stage.DaVung)
+        {
+            <form method="post" action="/tutor/case/@ca.Id/teach" class="rc-actions">
+                @Html.AntiForgeryToken()
+                <button type="submit" class="btn @(daGiang ? "btn-ghost" : "btn-primary")">@(daGiang ? "Giảng theo cách khác" : "Giảng cho tôi")</button>
+            </form>
+        }
+    </section>
+
+    @* ── ③ Tự giải thích ── *@
+    @if (Model.NeedsExplanation && Model.Stage != RemediationPolicy.Stage.DaVung)
+    {
+        <section class="td-panel rc-sec" id="buoc-giai-thich">
+            <h2 class="td-h2">Tự giải thích
+                @Hint.Tip("Bắt buộc với điểm yếu Chưa nắm và Hiểu nhầm: viết lại bằng lời của bạn. Lỗi hiểu lộ ra khi phải diễn đạt, không lộ ra khi chọn đáp án.", "tự giải thích")</h2>
+            @if (Model.Grade is { } g)
+            {
+                <div class="rc-grade @(g.Score >= RemediationPolicy.ExplanationPassScore ? "is-pass" : "is-fail")">
+                    <span class="rc-grade-v">@g.Score<small>/100</small></span>
+                    <div>
+                        @if (g.Covered.Count > 0) { <p>✓ Đã nêu: @string.Join("; ", g.Covered)</p> }
+                        @if (g.Missing.Count > 0) { <p>✗ Còn thiếu / sai: @string.Join("; ", g.Missing)</p> }
+                        @if (!string.IsNullOrWhiteSpace(g.Feedback)) { <p class="td-muted-note">@g.Feedback</p> }
+                    </div>
+                </div>
+            }
+            @if (!daGiang && Model.Grade is null)
+            {
+                <p class="td-muted-note">Đọc phần giảng trước, rồi viết lại ở đây.</p>
+            }
+            <form method="post" action="/tutor/case/@ca.Id/explain" class="rc-explain">
+                @Html.AntiForgeryToken()
+                <label for="rc-text" class="u-sr-only">Bài tự giải thích</label>
+                <textarea id="rc-text" name="text" rows="5" maxlength="4000" required minlength="@Zenith.Application.Features.Analysis.Remediation.RemediationService.MinExplanationChars"
+                          placeholder="Giải thích «@ca.Topic» bằng lời của bạn, như đang giảng cho một người bạn: nó là gì, khác gì với thứ dễ nhầm, dùng khi nào…">@nhap</textarea>
+                <button type="submit" class="btn btn-secondary">@(Model.Grade is null ? "Nộp để AI chấm" : "Viết lại và chấm lại")</button>
+            </form>
+        </section>
+    }
+
+    @* ── ④ Kiểm bằng câu mới ── *@
+    <section class="td-panel rc-sec rc-sec-wide" id="buoc-kiem">
+        <h2 class="td-h2">@(lanDau ? "Kiểm bằng câu mới" : $"Kiểm lại lần {ca.CheckRound + 1}/3")</h2>
+        @if (Model.Stage == RemediationPolicy.Stage.DaVung)
+        {
+            <p class="rc-done">🎉 Đã vững từ @Ngay(ca.MasteredAt). Nếu quiz sau này sai lại chủ đề này, ca sẽ tự mở lại.</p>
+        }
+        else if (dangKiem)
+        {
+            <form method="post" action="/tutor/case/@ca.Id/submit" class="rc-check" id="rc-check">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="seconds" value="0" data-rc-seconds />
+                @{ var so = 0; }
+                @foreach (var q in Model.Check!)
+                {
+                    so++;
+                    <fieldset class="rc-item">
+                        <legend><span class="rc-no">@so</span> @q.Content <span class="rc-level">@(q.Level >= 3 ? "Vận dụng" : q.Level == 2 ? "Hiểu" : "Nhớ")</span></legend>
+                        @if (q.Type == Zenith.Domain.Enums.QuestionType.FillInBlank)
+                        {
+                            <input type="text" name="a[@q.Id]" class="rc-fill" maxlength="200" autocomplete="off" aria-label="Câu trả lời câu @so" />
+                        }
+                        else
+                        {
+                            @foreach (var o in q.Options)
+                            {
+                                <label class="rc-opt"><input type="radio" name="a[@q.Id]" value="@o" /> <span>@o</span></label>
+                            }
+                        }
+                    </fieldset>
+                }
+                <button type="submit" class="btn btn-primary">Nộp bài</button>
+            </form>
+        }
+        else if (!lanDau && !Model.Due)
+        {
+            <p>Lần kiểm lại tiếp theo: <b>@Ngay(ca.NextCheckAt)</b>. Kiểm 3 câu mới — không làm trước được, đó chính là điểm của kiểm trễ.</p>
+        }
+        else if (!Model.HasPool)
+        {
+            <p class="td-muted-note">Chưa có kho câu hỏi mới cho chủ đề này.</p>
+            <form method="post" action="/tutor/case/@ca.Id/pool">
+                @Html.AntiForgeryToken()
+                <button type="submit" class="btn btn-secondary">Sinh kho câu</button>
+            </form>
+        }
+        else if (lanDau && !daGiang)
+        {
+            <p class="td-muted-note">Nghe giảng trước, rồi mới kiểm.</p>
+        }
+        else if (Model.ExplanationBlocks)
+        {
+            <p class="td-muted-note">Tự giải thích đạt từ @RemediationPolicy.ExplanationPassScore điểm trước — đây là bước bắt buộc với loại điểm yếu này.</p>
+        }
+        else
+        {
+            <p>@(lanDau
+                ? $"{RemediationPolicy.InitialCheckSize} câu bạn CHƯA từng gặp, nhiều dạng, có câu vận dụng. Cần đúng ≥ {RemediationPolicy.InitialPassCorrect}."
+                : $"{RemediationPolicy.DelayedCheckSize} câu mới. Cần đúng ≥ {RemediationPolicy.DelayedPassCorrect}.")</p>
+            <form method="post" action="/tutor/case/@ca.Id/start">
+                @Html.AntiForgeryToken()
+                <button type="submit" class="btn btn-primary">Bắt đầu kiểm</button>
+            </form>
+        }
+    </section>
+</div>
+
+@if (dangKiem)
+{
+    @* Đếm giây làm bài — chỉ để ghi nhận nhịp làm (yếu tố Vội / Lung lay); không có JS thì máy chủ dùng mốc QuizStart. *@
+    <script nonce="@CspNonce.Of(Context)">
+        (function () {
+            var f = document.getElementById('rc-check');
+            if (!f) return;
+            var t0 = Date.now();
+            f.addEventListener('submit', function () {
+                var o = f.querySelector('[data-rc-seconds]');
+                if (o) o.value = String(Math.max(1, Math.round((Date.now() - t0) / 1000)));
+            });
+        })();
+    </script>
+}

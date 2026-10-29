@@ -1,0 +1,141 @@
+@model Zenith.Web.Models.BankEditViewModel
+@using Zenith.Application.Features.Exams
+@using Zenith.Domain.Entities
+@using Zenith.Domain.Enums
+@{
+    ViewData["Title"] = Model.Id.HasValue ? "Sửa câu hỏi" : "Soạn câu hỏi";
+    var veDanhSach = Model.CourseId.HasValue ? "/admin/bank?courseId=" + Model.CourseId.Value : "/admin/bank";
+    var loai = (QuestionType)Model.Type;
+
+    // Luôn vẽ đủ MaxOptions ô phương án: người soạn điền bao nhiêu thì dùng bấy nhiêu (ô trống bị bỏ
+    // khi lưu). Không có nút "thêm phương án" bằng JavaScript — ít một thứ có thể hỏng.
+    var cacO = Model.Options.Concat(Enumerable.Repeat(string.Empty, BankRules.MaxOptions)).Take(BankRules.MaxOptions).ToList();
+    var dapAnDungSai = Model.CorrectAnswer == BankRules.FalseText ? BankRules.FalseText : BankRules.TrueText;
+}
+
+@* 🆕 (2026-10-08, đợt 24) BIỂU MẪU SOẠN / SỬA một câu hỏi ngân hàng — xem AdminBankController.Save.
+   Ba khối đáp án (trắc nghiệm · đúng/sai · điền khuyết) đều nằm sẵn trong trang; exam.js chỉ ẩn/hiện
+   theo ô "Loại câu". Mỗi khối có TÊN TRƯỜNG RIÊNG nên khối đang ẩn có gửi lên cũng không lẫn. *@
+
+@await Html.PartialAsync("_AdminTabs", "bank")
+
+<div class="td-page-head">
+    <div>
+        <div class="td-eyebrow"><a href="@veDanhSach">← Ngân hàng câu hỏi</a></div>
+        <h1 class="td-h1">@(Model.Id.HasValue ? "Sửa câu hỏi" : "Soạn câu hỏi mới")</h1>
+        <p class="td-lead">@Model.ScopeLabel</p>
+    </div>
+    @if (Model.Id.HasValue)
+    {
+        var lopTrangThai = Model.Status == BankQuestionStatus.Approved ? "is-ready" : Model.Status == BankQuestionStatus.Retired ? "is-weak" : "is-mid";
+        <span class="td-chip @lopTrangThai">@BankRules.StatusLabel(Model.Status)</span>
+    }
+</div>
+
+@if (Model.Errors.Count > 0)
+{
+    <div class="td-alert is-err" role="alert">
+        <b>Chưa lưu được:</b>
+        <ul class="td-bank-errors">
+            @foreach (var loi in Model.Errors)
+            {
+                <li>@loi</li>
+            }
+        </ul>
+    </div>
+}
+
+<form method="post" action="/admin/bank/save" class="td-panel td-bank-form" id="bank-form">
+    @Html.AntiForgeryToken()
+    @if (Model.Id.HasValue) { <input type="hidden" name="id" value="@Model.Id" /> }
+    <input type="hidden" name="courseId" value="@Model.CourseId" />
+
+    <div class="td-bank-two">
+        <label class="td-field">
+            <span>Chủ đề / chương <small>— một trục của ma trận đề</small></span>
+            <input name="topic" class="td-input" list="bank-topics" value="@Model.Topic" maxlength="@BankRules.MaxTopicChars" required />
+            <datalist id="bank-topics">
+                @foreach (var chuDe in Model.KnownTopics)
+                {
+                    <option value="@chuDe"></option>
+                }
+            </datalist>
+        </label>
+        <label class="td-field">
+            <span>Mức độ nhận thức <small>— trục còn lại</small></span>
+            <select name="level" class="td-input">
+                @for (var muc = BankRules.MinLevel; muc <= BankRules.MaxLevel; muc++)
+                {
+                    <option value="@muc" selected="@(Model.Level == muc)">@muc · @BankRules.LevelLabel(muc)</option>
+                }
+            </select>
+        </label>
+        <label class="td-field">
+            <span>Loại câu</span>
+            <select name="type" class="td-input" id="bank-type" data-act-change="deDoiLoaiCau">
+                <option value="@((int)QuestionType.MultipleChoice)" selected="@(loai == QuestionType.MultipleChoice)">Trắc nghiệm nhiều phương án</option>
+                <option value="@((int)QuestionType.TrueFalse)" selected="@(loai == QuestionType.TrueFalse)">Đúng / Sai</option>
+                <option value="@((int)QuestionType.FillInBlank)" selected="@(loai == QuestionType.FillInBlank)">Điền khuyết</option>
+            </select>
+        </label>
+    </div>
+
+    <label class="td-field">
+        <span>Nội dung câu hỏi</span>
+        <textarea name="content" class="td-input" rows="3" maxlength="@BankRules.MaxContentChars" required>@Model.Content</textarea>
+    </label>
+
+    @* ── Trắc nghiệm ── *@
+    <fieldset class="td-field" data-bank-type="@((int)QuestionType.MultipleChoice)" hidden="@(loai != QuestionType.MultipleChoice)">
+        <legend>Phương án <small>— tick vào ô tròn của phương án ĐÚNG; để trống các ô không dùng (cần ít nhất @BankRules.MinOptions)</small></legend>
+        <div class="td-bank-optrows">
+            @for (var i = 0; i < cacO.Count; i++)
+            {
+                <div class="td-bank-optrow">
+                    <input type="radio" name="correctIndex" value="@i" checked="@(Model.CorrectIndex == i)" aria-label="Phương án @(i + 1) là đáp án đúng" />
+                    <input name="options" class="td-input" value="@cacO[i]" maxlength="@BankRules.MaxOptionChars" placeholder="Phương án @(i + 1)" aria-label="Nội dung phương án @(i + 1)" />
+                </div>
+            }
+        </div>
+        <label class="td-bank-check">
+            <input type="checkbox" name="fixedOptionOrder" value="true" checked="@Model.FixedOptionOrder" />
+            <span>Không đảo thứ tự phương án khi trộn mã đề <small>— hệ thống tự bật khi thấy phương án kiểu “Cả A và B”, “Tất cả các đáp án trên”</small></span>
+        </label>
+    </fieldset>
+
+    @* ── Đúng / Sai ── *@
+    <fieldset class="td-field" data-bank-type="@((int)QuestionType.TrueFalse)" hidden="@(loai != QuestionType.TrueFalse)">
+        <legend>Đáp án</legend>
+        <div class="td-seg">
+            <label><input type="radio" name="tfAnswer" value="@BankRules.TrueText" checked="@(dapAnDungSai == BankRules.TrueText)" /><span>Đúng</span></label>
+            <label><input type="radio" name="tfAnswer" value="@BankRules.FalseText" checked="@(dapAnDungSai == BankRules.FalseText)" /><span>Sai</span></label>
+        </div>
+    </fieldset>
+
+    @* ── Điền khuyết ── *@
+    <fieldset class="td-field" data-bank-type="@((int)QuestionType.FillInBlank)" hidden="@(loai != QuestionType.FillInBlank)">
+        <legend>Đáp án chấp nhận <small>— nhiều cách viết thì ngăn bằng dấu | (ví dụ: TCP|Transmission Control Protocol). Chấm không phân biệt hoa thường và dấu.</small></legend>
+        <input name="fillAnswer" class="td-input" aria-label="Đáp án chấp nhận" value="@(loai == QuestionType.FillInBlank ? Model.CorrectAnswer : "")" maxlength="@BankRules.MaxAnswerChars" />
+    </fieldset>
+
+    <label class="td-field">
+        <span>Giải thích <small>— không bắt buộc; hiện cho người thi khi xem lại bài</small></span>
+        <textarea name="explanation" class="td-input" rows="2" maxlength="@BankRules.MaxExplanationChars">@Model.Explanation</textarea>
+    </label>
+
+    @* 🔧 (đợt 24 — soát lỗi) Nút "Lưu" (không duyệt) đứng TRƯỚC trong mã nguồn: bấm Enter trong một ô nhập
+       là trình duyệt dùng nút gửi ĐẦU TIÊN của biểu mẫu, và Enter thì không được phép duyệt câu hỏi.
+       Thứ tự hiển thị (nút chính bên trái) do CSS đảo lại: .td-bank-actions.is-swap. *@
+    <div class="td-bank-actions is-swap">
+        <button type="submit" name="approve" value="false" class="btn btn-secondary">@(Model.Id.HasValue ? "Lưu" : "Lưu ở trạng thái chờ duyệt")</button>
+        <button type="submit" name="approve" value="true" class="btn btn-primary">Lưu và duyệt</button>
+        <a href="@veDanhSach" class="btn btn-ghost">Huỷ</a>
+    </div>
+</form>
+
+@section Scripts {
+    <script src="~/js/exam.js" asp-append-version="true"></script>
+    <script nonce="@CspNonce.Of(Context)">
+        initBankForm();
+    </script>
+}

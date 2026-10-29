@@ -1,0 +1,241 @@
+@model Zenith.Web.Models.ExamDetailViewModel
+@using Zenith.Application.Common
+@using Zenith.Application.Features.Exams
+@using Zenith.Domain.Enums
+@{
+    var de = Model.Paper;
+    ViewData["Title"] = de.Title;
+    var tongDiem = Model.Items.Sum(i => ExamGrading.EffectivePoints(i.Points));
+
+    // Giá trị gợi ý cho hai ô giờ của biểu mẫu mở ca thi: mở sau 10 phút nữa (làm tròn lên 5 phút),
+    // đóng sau đó đúng bằng thời lượng làm bài + 15 phút cho người vào trễ.
+    var moGoiY = Model.NowLocal.AddMinutes(10 + (5 - Model.NowLocal.Minute % 5) % 5);
+    moGoiY = new DateTime(moGoiY.Year, moGoiY.Month, moGoiY.Day, moGoiY.Hour, moGoiY.Minute, 0);
+    var dongGoiY = moGoiY.AddMinutes(de.DurationMinutes + 15);
+}
+
+@* 🆕 (2026-10-08, đợt 24) TRANG MỘT ĐỀ THI — xem AdminExamController.Detail.
+   Thứ tự các khối = thứ tự công việc: ① xem đề vừa rút (đổi câu không ưng) → ② in / xuất các mã đề →
+   ③ mở ca thi trực tuyến. Khối cài đặt nằm cuối vì ít khi đụng tới. *@
+
+@await Html.PartialAsync("_AdminTabs", "exams")
+
+<div class="td-page-head">
+    <div>
+        <div class="td-eyebrow"><a href="/admin/exams">← Đề thi</a></div>
+        <h1 class="td-h1">@de.Title</h1>
+        <p class="td-lead">
+            @if (!string.IsNullOrWhiteSpace(de.Subject)) { <span>@de.Subject · </span> }
+            @Model.Items.Count câu · @de.DurationMinutes phút · @de.VersionCount mã đề · @Model.ScopeLabel
+        </p>
+    </div>
+    @if (Model.IsLocked)
+    {
+        <span class="td-chip is-mid" title="Đã có người làm bài: không đổi được câu hỏi, cách trộn, và không giảm được số mã đề">🔒 Đã khoá</span>
+    }
+</div>
+
+@if (TempData["Success"] != null) { <div class="td-alert is-ok" role="status">✅ @TempData["Success"]</div> }
+@if (TempData["Error"] != null) { <div class="td-alert is-err" role="alert">⚠️ @TempData["Error"]</div> }
+
+@* ── IN VÀ XUẤT ── *@
+<section class="td-panel td-mb">
+    <h2 class="td-h2">@Icon.Show("download") Mã đề để in</h2>
+    <div class="td-de-codes">
+        @for (var v = 0; v < Model.VersionCodes.Count; v++)
+        {
+            <a class="td-de-code" href="/admin/exams/@de.Id/print?v=@v" target="_blank" rel="noopener" title="Mở mã đề @Model.VersionCodes[v] để in">
+                <b>@Model.VersionCodes[v]</b><small>xem / in</small>
+            </a>
+        }
+    </div>
+    <div class="td-bank-actions">
+        <a class="btn btn-primary btn-sm" href="/admin/exams/@de.Id/docx">@Icon.Show("download", "icon-sm") Tải Word: mọi mã đề + bảng đáp án</a>
+        <a class="btn btn-secondary btn-sm" href="/admin/exams/@de.Id/docx?key=false">Tải Word: chỉ đề</a>
+        <a class="btn btn-secondary btn-sm" href="/admin/exams/@de.Id/print?key=true" target="_blank" rel="noopener">In mọi mã + đáp án</a>
+    </div>
+    <p class="td-muted-note">Lưu PDF: mở trang in → “Lưu dưới dạng PDF” @Hint.Tip("Các mã đề được tính lại từ cùng một hạt giống mỗi lần mở, nên bản in hôm nay và bảng đáp án in tuần sau luôn khớp nhau.")</p>
+</section>
+
+@* ── MA TRẬN ĐÃ DÙNG ── *@
+<section class="td-panel td-mb">
+    <h2 class="td-h2">@Icon.Show("chart") Ma trận của đề</h2>
+    <div class="td-de-levels">
+        @for (var muc = BankRules.MinLevel; muc <= BankRules.MaxLevel; muc++)
+        {
+            var tiLe = Model.LevelShare.GetValueOrDefault(muc);
+            <div class="td-de-level">
+                <span>@BankRules.LevelLabel(muc)</span>
+                <span class="td-bar"><i style="width:@(tiLe.ToString("0", System.Globalization.CultureInfo.InvariantCulture))%"></i></span>
+                <b>@tiLe.ToString("0.#")%</b>
+            </div>
+        }
+    </div>
+    <details class="td-bank-import">
+        <summary>Xem từng ô của ma trận</summary>
+        <div class="td-table-wrap">
+            <table class="td-table">
+                <thead><tr><th>Chủ đề</th><th>Mức độ</th><th class="td-num">Số câu</th><th class="td-num">Điểm mỗi câu (thang 10)</th></tr></thead>
+                <tbody>
+                @foreach (var dong in Model.Blueprint)
+                {
+                    <tr>
+                        <td>@dong.Topic</td>
+                        <td>@BankRules.LevelLabel(dong.Level)</td>
+                        <td class="td-num">@dong.Count</td>
+                        <td class="td-num">@ExamPrintModel.PointsOnScale(dong.Points, tongDiem).ToString("0.##")</td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    </details>
+</section>
+
+@* ── CA THI ── *@
+<section class="td-panel td-mb" id="ca-thi">
+    <h2 class="td-h2">@Icon.Show("clock") Ca thi trực tuyến</h2>
+
+    @if (Model.Sessions.Count > 0)
+    {
+        <div class="td-table-wrap td-mb">
+            <table class="td-table">
+                <thead><tr><th>Ca thi</th><th>Trạng thái</th><th>Mở</th><th>Đóng</th><th class="td-num">Mã vào thi</th><th class="td-num">Đã vào</th><th class="td-num">Đã nộp</th><th class="td-right-col"></th></tr></thead>
+                <tbody>
+                @foreach (var r in Model.Sessions)
+                {
+                    var lopCa = r.State == ExamSessionRules.SessionState.Open ? "is-ok" : r.State == ExamSessionRules.SessionState.Scheduled ? "is-warn" : "is-bad";
+                    <tr>
+                        <td><a href="/admin/exams/session/@r.Session.Id"><b>@r.Session.Title</b></a></td>
+                        <td><span class="td-state @lopCa">@ExamSessionRules.StateLabel(r.State)</span></td>
+                        <td>@VietnamTime.FromUtc(r.Session.OpensAt).ToString("dd/MM HH:mm")</td>
+                        <td>@VietnamTime.FromUtc(r.Session.ClosesAt).ToString("dd/MM HH:mm")</td>
+                        <td class="td-num"><code class="td-de-access">@r.Session.AccessCode</code></td>
+                        <td class="td-num">@r.Started</td>
+                        <td class="td-num">@r.Submitted</td>
+                        <td class="td-right-col"><a class="btn btn-ghost btn-sm" href="/admin/exams/session/@r.Session.Id">Theo dõi</a></td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    }
+
+    <details class="td-bank-import" open="@(Model.Sessions.Count == 0)">
+        <summary>Mở một ca thi mới trên đề này</summary>
+        <form method="post" action="/admin/exams/@de.Id/sessions/create">
+            @Html.AntiForgeryToken()
+            <div class="td-bank-two">
+                <label class="td-field">
+                    <span>Tên ca thi</span>
+                    <input name="title" class="td-input" maxlength="@ExamSessionRules.MaxTitleChars" required value="@(de.Title.Length > 180 ? de.Title[..180] : de.Title) — ca 1" />
+                </label>
+                <label class="td-field">
+                    <span>Dành cho</span>
+                    <select name="sessionCourseId" class="td-input">
+                        <option value="">Bất kỳ ai có mã vào thi</option>
+                        @foreach (var s in Model.Scopes.Where(x => x.CourseId.HasValue))
+                        {
+                            <option value="@s.CourseId" selected="@(s.CourseId == de.CourseId)">Sinh viên đã ghi danh — @s.Label</option>
+                        }
+                    </select>
+                </label>
+                <label class="td-field">
+                    <span>Giờ mở <small>(giờ Việt Nam)</small></span>
+                    <input type="datetime-local" name="opensAtLocal" class="td-input" required value="@moGoiY.ToString("yyyy-MM-ddTHH:mm", System.Globalization.CultureInfo.InvariantCulture)" />
+                </label>
+                <label class="td-field">
+                    <span>Giờ đóng <small>— cả phòng dừng lúc này</small></span>
+                    <input type="datetime-local" name="closesAtLocal" class="td-input" required value="@dongGoiY.ToString("yyyy-MM-ddTHH:mm", System.Globalization.CultureInfo.InvariantCulture)" />
+                </label>
+                <label class="td-field">
+                    <span>Thời gian làm bài của mỗi người (phút)</span>
+                    <input type="number" name="durationMinutes" class="td-input" value="@de.DurationMinutes" min="@ExamBlueprint.MinDurationMinutes" max="@ExamBlueprint.MaxDurationMinutes" required />
+                </label>
+                <label class="td-bank-check">
+                    <input type="checkbox" name="showResultImmediately" value="true" />
+                    <span>Cho xem điểm và đáp án ngay sau khi nộp <small>— bỏ trống thì chỉ xem được sau khi ca đóng (tránh lộ đáp án cho người thi sau)</small></span>
+                </label>
+            </div>
+            <button type="submit" class="btn btn-primary btn-sm">Mở ca thi</button>
+        </form>
+    </details>
+</section>
+
+@* ── ĐỀ GỐC ── *@
+<section class="td-panel td-mb">
+    <h2 class="td-h2">@Icon.Show("quiz") Đề gốc <small class="td-muted-note">— thứ tự trước khi trộn; phương án đúng được tô</small></h2>
+    <ol class="td-de-items">
+        @foreach (var cau in Model.Items)
+        {
+            var phuongAn = cau.Type == QuestionType.FillInBlank ? new List<string>() : BankRules.ParseOptions(cau.OptionsJson);
+            var viTriDung = BankRules.CorrectIndex(phuongAn, cau.CorrectAnswer);
+            <li class="td-de-item" id="cau-@(cau.OrderIndex + 1)">
+                <div class="td-bank-meta">
+                    <span class="td-chip">@cau.Topic</span>
+                    <span class="td-chip is-admin">@BankRules.LevelLabel(cau.Level)</span>
+                    <span class="td-chip">@ExamPrintModel.PointsOnScale(ExamGrading.EffectivePoints(cau.Points), tongDiem).ToString("0.##") điểm</span>
+                    @if (cau.FixedOptionOrder && cau.Type == QuestionType.MultipleChoice)
+                    {
+                        <span class="td-chip" title="Phương án của câu này giữ nguyên thứ tự ở mọi mã đề">khoá thứ tự phương án</span>
+                    }
+                </div>
+                <p class="td-bank-q">@cau.Content</p>
+                @if (phuongAn.Count > 0)
+                {
+                    <ol class="td-bank-opts">
+                        @for (var i = 0; i < phuongAn.Count; i++)
+                        {
+                            <li class="@(i == viTriDung ? "is-key" : "")">@phuongAn[i]</li>
+                        }
+                    </ol>
+                }
+                else
+                {
+                    <p class="td-bank-fill">Đáp án: <b>@Zenith.Application.Features.Quizzes.AnswerMatcher.DisplayAnswer(cau.Type, cau.CorrectAnswer)</b></p>
+                }
+                @if (!Model.IsLocked)
+                {
+                    <form method="post" action="/admin/exams/@de.Id/swap/@cau.Id" class="u-mb-0">
+                        @Html.AntiForgeryToken()
+                        <button type="submit" class="btn btn-ghost btn-sm" title="Thay bằng một câu khác cùng chủ đề và mức độ trong ngân hàng">↻ Đổi câu khác</button>
+                    </form>
+                }
+            </li>
+        }
+    </ol>
+</section>
+
+@* ── CÀI ĐẶT ── *@
+<section class="td-panel td-mb">
+    <h2 class="td-h2">Cài đặt đề</h2>
+    @if (Model.IsLocked)
+    {
+        <div class="td-alert is-warn">Đề đã có người làm bài: chỉ đổi được tên, môn và TĂNG số mã đề. Các mã đề đã phát giữ nguyên khi tăng.</div>
+    }
+    <form method="post" action="/admin/exams/@de.Id/settings">
+        @Html.AntiForgeryToken()
+        <div class="td-bank-two">
+            <label class="td-field"><span>Tên đề</span><input name="title" class="td-input" value="@de.Title" maxlength="200" required /></label>
+            <label class="td-field"><span>Môn / học phần</span><input name="subject" class="td-input" value="@de.Subject" maxlength="200" /></label>
+            <label class="td-field"><span>Thời gian làm bài (phút)</span><input type="number" name="durationMinutes" class="td-input" value="@de.DurationMinutes" min="@ExamBlueprint.MinDurationMinutes" max="@ExamBlueprint.MaxDurationMinutes" readonly="@Model.IsLocked" /></label>
+            <label class="td-field"><span>Số mã đề</span><input type="number" name="versionCount" class="td-input" value="@de.VersionCount" min="@(Model.IsLocked ? de.VersionCount : ExamShuffler.MinVersions)" max="@ExamShuffler.MaxVersions" /></label>
+            @* Khi đề đã khoá, hai ô dưới bị disabled nên trình duyệt KHÔNG gửi chúng (máy chủ nhận false) —
+               không sao: AdminExamController.Settings bỏ qua cả hai trường này với đề đã khoá. *@
+            <label class="td-bank-check">
+                <input type="checkbox" name="shuffleQuestions" value="true" checked="@de.ShuffleQuestions" disabled="@Model.IsLocked" />
+                <span>Đảo thứ tự câu hỏi</span>
+            </label>
+            <label class="td-bank-check">
+                <input type="checkbox" name="shuffleOptions" value="true" checked="@de.ShuffleOptions" disabled="@Model.IsLocked" />
+                <span>Đảo thứ tự phương án</span>
+            </label>
+        </div>
+        <button type="submit" class="btn btn-secondary btn-sm">Lưu cài đặt</button>
+    </form>
+
+    <form method="post" action="/admin/exams/@de.Id/delete" class="td-doc-delete" data-confirm="Xoá đề này? Chỉ xoá được khi đề chưa có ca thi nào.">
+        @Html.AntiForgeryToken()
+        <button type="submit" class="btn btn-ghost btn-sm td-btn-danger">@Icon.Show("trash", "icon-sm") Xoá đề</button>
+    </form>
+</section>

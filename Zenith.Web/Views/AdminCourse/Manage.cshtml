@@ -1,0 +1,137 @@
+@model Zenith.Web.Models.CourseManageVm
+@{
+    ViewData["Title"] = "Soạn khoá: " + Model.Course.Title;
+    var c = Model.Course;
+}
+
+@await Html.PartialAsync("_AdminTabs", "courses")
+
+<div class="td-page-head">
+    <div>
+        <div class="td-eyebrow"><a href="/admin/course">← Tất cả khoá học</a></div>
+        <h1 class="td-h1">@c.Title</h1>
+        <p class="td-lead">@(c.IsPublished ? "🟢 Đang mở cho sinh viên." : "🟡 Bản nháp — sinh viên chưa thấy khoá này.")</p>
+    </div>
+    <div class="td-row-act">
+        <a class="btn btn-secondary" href="/course/detail/@c.Id">👁 Xem như sinh viên</a>
+        <form method="post" action="/admin/course/@c.Id/publish" class="u-mb-0">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="publish" value="@(c.IsPublished ? "false" : "true")" />
+            <button type="submit" class="btn @(c.IsPublished ? "btn-secondary" : "btn-primary")">@(c.IsPublished ? "Đóng khoá" : "Mở khoá học")</button>
+        </form>
+    </div>
+</div>
+
+@if (TempData["Success"] != null) { <div class="td-alert is-ok" role="status">✅ @TempData["Success"]</div> }
+@if (TempData["Error"] != null) { <div class="td-alert is-err" role="alert">⚠️ @TempData["Error"]</div> }
+
+<div class="td-course-cols">
+    <section class="td-panel">
+        <h2 class="td-h2">📄 Tài liệu mẫu</h2>
+        <ul class="td-list">
+            @if (!Model.Documents.Any()) { <li class="td-muted-note">Chưa gắn tài liệu nào.</li> }
+            @foreach (var d in Model.Documents)
+            {
+                <li class="td-list-row">
+                    <span class="td-list-main"><b>@d.Title</b><small>@d.FileType.ToUpper() · @d.TotalChunks đoạn</small></span>
+                    <span class="td-row-act">
+                        <a class="btn btn-secondary btn-sm" href="/quiz/create?documentId=@d.Id" title="Sinh quiz bằng AI từ tài liệu này, xong quay lại đây gắn vào khoá">✨ Sinh quiz AI</a>
+                        <form method="post" action="/admin/course/@c.Id/doc" class="u-mb-0">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="documentId" value="@d.Id" /><input type="hidden" name="attach" value="false" />
+                            <button type="submit" class="btn btn-sm td-btn-danger">Gỡ</button>
+                        </form>
+                    </span>
+                </li>
+            }
+        </ul>
+        <form method="post" action="/admin/course/@c.Id/doc" class="td-inline-form">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="attach" value="true" />
+            <select name="documentId" class="td-input" required aria-label="Chọn tài liệu để gắn">
+                @if (!Model.MyFreeDocuments.Any()) { <option value="">Không có tài liệu sẵn sàng nào — hãy upload ở trang Tài liệu</option> }
+                @foreach (var d in Model.MyFreeDocuments) { <option value="@d.Id">@d.Title</option> }
+            </select>
+            <button type="submit" class="btn btn-primary btn-sm" disabled="@(!Model.MyFreeDocuments.Any())">Gắn vào khoá</button>
+        </form>
+        <p class="td-muted-note">Chỉ hiện tài liệu CỦA BẠN đã xử lý xong và chưa thuộc khoá nào. <a href="/document">Upload tài liệu mới →</a></p>
+    </section>
+
+    <section class="td-panel">
+        <h2 class="td-h2">📝 Quiz</h2>
+        <ul class="td-list">
+            @if (!Model.Quizzes.Any()) { <li class="td-muted-note">Chưa gắn quiz nào.</li> }
+            @foreach (var q in Model.Quizzes)
+            {
+                <li class="td-list-row">
+                    <span class="td-list-main">
+                        <b>@q.Title</b>
+                        <small>@q.TotalQuestions câu · @(q.IsPublished ? "✅ đã phát hành" : "⏳ chờ duyệt")</small>
+                    </span>
+                    <span class="td-row-act">
+                        <a class="btn btn-secondary btn-sm" href="/admin/course/quiz/@q.Id/review">Duyệt / sửa</a>
+                        <form method="post" action="/admin/course/@c.Id/quiz" class="u-mb-0">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="quizId" value="@q.Id" /><input type="hidden" name="op" value="@(q.IsPublished ? "unpublish" : "publish")" />
+                            <button type="submit" class="btn btn-sm @(q.IsPublished ? "btn-secondary" : "btn-primary")">@(q.IsPublished ? "Thu hồi" : "Phát hành")</button>
+                        </form>
+                        <form method="post" action="/admin/course/@c.Id/quiz" class="u-mb-0">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="quizId" value="@q.Id" /><input type="hidden" name="op" value="detach" />
+                            <button type="submit" class="btn btn-sm td-btn-danger">Gỡ</button>
+                        </form>
+                    </span>
+                </li>
+            }
+        </ul>
+        @* 🆕 (2026-09-13, đợt 12) ĐỀ THI CUỐI KHOÁ: trộn câu từ mọi quiz ĐÃ PHÁT HÀNH của khoá,
+           có đếm ngược, có bảng xếp hạng. Tạo xong vẫn phải duyệt như mọi quiz khác. *@
+        <form method="post" action="/admin/course/@c.Id/final-exam" class="td-inline-form">
+            @Html.AntiForgeryToken()
+            <label class="td-muted-note" for="fe-count">Đề thi cuối khoá</label>
+            <input id="fe-count" class="td-input" type="number" name="questionCount" min="10" max="60" value="20" aria-label="Số câu của đề thi cuối khoá" />
+            <button type="submit" class="btn btn-secondary btn-sm">🎓 Dựng đề cuối khoá</button>
+        </form>
+
+        <form method="post" action="/admin/course/@c.Id/quiz" class="td-inline-form">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="op" value="attach" />
+            <select name="quizId" class="td-input" required aria-label="Chọn quiz để gắn">
+                @if (!Model.MyFreeQuizzes.Any()) { <option value="">Chưa có quiz nào — bấm "Sinh quiz AI" ở một tài liệu</option> }
+                @foreach (var q in Model.MyFreeQuizzes) { <option value="@q.Id">@q.Title (@q.TotalQuestions câu)</option> }
+            </select>
+            <button type="submit" class="btn btn-primary btn-sm" disabled="@(!Model.MyFreeQuizzes.Any())">Gắn vào khoá</button>
+        </form>
+    </section>
+</div>
+
+<div class="td-course-cols">
+    <form class="td-panel" method="post" action="/admin/course/@c.Id/update">
+        @Html.AntiForgeryToken()
+        <h2 class="td-h2">✏️ Thông tin khoá</h2>
+        <label class="td-field"><span>Tên khoá</span><input name="title" class="td-input" maxlength="150" required value="@c.Title" /></label>
+        <label class="td-field"><span>Mô tả</span><textarea name="description" class="td-input" rows="3" maxlength="1000">@c.Description</textarea></label>
+        <div class="td-row-act">
+            <button type="submit" class="btn btn-primary">Lưu</button>
+        </div>
+    </form>
+
+    <section class="td-panel">
+        <h2 class="td-h2">👥 Học viên (@Model.Students.Count)</h2>
+        <ul class="td-list">
+            @if (!Model.Students.Any()) { <li class="td-muted-note">Chưa ai ghi danh.</li> }
+            @foreach (var u in Model.Students)
+            {
+                @* 🔧 (2026-10-21, đợt 26) Thêm lối vào báo cáo tuần của từng học viên. *@
+                <li class="td-list-row">
+                    <span class="td-list-main"><b>@u.FullName</b><small>@u.Email</small></span>
+                    <a href="/report?student=@u.Id" class="btn btn-ghost btn-sm">@Icon.Show("report", "icon-sm") Báo cáo tuần</a>
+                </li>
+            }
+        </ul>
+        <form method="post" action="/admin/course/@c.Id/delete" class="u-mb-0" data-confirm="Xoá khoá học? Tài liệu và quiz vẫn còn trong kho của bạn, ghi danh sẽ bị xoá.">
+            @Html.AntiForgeryToken()
+            <button type="submit" class="btn btn-sm td-btn-danger">🗑 Xoá khoá học</button>
+        </form>
+    </section>
+</div>

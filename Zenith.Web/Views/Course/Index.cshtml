@@ -1,0 +1,59 @@
+@model List<Zenith.Web.Models.CourseCardVm>
+@{
+    ViewData["Title"] = "Khoá học";
+}
+
+@* 🆕 (2026-09-12, đợt 10) Danh mục khoá học. Khoá đã ghi danh đứng đầu — xem CourseController.Index. *@
+<div class="td-page-head">
+    <div>
+        <div class="td-eyebrow">Học cùng cả lớp</div>
+        <h1 class="td-h1">Khoá học</h1>
+        @* 🔧 (2026-10-22, đợt 28) Lời dẫn một dòng + nút "?". *@
+        <p class="td-lead is-short">Ghi danh để học tài liệu và làm quiz đã được kiểm duyệt
+            @Hint.Tip("Tài liệu mẫu và quiz do Admin kiểm duyệt. Ghi danh để đọc tài liệu, hỏi AI và làm bài — tài liệu riêng của bạn vẫn tải lên như bình thường ở trang Tài liệu.", "khoá học")</p>
+    </div>
+</div>
+
+@if (TempData["Success"] != null) { <div class="td-alert is-ok" role="status">✅ @TempData["Success"]</div> }
+@if (TempData["Error"] != null) { <div class="td-alert is-err" role="alert">⚠️ @TempData["Error"]</div> }
+
+@if (!Model.Any())
+{
+    @await Html.PartialAsync("_EmptyState", new Zenith.Web.Models.EmptyStateViewModel(
+        "🎓", "Chưa có khoá học nào được mở",
+        "Khoá học do giảng viên soạn: tài liệu chung và các bài quiz có thứ tự. Khi có khoá mở, nó hiện ở đây để bạn ghi danh. Trong lúc chờ, bạn vẫn học được với tài liệu của riêng mình.",
+        "Tải tài liệu của tôi →", "/document"))
+}
+else
+{
+    <div class="td-course-grid">
+        @foreach (var c in Model)
+        {
+            <a class="td-course-card @(c.IsEnrolled ? "is-mine" : "")" href="/course/detail/@c.Id">
+                <div class="td-course-top">
+                    <span class="td-course-ico" aria-hidden="true">📚</span>
+                    @if (c.IsEnrolled) { <span class="td-chip is-admin">Đã ghi danh</span> }
+                    @if (!c.IsPublished) { <span class="td-chip">Bản nháp</span> }
+                </div>
+                <h2 class="td-course-title">@c.Title</h2>
+                @if (!string.IsNullOrEmpty(c.Description)) { <p class="td-course-desc">@c.Description</p> }
+                <div class="td-course-meta">
+                    <span>📄 @c.DocumentCount tài liệu</span>
+                    <span>📝 @c.PublishedQuizCount quiz</span>
+                    <span>👥 @c.StudentCount học viên</span>
+                </div>
+                @* 🆕 (2026-09-13, đợt 11) Tiến độ chỉ hiện với khoá ĐÃ GHI DANH và CÓ quiz.
+                   Với khoá chưa ghi danh, một thanh 0% không nói lên điều gì ngoài việc làm
+                   thẻ rối thêm. *@
+                @if (c.IsEnrolled && c.PublishedQuizCount > 0)
+                {
+                    var pt = Zenith.Application.Features.Courses.CourseRules.ProgressPercent(c.DoneQuizCount, c.PublishedQuizCount);
+                    <div class="td-course-progress">
+                        <div class="td-bar"><i style="width:@pt%"></i></div>
+                        <small>@c.DoneQuizCount/@c.PublishedQuizCount bài · @pt%</small>
+                    </div>
+                }
+            </a>
+        }
+    </div>
+}

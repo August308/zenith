@@ -1,0 +1,29 @@
+@model int
+@{
+    // 404 gộp chung với 403 một cách CÓ CHỦ Ý: nhiều chỗ trong dự án (AdminControllerBase,
+    // SubmitQuizCommand, CourseRules) cố tình trả 404 cho thứ người dùng không có quyền xem,
+    // để không xác nhận rằng tài nguyên đó tồn tại. Trang này phải nói cùng một câu cho cả hai,
+    // nếu không thì công sức giấu ấy đổ sông đổ biển ngay ở tầng giao diện.
+    var (icon, tieuDe, moTa) = Model switch
+    {
+        404 or 403 => ("🧭", "Không tìm thấy trang này",
+            "Đường dẫn có thể đã cũ, hoặc nội dung này không thuộc về tài khoản của bạn."),
+        500 => ("⚠️", "Máy chủ gặp sự cố",
+            "Lỗi đã được ghi lại. Bạn thử lại sau ít phút, hoặc nhắn cho Admin nếu vẫn không được."),
+        _ => ("🛰", $"Lỗi {Model}",
+            "Có gì đó không đúng ở bước này. Quay lại trang trước hoặc về Tổng quan nhé."),
+    };
+    ViewData["Title"] = tieuDe;
+}
+
+<section class="td-panel td-status-page">
+    <div class="td-status-icon" aria-hidden="true">@icon</div>
+    <div class="td-eyebrow">Mã lỗi @Model</div>
+    <h1 class="td-h1">@tieuDe</h1>
+    <p class="td-lead">@moTa</p>
+    <div class="td-row-act td-status-act">
+        <a href="/dashboard" class="btn btn-primary">Về Tổng quan</a>
+        <a href="/course" class="btn btn-secondary">Khoá học</a>
+        <a href="/support" class="btn btn-secondary">Nhắn Admin</a>
+    </div>
+</section>

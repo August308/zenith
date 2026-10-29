@@ -1,0 +1,300 @@
+@model Zenith.Application.Features.Documents.Queries.DocumentReaderDto
+@{
+    ViewData["Title"] = Model.Title;
+}
+
+@* 🆕 (2026-09-02, đợt 4) TRÌNH ĐỌC TÀI LIỆU.
+
+   Trước đợt này, tài liệu đã tải lên là thứ người học KHÔNG BAO GIỜ nhìn thấy: nó được bổ
+   thành đoạn, đem đi nhúng vector rồi biến mất, chỉ còn một dòng trong danh sách. Nghịch lý
+   là hệ thống đã có sẵn toàn bộ văn bản sạch, đã tách đoạn, đã đánh số — chỉ là chưa có màn
+   hình nào đọc nó ra.
+
+   Số hiệu đoạn hiện ở lề trái KHÔNG phải trang trí: nó chính là con số xuất hiện trong chip
+   nguồn "[1]" dưới câu trả lời của AI. Nhờ vậy người học đối chiếu được hai màn hình với nhau. *@
+
+<div class="page-header">
+    <div class="page-header-row">
+        <div>
+            <h1>@Icon.Show("book") @Model.Title</h1>
+            <p>@Model.TotalChunks đoạn · trang @(Model.Page + 1)/@Model.TotalPages</p>
+        </div>
+        <div class="u-row u-gap-xs u-wrap">
+            @* 🆕 (2026-10-07, đợt 23) Màn chia đôi: mở đúng đoạn đầu của trang đang đọc, để chuyển
+               sang đó không mất chỗ. Trình đọc này vẫn là nơi ghi chú, tô sáng và tạo thẻ. *@
+            <a href="/document/study/@Model.DocumentId?chunk=@(Model.Chunks.Count > 0 ? Model.Chunks[0].ChunkIndex : 0)" class="btn btn-primary btn-sm">@Icon.Show("chat") Đọc + hỏi song song</a>
+            <a href="/document/outline/@Model.DocumentId" class="btn btn-secondary btn-sm">@Icon.Show("target") Lộ trình học</a>
+            <a href="/document/detail/@Model.DocumentId" class="btn btn-secondary btn-sm">Tóm lược</a>
+        </div>
+    </div>
+</div>
+
+@if (!string.IsNullOrWhiteSpace(Model.Summary) && Model.Page == 0)
+{
+    @* 🔧 (2026-10-22, đợt 28) Tóm tắt thu vào "Xem thêm": người mở trình đọc là để ĐỌC tài liệu — một khối tóm tắt
+       dài đặt trên đoạn đầu tiên đẩy nội dung chính xuống dưới màn hình. *@
+    <details class="td-fold is-panel reader-summary">
+        <summary>@Icon.Show("sparkle") Tóm tắt của AI @Icon.Show("chevron-down")</summary>
+        <p class="u-sm u-secondary u-break">@Model.Summary</p>
+    </details>
+}
+
+@* Thanh công cụ nổi lên khi bôi đen. Nằm NGOÀI vùng đọc để việc hiện nó không làm dịch
+   chuyển nội dung và huỷ mất vùng chọn của người dùng. *@
+<div id="reader-toolbar" class="reader-toolbar" hidden>
+    <span class="reader-toolbar-label" id="reader-selection-count"></span>
+    <button type="button" class="btn btn-primary btn-sm" id="reader-ask">
+        @Icon.Show("chat") Hỏi AI về đoạn này
+    </button>
+    <form asp-controller="Document" asp-action="SelectionCards" method="post" class="u-mb-0" id="reader-card-form">
+        <input type="hidden" name="id" value="@Model.DocumentId" />
+        <input type="hidden" name="page" value="@Model.Page" />
+        <input type="hidden" name="selectedText" id="reader-selected-text" />
+        <button type="submit" class="btn btn-secondary btn-sm">@Icon.Show("cards") Tạo flashcard</button>
+    </form>
+    @* 🆕 (2026-09-03, đợt 5) GHI CHÚ. Mở một form nhỏ ngay tại chỗ thay vì chuyển trang:
+       người học đang đọc dở, chuyển trang là cắt mạch đọc — cùng lập luận với việc tạo
+       flashcard ở trên cũng quay về đúng trang đang đọc. *@
+    <button type="button" class="btn btn-secondary btn-sm" id="reader-note-open">
+        @Icon.Show("note") Ghi chú
+    </button>
+    <button type="button" class="btn btn-secondary btn-sm" id="reader-dismiss" title="Bỏ chọn">&times;</button>
+</div>
+
+@* 🆕 (2026-09-03, đợt 5) Form ghi chú, ẩn cho tới khi người học bấm nút "Ghi chú".
+   Dùng thuộc tính hidden chứ không phải style inline để zenith.js bật/tắt bằng el.hidden —
+   quy ước đã áp dụng từ đợt 4 sau khi phát hiện lỗi CSS đè [hidden]. *@
+<div id="reader-note-form" class="reader-note-form" hidden>
+    <form asp-controller="Document" asp-action="SaveNote" method="post">
+        <input type="hidden" name="id" value="@Model.DocumentId" />
+        <input type="hidden" name="page" value="@Model.Page" />
+        <input type="hidden" name="chunkIndex" id="reader-note-chunk" value="0" />
+        <input type="hidden" name="selectedText" id="reader-note-selected" />
+
+        <div class="reader-note-quote" id="reader-note-quote"></div>
+
+        <textarea name="content" class="form-input reader-note-input"
+                  maxlength="@Zenith.Application.Features.Documents.NoteRules.MaxContentLength"
+                  placeholder="Viết ghi chú của bạn (để trống nếu chỉ muốn tô sáng)…"></textarea>
+
+        <div class="reader-note-actions">
+            <div class="reader-note-colors">
+                @foreach (var mau in Zenith.Application.Features.Documents.NoteRules.ValidColorTags)
+                {
+                    var macDinh = mau == Zenith.Application.Features.Documents.NoteRules.DefaultColorTag;
+                    <label class="note-color note-tag-@mau" title="@Zenith.Application.Features.Documents.NoteRules.ColorLabel(mau)">
+                        <input type="radio" name="colorTag" value="@mau" checked="@macDinh" />
+                        <span>@Zenith.Application.Features.Documents.NoteRules.ColorLabel(mau)</span>
+                    </label>
+                }
+            </div>
+            <div class="u-row">
+                <button type="button" class="btn btn-secondary btn-sm" id="reader-note-cancel">Huỷ</button>
+                <button type="submit" class="btn btn-primary btn-sm">Lưu ghi chú</button>
+            </div>
+        </div>
+    </form>
+</div>
+
+@* 🆕 (2026-10-25, đợt 29) Tài liệu xử lý theo cách cũ: bảng, sơ đồ chữ, danh sách đã bị ép phẳng thành một khối lúc
+   lưu — không sửa được ở bước hiển thị. Nói thẳng và cho nút xử lý lại; August chọn để người dùng tự quyết vì xử lý
+   lại tốn lượt AI và đánh số lại các đoạn (ghi chú cũ có thể không còn chỗ neo). *@
+@if (Model.LegacyFormat)
+{
+    <div class="td-focus is-warn reader-legacy">
+        <span class="td-focus-ic" aria-hidden="true">@Icon.Show("doc")</span>
+        <div class="td-focus-tx">
+            <b>Tài liệu này được đọc theo cách cũ</b>
+            <small>Bảng và sơ đồ có thể bị dính thành một khối. Xử lý lại để hiển thị đúng.</small>
+        </div>
+        @if (Model.CanReprocess)
+        {
+            <form asp-action="Reprocess" asp-route-id="@Model.DocumentId" method="post"
+                  data-confirm="Xử lý lại tài liệu này? Mất khoảng 1–2 phút. Ghi chú gắn với đoạn cũ có thể không còn chỗ neo.">
+                <button type="submit" class="btn btn-primary btn-sm">@Icon.Show("upload") Xử lý lại</button>
+            </form>
+        }
+    </div>
+}
+
+@* 🔧 (2026-10-25, đợt 29) BỐ CỤC: cột đọc ở giữa (~72 ký tự/dòng) + mục lục bám theo bên phải (August chọn).
+   Trước đây cột chữ max-width 68ch nằm lệch trái trong một thẻ rộng cả màn hình — nửa phải bỏ trống. *@
+<div class="reader-layout@(Model.Toc.Count > 1 ? " has-toc" : "")">
+<div class="card reader" id="reader-body" data-document-id="@Model.DocumentId">
+    @foreach (var chunk in Model.Chunks)
+    {
+        @* 🔧 (2026-10-07, đợt 23) id="chunk-N": để một đường dẫn kiểu /document/read/{id}?page=2#chunk-12
+           (trang Đánh giá của Admin dùng) cuộn thẳng tới đoạn đó. CSS :target tô sáng nó. *@
+        <section class="reader-chunk" id="chunk-@chunk.ChunkIndex" data-chunk-index="@chunk.ChunkIndex">
+            @* Số hiệu đoạn — khớp với chip nguồn trong câu trả lời của AI. *@
+            <div class="reader-chunk-no" title="Đoạn số @chunk.ChunkIndex — cũng chính là số hiệu nguồn AI trích dẫn">
+                @chunk.ChunkIndex
+                @* 🆕 (2026-09-03, đợt 5) Chấm báo đoạn này đã có ghi chú — để lướt qua trang là
+                   thấy ngay mình đã đánh dấu chỗ nào, không phải đọc lại từ đầu. *@
+                @if (Model.NoteCountByChunk.TryGetValue(chunk.ChunkIndex, out var soGhiChu) && soGhiChu > 0)
+                {
+                    <span class="reader-chunk-notes" title="@soGhiChu ghi chú ở đoạn này">@soGhiChu</span>
+                }
+            </div>
+            @* 🔧 (2026-09-13, đợt 11) Tách đoạn khi hiển thị thay vì đổ nguyên một khối chữ.
+               Từ đợt này DocumentTextExtractor đã giữ được ranh giới dòng và trang, nên ở đây
+               chỉ cần dựng lại chúng thành các khối đọc được. Tài liệu tải lên TRƯỚC đợt 11
+               không có dấu xuống dòng nào, SplitParagraphs trả về đúng một khối — hiện y như cũ,
+               không vỡ giao diện; muốn đẹp thì tải lại tệp. *@
+            @* 🔧 (2026-10-25, đợt 29) Dựng ĐÚNG LOẠI khối (ReaderFormat): bảng → <table>, sơ đồ chữ → <pre> phông đều
+               nét (giữ căn lề, cuộn ngang khi rộng), danh sách → <ul>, còn lại → đoạn văn. Nhãn "[tiêu đề]" ở dòng
+               đầu đoạn hiện thành tiêu đề in đậm thay vì nằm lẫn trong chữ. *@
+            <div class="reader-chunk-text">
+                @{
+                    var tieuDe = Zenith.Application.Features.Documents.DocumentOutline.HeadingOf(chunk.Content);
+                    var noiDung = tieuDe is null ? chunk.Content : chunk.Content[(chunk.Content.IndexOf('\n') + 1)..];
+                }
+                @if (tieuDe is not null)
+                {
+                    <h3 class="reader-h">@tieuDe</h3>
+                }
+                @foreach (var khoi in Zenith.Application.Features.Documents.ReaderFormat.Blocks(noiDung))
+                {
+                    switch (khoi.Kind)
+                    {
+                        case Zenith.Application.Features.Documents.ReaderFormat.Kind.Table:
+                            <div class="reader-table-wrap" tabindex="0">
+                                <table class="reader-table">
+                                    <thead><tr>@foreach (var o in khoi.Rows[0]) { <th>@o</th> }</tr></thead>
+                                    <tbody>
+                                        @foreach (var hang in khoi.Rows.Skip(1))
+                                        {
+                                            <tr>@foreach (var o in hang) { <td>@o</td> }</tr>
+                                        }
+                                    </tbody>
+                                </table>
+                            </div>
+                            break;
+                        case Zenith.Application.Features.Documents.ReaderFormat.Kind.Pre:
+                            <pre class="reader-pre" tabindex="0">@string.Join("\n", khoi.Lines)</pre>
+                            break;
+                        case Zenith.Application.Features.Documents.ReaderFormat.Kind.List:
+                            <ul class="reader-list">
+                                @foreach (var muc in khoi.Lines) { <li>@muc</li> }
+                            </ul>
+                            break;
+                        default:
+                            <p>@string.Join("\n", khoi.Lines)</p>
+                            break;
+                    }
+                }
+            </div>
+            @* 🆕 (2026-10-22, đợt 27) Câu ngữ cảnh của Contextual Retrieval — thu gọn sẵn, mở ra mới thấy. Đây là
+               thứ được ghép vào trước đoạn khi tìm kiếm; cho người học xem để họ biết vì sao một đoạn "không
+               nhắc tên" vẫn được tìm thấy, và để lộ ngay nếu AI đặt đoạn vào sai phần. *@
+            @if (!string.IsNullOrEmpty(chunk.SearchContext))
+            {
+                <details class="reader-chunk-ctx">
+                    <summary>@Icon.Show("search") Hệ thống hiểu đoạn này là</summary>
+                    <p>@chunk.SearchContext</p>
+                </details>
+            }
+        </section>
+    }
+</div>
+@if (Model.Toc.Count > 1)
+{
+    <aside class="reader-toc" aria-label="Mục lục tài liệu">
+        <div class="reader-toc-head">Mục lục</div>
+        <ol>
+            @foreach (var muc in Model.Toc)
+            {
+                var cungTrang = muc.Page == Model.Page;
+                var lienKet = cungTrang ? "#chunk-" + muc.ChunkIndex : "/document/read/" + Model.DocumentId + "?page=" + muc.Page + "#chunk-" + muc.ChunkIndex;
+                <li class="@("is-d" + muc.Depth + (cungTrang ? " is-here" : ""))"><a href="@lienKet" title="@muc.Title">@muc.Title</a></li>
+            }
+        </ol>
+    </aside>
+}
+</div>
+
+@* 🆕 (2026-09-03, đợt 5) BẢNG GHI CHÚ — mục lục do chính người học tạo ra.
+   Liệt kê ghi chú của TOÀN BỘ tài liệu chứ không riêng trang đang xem: nếu chỉ hiện ghi chú
+   của trang hiện tại thì nó mất hẳn công dụng mục lục, và người học phải lật từng trang mới
+   nhớ mình đã đánh dấu những gì. Xem DocumentReaderDto.Notes. *@
+@if (Model.Notes.Any())
+{
+    <div class="card reader-notes">
+        <div class="panel-head is-flat">
+            @Icon.Show("note") Ghi chú của bạn
+            <span class="u-sm u-muted">(@Model.Notes.Count)</span>
+        </div>
+
+        <ul class="note-list">
+            @foreach (var note in Model.Notes)
+            {
+                var trangCuaNote = note.ChunkIndex / Zenith.Application.Features.Documents.Queries.GetDocumentReaderQueryHandler.ChunksPerPage;
+                <li class="note-item note-tag-@note.ColorTag">
+                    <div class="note-item-head">
+                        <span class="note-badge">@note.ColorLabel</span>
+                        @if (note.AnchorStillValid)
+                        {
+                            <a href="/document/read/@Model.DocumentId?page=@trangCuaNote" class="note-jump">
+                                Đoạn @note.ChunkIndex →
+                            </a>
+                        }
+                        else
+                        {
+                            @* Tài liệu đã được đánh chỉ mục lại và đoạn neo không còn. Ghi chú
+                               KHÔNG bị xoá — mất công sức ghi chép của người học là cái giá
+                               đắt hơn nhiều so với một liên kết hỏng. *@
+                            <span class="note-jump is-dead" title="Đoạn gốc không còn sau khi tài liệu được xử lý lại">
+                                Đoạn @note.ChunkIndex (không còn)
+                            </span>
+                        }
+                    </div>
+
+                    <blockquote class="note-quote">@note.Preview</blockquote>
+
+                    @if (!string.IsNullOrWhiteSpace(note.Content))
+                    {
+                        <p class="note-content">@note.Content</p>
+                    }
+
+                    <form asp-controller="Document" asp-action="DeleteNote" method="post" class="u-mb-0"
+                          data-confirm="Xoá ghi chú này?">
+                        <input type="hidden" name="id" value="@Model.DocumentId" />
+                        <input type="hidden" name="page" value="@Model.Page" />
+                        <input type="hidden" name="noteId" value="@note.Id" />
+                        <button type="submit" class="btn-link-danger">Xoá</button>
+                    </form>
+                </li>
+            }
+        </ul>
+    </div>
+}
+
+<nav class="reader-nav">
+    @if (Model.HasPrevious)
+    {
+        <a href="/document/read/@Model.DocumentId?page=@(Model.Page - 1)" class="btn btn-secondary">← Trang trước</a>
+    }
+    else
+    {
+        <span></span>
+    }
+
+    <span class="u-sm u-muted">Trang @(Model.Page + 1) / @Model.TotalPages</span>
+
+    @if (Model.HasNext)
+    {
+        <a href="/document/read/@Model.DocumentId?page=@(Model.Page + 1)" class="btn btn-secondary">Trang sau →</a>
+    }
+    else
+    {
+        <span></span>
+    }
+</nav>
+
+@section Scripts {
+    <script nonce="@CspNonce.Of(Context)">
+        // Toàn bộ logic bôi đen nằm trong zenith.js (initDocumentReader) để giữ view chỉ còn
+        // cấu trúc và dữ liệu — quy ước áp dụng cho mọi phần viết mới từ đợt 3.
+        initDocumentReader('@Model.DocumentId');
+    </script>
+}

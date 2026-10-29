@@ -1,0 +1,86 @@
+@model Zenith.Application.Common.DTOs.Leaderboard.LeaderboardDto
+@{
+    ViewData["Title"] = "Bảng xếp hạng";
+}
+
+@* 🆕 (2026-08-25) Bảng xếp hạng — ♻️ ý tưởng port từ LeaderboardController của project cũ
+   EduRAG (xếp theo điểm quiz trung bình, filter theo kỳ, card "hạng của tôi" nổi bật), viết
+   lại toàn bộ view/CSS cho khớp hệ thống thiết kế duotone xanh→tím của Zenith. Xếp hạng theo
+   ĐIỂM TRUNG BÌNH trong kỳ (không dùng XpPoints vì đó là số cộng dồn suốt đời, không lọc được
+   theo tuần/tháng) — XP/Level chỉ hiển thị như thông tin phụ trên mỗi dòng. *@
+
+<div class="page-header">
+    <h1>@Icon.Show("trophy") Bảng xếp hạng</h1>
+    <p>Xếp theo điểm quiz trung bình @Hint.Tip("Càng làm đều và càng chính xác, hạng càng cao.", "cách xếp hạng")</p>
+</div>
+
+@* 🔧 (2026-10-26, đợt 30) Ba nút đặc → nhóm chọn .td-seg như các trang khác: chọn khoảng thời gian là LỌC, không phải
+   hành động chính của trang, nên không nên mang màu nút chính. aria-current = null thì Razor bỏ hẳn thuộc tính. *@
+<nav class="td-seg period-tabs" aria-label="Khoảng thời gian">
+    <a href="/leaderboard?period=all" aria-current="@(Model.Period == "all" ? "page" : null)">Tất cả</a>
+    <a href="/leaderboard?period=month" aria-current="@(Model.Period == "month" ? "page" : null)">Tháng này</a>
+    <a href="/leaderboard?period=week" aria-current="@(Model.Period == "week" ? "page" : null)">Tuần này</a>
+</nav>
+
+@if (Model.TopEntries.Count == 0)
+{
+    @* 🔧 (2026-10-07, đợt 23) Trạng thái rỗng dùng chung — xem Shared/_EmptyState.cshtml. *@
+    @await Html.PartialAsync("_EmptyState", new Zenith.Web.Models.EmptyStateViewModel(
+        "🏆", "Chưa có ai lên bảng trong kỳ này",
+        "Bảng xếp theo điểm kinh nghiệm kiếm được từ lượt làm quiz ĐẦU TIÊN của mỗi bài. Làm một bài là bạn đứng đầu kỳ này.",
+        "Làm quiz ngay →", "/quiz/create"))
+}
+else
+{
+    @* Card "hạng của tôi" — nổi bật kể cả khi không lọt top 50 *@
+    @if (Model.MyEntry != null)
+    {
+        <div class="rank-hero">
+            <div class="rank-hero-number">
+                @(Model.MyEntry.Rank == 1 ? "🥇" : Model.MyEntry.Rank == 2 ? "🥈" : Model.MyEntry.Rank == 3 ? "🥉" : "#" + Model.MyEntry.Rank)
+            </div>
+            <div class="rank-hero-body">
+                <div class="rank-hero-title">Hạng của bạn trong @(Model.Period == "all" ? "toàn bộ thời gian" : Model.Period == "month" ? "tháng này" : "tuần này") · trên tổng @Model.TotalRankedUsers người</div>
+                <div class="rank-hero-stats">
+                    <span>⭐ Điểm TB: <strong>@Model.MyEntry.AverageScore.ToString("F0")%</strong></span>
+                    <span>📝 @Model.MyEntry.AttemptCount bài đã làm</span>
+                    <span>🎯 Cao nhất: @Model.MyEntry.BestScore%</span>
+                </div>
+            </div>
+        </div>
+    }
+    else
+    {
+        <div class="card mb-20 fs-13 u-muted">
+            Bạn chưa làm quiz nào trong kỳ này nên chưa có hạng — <a class="u-accent" href="/quiz/create">làm 1 bài</a> để xuất hiện trên bảng nhé.
+        </div>
+    }
+
+    <h3 class="section-title">Top @Model.TopEntries.Count @(Model.TotalRankedUsers > Model.TopEntries.Count ? $"(trên tổng {Model.TotalRankedUsers} người)" : "")</h3>
+    <div class="leaderboard-list">
+        @foreach (var entry in Model.TopEntries)
+        {
+            var initial = entry.FullName.Length > 0 ? entry.FullName[0].ToString().ToUpper() : "U";
+            var rankClass = entry.Rank <= 3 ? $"top{entry.Rank}" : "";
+            <div class="leaderboard-row @(entry.IsCurrentUser ? "is-me" : "")">
+                <div class="leaderboard-rank @rankClass">
+                    @(entry.Rank == 1 ? "🥇" : entry.Rank == 2 ? "🥈" : entry.Rank == 3 ? "🥉" : "#" + entry.Rank)
+                </div>
+                @if (!string.IsNullOrEmpty(entry.AvatarUrl))
+                {
+                    <img src="@entry.AvatarUrl" class="leaderboard-avatar" alt="" />
+                }
+                else
+                {
+                    <div class="leaderboard-avatar">@initial</div>
+                }
+                <div class="leaderboard-name">
+                    @entry.FullName @(entry.IsCurrentUser ? "(Bạn)" : "")
+                    <div class="leaderboard-meta">@entry.AttemptCount bài · cao nhất @entry.BestScore%</div>
+                </div>
+                <span class="leaderboard-level-badge">Lv.@entry.Level</span>
+                <div class="leaderboard-score">@entry.AverageScore.ToString("F0")%</div>
+            </div>
+        }
+    </div>
+}

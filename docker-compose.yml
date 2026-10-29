@@ -1,0 +1,17 @@
+# 🆕 (2026-10-21, đợt 25) Qdrant chạy NGAY TRÊN MÁY bằng Docker — dùng cho buổi bảo vệ.
+#
+# Vì sao: Qdrant Cloud bản miễn phí tự TẠM DỪNG cụm khi lâu không dùng (đã xảy ra ngày 12/09/2026).
+# Đúng lúc bảo vệ mà cụm đang ngủ thì hỏi đáp chỉ còn tìm theo từ khoá. Chạy cục bộ thì không phụ
+# thuộc mạng hay tài khoản cloud.
+#
+# Cách dùng: xem tools/bao-ve/HUONG-DAN.md (chạy tools/bao-ve/chay-demo.ps1 là đủ).
+services:
+  qdrant:
+    image: qdrant/qdrant:v1.12.4      # ghim phiên bản: bản mới hơn có thể đổi định dạng lưu
+    container_name: zenith-qdrant
+    restart: unless-stopped
+    ports:
+      - "6333:6333"                   # REST + bảng điều khiển web (http://localhost:6333/dashboard)
+      - "6334:6334"                   # gRPC — Zenith nói chuyện qua cổng này (Qdrant:Port = 6334)
+    volumes:
+      - ./qdrant_data:/qdrant/storage # dữ liệu vector nằm lại trên ổ đĩa, tắt máy không mất

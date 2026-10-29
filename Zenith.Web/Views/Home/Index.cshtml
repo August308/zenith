@@ -1,0 +1,554 @@
+@{
+    Layout = null;  // Trang chủ không dùng khung sidebar của phần ứng dụng
+    ViewData["Title"] = "Zenith — Học thông minh hơn với AI cá nhân hoá";
+}
+@*
+    🔧 (2026-09-09, đợt 8) VIẾT LẠI TOÀN BỘ TRANG CHỦ.
+
+    ━━ VÌ SAO ĐÁNG LÀM LẠI TỪ ĐẦU ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    Đây là màn hình DUY NHẤT người chưa đăng nhập nhìn thấy, và là màn hình đầu tiên hội
+    đồng thấy khi mở demo. Bản cũ có đúng ba khối (nav / hero / 6 thẻ tính năng) và mọi
+    kiểu dáng viết thẳng bằng thuộc tính style nội tuyến — tức là nó vừa mỏng vừa đi
+    ngược lại chính việc đợt 6 vừa làm (dịch 296 chỗ style nội tuyến thành lớp).
+
+    Nội dung bản cũ cũng chỉ LIỆT KÊ tính năng. Người đọc không có lý do nào để tin, vì
+    không nhìn thấy sản phẩm và không thấy phần thông minh nằm ở đâu.
+
+    ━━ BỐN THAY ĐỔI CÓ CHỦ ĐÍCH ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    ① Ảnh xem trước sản phẩm dựng bằng HTML THẬT ngay cạnh hero — người đọc thấy sản
+       phẩm trước khi phải đăng ký. Không dùng ảnh chụp: ảnh sẽ lỗi thời và không tự đổi
+       theo chế độ sáng/tối, còn bản dựng bằng token màu thì luôn khớp với sản phẩm.
+    ② Mục "Bên trong có gì" vẽ ĐƯỜNG CONG QUÊN của FSRS và ĐƯỜNG HỘI TỤ năng lực của
+       IRT bằng SVG nội tuyến. Đây là phần khó nhất của đồ án và trước nay hoàn toàn vô
+       hình; hội đồng chấm "có AI thật không" bằng thứ họ nhìn thấy được.
+    ③ Ba bước "tải lên → hỏi → ôn" đặt trước danh sách tính năng: người ta cần hiểu MÌNH
+       PHẢI LÀM GÌ trước khi quan tâm hệ thống làm được gì.
+    ④ Toàn bộ kiểu dáng chuyển sang lớp có tiền tố `lp-` (nay trong zenith-ui.css, mục 7.20). Không còn
+       thuộc tính style nội tuyến nào, trừ chiều cao các cột biểu đồ mẫu — thứ duy nhất
+       thực sự là DỮ LIỆU chứ không phải kiểu dáng.
+
+    ━━ VÌ SAO KHÔNG THÊM THƯ VIỆN ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    Hiệu ứng hiện dần dùng IntersectionObserver có sẵn trong trình duyệt, biểu đồ vẽ tay
+    bằng SVG. Thêm AOS/GSAP/Chart.js vào riêng trang này sẽ phải mở thêm nguồn ngoài
+    trong CSP và làm chậm đúng trang cần nhanh nhất.
+*@
+<!DOCTYPE html>
+<html lang="vi" data-theme="dark">
+<head>
+    @await Html.PartialAsync("_HeadCommon")
+    <title>@ViewData["Title"]</title>
+    <meta name="description" content="Zenith — nền tảng học tập cá nhân hoá bằng AI: hỏi đáp trực tiếp với tài liệu của bạn, tự sinh quiz, ôn flashcard theo lịch FSRS-6 và phân tích điểm yếu." />
+</head>
+<body>
+@* 🔧 (2026-09-03, đợt 5) NHÚNG SPRITE ICON.
+   Trang này đặt Layout = null nên KHÔNG đi qua _Layout.cshtml — nơi duy nhất nhúng
+   _IconSprite. Thiếu nó thì mọi @@Icon.Show(...) trên trang render ra <svg><use
+   href="#i-..."> trỏ vào một id KHÔNG TỒN TẠI: trình duyệt không báo lỗi, không ghi
+   gì ra console, chỉ hiện một ô trống. *@
+@await Html.PartialAsync("_IconSprite")
+
+<div class="lp">
+
+    @* ══ THANH ĐIỀU HƯỚNG ═══════════════════════════════════════════════════════ *@
+    <nav class="lp-nav" id="lpNav">
+        <div class="lp-nav-inner">
+            <a href="/" class="lp-logo">
+                @* 🔧 (2026-10-26, đợt 30) Cùng dấu sao với thanh trên và trang đăng nhập — trước là ô chữ "Z" riêng của trang chủ. *@
+                <svg width="28" height="28" viewBox="0 0 26 26" aria-hidden="true"><circle cx="13" cy="13" r="12" fill="none" stroke="var(--border-strong)"/><path d="M13 3 L15 11 L23 13 L15 15 L13 23 L11 15 L3 13 L11 11 Z" fill="var(--accent)"/></svg>
+                <span>Zenith</span>
+            </a>
+            <div class="lp-nav-links">
+                <a href="#cach-dung"   class="lp-nav-link">Cách dùng</a>
+                <a href="#tinh-nang"   class="lp-nav-link">Tính năng</a>
+                <a href="#ben-trong"   class="lp-nav-link">Bên trong</a>
+            </div>
+            <div class="fx-1"></div>
+            <button class="theme-toggle u-mr-sm" data-act="toggleTheme" title="Đổi giao diện sáng/tối">
+                <span id="theme-icon">@Icon.Show("moon")</span>
+            </button>
+            <a href="/auth/login" class="lp-nav-link u-mr-sm">Đăng nhập</a>
+            <a href="/auth/register" class="lp-btn lp-btn-primary">Bắt đầu miễn phí</a>
+        </div>
+    </nav>
+
+    @* ══ HERO ═══════════════════════════════════════════════════════════════════ *@
+    <header class="lp-hero lp-paper">
+        <div class="lp-aura" aria-hidden="true"></div>
+        <div class="lp-wrap">
+            <div class="lp-hero-grid">
+
+                <div>
+                    <span class="lp-eyebrow">
+                        <span class="lp-eyebrow-tag">MỚI</span>
+                        Đề cương ôn tập tự động từ ghi chú của bạn
+                    </span>
+
+                    <h1 class="lp-h1">Tài liệu của bạn,<br /><em>trở thành gia sư riêng</em></h1>
+
+                    <p class="lp-lead">
+                        Tải giáo trình lên một lần. Zenith đọc hiểu, trả lời câu hỏi có trích dẫn
+                        nguồn, tự sinh đề kiểm tra và nhắc bạn ôn đúng lúc sắp quên.
+                    </p>
+
+                    <div class="lp-cta">
+                        <a href="/auth/register" class="lp-btn lp-btn-primary">
+                            Bắt đầu miễn phí @Icon.Show("arrow-right")
+                        </a>
+                        <a href="#ben-trong" class="lp-btn lp-btn-ghost">
+                            @Icon.Show("sparkle") Xem cách nó hoạt động
+                        </a>
+                    </div>
+
+                    @* Ba lời cam kết thay cho con số người dùng bịa ra. Một sản phẩm đồ án
+                       chưa có người dùng thật thì mọi con số "10.000 sinh viên tin dùng" đều
+                       là nói dối, và hội đồng sẽ hỏi lấy đâu ra. Nói thứ kiểm chứng được. *@
+                    <div class="lp-assure">
+                        <span>@Icon.Show("check") Không cần thẻ tín dụng</span>
+                        <span>@Icon.Show("check") Tài liệu chỉ mình bạn đọc được</span>
+                        <span>@Icon.Show("check") Hỗ trợ PDF, DOCX và PPTX tiếng Việt</span>
+                    </div>
+                </div>
+
+                @* ── Ảnh xem trước: HTML thật, không phải ảnh chụp ─────────────────── *@
+                <div class="lp-preview" aria-hidden="true">
+                    <div class="lp-preview-bar">
+                        <span class="lp-dot"></span><span class="lp-dot"></span><span class="lp-dot"></span>
+                        <span class="lp-preview-title">Zenith · Bảng điều khiển</span>
+                    </div>
+                    <div class="lp-preview-body">
+                        <div class="lp-mini-row">
+                            <div class="lp-mini">
+                                <div class="lp-mini-label">Chuỗi ngày</div>
+                                <div class="lp-mini-value c-warning">12</div>
+                            </div>
+                            <div class="lp-mini">
+                                <div class="lp-mini-label">Thẻ cần ôn</div>
+                                <div class="lp-mini-value c-accent">27</div>
+                            </div>
+                            <div class="lp-mini">
+                                <div class="lp-mini-label">Điểm quiz</div>
+                                <div class="lp-mini-value c-success">86%</div>
+                            </div>
+                        </div>
+
+                        <div class="lp-mini-wide">
+                            <div class="lp-mini-label">Tiến bộ 12 tuần gần đây</div>
+                            @* Chiều cao từng cột là DỮ LIỆU của biểu đồ, nên nó ở lại trong
+                               thuộc tính style. Đưa 12 giá trị này thành 12 lớp CSS sẽ là
+                               nhét dữ liệu vào bảng kiểu dáng — đúng thứ khiến bảng kiểu
+                               phình ra và không ai dám sửa. *@
+                            <div class="lp-bars">
+                                <div class="lp-bar" style="height:32%"></div>
+                                <div class="lp-bar" style="height:48%"></div>
+                                <div class="lp-bar" style="height:41%"></div>
+                                <div class="lp-bar" style="height:62%"></div>
+                                <div class="lp-bar" style="height:55%"></div>
+                                <div class="lp-bar" style="height:74%"></div>
+                                <div class="lp-bar" style="height:68%"></div>
+                                <div class="lp-bar" style="height:85%"></div>
+                                <div class="lp-bar" style="height:79%"></div>
+                                <div class="lp-bar" style="height:92%"></div>
+                                <div class="lp-bar" style="height:88%"></div>
+                                <div class="lp-bar" style="height:100%"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </header>
+
+    @* ══ DẢI CÔNG NGHỆ ══════════════════════════════════════════════════════════ *@
+    <div class="lp-strip">
+        <div class="lp-wrap lp-strip-inner">
+            <span class="lp-strip-label">Chạy trên</span>
+            <span class="lp-chip">ASP.NET Core 8</span>
+            <span class="lp-chip">SQL Server</span>
+            <span class="lp-chip">Qdrant</span>
+            <span class="lp-chip">Cohere embed-v4</span>
+            <span class="lp-chip">Gemini Flash</span>
+            <span class="lp-chip">SignalR</span>
+        </div>
+    </div>
+
+    @* ══ BA BƯỚC ════════════════════════════════════════════════════════════════ *@
+    <section class="lp-section lp-paper" id="cach-dung">
+        <div class="lp-wrap">
+            <div class="lp-head">
+                <div class="lp-kicker">Cách dùng</div>
+                <h2 class="lp-h2">Ba bước, không cần cài gì</h2>
+                <p class="lp-sub">Từ lúc mở trình duyệt tới lúc có bộ thẻ ôn đầu tiên mất chưa tới năm phút.</p>
+            </div>
+
+            <div class="lp-steps">
+                <div class="lp-step">
+                    <h3>Tải giáo trình lên</h3>
+                    <p>
+                        Kéo thả tệp PDF, DOCX hoặc PPTX. Zenith tự cắt theo tiêu đề chương mục, dựng
+                        mục lục và lập chỉ mục ngữ nghĩa cho toàn bộ nội dung.
+                    </p>
+                </div>
+                <div class="lp-step">
+                    <h3>Hỏi và làm bài</h3>
+                    <p>
+                        Hỏi bất cứ điều gì, câu trả lời luôn kèm đoạn trích được lấy làm căn cứ.
+                        Bấm một nút là có ngay đề kiểm tra sinh từ chính tài liệu đó.
+                    </p>
+                </div>
+                <div class="lp-step">
+                    <h3>Ôn đúng lúc sắp quên</h3>
+                    <p>
+                        Mỗi thẻ được hẹn lại theo trí nhớ thật của riêng bạn. Không ôn thừa thứ
+                        đã thuộc, không bỏ sót thứ sắp rơi.
+                    </p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    @* ══ TÍNH NĂNG ══════════════════════════════════════════════════════════════ *@
+    <section class="lp-section lp-section-alt" id="tinh-nang">
+        <div class="lp-wrap">
+            <div class="lp-head">
+                <div class="lp-kicker">Tính năng</div>
+                <h2 class="lp-h2">Một nơi cho cả chu trình học</h2>
+                <p class="lp-sub">Đọc, hỏi, kiểm tra, ôn lại và biết mình đang yếu ở đâu — không phải nhảy qua sáu ứng dụng khác nhau.</p>
+            </div>
+
+            <div class="lp-bento">
+                @* Ô RỘNG GẤP ĐÔI, bố cục ngang. Đây là tính năng bán được sản phẩm nên nó
+                   phải to hơn năm ô còn lại — lưới sáu ô đều tăm tắp nói rằng sáu thứ này
+                   quan trọng ngang nhau, mà điều đó không đúng. *@
+                <div class="lp-feat is-wide">
+                    <div class="lp-feat-icon lp-t-accent">@Icon.Show("chat")</div>
+                    <h3>Hỏi đáp có trích dẫn</h3>
+                    <p>Mỗi câu trả lời chỉ rõ lấy từ đoạn nào trong tài liệu của bạn, bấm vào là nhảy thẳng tới chỗ đọc.</p>
+                    <span class="lp-feat-tag">RRF + rerank</span>
+                </div>
+                <div class="lp-feat">
+                    <div class="lp-feat-icon lp-t-accent-2">@Icon.Show("quiz")</div>
+                    <h3>Đề kiểm tra tự sinh</h3>
+                    <p>Câu hỏi rút từ chính nội dung bạn vừa đọc. Chế độ thích ứng chọn câu kế tiếp theo đúng trình độ hiện tại.</p>
+                    <span class="lp-feat-tag">IRT / Rasch</span>
+                </div>
+                <div class="lp-feat">
+                    <div class="lp-feat-icon lp-t-warning">@Icon.Show("cards")</div>
+                    <h3>Lịch ôn theo trí nhớ</h3>
+                    <p>Thuật toán lặp lại ngắt quãng thế hệ 6 ước lượng riêng độ bền trí nhớ — và cả tốc độ quên — của bạn cho từng thẻ.</p>
+                    <span class="lp-feat-tag">FSRS-6 · 21 tham số</span>
+                </div>
+                <div class="lp-feat">
+                    <div class="lp-feat-icon lp-t-success">@Icon.Show("chart")</div>
+                    <h3>Chỉ ra chỗ đang hổng</h3>
+                    <p>Phát hiện đoán mò, chủ đề yếu và giai đoạn chững lại, kèm việc cụ thể nên làm tiếp theo.</p>
+                    <span class="lp-feat-tag">8 mẫu nhận dạng</span>
+                </div>
+                <div class="lp-feat">
+                    <div class="lp-feat-icon lp-t-accent">@Icon.Show("note")</div>
+                    <h3>Ghi chú thành đề cương</h3>
+                    <p>Bôi đen khi đọc, tới kỳ thi xuất ra một bản đề cương sắp theo mục lục, có sẵn phần trăm đúng từng mục.</p>
+                    <span class="lp-feat-tag">Xuất Markdown</span>
+                </div>
+                @* Thẻ khép lưới: chiếm trọn chiều ngang thay vì span 4 — nếu để span 4 thì
+                   hàng cuối hở mất 2 cột, một khoảng trống không có lý do nào. *@
+                <div class="lp-feat is-wide is-full">
+                    <div class="lp-feat-icon lp-t-danger">@Icon.Show("shield")</div>
+                    <h3>Tài liệu là của riêng bạn</h3>
+                    <p>Mật khẩu băm bằng BCrypt, phiên đăng nhập giữ trong cookie HttpOnly. Không ai khác đọc được tài liệu bạn tải lên.</p>
+                    <span class="lp-feat-tag">JWT · BCrypt wf 12</span>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    @* ══ SỐ LIỆU KHỔ LỚN ════════════════════════════════════════════════════════
+       Điểm dừng cho mắt giữa hai mục dày chữ, và là chỗ bốn con số đáng nhớ nhất của đồ
+       án được nói to. Mọi con số ở đây đều là HẰNG SỐ TRONG MÃ hoặc kết quả đếm được,
+       không phải chỉ số marketing bịa ra — hội đồng hỏi thì chỉ thẳng vào tệp nguồn. *@
+    <section class="lp-section">
+        <div class="lp-wrap">
+            <div class="lp-stats">
+                <div class="lp-stat">
+                    <span class="lp-stat-num">21</span>
+                    <span class="lp-stat-cap">tham số FSRS-6<br />huấn luyện theo từng người</span>
+                </div>
+                <div class="lp-stat">
+                    <span class="lp-stat-num alt">90%</span>
+                    <span class="lp-stat-cap">ngưỡng nhớ lại<br />quyết định ngày ôn kế tiếp</span>
+                </div>
+                <div class="lp-stat">
+                    <span class="lp-stat-num">2</span>
+                    <span class="lp-stat-cap">cách tìm chạy song song<br />vector và BM25, rồi hợp nhất</span>
+                </div>
+                <div class="lp-stat">
+                    <span class="lp-stat-num alt">8</span>
+                    <span class="lp-stat-cap">mẫu hành vi<br />hệ thống tự nhận ra</span>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    @* ══ BÊN TRONG CÓ GÌ ════════════════════════════════════════════════════════ *@
+    <section class="lp-section lp-invert" id="ben-trong">
+        <div class="lp-wrap">
+            <div class="lp-head">
+                <div class="lp-kicker">Bên trong</div>
+                <h2 class="lp-h2">Không phải một lớp vỏ gọi API</h2>
+                <p class="lp-sub">
+                    Phần quyết định chất lượng nằm ở những thuật toán chạy trên máy chủ của Zenith,
+                    không nằm ở lời nhắc gửi cho mô hình ngôn ngữ.
+                </p>
+            </div>
+
+            @* ── ① FSRS ───────────────────────────────────────────────────────────── *@
+            <div class="lp-algo">
+                <div>
+                    <div class="lp-kicker">Lịch ôn tập</div>
+                    <h3>Hẹn ôn đúng lúc trí nhớ sắp rơi</h3>
+                    <p>
+                        Mỗi lần bạn đánh giá một thẻ, Zenith cập nhật lại hai đại lượng: độ khó của
+                        thẻ và độ bền trí nhớ hiện tại của bạn với nó. Lần ôn sau được hẹn vào đúng
+                        thời điểm xác suất nhớ lại rơi xuống 90%.
+                    </p>
+                    <ul class="lp-facts">
+                        <li>@Icon.Show("check") <span><b>21 tham số</b> của FSRS-6, huấn luyện lại theo lịch sử ôn của riêng bạn</span></li>
+                        <li>@Icon.Show("check") <span>Ôn sớm quá thì <b>phí thời gian</b>, muộn quá thì <b>phải học lại từ đầu</b></span></li>
+                        <li>@Icon.Show("check") <span>Thuật toán là hàm thuần, <b>có kiểm thử đơn vị</b>, không phụ thuộc đồng hồ máy</span></li>
+                    </ul>
+                </div>
+
+                @* SVG vẽ tay: hai đường cong quên. Vẽ bằng đường thẳng nối các điểm tính sẵn
+                   theo R = 0.9^(t/S) với S khác nhau — không cần thư viện, và mọi màu đều là
+                   biến của hệ thống nên tự đổi khi chuyển sáng/tối. *@
+                <div class="lp-algo-art">
+                    <svg viewBox="0 0 420 230" role="img" aria-label="Đồ thị đường cong quên: ôn lại đúng lúc giúp trí nhớ bền hơn">
+                        <line x1="42" y1="186" x2="404" y2="186" stroke="var(--border-strong)" stroke-width="1.5" />
+                        <line x1="42" y1="16"  x2="42"  y2="186" stroke="var(--border-strong)" stroke-width="1.5" />
+                        <line x1="42" y1="118" x2="404" y2="118" stroke="var(--border)" stroke-width="1" stroke-dasharray="4 5" />
+                        <text x="48" y="112" fill="var(--text-secondary)" font-size="11">ngưỡng nhớ lại 90%</text>
+
+                        <path d="M42,26 C 78,44 104,86 130,140 C 146,170 158,180 176,184"
+                              fill="none" stroke="var(--danger)" stroke-width="2.5" stroke-linecap="round" opacity=".85" />
+                        <text x="150" y="204" fill="var(--danger)" font-size="11.5" font-weight="700">không ôn lại</text>
+
+                        <path d="M42,26 C 66,40 84,78 106,118"
+                              fill="none" stroke="var(--accent)" stroke-width="3" stroke-linecap="round" />
+                        <path d="M106,26 C 146,46 176,92 214,118"
+                              fill="none" stroke="var(--accent)" stroke-width="3" stroke-linecap="round" />
+                        <path d="M214,26 C 276,52 330,96 396,118"
+                              fill="none" stroke="var(--accent)" stroke-width="3" stroke-linecap="round" />
+
+                        <circle cx="106" cy="118" r="5" fill="var(--accent)" />
+                        <circle cx="214" cy="118" r="5" fill="var(--accent)" />
+                        <circle cx="396" cy="118" r="5" fill="var(--accent)" />
+                        <text x="396" y="42" fill="var(--accent-text)" font-size="11.5" font-weight="700" text-anchor="end">khoảng cách giãn dần</text>
+
+                        <text x="42"  y="212" fill="var(--text-secondary)" font-size="11">hôm nay</text>
+                        <text x="352" y="212" fill="var(--text-secondary)" font-size="11">2 tháng</text>
+                    </svg>
+                </div>
+            </div>
+
+            @* ── ② IRT ────────────────────────────────────────────────────────────── *@
+            <div class="lp-algo is-flipped">
+                <div>
+                    <div class="lp-kicker">Bài kiểm tra thích ứng</div>
+                    <h3>Ước lượng trình độ, không chỉ đếm câu đúng</h3>
+                    <p>
+                        Trả lời đúng một câu dễ và trả lời đúng một câu khó nói lên hai điều khác
+                        hẳn nhau. Zenith ước lượng năng lực theo mô hình Rasch và luôn chọn câu hỏi
+                        mang lại nhiều thông tin nhất về trình độ hiện tại của bạn.
+                    </p>
+                    <ul class="lp-facts">
+                        <li>@Icon.Show("check") <span>Ước lượng <b>hậu nghiệm cực đại</b> với tiên nghiệm chuẩn, giải bằng Newton–Raphson</span></li>
+                        <li>@Icon.Show("check") <span>Chọn câu kế tiếp theo <b>lượng thông tin Fisher</b> — hội tụ nhanh hơn hẳn hỏi ngẫu nhiên</span></li>
+                        <li>@Icon.Show("check") <span>Chưa đủ dữ liệu hiệu chỉnh thì <b>tự lui về</b> cách chọn theo độ khó đã gán</span></li>
+                    </ul>
+                </div>
+
+                <div class="lp-algo-art">
+                    <svg viewBox="0 0 420 230" role="img" aria-label="Đồ thị ước lượng năng lực hội tụ dần về trình độ thật sau mỗi câu trả lời">
+                        <line x1="42" y1="196" x2="404" y2="196" stroke="var(--border-strong)" stroke-width="1.5" />
+                        <line x1="42" y1="16"  x2="42"  y2="196" stroke="var(--border-strong)" stroke-width="1.5" />
+
+                        <path d="M42,150 L404,150" stroke="var(--success)" stroke-width="2" stroke-dasharray="6 6" />
+                        <text x="400" y="166" fill="var(--success)" font-size="11.5" font-weight="700" text-anchor="end">trình độ thật</text>
+
+                        <path d="M42,150 L94,150 L94,88 L146,88 L146,124 L198,124 L198,104 L250,104
+                                 L250,140 L302,140 L302,132 L354,132 L354,148 L404,148"
+                              fill="none" stroke="var(--accent-2)" stroke-width="2.5" stroke-linejoin="round" />
+
+                        <circle cx="94"  cy="88"  r="4" fill="var(--accent-2)" />
+                        <circle cx="146" cy="124" r="4" fill="var(--accent-2)" />
+                        <circle cx="198" cy="104" r="4" fill="var(--accent-2)" />
+                        <circle cx="250" cy="140" r="4" fill="var(--accent-2)" />
+                        <circle cx="302" cy="132" r="4" fill="var(--accent-2)" />
+                        <circle cx="354" cy="148" r="4" fill="var(--accent-2)" />
+
+                        <text x="52" y="46" fill="var(--accent-2-text)" font-size="11.5" font-weight="700">dao động mạnh lúc đầu…</text>
+                        <text x="404" y="112" fill="var(--accent-2-text)" font-size="11.5" font-weight="700" text-anchor="end">…rồi ổn định</text>
+
+                        <text x="42"  y="218" fill="var(--text-secondary)" font-size="11">câu 1</text>
+                        <text x="366" y="218" fill="var(--text-secondary)" font-size="11">câu 12</text>
+                    </svg>
+                </div>
+            </div>
+
+            @* ── ③ RAG ────────────────────────────────────────────────────────────── *@
+            <div class="lp-algo">
+                <div>
+                    <div class="lp-kicker">Tìm kiếm lai</div>
+                    <h3>Tìm bằng nghĩa và bằng chữ, rồi trộn lại</h3>
+                    <p>
+                        Tìm theo ngữ nghĩa bắt được câu hỏi diễn đạt khác đi, tìm theo từ khoá bắt
+                        được thuật ngữ và tên riêng. Zenith chạy cả hai rồi hợp nhất thứ hạng, cuối
+                        cùng cho một mô hình xếp hạng lại chọn ra đoạn thật sự trả lời được.
+                    </p>
+                    <ul class="lp-facts">
+                        <li>@Icon.Show("check") <span>Viết lại câu hỏi theo ngữ cảnh hội thoại trước khi đi tìm</span></li>
+                        <li>@Icon.Show("check") <span>Hợp nhất thứ hạng nghịch đảo giữa <b>vector</b> và <b>BM25</b></span></li>
+                        <li>@Icon.Show("check") <span>Bộ nhớ đệm ngữ nghĩa: câu hỏi lặp lại <b>không tốn thêm một lượt gọi nào</b></span></li>
+                    </ul>
+                </div>
+
+                <div class="lp-algo-art">
+                    <svg viewBox="0 0 420 230" role="img" aria-label="Sơ đồ luồng tìm kiếm lai: câu hỏi đi qua tìm theo nghĩa và theo từ khoá, hợp nhất rồi xếp hạng lại">
+                        <rect x="8" y="96" width="92" height="38" rx="9" fill="var(--bg-tertiary)" stroke="var(--border-strong)" />
+                        <text x="54" y="120" fill="var(--text-primary)" font-size="12.5" font-weight="700" text-anchor="middle">Câu hỏi</text>
+
+                        <path d="M100,110 C 122,110 122,58 144,58" fill="none" stroke="var(--accent)" stroke-width="2" />
+                        <path d="M100,120 C 122,120 122,172 144,172" fill="none" stroke="var(--accent-2)" stroke-width="2" />
+
+                        <rect x="144" y="38" width="104" height="40" rx="9" fill="var(--accent-light)" stroke="var(--accent)" />
+                        <text x="196" y="56" fill="var(--accent-text)" font-size="12" font-weight="700" text-anchor="middle">Theo nghĩa</text>
+                        <text x="196" y="70" fill="var(--accent-text)" font-size="10.5" text-anchor="middle">vector · Qdrant</text>
+
+                        <rect x="144" y="152" width="104" height="40" rx="9" fill="var(--accent-2-light)" stroke="var(--accent-2)" />
+                        <text x="196" y="170" fill="var(--accent-2-text)" font-size="12" font-weight="700" text-anchor="middle">Theo từ khoá</text>
+                        <text x="196" y="184" fill="var(--accent-2-text)" font-size="10.5" text-anchor="middle">BM25 · full-text</text>
+
+                        <path d="M248,58  C 272,58  272,104 292,108" fill="none" stroke="var(--accent)" stroke-width="2" />
+                        <path d="M248,172 C 272,172 272,126 292,122" fill="none" stroke="var(--accent-2)" stroke-width="2" />
+
+                        <rect x="292" y="94" width="72" height="42" rx="9" fill="var(--bg-tertiary)" stroke="var(--border-strong)" />
+                        <text x="328" y="112" fill="var(--text-primary)" font-size="12" font-weight="700" text-anchor="middle">Hợp nhất</text>
+                        <text x="328" y="126" fill="var(--text-secondary)" font-size="10.5" text-anchor="middle">RRF</text>
+
+                        <path d="M364,115 L392,115" fill="none" stroke="var(--success)" stroke-width="2" />
+                        <circle cx="400" cy="115" r="9" fill="var(--success-light)" stroke="var(--success)" />
+                        <text x="400" y="119" fill="var(--success)" font-size="11" font-weight="800" text-anchor="middle">✓</text>
+                        <text x="416" y="150" fill="var(--success)" font-size="11" font-weight="700" text-anchor="end">xếp hạng lại</text>
+                    </svg>
+                </div>
+            </div>
+
+        </div>
+    </section>
+
+    @* ══ KÊU GỌI CUỐI ═══════════════════════════════════════════════════════════ *@
+    <section class="lp-final">
+        <div class="lp-aura" aria-hidden="true"></div>
+        <div class="lp-final-card">
+            <h2>Kỳ thi tới sẽ khác</h2>
+            <p>
+                Tải lên đúng một chương bạn đang học và thử hỏi Zenith một câu. Mất hai phút,
+                và bạn sẽ biết ngay nó có giúp được mình hay không.
+            </p>
+            <div class="lp-cta jc-center">
+                <a href="/auth/register" class="lp-btn lp-btn-primary">
+                    Tạo tài khoản miễn phí @Icon.Show("arrow-right")
+                </a>
+                <a href="/auth/login" class="lp-btn lp-btn-ghost">Tôi đã có tài khoản</a>
+            </div>
+        </div>
+    </section>
+
+    @* ══ CHÂN TRANG ═════════════════════════════════════════════════════════════ *@
+    <footer class="lp-foot">
+        <div class="lp-wrap lp-foot-inner">
+            <div class="lp-foot-note">
+                Zenith — đồ án chuyên ngành, Trường Đại học Công nghệ TP.HCM (HUTECH).
+            </div>
+            <div class="lp-foot-links">
+                <a href="/home/privacy">Quyền riêng tư</a>
+                <a href="/auth/login">Đăng nhập</a>
+                <a href="/auth/register">Đăng ký</a>
+            </div>
+        </div>
+    </footer>
+
+</div>
+
+<script src="~/js/zenith.js" asp-append-version="true"></script>
+@* nonce lấy qua CspNonce.Of(Context) — cùng một quy ước với 9 view khác. ViewData không
+   dùng được: nonce do middleware sinh và cất vào HttpContext.Items, còn ViewData chỉ tồn
+   tại khi controller có đặt, nên viết theo ViewData sẽ ra chuỗi RỖNG và CSP chặn cả khối
+   kịch bản mà không báo gì ngoài một dòng trong console. *@
+<script nonce="@CspNonce.Of(Context)">
+    // 🆕 (2026-09-09, đợt 8) Hai hiệu ứng nhỏ, viết tay để không phải kéo thêm thư viện.
+    //
+    // ① Viền dưới thanh điều hướng chỉ hiện khi trang đã cuộn — lúc ở đỉnh trang, một
+    //    đường kẻ ngang cắt qua vùng hero làm hỏng cảm giác liền mạch.
+    // ② Các khối hiện dần khi cuộn tới.
+    //
+    // ⚠️ Lớp ẩn ban đầu (.lp-reveal) do CHÍNH JS gắn vào, không đặt sẵn trong HTML. Nếu
+    //    đặt sẵn mà JavaScript hỏng, bị chặn, hoặc IntersectionObserver không tồn tại thì
+    //    người dùng nhận một trang TRẮNG TRƠN vĩnh viễn — lỗi phổ biến của các trang dùng
+    //    thư viện hiệu ứng cuộn. Cách này thì mặc định là "hiện hết", hiệu ứng chỉ là phần
+    //    thêm vào khi mọi thứ hoạt động.
+    (function () {
+        var nav = document.getElementById('lpNav');
+        if (nav) {
+            var doiVienNav = function () {
+                nav.classList.toggle('is-scrolled', window.scrollY > 8);
+            };
+            doiVienNav();
+            window.addEventListener('scroll', doiVienNav, { passive: true });
+        }
+
+        // Người đã bật "giảm chuyển động" trong hệ điều hành thì bỏ qua hoàn toàn, không
+        // gắn lớp ẩn. CSS cũng đã chặn một lớp nữa, nhưng chặn ngay từ đây thì rẻ hơn.
+        var itChuyenDong = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        if (itChuyenDong || !('IntersectionObserver' in window)) return;
+
+        // Chỉ giấu những khối ĐANG NẰM DƯỚI màn hình. Khối đã nhìn thấy ngay khi tải thì
+        // không có gì để "hiện dần" cả — giấu nó đi rồi chờ observer là tự tạo ra một
+        // nhấp nháy, và nếu người dùng mở trang bằng liên kết neo (#tinh-nang) thì phần
+        // trên có thể không bao giờ đi qua vùng nhìn để được hiện lại.
+        var khoi = [];
+        document.querySelectorAll('.lp-step, .lp-feat, .lp-algo, .lp-final-card')
+            .forEach(function (el) {
+                if (el.getBoundingClientRect().top < window.innerHeight * 0.9) return;
+                el.classList.add('lp-reveal');
+                khoi.push(el);
+            });
+        if (!khoi.length) return;
+
+        var theoDoi = new IntersectionObserver(function (mucs) {
+            mucs.forEach(function (m) {
+                if (!m.isIntersecting) return;
+                m.target.classList.add('is-in');
+                theoDoi.unobserve(m.target);   // hiện rồi thì thôi, không theo dõi nữa
+            });
+        }, { threshold: 0.12, rootMargin: '0px 0px -40px 0px' });
+
+        khoi.forEach(function (el) { theoDoi.observe(el); });
+
+        // LƯỚI AN TOÀN: sau 4 giây, bất kể chuyện gì xảy ra, hiện hết.
+        //
+        // Ngưỡng 0.12 nghĩa là một khối phải lộ ra 12% diện tích của chính nó mới được
+        // hiện. Với khối CAO HƠN màn hình — chuyện có thật ở .lp-algo trên điện thoại
+        // nằm ngang — điều kiện đó vẫn đạt, nhưng chỉ cần một trình duyệt tính sai vùng
+        // cuộn, hoặc trang bị nhúng trong iframe không cuộn được, là nội dung biến mất
+        // vĩnh viễn. Nội dung QUAN TRỌNG HƠN hiệu ứng, nên luôn có đường thoát.
+        setTimeout(function () {
+            khoi.forEach(function (el) { el.classList.add('is-in'); });
+        }, 4000);
+    })();
+</script>
+@* 🆕 (2026-10-27, đợt 31) Hệ chuyển động (zenith-motion.js) — nạp CUỐI CÙNG, sau mọi script của trang, để đo được
+   nội dung đã dựng xong (ví dụ thanh tiến độ ôn thẻ do script trang đặt độ rộng). *@
+<script src="~/js/zenith-motion.js" asp-append-version="true"></script>
+</body>
+</html>

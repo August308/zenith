@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <NoWarn>CS1998</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Zenith.Domain/Zenith.Domain.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="FluentValidation" Version="11.9.2" />
+    <!-- 🔧 (2026-08-25) Thêm để dùng ILogger<T> trong RegisterCommand/ForgotPasswordCommand/
+         DeleteDocumentCommand (log lỗi gửi email/xóa vector mà không throw ra ngoài luồng nghiệp
+         vụ chính). Chỉ là gói "Abstractions" (interface ILogger, không kèm implementation Serilog/
+         Console...) nên không kéo thêm dependency nặng nào — rất nhẹ, hầu như chắc chắn đã có sẵn
+         trong local NuGet cache vì Zenith.Web/Infrastructure đã kéo nó gián tiếp qua ASP.NET Core. -->
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="8.0.1" />
+    <!-- 🆕 (2026-09-01, đợt 2) IMemoryCache cho SemanticAnswerCache — đệm câu trả lời RAG theo
+         độ tương đồng ngữ nghĩa, để những câu hỏi lặp lại không đốt thêm hạn mức API.
+         Cũng chỉ là gói "Abstractions" (interface IMemoryCache, không kèm cài đặt), và ASP.NET
+         Core đã kéo nó gián tiếp từ trước — nên gần như chắc chắn đã nằm sẵn trong NuGet cache
+         cục bộ, `dotnet restore` không phải tải thêm gì. -->
+    <PackageReference Include="Microsoft.Extensions.Caching.Abstractions" Version="8.0.0" />
+  </ItemGroup>
+</Project>

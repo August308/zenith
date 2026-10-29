@@ -1,0 +1,258 @@
+@model Zenith.Web.Models.MindMapViewModel
+@using Zenith.Application.Features.Documents
+@{
+    ViewData["Title"] = "Sơ đồ tư duy — " + Model.Title;
+    var map = Model.Map;
+    var ve = Model.Drawing;
+    var maTL = Model.DocumentId;
+    // Toạ độ SVG luôn in bằng MindMap.Num (dấu chấm thập phân) — xem chú thích ở hàm đó.
+    string N(double v) => MindMap.Num(v);
+    // 7 màu nhánh xoay vòng; MaxBranches = 7 nên thực tế không bao giờ trùng màu hai nhánh.
+    string Mau(int nhanh) => "mm-c" + (nhanh < 0 ? 0 : nhanh % 7);
+    string CauHoi(string nhan) => $"Giải thích giúp mình phần \"{nhan}\" trong tài liệu này: ý chính là gì, có ví dụ cụ thể nào, và chỗ nào sinh viên hay nhầm?";
+    string DayDu(string nhan, string ghiChu) => string.IsNullOrEmpty(ghiChu) ? nhan : nhan + " — " + ghiChu;
+    // ⚠️ Mọi chuỗi ghép "chữ + biểu thức" trong thuộc tính đều dựng sẵn bằng C#. Razor coi một dấu
+    // chuyển tiếp đứng NGAY SAU chữ/số là một phần ĐỊA CHỈ EMAIL và in nguyên văn — nên một id kiểu
+    // mm-item-b{i}c{j} ghép thẳng trong thuộc tính sẽ ra đúng ký tự gõ vào chứ không ra số.
+}
+
+@* 🆕 (2026-10-21, đợt 26) TRANG SƠ ĐỒ TƯ DUY.
+
+   Hai nửa nói CÙNG một nội dung theo hai cách:
+     • Trên — hình vẽ SVG trọn bề ngang (bố cục tính sẵn ở MindMap.Layout): nhìn toàn cảnh một lượt.
+     • Dưới — lưới thẻ, mỗi nhánh một thẻ, đủ mọi ý kể cả tầng 3 mà hình không vẽ: đọc được bằng trình đọc màn
+       hình, in ra giấy vẫn rõ, và là nơi đặt các nút học (hỏi AI, quiz nhanh, tạo thẻ).
+   Bấm một nút trên hình ⇒ trang cuộn tới đúng thẻ của ý đó và các nhánh khác mờ đi (mindmap.js).
+
+   SVG vẽ bằng Razor chứ không bằng thư viện JS: không thêm phụ thuộc, không phải nới CSP, và trang
+   vẫn hiện đủ hình khi JavaScript chưa chạy xong. JS chỉ thêm phần tương tác. *@
+
+<div class="td-page-head">
+    <div>
+        <div class="td-eyebrow"><a href="/document/detail/@maTL">← @Model.Title</a></div>
+        <h1 class="td-h1">@Icon.Show("mindmap") Sơ đồ tư duy</h1>
+        @if (map != null)
+        {
+            <p class="td-muted-note td-doc-meta mm-meta">
+                <span>@map.Branches.Count nhánh</span>
+                <span>@map.NodeCount ý</span>
+                <span>@(map.Source == MindMap.SourceOutline ? "Dựng từ mục lục tài liệu" : "AI dựng từ nội dung tài liệu")</span>
+            </p>
+        }
+    </div>
+    @if (map != null)
+    {
+        <div class="td-row-act mm-head-act">
+            <button type="button" class="btn btn-ghost btn-sm" data-mm-print>@Icon.Show("print", "icon-sm") In / lưu PDF</button>
+            <form asp-action="GenerateMindMap" asp-route-id="@maTL" method="post" class="u-mb-0"
+                  data-confirm="Dựng lại sơ đồ? Bản hiện tại sẽ bị thay thế và việc này tốn một lượt AI."
+                  data-busy-label="Đang dựng…">
+                <input type="hidden" name="force" value="true" />
+                <button type="submit" class="btn btn-ghost btn-sm">@Icon.Show("sparkle", "icon-sm") Dựng lại</button>
+            </form>
+        </div>
+    }
+</div>
+
+@if (TempData["Success"] != null) { <div class="td-alert is-ok" role="status">✅ @TempData["Success"]</div> }
+@if (TempData["Error"] != null) { <div class="td-alert is-err" role="alert">⚠️ @TempData["Error"]</div> }
+
+@if (!Model.IsReady)
+{
+    <section class="td-panel td-mb" role="status">
+        <h2 class="td-h2">Tài liệu chưa xử lý xong</h2>
+        <p class="td-lead is-short">Quay lại khi trang tài liệu báo "Sẵn sàng" nhé.</p>
+        <a href="/document/detail/@maTL" class="btn btn-secondary">Về trang tài liệu</a>
+    </section>
+}
+else if (map == null)
+{
+    <section class="td-panel td-mb mm-empty">
+        <div class="mm-empty-art" aria-hidden="true">@Icon.Show("mindmap", "icon-xl")</div>
+        <div>
+            <h2 class="td-h2">Nhìn cả tài liệu trên một trang</h2>
+            @* 🔧 (2026-10-22, đợt 28) Hai đoạn giới thiệu rút còn một dòng + nút "?". *@
+            <p class="td-lead is-short">4–7 nhánh khái niệm lớn, bấm nhánh nào học nhánh đó
+                @Hint.Tip("Mỗi nhánh có vài ý con kèm một câu giải thích; bấm một nhánh để hỏi AI, làm quiz nhanh hoặc tạo thẻ ghi nhớ đúng phần đó.\nDựng một lần rồi lưu lại — lần sau mở ra ngay, không tốn thêm lượt AI; ai học cùng tài liệu cũng dùng chung.", "sơ đồ tư duy")</p>
+            <form asp-action="GenerateMindMap" asp-route-id="@maTL" method="post" class="u-mb-0" data-busy-label="Đang dựng sơ đồ…">
+                <button type="submit" class="btn btn-primary">@Icon.Show("sparkle", "icon-sm") Dựng sơ đồ tư duy</button>
+            </form>
+        </div>
+    </section>
+}
+else
+{
+    <div class="mm-layout" data-mm-root>
+        <section class="td-panel mm-stage" aria-labelledby="mm-stage-title">
+            <div class="mm-toolbar">
+                <h2 class="td-h2" id="mm-stage-title">Toàn cảnh</h2>
+                <p class="td-muted-note mm-hint">Bấm một nhánh để xem chi tiết · Esc để bỏ chọn</p>
+                <div class="mm-zoom" role="group" aria-label="Thu phóng sơ đồ">
+                    <button type="button" class="btn btn-ghost btn-sm" data-mm-zoom="out" aria-label="Thu nhỏ">−</button>
+                    <button type="button" class="btn btn-ghost btn-sm" data-mm-zoom="fit">Vừa khung</button>
+                    <button type="button" class="btn btn-ghost btn-sm" data-mm-zoom="in" aria-label="Phóng to">+</button>
+                </div>
+            </div>
+
+            <div class="mm-canvas" data-mm-canvas>
+                @* role="group" chứ không "img": bên trong có nút bấm được. Bản đọc được bằng trình đọc màn
+                   hình là danh sách nhánh bên dưới, nên nhãn ở đây chỉ cần nói đây là gì. *@
+                <svg class="mm-svg" viewBox="@ve.ViewBox" role="group" aria-label="Sơ đồ tư duy của tài liệu @Model.Title" data-mm-svg>
+                    @* Màu chuyển của nút gốc. Màu lấy từ CSS (stop-color trên .mm-g0/.mm-g1) để đổi theo chế độ sáng/tối. *@
+                    <defs>
+                        <linearGradient id="mm-grad" x1="0" y1="0" x2="1" y2="1">
+                            <stop offset="0" class="mm-g0" />
+                            <stop offset="1" class="mm-g1" />
+                        </linearGradient>
+                    </defs>
+                    <g class="mm-edges" aria-hidden="true">
+                        @foreach (var e in ve.Edges)
+                        {
+                            <path class="mm-edge @("mm-ed" + e.Depth) @Mau(e.Branch)" d="@e.Path" data-branch="@e.Branch" />
+                        }
+                    </g>
+                    <g class="mm-nodes">
+                        @foreach (var n in ve.Nodes)
+                        {
+                            if (n.Depth == 0)
+                            {
+                                var dauY = -(n.Lines.Count - 1) * MindMap.LineHeight / 2;
+                                <g class="mm-node mm-root" data-node="root">
+                                    <rect x="@N(-n.Width / 2)" y="@N(-n.Height / 2)" width="@N(n.Width)" height="@N(n.Height)" rx="20" />
+                                    <text text-anchor="middle">
+                                        @for (var k = 0; k < n.Lines.Count; k++)
+                                        {
+                                            <tspan x="0" y="@N(dauY + k * MindMap.LineHeight + 5)">@n.Lines[k]</tspan>
+                                        }
+                                    </text>
+                                </g>
+                            }
+                            else if (n.Depth == 1)
+                            {
+                                var dauY = n.Y - (n.Lines.Count - 1) * MindMap.LineHeight / 2;
+                                <g class="mm-node mm-d1 @Mau(n.Branch)" data-node="@n.Id" data-branch="@n.Branch"
+                                   tabindex="0" role="button" aria-controls="@("mm-item-" + n.Id)"
+                                   aria-label="@("Nhánh " + DayDu(n.Label, n.Note))">
+                                    <title>@DayDu(n.Label, n.Note)</title>
+                                    <rect x="@N(n.X - n.Width / 2)" y="@N(n.Y - n.Height / 2)" width="@N(n.Width)" height="@N(n.Height)" rx="14" />
+                                    <text text-anchor="middle">
+                                        @for (var k = 0; k < n.Lines.Count; k++)
+                                        {
+                                            <tspan x="@N(n.X)" y="@N(dauY + k * MindMap.LineHeight + 4.5)">@n.Lines[k]</tspan>
+                                        }
+                                    </text>
+                                </g>
+                            }
+                            else
+                            {
+                                var chuX = n.Anchor == "end" ? n.X - 12 : n.X + 12;
+                                <g class="mm-node mm-d2 @Mau(n.Branch)" data-node="@n.Id" data-branch="@n.Branch"
+                                   tabindex="0" role="button" aria-controls="@("mm-item-" + n.Id)"
+                                   aria-label="@DayDu(n.Label, n.Note)">
+                                    <title>@DayDu(n.Label, n.Note)</title>
+                                    @* Ô trong suốt phủ cả hàng: cả dòng chữ bấm được, không phải nhắm trúng chấm tròn 10px. *@
+                                    <rect class="mm-hit" x="@(N(n.Anchor == "end" ? n.X - n.Width - 18 : n.X - 8))" y="@N(n.Y - MindMap.RowHeight / 2 + 2)"
+                                          width="@N(n.Width + 26)" height="@N(MindMap.RowHeight - 4)" rx="8" />
+                                    <circle cx="@N(n.X)" cy="@N(n.Y)" r="5" />
+                                    <text x="@N(chuX)" y="@N(n.Y + 4.5)" text-anchor="@n.Anchor">@n.Lines[0]</text>
+                                </g>
+                            }
+                        }
+                    </g>
+                </svg>
+            </div>
+            @* Dải chi tiết của nút đang chọn — mindmap.js dựng nội dung từ chính thẻ nhánh bên dưới. *@
+            <div class="mm-detail" data-mm-detail hidden aria-live="polite"></div>
+            <p class="td-muted-note mm-foot">Chi tiết ở các thẻ nhánh bên dưới @Hint.Tip("Ý tầng ba và lời giải thích đầy đủ nằm ở các thẻ nhánh bên dưới. Rê chuột lên một ý để xem giải thích ngắn.")</p>
+        </section>
+
+        <aside class="mm-side" aria-labelledby="mm-list-title">
+            <section class="td-panel">
+                <h2 class="td-h2" id="mm-list-title">Từng nhánh</h2>
+                <ol class="mm-list">
+                    @for (var i = 0; i < map.Branches.Count; i++)
+                    {
+                        var b = map.Branches[i];
+                        var maNhanh = "b" + i;
+                        <li class="mm-item @Mau(i)" id="@("mm-item-" + maNhanh)" data-node="@maNhanh" data-branch="@i">
+                            <div class="mm-item-head">
+                                <span class="mm-dot" aria-hidden="true"></span>
+                                <h3 class="mm-item-title">@b.Label</h3>
+                            </div>
+                            @if (!string.IsNullOrEmpty(b.Note))
+                            {
+                                <p class="mm-item-note">@b.Note</p>
+                            }
+                            @if (b.Children.Count > 0)
+                            {
+                                <ul class="mm-sub">
+                                    @for (var j = 0; j < b.Children.Count; j++)
+                                    {
+                                        var c = b.Children[j];
+                                        var maCon = maNhanh + "c" + j;
+                                        <li id="@("mm-item-" + maCon)" data-node="@maCon" data-branch="@i">
+                                            <div class="mm-sub-row">
+                                                <span class="mm-sub-label">@c.Label</span>
+                                                <button type="button" class="mm-ask" data-act="hoiTaiLieu" data-arg="@CauHoi(c.Label)" data-arg2="@maTL"
+                                                        aria-label="Hỏi AI về @c.Label">Hỏi →</button>
+                                            </div>
+                                            @if (!string.IsNullOrEmpty(c.Note))
+                                            {
+                                                <p class="mm-sub-note">@c.Note</p>
+                                            }
+                                            @if (c.Children.Count > 0)
+                                            {
+                                                <ul class="mm-sub3">
+                                                    @foreach (var g in c.Children)
+                                                    {
+                                                        <li>
+                                                            @g.Label
+                                                            @if (!string.IsNullOrEmpty(g.Note))
+                                                            {
+                                                                <span class="mm-sub-note"> — @g.Note</span>
+                                                            }
+                                                        </li>
+                                                    }
+                                                </ul>
+                                            }
+                                        </li>
+                                    }
+                                </ul>
+                            }
+                            <div class="mm-item-act">
+                                @* data-act="hoiTaiLieu": cùng đường "câu hỏi chờ" với bản tóm lược — mở màn đọc + hỏi
+                                   với câu hỏi về đúng nhánh này điền sẵn. *@
+                                <button type="button" class="btn btn-secondary btn-sm" data-act="hoiTaiLieu" data-arg="@CauHoi(b.Label)" data-arg2="@maTL">
+                                    @Icon.Show("chat", "icon-sm") Hỏi AI
+                                </button>
+                                @if (Model.IsOwner)
+                                {
+                                    @* Nhãn nhánh đi thẳng làm CHỦ ĐỀ của quiz/thẻ (GenerateTargetedPracticeCommand) — kết quả
+                                       làm bài mang đúng nhãn đó, nên trang Điểm yếu theo dõi được từng nhánh của sơ đồ. *@
+                                    <form asp-controller="Analysis" asp-action="Practice" method="post" class="u-mb-0" data-busy-label="Đang soạn…">
+                                        <input type="hidden" name="topic" value="@b.Label" />
+                                        <input type="hidden" name="asFlashcards" value="false" />
+                                        <input type="hidden" name="documentId" value="@maTL" />
+                                        <button type="submit" class="btn btn-ghost btn-sm">@Icon.Show("quiz", "icon-sm") Quiz nhanh</button>
+                                    </form>
+                                    <form asp-controller="Analysis" asp-action="Practice" method="post" class="u-mb-0" data-busy-label="Đang tạo…">
+                                        <input type="hidden" name="topic" value="@b.Label" />
+                                        <input type="hidden" name="asFlashcards" value="true" />
+                                        <input type="hidden" name="documentId" value="@maTL" />
+                                        <button type="submit" class="btn btn-ghost btn-sm">@Icon.Show("cards", "icon-sm") Tạo thẻ</button>
+                                    </form>
+                                    @* 🆕 (đợt 26) Mở phiên gia sư AI về đúng nhánh này (giảng → kiểm tra → tạo thẻ). *@
+                                    <a class="btn btn-ghost btn-sm" href="@($"/tutor?topic={Uri.EscapeDataString(b.Label)}&documentId={maTL}")">@Icon.Show("tutor", "icon-sm") Học với gia sư</a>
+                                }
+                            </div>
+                        </li>
+                    }
+                </ol>
+            </section>
+        </aside>
+    </div>
+}
+
+@section Scripts {
+    <script src="~/js/mindmap.js" asp-append-version="true"></script>
+}

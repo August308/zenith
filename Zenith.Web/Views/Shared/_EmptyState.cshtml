@@ -1,0 +1,24 @@
+@model Zenith.Web.Models.EmptyStateViewModel
+@* 🆕 (2026-10-07, đợt 23) TRẠNG THÁI RỖNG dùng chung.
+
+   Trước đợt 23 mỗi màn danh sách tự vẽ ô "chưa có gì" theo một kiểu: chỗ là thẻ .card với style
+   nội tuyến, chỗ là .u-empty, chỗ chỉ một dòng chữ mờ không có nút, và vài màn hoàn toàn trống.
+   Người mới — đúng người gặp trạng thái rỗng nhiều nhất — đi qua năm kiểu khác nhau trong mười
+   phút đầu tiên, và ở những màn chỉ có một dòng chữ thì không biết phải bấm vào đâu.
+
+   Một partial, ba phần bắt buộc: CÁI GÌ đang trống · VÌ SAO / làm gì tiếp · MỘT nút chính.
+   Nút là thẻ a (mở trang khác) hoặc button mang data-act (mở hộp thoại ngay trên trang) —
+   không bao giờ cả hai. *@
+<div class="td-panel td-empty td-empty-block">
+    <div class="td-empty-art" aria-hidden="true">@Model.Icon</div>
+    <b>@Model.Title</b>
+    <p>@Model.Text</p>
+    @if (!string.IsNullOrEmpty(Model.ActionLabel) && !string.IsNullOrEmpty(Model.ActionAct))
+    {
+        <button type="button" class="btn btn-primary" data-act="@Model.ActionAct">@Model.ActionLabel</button>
+    }
+    else if (!string.IsNullOrEmpty(Model.ActionLabel) && !string.IsNullOrEmpty(Model.ActionUrl))
+    {
+        <a class="btn btn-primary" href="@Model.ActionUrl">@Model.ActionLabel</a>
+    }
+</div>

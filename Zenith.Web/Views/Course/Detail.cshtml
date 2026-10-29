@@ -1,0 +1,162 @@
+@model Zenith.Web.Models.CourseDetailVm
+@{
+    ViewData["Title"] = Model.Course.Title;
+    var moKhoa = Model.IsEnrolled || Model.IsAdmin;
+}
+
+@* 🆕 (2026-09-12, đợt 10) Trang một khoá phía sinh viên. Chưa ghi danh vẫn THẤY danh sách tài
+   liệu / quiz (để quyết định có học không) nhưng nút mở bị khoá — handler phía sau cũng tự chặn,
+   nên nút ẩn chỉ là cho dễ hiểu, không phải lớp bảo vệ. *@
+<div class="td-page-head">
+    <div>
+        <div class="td-eyebrow"><a href="/course">← Khoá học</a></div>
+        <h1 class="td-h1">@Model.Course.Title</h1>
+        @if (!string.IsNullOrEmpty(Model.Course.Description)) { <p class="td-lead">@Model.Course.Description</p> }
+        <p class="td-muted-note">👥 @Model.StudentCount học viên</p>
+    </div>
+    <div class="td-row-act">
+        @if (Model.IsAdmin) { <a class="btn btn-secondary" href="/admin/course/@Model.Course.Id">🛡 Soạn khoá này</a> }
+        @* 🆕 (2026-10-07, đợt 23) Hỏi đáp trên CẢ khoá: một câu hỏi được tra trong mọi tài liệu của
+           khoá, và câu trả lời ghi rõ ý nào lấy từ tài liệu nào. Chỉ hiện khi đã vào được khoá
+           (cùng điều kiện với việc mở từng tài liệu) — ChatController kiểm lại quyền ở máy chủ. *@
+        @if (moKhoa && (Model.Course.IsPublished || Model.IsAdmin))
+        {
+            <a class="btn btn-primary" href="/chat?courseId=@Model.Course.Id">@Icon.Show("chat", "icon-sm") Hỏi cả khoá học</a>
+        }
+        @if (Model.IsEnrolled)
+        {
+            <form method="post" action="/course/leave/@Model.Course.Id" class="u-mb-0" data-confirm="Rời khoá học này? Điểm đã làm vẫn được giữ.">
+                @Html.AntiForgeryToken()
+                <button type="submit" class="btn btn-secondary">Rời khoá</button>
+            </form>
+        }
+        else if (Model.Course.IsPublished)
+        {
+            <form method="post" action="/course/enroll/@Model.Course.Id" class="u-mb-0">
+                @Html.AntiForgeryToken()
+                <button type="submit" class="btn btn-primary">✨ Ghi danh</button>
+            </form>
+        }
+    </div>
+</div>
+
+@if (TempData["Success"] != null) { <div class="td-alert is-ok" role="status">✅ @TempData["Success"]</div> }
+@if (TempData["Error"] != null) { <div class="td-alert is-err" role="alert">⚠️ @TempData["Error"]</div> }
+
+@* 🆕 (2026-09-13, đợt 11) DẢI TIẾN ĐỘ + "HỌC TIẾP".
+   Trước đợt này trang khoá là hai danh sách phẳng: vào khoá không biết nên bắt đầu từ đâu và
+   còn bao nhiêu. Nút "Học tiếp" trỏ tới quiz ĐẦU TIÊN CHƯA LÀM (nếu làm hết thì trỏ về tài liệu
+   đầu để ôn) — một cú bấm thay cho việc tự dò trong danh sách. *@
+@if (moKhoa && Model.Quizzes.Any())
+{
+    var soXong = Model.Quizzes.Count(x => x.Attempts > 0);
+    var ptTienDo = Zenith.Application.Features.Courses.CourseRules.ProgressPercent(soXong, Model.Quizzes.Count);
+    var keTiep = Model.Quizzes.FirstOrDefault(x => x.Attempts == 0);
+    <section class="td-panel td-progress-strip">
+        <div>
+            <div class="td-eyebrow">Tiến độ của bạn</div>
+            <b class="td-progress-num">@ptTienDo%</b>
+            <span class="td-muted-note">@soXong/@Model.Quizzes.Count bài đã làm</span>
+            <div class="td-bar"><i style="width:@ptTienDo%"></i></div>
+        </div>
+        @if (keTiep.Quiz != null)
+        {
+            <a class="btn btn-primary" href="/quiz/take/@keTiep.Quiz.Id">▶ Học tiếp: @keTiep.Quiz.Title</a>
+        }
+        else if (Model.Documents.Any())
+        {
+            <a class="btn btn-secondary" href="/document/read/@Model.Documents[0].Id">🎉 Đã làm hết — đọc lại tài liệu</a>
+        }
+    </section>
+}
+
+@* 🆕 (2026-09-13, đợt 12) ĐỀ THI CUỐI KHOÁ + BẢNG XẾP HẠNG. Tách riêng khỏi danh sách quiz ôn
+   tập: đây là bài tính điểm tổng kết, và bảng xếp hạng chỉ có nghĩa khi mọi người làm CÙNG một đề. *@
+@if (Model.FinalExam is { } de)
+{
+    <section class="td-panel td-exam">
+        <div class="td-exam-head">
+            <div>
+                <div class="td-eyebrow">Thi tổng kết</div>
+                <h2 class="td-h2">🎓 @de.Title</h2>
+                <p class="td-muted-note">
+                    @de.TotalQuestions câu
+                    @if (de.TimeLimitSeconds is int giay) { <text> · @(giay / 60) phút đếm ngược</text> }
+                    @if (Model.MyRank is int hang) { <text> · bạn đang hạng <b>@hang</b></text> }
+                </p>
+            </div>
+            @if (moKhoa)
+            {
+                <a class="btn btn-primary" href="/quiz/take/@de.Id">@(Model.MyRank == null ? "Vào thi" : "Thi lại")</a>
+            }
+        </div>
+
+        @if (Model.Leaderboard.Any())
+        {
+            <div class="td-table-wrap">
+            <table class="td-table td-exam-board">
+                <thead><tr><th>#</th><th>Học viên</th><th class="td-num">Điểm</th><th class="td-num">Thời gian</th></tr></thead>
+                <tbody>
+                @foreach (var r in Model.Leaderboard)
+                {
+                    <tr class="@(r.IsMe ? "is-me" : "")">
+                        <td class="td-num">@(r.Rank == 1 ? "🥇" : r.Rank == 2 ? "🥈" : r.Rank == 3 ? "🥉" : r.Rank.ToString())</td>
+                        <td>@r.Name @(r.IsMe ? "(bạn)" : "")</td>
+                        <td class="td-num">@r.Score</td>
+                        <td class="td-num">@(r.TimeTakenSeconds > 0 ? $"{r.TimeTakenSeconds / 60}p{r.TimeTakenSeconds % 60:00}" : "—")</td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+            </div>
+        }
+        else
+        {
+            <p class="td-muted-note">Chưa ai hoàn thành đề này. Người đầu tiên sẽ đứng đầu bảng.</p>
+        }
+    </section>
+}
+
+<div class="td-course-cols">
+    <section class="td-panel">
+        <h2 class="td-h2">📄 Tài liệu mẫu</h2>
+        @if (!Model.Documents.Any()) { <p class="td-muted-note">Khoá chưa có tài liệu nào.</p> }
+        <ul class="td-list">
+            @foreach (var d in Model.Documents)
+            {
+                <li class="td-list-row">
+                    <span class="td-list-main"><b>@d.Title</b><small>@d.FileType.ToUpper() · @d.TotalChunks đoạn</small></span>
+                    @if (moKhoa)
+                    {
+                        <span class="td-row-act">
+                            <a class="btn btn-secondary btn-sm" href="/document/read/@d.Id">Đọc</a>
+                            <a class="btn btn-secondary btn-sm" href="/chat?documentId=@d.Id">Hỏi AI</a>
+                        </span>
+                    }
+                    else { <span class="td-muted-note">🔒 Ghi danh để mở</span> }
+                </li>
+            }
+        </ul>
+    </section>
+
+    <section class="td-panel">
+        <h2 class="td-h2">📝 Quiz của khoá</h2>
+        @if (!Model.Quizzes.Any()) { <p class="td-muted-note">Chưa có quiz nào được phát hành.</p> }
+        <ul class="td-list">
+            @foreach (var (q, best, luot) in Model.Quizzes)
+            {
+                <li class="td-list-row">
+                    <span class="td-list-main">
+                        <b>@q.Title</b>
+                        <small>@q.TotalQuestions câu @(luot > 0 ? $"· {luot} lượt · cao nhất {best}/100" : "· chưa làm")</small>
+                    </span>
+                    @if (moKhoa)
+                    {
+                        <a class="btn btn-sm @(luot == 0 ? "btn-primary" : "btn-secondary")" href="/quiz/take/@q.Id">@(luot == 0 ? "Làm bài" : "Làm lại")</a>
+                    }
+                    else { <span class="td-muted-note">🔒</span> }
+                </li>
+            }
+        </ul>
+    </section>
+</div>

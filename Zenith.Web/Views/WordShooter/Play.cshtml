@@ -1,0 +1,120 @@
+@model Zenith.Application.Common.DTOs.WordShooter.WordShooterPlayDto
+@using Zenith.Application.Features.WordShooter
+@using Zenith.Web.Helpers
+@{
+    ViewData["Title"] = "Bắn Chữ — " + Model.PackName;
+    Layout = "_Layout";
+}
+
+@* 🆕 (2026-09-29, đợt 20) MÀN HÌNH CHƠI (một mình).
+
+   ━━ VÌ SAO HẰNG SỐ ĐI QUA MỘT Ổ JSON, KHÔNG VIẾT THẲNG TRONG JS ━━━━━━━━━━━━━━━━━━━━━━━━━━
+   Luật chơi nằm ở WordShooterRules (C#) và JS phải dùng ĐÚNG những con số đó. Viết lại trong
+   .js là tạo bản sao thứ hai của luật: sửa MaxOnScreenCap ở C# mà quên sửa JS thì máy chủ và
+   trình duyệt tính hai kiểu, và ở chế độ đấu tay đôi điều đó thành điểm lệch nhau giữa hai máy.
+
+   ━━ VÌ SAO LÀ <script type="application/json">, KHÔNG PHẢI MỘT BIẾN JS NỘI TUYẾN ━━━━━━━━━━
+   Một biến JS nội tuyến cần nonce CSP, và nếu về sau ai bỏ nonce thì nó chết im. Thẻ script mang
+   type lạ thì trình duyệt KHÔNG thực thi, chỉ coi là dữ liệu — JS đọc qua textContent.
+
+   An toàn với dấu </script> trong tên bộ: System.Text.Json mặc định mã hoá `<` và `>` thành
+   < / >, nên chuỗi đóng thẻ không thể xuất hiện trong đầu ra. Đó là lý do Html.Raw ở
+   đây KHÔNG phải lỗ XSS — nhưng chỉ đúng khi còn dùng bộ mã hoá mặc định. Đổi sang
+   JavaScriptEncoder.UnsafeRelaxedJsonEscaping là mở lại lỗ đó. *@
+
+<script id="ws-config" type="application/json">@Html.Raw(System.Text.Json.JsonSerializer.Serialize(new
+{
+    packId = Model.PackId,
+    packName = Model.PackName,
+    cards = Model.Cards.Select(c => new { id = c.Id, prompt = c.Prompt, answer = c.Answer, hint = c.Hint, known = c.Known }),
+    rules = new
+    {
+        lives = WordShooterRules.Lives,
+        maxLevel = WordShooterRules.MaxLevel,
+        destroyedPerLevel = WordShooterRules.DestroyedPerLevel,
+        maxOnScreenCap = WordShooterRules.MaxOnScreenCap,
+        goldenEveryNth = WordShooterRules.GoldenEveryNth,
+        basePoints = WordShooterRules.BasePoints,
+        maxTimeBonus = WordShooterRules.MaxTimeBonus,
+        goldenMultiplier = WordShooterRules.GoldenMultiplier,
+        streakBonusPerHit = WordShooterRules.StreakBonusPerHit,
+        maxStreakCounted = WordShooterRules.MaxStreakCounted
+    }
+}))</script>
+
+<div class="ws-wrap">
+    <header class="ws-top">
+        <a href="/wordshooter" class="btn btn-secondary btn-sm">← Thoát</a>
+        <strong class="ws-pack">@Model.PackName</strong>
+        <span class="ws-hud">
+            <span>Điểm <b id="ws-score">0</b></span>
+            <span>Cấp <b id="ws-level">1</b></span>
+            <span>Mạng <span id="ws-lives" class="ws-hearts"></span></span>
+            <span>Chuỗi <b id="ws-streak">0</b></span>
+            @* Hai nút này gắn qua data-act của zenith.js, KHÔNG phải onclick nội tuyến: CSP đặt
+               script-src-attr 'none' nên mọi thuộc tính on* bị chặn im lặng (bài học đợt 17). *@
+            <button type="button" class="ws-iconbtn" data-act="wsPause" title="Tạm dừng (Esc)"
+                    aria-label="Tạm dừng">⏸</button>
+            <button type="button" id="ws-sound" class="ws-iconbtn" data-act="wsSound"
+                    aria-label="Tắt âm" aria-pressed="true">🔊</button>
+        </span>
+    </header>
+
+    @* Bảng gợi nhắc: mỗi vật thể đang rơi có một ô ở đây, cùng màu với vật thể.
+       Đây là phần "hiện ở đỉnh đầu" — người chơi đọc nghĩa rồi tìm chữ tương ứng đang rơi. *@
+    <div id="ws-prompts" class="ws-prompts" aria-live="polite"></div>
+
+    <div id="ws-field" class="ws-field">
+        @* Canvas nằm DƯỚI thuyền: nó vẽ trời, sao, mặt nước, khẩu pháo, đạn và mảnh vỡ. Chữ thì vẫn
+           là DOM — xem chú thích đầu mục 16 trong thien-dinh.css để biết vì sao phải chia đôi. *@
+        <canvas id="ws-canvas" class="ws-canvas" aria-hidden="true"></canvas>
+
+        <div id="ws-count" class="ws-count" aria-hidden="true" hidden></div>
+
+        <div id="ws-paused" class="ws-overlay" hidden>
+            <h2 class="td-h2">Tạm dừng</h2>
+            <p class="td-muted-note">Nhấn <kbd>Esc</kbd> hoặc bấm ⏸ để chơi tiếp.</p>
+        </div>
+
+        <div id="ws-start" class="ws-overlay">
+            <h2 class="td-h2">Sẵn sàng?</h2>
+            @* 🔧 (2026-10-22, đợt 28) Rút gọn: câu giải thích chuyển vào nút "?" để phần chính nổi bật. *@
+            <p class="td-muted-note">Gõ đúng chữ trên cánh buồm là pháo <b class="td-em">tự bắn</b> · <kbd>Esc</kbd> tạm dừng
+                @Hint.Tip("Khẩu pháo xoay theo chữ bạn đang nhắm, phần đã gõ đúng đổi màu.\nEnter cũng bắn được, và là cách duy nhất bắn thuyền vàng — thuyền vàng không hiện chữ, bạn phải tự nhớ ra, bù lại điểm nhân đôi.", "luật chơi")</p>
+            <button type="button" class="btn btn-primary" data-act="wsStart">Bắt đầu</button>
+        </div>
+
+        <div id="ws-over" class="ws-overlay" hidden>
+            <h2 class="td-h2" id="ws-over-title">Hết ván</h2>
+            <p id="ws-over-sum" class="td-lead"></p>
+
+            <div id="ws-missed-box" hidden>
+                <p class="td-muted-note">Chọn thẻ bị trượt để ôn lại hôm nay
+                    @Hint.Tip("Thẻ được chọn vào bộ flashcard và đến hạn ôn ngay hôm nay.")</p>
+                <ul id="ws-missed" class="td-list"></ul>
+                <button type="button" class="btn btn-primary" data-act="wsReviewMissed">Đưa vào lịch ôn</button>
+                <p id="ws-review-msg" class="td-muted-note" aria-live="polite"></p>
+            </div>
+
+            <div class="td-row-act">
+                <a href="/wordshooter/play/@Model.PackId" class="btn btn-secondary">Chơi lại</a>
+                <a href="/wordshooter" class="btn btn-secondary">Về danh sách bộ</a>
+            </div>
+        </div>
+    </div>
+
+    <div class="ws-inputrow">
+        @* enterkeyhint + autocomplete tắt: trên di động bàn phím gợi từ sẽ tự sửa chính tả của
+           người chơi, và lúc đó game chấm một chuỗi họ không gõ. *@
+        <input id="ws-input" class="td-input ws-input" type="text" autocomplete="off"
+               autocapitalize="off" autocorrect="off" spellcheck="false"
+               enterkeyhint="send" placeholder="Gõ chữ đang rơi rồi nhấn Enter…" disabled />
+    </div>
+</div>
+
+@section Scripts {
+    @* Bộ máy phải nạp TRƯỚC: word-shooter.js đọc window.ZenithShooter ngay lúc chạy. Không có
+       type="module" nên thứ tự thẻ script chính là thứ tự thực thi. *@
+    <script src="~/js/word-shooter-engine.js" nonce="@CspNonce.Of(Context)" asp-append-version="true"></script>
+    <script src="~/js/word-shooter.js" nonce="@CspNonce.Of(Context)" asp-append-version="true"></script>
+}

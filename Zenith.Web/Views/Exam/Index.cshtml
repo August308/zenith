@@ -1,0 +1,76 @@
+@model Zenith.Web.Models.ExamStudentIndexViewModel
+@using Zenith.Application.Common
+@using Zenith.Application.Features.Exams
+@{
+    ViewData["Title"] = "Ca thi";
+}
+
+@* 🆕 (2026-10-08, đợt 24) CA THI CỦA TÔI — xem ExamController.Index. *@
+
+<div class="td-page-head">
+    <div>
+        <div class="td-eyebrow">Kiểm tra</div>
+        <h1 class="td-h1">Ca thi</h1>
+        @* 🔧 (2026-10-22, đợt 28) Lời dẫn một dòng + nút "?". *@
+        <p class="td-lead is-short">Bài kiểm tra do giảng viên mở
+            @Hint.Tip("Có giờ bắt đầu và kết thúc. Mỗi người làm một lượt; đồng hồ do máy chủ giữ nên tải lại trang không làm mất giờ.", "ca thi")</p>
+    </div>
+    <form method="post" action="/exam/join" class="td-search-inline td-thi-join">
+        @Html.AntiForgeryToken()
+        <input name="code" class="td-input td-thi-code" maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Mã vào thi" aria-label="Mã vào thi" required />
+        <button type="submit" class="btn btn-primary btn-sm">Vào ca thi</button>
+    </form>
+</div>
+
+@if (TempData["Success"] != null) { <div class="td-alert is-ok" role="status">✅ @TempData["Success"]</div> }
+@if (TempData["Error"] != null) { <div class="td-alert is-err" role="alert">⚠️ @TempData["Error"]</div> }
+
+@if (Model.Sessions.Count == 0)
+{
+    @await Html.PartialAsync("_EmptyState", new Zenith.Web.Models.EmptyStateViewModel("📝", "Chưa có ca thi nào dành cho bạn", "Ca thi của các khoá học bạn đã ghi danh sẽ hiện ở đây. Nếu giảng viên đọc cho bạn một mã vào thi, gõ mã đó vào ô phía trên.", "Xem khoá học →", "/course"))
+}
+else
+{
+    <section class="td-panel">
+        <div class="td-thi-list">
+            @foreach (var r in Model.Sessions)
+            {
+                var s = r.Session;
+                var lop = r.State == ExamSessionRules.SessionState.Open ? "is-ready" : r.State == ExamSessionRules.SessionState.Scheduled ? "is-mid" : "is-weak";
+                <article class="td-thi-row">
+                    <div class="td-thi-main">
+                        <b>@s.Title</b>
+                        <small>
+                            @if (r.CourseTitle != null) { <span>@r.CourseTitle · </span> }
+                            @VietnamTime.FromUtc(s.OpensAt).ToString("HH:mm dd/MM") → @VietnamTime.FromUtc(s.ClosesAt).ToString("HH:mm dd/MM/yyyy") · @s.DurationMinutes phút
+                        </small>
+                    </div>
+                    <span class="td-chip @lop">@ExamSessionRules.StateLabel(r.State)</span>
+                    @if (r.Mine == null)
+                    {
+                        if (r.State == ExamSessionRules.SessionState.Open)
+                        {
+                            <a class="btn btn-primary btn-sm" href="/exam/s/@s.Id">Vào thi</a>
+                        }
+                        else if (r.State == ExamSessionRules.SessionState.Scheduled)
+                        {
+                            <a class="btn btn-secondary btn-sm" href="/exam/s/@s.Id">Xem</a>
+                        }
+                        else
+                        {
+                            <span class="td-muted-note">Bạn không dự ca này</span>
+                        }
+                    }
+                    else if (r.Mine.SubmittedAt == null)
+                    {
+                        <a class="btn btn-primary btn-sm" href="/exam/take/@r.Mine.Id">Làm tiếp</a>
+                    }
+                    else
+                    {
+                        <a class="btn btn-secondary btn-sm" href="/exam/result/@r.Mine.Id">Xem kết quả</a>
+                    }
+                </article>
+            }
+        </div>
+    </section>
+}

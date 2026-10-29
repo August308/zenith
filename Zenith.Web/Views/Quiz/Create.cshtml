@@ -1,0 +1,190 @@
+@model Zenith.Application.Common.DTOs.Quiz.GenerateQuizDto
+@{
+    ViewData["Title"] = "Tạo Quiz mới";
+    var documents = ViewBag.Documents as List<Zenith.Application.Common.DTOs.Document.DocumentDto> ?? new();
+}
+
+<div class="maxw-600">
+    <div class="mb-20">
+        <a class="fs-13 u-muted td-none" href="/quiz">← Quay lại</a>
+    </div>
+
+    <div class="page-header">
+        <h1>@Icon.Show("quiz") Tạo Quiz mới</h1>
+        <p>AI sẽ đọc tài liệu và sinh câu hỏi tự động</p>
+    </div>
+
+    <div class="card">
+        <form asp-action="Generate" method="post" id="create-quiz-form">
+
+            <!-- Document select -->
+            <div class="form-group">
+                <label class="form-label">Tài liệu nguồn</label>
+                @if (!documents.Any())
+                {
+                    <div class="p-12 bg-warning-light bd-warning r-md fs-13 u-warning">
+                        ⚠️ Chưa có tài liệu nào sẵn sàng. <a class="u-warning fw-bold" href="/document">Upload tài liệu trước →</a>
+                    </div>
+                }
+                else
+                {
+                    <select name="DocumentId" class="form-input" required>
+                        <option value="">-- Chọn tài liệu --</option>
+                        @foreach (var doc in documents.Where(d => d.Status == Zenith.Domain.Enums.DocumentStatus.Ready))
+                        {
+                            <option value="@doc.Id" selected="@(Model != null && Model.DocumentId == doc.Id ? "selected" : null)">
+                                @doc.Title
+                            </option>
+                        }
+                    </select>
+                    @* 🔧 (2026-10-22, đợt 28) Bỏ dòng "Chỉ hiện tài liệu đã index xong" và "(N chunks)" trong danh sách — chi tiết kỹ thuật
+                       người học không cần; tài liệu chưa sẵn sàng vốn không có trong danh sách. *@
+                }
+            </div>
+
+            <!-- Quiz title -->
+            <div class="form-group">
+                <label class="form-label">Tên bài quiz</label>
+                <input type="text" name="Title" class="form-input" placeholder="VD: Kiểm tra Chương 3 — Mạng máy tính" required />
+            </div>
+
+            @* 🔧 (2026-10-22, đợt 28) Số câu, loại câu hỏi và độ khó đều có mặc định tốt (10 câu · trắc nghiệm · trung bình),
+               nên thu vào một khối "Tuỳ chỉnh": người chỉ muốn một bài quiz nhanh thấy đúng ba thứ — tài liệu, tên, nút. *@
+            <details class="td-fold is-panel">
+                <summary>Tuỳ chỉnh <small>@Zenith.Application.Common.GenerationLimits.DefaultQuizQuestions câu · trắc nghiệm · trung bình</small>@Icon.Show("chevron-down")</summary>
+            <!-- Question count slider -->
+            <div class="form-group">
+                <label class="form-label">Số câu hỏi: <span class="u-accent fw-bold" id="count-display">@Zenith.Application.Common.GenerationLimits.DefaultQuizQuestions</span> câu</label>
+                @* 🔧 (2026-10-07, đợt 23) min/max đọc từ GenerationLimits — cùng hằng số mà máy chủ
+                   dùng để kẹp, nên thanh trượt và máy chủ không thể lệch nhau. *@
+                <input class="w-full ac-accent" type="range" name="QuestionCount" id="count-slider"
+                       min="@Zenith.Application.Common.GenerationLimits.MinQuizQuestions"
+                       max="@Zenith.Application.Common.GenerationLimits.MaxQuizQuestions"
+                       value="@Zenith.Application.Common.GenerationLimits.DefaultQuizQuestions"
+                      
+                       data-mirror-text="count-display" />
+                <div class="d-flex jc-between fs-11 u-muted mt-4">
+                    <span>@Zenith.Application.Common.GenerationLimits.MinQuizQuestions câu (nhanh)</span>
+                    <span>@Zenith.Application.Common.GenerationLimits.MaxQuizQuestions câu (toàn diện)</span>
+                </div>
+            </div>
+
+            <!-- Question type -->
+            <div class="form-group">
+                <label class="form-label">Loại câu hỏi</label>
+                <div class="d-flex fd-col g-8">
+                    <label class="type-option pick-option">
+                        <input class="ac-accent" type="radio" name="QuestionType" value="multiple_choice" checked />
+                        <div>
+                            <div class="fs-13 fw-semi">Trắc nghiệm 4 lựa chọn</div>
+                            <div class="fs-12 u-muted">A / B / C / D — phù hợp nhất cho ôn tập</div>
+                        </div>
+                    </label>
+                    <label class="type-option pick-option">
+                        <input class="ac-accent" type="radio" name="QuestionType" value="true_false" />
+                        <div>
+                            <div class="fs-13 fw-semi">Đúng / Sai</div>
+                            <div class="fs-12 u-muted">Kiểm tra khái niệm nhanh</div>
+                        </div>
+                    </label>
+                    @* 🆕 (2026-09-02, đợt 4) Dạng ĐIỀN KHUYẾT. Đây không phải một biến thể cho
+                       vui: trắc nghiệm đo khả năng NHẬN RA đáp án khi nhìn thấy nó, còn điền
+                       khuyết bắt phải TỰ GỌI RA TỪ TRÍ NHỚ — đúng cơ chế mà flashcard dựa vào,
+                       và đúng thứ phòng thi đòi hỏi. *@
+                    <label class="type-option pick-option">
+                        <input class="ac-accent" type="radio" name="QuestionType" value="fill_blank" />
+                        <div>
+                            <div class="fs-13 fw-semi">Điền vào chỗ trống</div>
+                            <div class="fs-12 u-muted">Tự gõ đáp án — khó hơn, nhớ lâu hơn hẳn trắc nghiệm</div>
+                        </div>
+                    </label>
+                </div>
+            </div>
+
+            @* 🆕 (2026-08-25) Độ khó — trước đây không tồn tại, giờ wire thật vào prompt AI
+               (GeminiAiService.GenerateQuizJsonAsync) chứ không chỉ là UI trang trí. *@
+            <div class="form-group">
+                <label class="form-label">Độ khó
+                    @Hint.Tip("Thích ứng: độ khó tự điều chỉnh trong lúc làm — đúng 2 câu liên tiếp thì nâng một bậc, sai một câu thì hạ ngay. Bài luôn bám sát năng lực hiện tại; AI sinh dư câu nên mỗi lần làm lại ra bộ câu khác.", "độ khó thích ứng")</label>
+                <div class="difficulty-picker">
+                    <label class="difficulty-option">
+                        <input type="radio" name="Difficulty" value="easy" />
+                        <span>😌 Dễ</span>
+                    </label>
+                    <label class="difficulty-option">
+                        <input type="radio" name="Difficulty" value="medium" checked />
+                        <span>🎯 Trung bình</span>
+                    </label>
+                    <label class="difficulty-option">
+                        <input type="radio" name="Difficulty" value="hard" />
+                        <span>🔥 Khó</span>
+                    </label>
+                    @* 🆕 (2026-09-01) Chế độ thích ứng — xem AdaptiveQuizEngine. *@
+                    <label class="difficulty-option">
+                        <input type="radio" name="Difficulty" value="adaptive" />
+                        <span>🎚️ Thích ứng</span>
+                    </label>
+                </div>
+            </div>
+            </details>
+
+            <!-- Submit -->
+            <div class="mt-8 pt-16 bd-top">
+                <button type="submit" class="btn btn-primary btn-block p-13" id="generate-btn"
+                        @(!documents.Any(d => d.Status == Zenith.Domain.Enums.DocumentStatus.Ready) ? "disabled" : "")>
+                    <span id="btn-text">Sinh quiz với AI</span>
+                    <span class="d-none" id="btn-loading">
+                        <span class="loading-spinner is-sm"></span> Đang sinh câu hỏi...
+                    </span>
+                </button>
+                <p class="fs-12 u-muted u-center mt-8">Thường mất 10–30 giây</p>
+
+                @* 🆕 (2026-09-18, đợt 15) KHUNG XƯƠNG CHỜ.
+                   Trước đây suốt 10–30 giây đó màn hình chỉ có một vòng xoay bé xíu trong nút,
+                   và người dùng không phân biệt được "đang chạy" với "đã treo" — khoảng lặng
+                   dài nhất trong cả ứng dụng lại là chỗ ít phản hồi nhất. *@
+                <div class="mt-16" id="quiz-skeleton" hidden aria-hidden="true">
+                    <div class="td-skeleton td-skeleton-card"></div>
+                    <div class="td-skeleton td-skeleton-line"></div>
+                    <div class="td-skeleton td-skeleton-line is-short"></div>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+
+@section Scripts {
+<script nonce="@CspNonce.Of(Context)">
+// Highlight selected type option
+document.querySelectorAll('.type-option input').forEach(radio => {
+    radio.addEventListener('change', function() {
+        document.querySelectorAll('.type-option').forEach(el => {
+            el.style.borderColor = 'var(--border)';
+            el.style.background = '';
+        });
+        this.closest('.type-option').style.borderColor = 'var(--accent)';
+        this.closest('.type-option').style.background = 'var(--accent-light)';
+    });
+});
+// Init first option
+document.querySelector('.type-option input:checked').dispatchEvent(new Event('change'));
+
+// 🆕 (2026-08-25) Highlight độ khó đang chọn — cùng pattern với .type-option ở trên
+document.querySelectorAll('.difficulty-option input').forEach(radio => {
+    radio.addEventListener('change', function() {
+        document.querySelectorAll('.difficulty-option').forEach(el => el.classList.remove('is-selected'));
+        this.closest('.difficulty-option').classList.add('is-selected');
+    });
+});
+document.querySelector('.difficulty-option input:checked')?.dispatchEvent(new Event('change'));
+
+// Show loading on submit
+document.getElementById('create-quiz-form').addEventListener('submit', function() {
+    document.getElementById('btn-text').style.display = 'none';
+    document.getElementById('btn-loading').style.display = 'inline-flex';
+    document.getElementById('generate-btn').disabled = true;
+    const khung = document.getElementById('quiz-skeleton');
+    if (khung) khung.hidden = false;
+});
+</script>
+}

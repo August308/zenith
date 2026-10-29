@@ -1,0 +1,197 @@
+using System.Text.Json;
+using Microsoft.Extensions.Logging;
+using Zenith.Application.Common;
+using Zenith.Application.Common.DTOs.Chat;
+using Zenith.Application.Common.Interfaces;
+using Zenith.Domain.Entities;
+using Zenith.Domain.Enums;
+using Zenith.Domain.Interfaces;
+
+namespace Zenith.Application.Features.Chat.Commands;
+
+public class SendMessageStreamCommand
+{
+    public Guid UserId { get; set; }
+    public SendMessageDto Dto { get; set; } = null!;
+}
+
+/// <summary>
+/// 🆕 (2026-08-27) Bản STREAMING của SendMessageCommand — câu trả lời hiện dần từng chữ thay vì
+/// chờ 10–20 giây rồi đổ ra một cục.
+///
+/// ⚠️ VÌ SAO CHIA LÀM 3 BƯỚC (Prepare → StreamAnswer → Finalize) thay vì 1 hàm duy nhất:
+/// C# KHÔNG cho phép đặt "yield return" bên trong khối try...catch. Nếu gộp tất cả vào một
+/// iterator (async IAsyncEnumerable), sẽ không thể bắt lỗi của bước embedding/Qdrant/lưu DB —
+/// lỗi sẽ văng ra giữa chừng khi response SSE đã bắt đầu gửi, và client nhận được một luồng
+/// đứt đoạn không giải thích được. Tách ra thì:
+///   • Prepare  — chạy trước, TRẢ VỀ Result (bắt lỗi bình thường được). Nếu hỏng, controller
+///                vẫn chưa gửi byte nào nên trả lỗi sạch sẽ được.
+///   • Stream   — iterator thuần, chỉ đọc từ AI và yield ra, không I/O phụ.
+///   • Finalize — chạy sau khi stream xong, lưu tin nhắn AI + activity log.
+/// Handler cũ (SendMessageCommandHandler) GIỮ NGUYÊN, làm phương án dự phòng khi trình duyệt
+/// hoặc mạng không hỗ trợ streaming — xem sendMessageStreaming() trong zenith.js.
+/// </summary>
+public class SendMessageStreamCommandHandler
+{
+    private readonly IUnitOfWork _uow;
+    private readonly IAiService _ai;
+    private readonly RagRetrievalService _retrieval;
+    // 🆕 (2026-09-03, đợt 5) Kiểm chứng câu trả lời có bám vào tài liệu không.
+    private readonly GroundednessChecker _grounding;
+    private readonly ILogger<SendMessageStreamCommandHandler> _logger;
+
+    // 🔧 (2026-09-01) IVectorService không còn được tiêm thẳng vào đây nữa — toàn bộ đường
+    // truy hồi (viết lại câu hỏi, tìm ngữ nghĩa, tìm từ khoá, trộn RRF, xếp hạng lại) nằm
+    // trong RagRetrievalService và được DÙNG CHUNG với handler không streaming, để hai đường
+    // không thể trả lời khác nhau cho cùng một câu hỏi.
+    public SendMessageStreamCommandHandler(IUnitOfWork uow, IAiService ai, RagRetrievalService retrieval,
+        GroundednessChecker grounding, ILogger<SendMessageStreamCommandHandler> logger)
+    {
+        _uow = uow; _ai = ai; _retrieval = retrieval; _grounding = grounding; _logger = logger;
+    }
+
+    /// <summary>
+    /// BƯỚC 1 — xác thực session, embed câu hỏi, tìm chunk liên quan, dựng prompt.
+    /// KHÔNG gọi model sinh văn bản và KHÔNG ghi tin nhắn nào vào DB ở bước này.
+    /// </summary>
+    public async Task<Result<ChatStreamPreparation>> PrepareAsync(SendMessageStreamCommand command, CancellationToken ct = default)
+    {
+        var dto = command.Dto;
+        if (string.IsNullOrWhiteSpace(dto.Content))
+            return Result<ChatStreamPreparation>.ValidationError(new List<string> { "Nội dung câu hỏi không được để trống" });
+
+        var session = await _uow.Chats.GetByIdAsync(dto.SessionId, ct);
+        if (session == null || session.UserId != command.UserId)
+            session = await _uow.Chats.GetOrCreateSessionAsync(command.UserId, dto.DocumentId, ct);
+
+        // ⚠️ CỐ TÌNH KHÔNG lưu câu hỏi ở đây — xem giải thích dài trong
+        // ChatStreamPreparation.UserMessageContent. Tóm tắt: lưu ngay ở bước này sẽ khiến câu
+        // hỏi bị lưu 2 lần nếu streaming hỏng và client lùi về /chat/send.
+
+        // 🔧 (2026-09-01) Một lời gọi duy nhất thay cho 2 dòng embed + Qdrant top-5 trước đây.
+        // Bên trong là cả đường truy hồi lai đã mô tả ở RagRetrievalService.
+        var retrieval = await _retrieval.RetrieveAsync(command.UserId, session, dto.Content.Trim(), ct);
+
+        var prep = new ChatStreamPreparation
+        {
+            SessionId = session.Id,
+            UserMessageContent = dto.Content.Trim(),
+            AskedAt = DateTime.UtcNow,
+            QueryVector = retrieval.QueryVector,
+            // 🔧 (đợt 23) Khoá PHẠM VI (tài liệu hoặc khoá học), không còn là DocumentId trần.
+            DocumentId = RagRetrievalService.CacheScopeOf(session),
+            Explain = retrieval.Explain
+        };
+
+        if (retrieval.CachedAnswer is { } daDem)
+        {
+            // 🆕 (2026-09-01, đợt 2) Trúng bộ nhớ đệm ngữ nghĩa ⇒ KHÔNG gọi mô hình sinh văn bản.
+            // Đi qua DirectAnswer nên client vẫn nhận trên cùng một luồng SSE như mọi lần khác,
+            // không phải xử lý thêm kiểu phản hồi nào mới. Xem SemanticAnswerCache.
+            prep.DirectAnswer = daDem.Answer;
+            prep.SourceChunks = daDem.SourceChunks;
+            prep.AnswerCameFromCache = true;
+        }
+        else if (retrieval.Chunks.Count == 0)
+        {
+            // Không đủ ngữ cảnh ⇒ KHÔNG gọi AI, trả câu dự phòng để model không bịa
+            prep.DirectAnswer = RagPromptBuilder.BuildNoContextAnswer(
+                RagPromptBuilder.ScopeKindOf(session.DocumentId, session.CourseId));
+        }
+        else
+        {
+            var context = RagPromptBuilder.BuildContext(retrieval.Chunks.Select(c => c.Content));
+            var historyBlock = ConversationMemory.BuildHistoryBlock(retrieval.History);
+            prep.Prompt = RagPromptBuilder.BuildPromptWithHistory(context, dto.Content, historyBlock);
+            // 🆕 (2026-09-03, đợt 5) CHỌN SYSTEM PROMPT THEO CHẾ ĐỘ CỦA PHIÊN.
+            //
+            // Chế độ Socratic chốt ở mức PHIÊN chứ không phải từng tin nhắn — xem chú thích
+            // trong ChatSession.IsSocratic. Ở đây chỉ còn việc đọc cờ đó ra và đổi lời dặn hệ
+            // thống; toàn bộ đường truy hồi, trích dẫn và kiểm chứng bám nguồn giữ nguyên,
+            // nên chế độ này không tạo ra một nhánh xử lý song song nào để phải bảo trì.
+            prep.SystemPrompt = session.IsSocratic
+                ? RagPromptBuilder.SocraticSystemPrompt
+                : RagPromptBuilder.SystemPrompt;
+            // 🔧 (2026-09-01, đợt 2) Kèm documentId để chip nguồn bấm xem được — xem ChatSourceRef.
+            prep.SourceChunks = retrieval.Chunks
+                .Select(c => ChatSourceRef.Format(c.DocumentId, c.ChunkIndex))
+                .Distinct()
+                .ToList();
+
+            // 🆕 (2026-09-03, đợt 5) Giữ lại NGUYÊN VĂN các đoạn để bước Finalize kiểm chứng
+            // được từng mệnh đề. KHÔNG Distinct ở đây: chỉ số trong danh sách này phải khớp
+            // với chỉ số mà IRerankService trả về, nên loại trùng sẽ làm lệch ánh xạ.
+            prep.RetrievedContents = retrieval.Chunks.Select(c => c.Content).ToList();
+        }
+
+        return Result<ChatStreamPreparation>.Success(prep);
+    }
+
+    /// <summary>
+    /// BƯỚC 2 — iterator thuần: chỉ chuyển tiếp từng mẩu văn bản từ AI ra ngoài.
+    /// Không có try/catch ở đây (C# cấm yield trong try/catch) — controller bọc vòng lặp
+    /// duyệt IAsyncEnumerable này trong try/catch của chính nó.
+    /// </summary>
+    public IAsyncEnumerable<string> StreamAnswerAsync(ChatStreamPreparation prep, CancellationToken ct = default)
+        => _ai.GenerateTextStreamAsync(prep.Prompt!, prep.SystemPrompt, ct);
+
+    /// <summary>
+    /// BƯỚC 3 — lưu câu trả lời hoàn chỉnh của AI + ghi activity log (WeaknessEngine dùng để
+    /// tính pattern IsBursting / BestStudyHour).
+    /// </summary>
+    public async Task<Result<ChatMessageDto>> FinalizeAsync(Guid userId, ChatStreamPreparation prep, string fullAnswer, CancellationToken ct = default)
+    {
+        // Lưu CẢ HAI tin nhắn ở đây (xem giải thích trong ChatStreamPreparation): hoặc cả cặp
+        // hỏi–đáp cùng vào DB, hoặc không có gì cả — không bao giờ để lại câu hỏi mồ côi.
+        await _uow.Chats.AddMessageAsync(new ChatMessage
+        {
+            SessionId = prep.SessionId,
+            Role = MessageRole.User,
+            Content = prep.UserMessageContent,
+            CreatedAt = prep.AskedAt   // giữ đúng mốc thời gian lúc người dùng bấm gửi
+        }, ct);
+
+        // 🆕 (2026-09-03, đợt 5) Kiểm chứng bám nguồn TRƯỚC khi dựng thực thể, để kết quả đi
+        // cùng tin nhắn trong một lần lưu duy nhất — không có trạng thái trung gian nào mà
+        // tin nhắn đã tồn tại nhưng chưa có kết quả kiểm chứng.
+        //
+        // CheckAsync không bao giờ ném (xem GroundednessChecker): trả null nghĩa là "không
+        // kiểm được", và cột để null đúng bằng ý nghĩa đó. Câu trả lời vẫn được lưu và hiển
+        // thị bình thường dù dịch vụ xếp hạng lại có sập.
+        var groundedness = await _grounding.CheckAsync(fullAnswer, prep.RetrievedContents, ct);
+
+        var assistantMessage = new ChatMessage
+        {
+            SessionId = prep.SessionId,
+            Role = MessageRole.Assistant,
+            Content = fullAnswer,
+            SourceChunksJson = JsonSerializer.Serialize(prep.SourceChunks),
+            GroundednessJson = groundedness
+        };
+        await _uow.Chats.AddMessageAsync(assistantMessage, ct);
+        await _uow.SaveChangesAsync(ct);
+
+        // 🆕 (2026-09-01, đợt 2) Ghi vào bộ nhớ đệm ngữ nghĩa — nhưng KHÔNG ghi lại khi câu trả
+        // lời vốn vừa được ĐỌC RA từ đệm, vì làm vậy chỉ đẩy một bản sao y hệt vào danh sách và
+        // chiếm chỗ của những câu hỏi khác.
+        // 🔧 (2026-10-21, đợt 25) Thêm điều kiện !AnswerIncomplete: câu trả lời bị đứt giữa chừng
+        // vẫn lưu vào lịch sử ở trên, nhưng không được đệm — xem ChatStreamPreparation.AnswerIncomplete.
+        if (!prep.AnswerCameFromCache && !prep.AnswerIncomplete)
+            _retrieval.RememberAnswer(userId, prep.DocumentId, prep.QueryVector,
+                                      prep.UserMessageContent, fullAnswer, prep.SourceChunks);
+
+        await _uow.ActivityLogs.LogAsync(userId, $"RagChat:{prep.SessionId}", null, ct);
+        await _uow.SaveChangesAsync(ct);
+
+        return Result<ChatMessageDto>.Success(new ChatMessageDto
+        {
+            Id = assistantMessage.Id,
+            Role = assistantMessage.Role,
+            Content = assistantMessage.Content,
+            SourceChunks = prep.SourceChunks,
+            Groundedness = GroundednessAnalyzer.Parse(groundedness),
+            TokensUsed = assistantMessage.TokensUsed,
+            CreatedAt = assistantMessage.CreatedAt
+        });
+    }
+}

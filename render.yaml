@@ -1,0 +1,125 @@
+# ══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+# 🆕 (2026-10-29, đợt 33) BẢN KHAI TRIỂN KHAI CHO RENDER (Blueprint) — Render đọc tệp này khi bấm New → Blueprint.
+#
+# Mọi biến môi trường Zenith cần đều liệt kê ở đây, chia hai loại:
+#   • có "value"      — giá trị KHÔNG bí mật, lấy từ appsettings.Example.json. Nếu appsettings.json thật của bạn dùng
+#                        giá trị khác (ví dụ một model khác), sửa ngay trong tệp này rồi đẩy lên.
+#   • "sync: false"   — BÍ MẬT: Render hỏi giá trị MỘT LẦN lúc tạo Blueprint (dán từ appsettings.json trên máy).
+#                        Giá trị không bao giờ nằm trong Git.
+# Tên biến: dấu hai chấm của cấu hình .NET viết thành HAI dấu gạch dưới (Jwt:Secret → Jwt__Secret).
+# Hướng dẫn từng bước + giải thích từng biến: HUONG-DAN-DEPLOY-RENDER.md.
+# ══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+services:
+  - type: web
+    name: zenith
+    runtime: docker
+    # free: 512 MB RAM, 0,1 CPU, NGỦ sau 15 phút không ai truy cập (lần mở sau chờ ~1 phút), chặn cổng SMTP (không gửi
+    # được email). starter (trả phí): luôn thức, gửi email được. Đổi bất cứ lúc nào trong trang Settings của dịch vụ.
+    plan: free
+    # Singapore — gần Việt Nam nhất trong các vùng của Render. Không đổi được sau khi tạo. Đặt Azure SQL ở "Southeast
+    # Asia" (cũng là Singapore) để web và CSDL nói chuyện trong cùng một thành phố.
+    region: singapore
+    dockerfilePath: ./Dockerfile
+    # /healthz chỉ hỏi "tiến trình còn sống" — KHÔNG dùng /health (có kiểm CSDL + Qdrant): CSDL Azure miễn phí đang ngủ
+    # thì /health báo hỏng và Render sẽ khởi động lại máy liên tục. Xem chú thích /healthz trong Program.cs.
+    healthCheckPath: /healthz
+    # Chỉ deploy khi CI trên GitHub XANH (build + 1.800 test + dựng Docker + mở thử ~30 trang trên SQL Server trống).
+    # CẦN có .github/workflows/ci.yml trong kho (chép từ tools/ci/ci.yml): không có kiểm tra nào thì Render KHÔNG deploy.
+    # Không dùng CI ⇒ đổi thành: autoDeployTrigger: commit
+    autoDeployTrigger: checksPass
+    envVars:
+      # ── Nền tảng ────────────────────────────────────────────────────────────────────────────────────────────────
+      - key: PORT
+        value: "8080"
+      - key: ASPNETCORE_ENVIRONMENT
+        value: Production
+
+      # ── Cơ sở dữ liệu: Azure SQL ────────────────────────────────────────────────────────────────────────────────
+      # Dạng: Server=tcp:<ten-may-chu>.database.windows.net,1433;Initial Catalog=<ten-csdl>;User ID=<tai-khoan>;
+      #       Password=<mat-khau>;Encrypt=True;TrustServerCertificate=False;Connection Timeout=60;
+      - key: ConnectionStrings__DefaultConnection
+        sync: false
+      - key: Database__AutoMigrate          # tự áp dụng migration lúc khởi động (Render không có chỗ gõ lệnh)
+        value: "true"
+      - key: DataProtection__PersistToDatabase   # khoá ký token chống CSRF sống qua mỗi lần Render khởi động lại
+        value: "true"
+      - key: Proxy__TrustCloudflareHeaders  # lấy đúng IP người dùng sau proxy Render/Cloudflare (giới hạn đăng nhập)
+        value: "true"
+
+      # ── Đăng nhập ───────────────────────────────────────────────────────────────────────────────────────────────
+      - key: Jwt__Secret                    # Render tự sinh chuỗi ngẫu nhiên 256 bit, không cần (và không nên) dùng lại khoá ở máy
+        generateValue: true
+      - key: Jwt__Issuer
+        value: Zenith
+      - key: Jwt__Audience
+        value: ZenithUsers
+      - key: Jwt__ExpiryMinutes
+        value: "60"
+      - key: Auth__AllowRegistration        # "false" = đóng đăng ký (nên đóng sau khi đã tạo tài khoản cho hội đồng)
+        value: "true"
+
+      # ── Tài khoản Admin đầu tiên (AdminSeeder tạo lúc khởi động) ────────────────────────────────────────────────
+      - key: Admin__Email
+        sync: false
+      - key: Admin__Password                # web công khai ⇒ mật khẩu MẠNH, khác mật khẩu ở máy cá nhân
+        sync: false
+      - key: Admin__FullName
+        value: Quản trị viên
+
+      # ── AI ──────────────────────────────────────────────────────────────────────────────────────────────────────
+      - key: Gemini__ApiKey                 # khoá OpenRouter (sk-or-v1-...)
+        sync: false
+      - key: Gemini__TextModel
+        value: google/gemini-3.5-flash-lite
+      - key: Cohere__ApiKey
+        sync: false
+      - key: Cohere__EmbedModel
+        value: embed-v4.0
+      - key: Cohere__RerankModel
+        value: rerank-v3.5
+      - key: Cohere__EnableRerank
+        value: "true"
+      - key: Cohere__OutputDimension        # PHẢI khớp kích thước collection Qdrant đang có (1024)
+        value: "1024"
+      - key: Ai__DailyQuotaPerUser
+        value: "200"
+      - key: Ai__GlobalDailyQuota           # trần CHUNG cả hệ thống mỗi ngày — giữ tiền trong khoá OpenRouter tới buổi bảo vệ
+        value: "1000"
+
+      # ── Lưu trữ ─────────────────────────────────────────────────────────────────────────────────────────────────
+      - key: Cloudinary__CloudName
+        sync: false
+      - key: Cloudinary__ApiKey
+        sync: false
+      - key: Cloudinary__ApiSecret
+        sync: false
+      - key: Qdrant__Host                   # xxx.aws.cloud.qdrant.io — KHÔNG kèm https:// hay cổng
+        sync: false
+      - key: Qdrant__Port
+        value: "6334"
+      - key: Qdrant__Https
+        value: "true"
+      - key: Qdrant__ApiKey
+        sync: false
+
+      # ── Email (quên mật khẩu, thư chào mừng) ────────────────────────────────────────────────────────────────────
+      # Gói FREE của Render CHẶN cổng SMTP 25/465/587 ⇒ để TRỐNG Username/Password: Zenith bỏ qua gửi thư ngay lập tức
+      # thay vì chờ 20 giây rồi thất bại. Chỉ điền khi đã chuyển dịch vụ sang gói trả phí.
+      - key: Email__SmtpHost
+        value: smtp.gmail.com
+      - key: Email__SmtpPort
+        value: "587"
+      - key: Email__Username
+        sync: false
+      - key: Email__Password
+        sync: false
+      - key: Email__FromName
+        value: Zenith
+
+      # ── Việc nền (Hangfire) — chỉnh cho máy 0,1 CPU ─────────────────────────────────────────────────────────────
+      - key: Hangfire__WorkerCount
+        value: "2"
+      - key: Hangfire__QueuePollSeconds
+        value: "10"
+      - key: Demo__Enabled                  # trang gieo dữ liệu mẫu chỉ cho Admin
+        value: "false"

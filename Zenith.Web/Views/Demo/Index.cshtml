@@ -1,0 +1,55 @@
+@{
+    ViewData["Title"] = "Chế độ trình diễn";
+    var coDemo = ViewBag.HasDemo == true;
+    var soNgay = (int)(ViewBag.Days ?? 30);
+    var chuDe = ViewBag.Topics as List<string> ?? new List<string>();
+}
+
+@* 🆕 (2026-09-15, đợt 14) CHẾ ĐỘ TRÌNH DIỄN.
+
+   Trang này nói THẬT RÕ nó sẽ làm gì trước khi làm — gieo dữ liệu vào tài khoản của chính
+   người đang xem là một thao tác không thể "thử cho biết". Ba câu hỏi phải trả lời ngay trên
+   màn hình: tạo ra cái gì, có đụng dữ liệu cũ không, và xoá lại được không. *@
+
+<div class="td-page-head">
+    <div>
+        <div class="td-eyebrow">Chuẩn bị cho buổi trình bày</div>
+        <h1 class="td-h1">Chế độ trình diễn</h1>
+        <p class="td-lead is-short">Tạo sẵn <b class="td-em">@soNgay ngày</b> lịch sử học @Hint.Tip("Để bản đồ nhiệt, phân tích điểm yếu, huy hiệu và biểu đồ xu hướng có dữ liệu thật mà hiển thị.", "chế độ trình diễn")</p>
+    </div>
+</div>
+
+@if (TempData["Success"] != null) { <div class="td-alert is-ok" role="status">✅ @TempData["Success"]</div> }
+@if (TempData["Error"] != null) { <div class="td-alert is-err" role="alert">⚠️ @TempData["Error"]</div> }
+
+<section class="td-panel">
+    <h2 class="td-h2">Sẽ tạo ra những gì</h2>
+    <ul class="td-list">
+        <li class="td-list-row"><span class="td-list-main"><b>1 tài liệu + @chuDe.Count đoạn</b><small>Đọc được, tìm được theo từ khoá. Không sinh vector nên không gọi dịch vụ ngoài.</small></span></li>
+        <li class="td-list-row"><span class="td-list-main"><b>1 quiz @(chuDe.Count * 2) câu</b><small>Trải đều @chuDe.Count chủ đề: @string.Join(", ", chuDe).</small></span></li>
+        <li class="td-list-row"><span class="td-list-main"><b>Lượt làm bài rải trong @soNgay ngày</b><small>Điểm tăng dần theo thời gian, có chủ đề yếu rõ rệt để trang Điểm yếu nói được điều gì đó.</small></span></li>
+        <li class="td-list-row"><span class="td-list-main"><b>20 thẻ ghi nhớ</b><small>Một phần đã tới hạn, để nút "Ôn thẻ" có việc để làm ngay.</small></span></li>
+        <li class="td-list-row"><span class="td-list-main"><b>Nhật ký hoạt động</b><small>Nguồn của chuỗi ngày và bản đồ nhiệt — có một quãng nghỉ cố ý để chuỗi hiện tại khác chuỗi dài nhất.</small></span></li>
+    </ul>
+
+    <div class="td-alert is-warn" role="note">
+        Mọi thứ tạo ra đều mang nhãn <code>@Zenith.Application.Features.Demo.DemoPlan.Marker</code> trong tiêu đề.
+        Nút xoá bên dưới chỉ đụng tới những hàng mang nhãn này — dữ liệu học thật của bạn giữ nguyên.
+        Bấm gieo lần nữa sẽ dọn sạch phần cũ trước, nên không bao giờ bị chồng dữ liệu.
+    </div>
+
+    <div class="u-row u-gap-sm u-wrap">
+        <form method="post" asp-controller="Demo" asp-action="Seed" class="u-mb-0">
+            @Html.AntiForgeryToken()
+            <button type="submit" class="btn btn-primary">🎬 @(coDemo ? "Gieo lại dữ liệu trình diễn" : "Gieo dữ liệu trình diễn")</button>
+        </form>
+
+        @if (coDemo)
+        {
+            <form method="post" asp-controller="Demo" asp-action="Clear" class="u-mb-0">
+                @Html.AntiForgeryToken()
+                <button type="submit" class="btn btn-secondary">🧹 Xoá dữ liệu trình diễn</button>
+            </form>
+        }
+    </div>
+</section>
