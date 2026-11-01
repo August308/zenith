@@ -21,9 +21,18 @@
     <div class="td-eyebrow">Mã lỗi @Model</div>
     <h1 class="td-h1">@tieuDe</h1>
     <p class="td-lead">@moTa</p>
+    @* 🔧 (2026-11-01, đợt 35) Khách chưa đăng nhập cũng tới được đây (gõ sai đường dẫn) — ba nút cũ đều cần đăng nhập. *@
     <div class="td-row-act td-status-act">
-        <a href="/dashboard" class="btn btn-primary">Về Tổng quan</a>
-        <a href="/course" class="btn btn-secondary">Khoá học</a>
-        <a href="/support" class="btn btn-secondary">Nhắn Admin</a>
+        @if (User.Identity?.IsAuthenticated == true)
+        {
+            <a href="/dashboard" class="btn btn-primary">Về Tổng quan</a>
+            <a href="/course" class="btn btn-secondary">Khoá học</a>
+            <a href="/support" class="btn btn-secondary">Nhắn Admin</a>
+        }
+        else
+        {
+            <a href="/" class="btn btn-primary">Về trang chủ</a>
+            <a href="/auth/login" class="btn btn-secondary">Đăng nhập</a>
+        }
     </div>
 </section>

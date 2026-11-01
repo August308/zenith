@@ -1581,6 +1581,7 @@ lỗi mà bộ cũ không bắt được:
   `autoDeployTrigger: checksPass`.
 - ⚠️ `.github/workflows/ci.yml` **chưa có trên máy**: công cụ ghi từ xa bị chặn ghi vào `.github/`, kể cả bản đợt 29.
   Bản đầy đủ nằm ở `tools/ci/ci.yml`; August chép tay vào `.github/workflows/` (xem HUONG-DAN-DEPLOY-RENDER.md bước 2.0).
+  🔧 (đợt 35) Bản sao `tools/ci/` đã bỏ (thư mục trên máy đã rỗng): sửa thẳng `.github/workflows/ci.yml` — bản duy nhất.
 - CI thêm job **docker**: dựng image, chạy cạnh SQL Server 2022 **trống** (AutoMigrate), rồi chạy
   `tools/kiem-tra/smoke_test.py` mở khoảng 30 trang (đăng ký thật qua token CSRF, các trang sinh viên, đăng nhập Admin
   do AdminSeeder tạo, các trang quản trị).
@@ -1610,6 +1611,62 @@ không có thư chào mừng, "Quên mật khẩu" không gửi được thư (A
   - Bản sao của Claude **không đủ** dự án: thiếu `Zenith.sln`, các `.csproj` của Domain/Application/Tests, migration trước
     20261007, `icons/`, `manifest.webmanifest`. Phần rà dựa trên các tệp có trong bản sao.
 
+## 6r. ĐỢT 34 (29/10) — GIAO DIỆN "ĐIỆN ẢNH" CHO MỌI TRANG + TRANG CHỦ THREE.JS
+
+August muốn toàn bộ Zenith giống claudiuangheloni.com và **cho phép thêm thư viện JS ngoài** (bỏ luật "không thư viện ngoài"
+của đợt 8–32 — chỉ áp cho đợt này trở đi).
+
+- **`wwwroot/css/cinema.css`** (mới, nạp SAU `zenith-ui.css` trong `_HeadCommon`): một lớp ĐÈ TOKEN — tối = mực `#07080B`,
+  sáng = giấy kem `#EFEEE8`, màu nhấn chính = màu chữ (đơn sắc), xanh trời lùi về `--accent-2`; bo góc = 0, bỏ bóng/dải màu;
+  phông Barlow Condensed cho giao diện, **Be Vietnam Pro cho văn bản dài** (`--font-read`: trình đọc, câu trả lời AI, ghi chú).
+  Thẻ `.td-feature` dùng bộ token của chế độ NGƯỢC (khối kem giữa trang tối). Gỡ một dòng trong `_HeadCommon` là về Aurora.
+- **`_Layout`**: thanh trên chữ in hoa + nút **MENU** mở trình đơn toàn màn hình (`#cz-menu`, `wwwroot/js/cinema.js`) gom mọi
+  điểm đến /00–/14 + tài khoản. Dưới 1100px điều hướng chỉ còn trong MENU (thanh trên một hàng).
+- **Trang chủ** (`Views/Home/Index.cshtml` + `css/landing.css`, tiền tố `lp-c-`): quả cầu **Three.js r128** (bề mặt sinh bằng
+  nhiễu 3D, không tải ảnh), cuộn mượt **Lenis 1.1.13** — cả hai tự lưu ở `wwwroot/lib/`, có đường lui Canvas 2D khi thiếu WebGL.
+- **`HomeController.Index`** không còn đẩy người đã đăng nhập sang /dashboard (August không quay lại được trang chủ); nút trên
+  trang chủ đổi theo trạng thái đăng nhập. `css_check.py` đọc thêm `cinema.css` + `landing.css` (trước đó báo nhầm 89 lớp).
+- Đăng nhập/đăng ký/quên mật khẩu đổi bố cục bằng CSS (không sửa view).
+- **Đã kiểm:** ảnh chụp 1440/390 sáng/tối (khung + trang mẫu thành phần + trang chủ + đăng nhập), đường lui không-Three và
+  giảm-chuyển-động, css-tree, `node --check`, Razor cân ngoặc. August build + chạy thật trên máy 29/10 (log không lỗi), web
+  Render đã phục vụ bản này (kiểm 01/11). **CHƯA:** từng trang bên trong với dữ liệu thật (đa số tự đổi theo token).
+
+## 6s. ĐỢT 35 (01/11) — DỌN DẸP + DEBUG TRƯỚC KHI LÀM TIẾP
+
+**Lỗi thật tìm được (mở bản Render bằng trình duyệt):** khách chưa đăng nhập mở **Quyền riêng tư** (link ở chân trang chủ)
+hoặc **gõ sai đường dẫn (404)** thì một giây sau bị đá sang Đăng nhập. Gốc: `_Layout` dựng cả khung ứng dụng cho khách; chuông
+gọi `/notification/list` → 401 → `zenithFetch` chuyển trang. **Sửa:** `_Layout` chỉ dựng điều hướng, chuông, tài khoản, MENU,
+bong bóng trợ lý, bảng lệnh khi đã đăng nhập (`daVao`); khách thấy nút Đăng nhập / Đăng ký. Trang lỗi (`Status.cshtml`) đổi
+nút theo trạng thái. Đã chụp xác nhận: khách không còn lời gọi nào cần đăng nhập.
+
+**Bộ kiểm sửa cho hết báo nhầm** (mỗi bản sửa đều thử lại trên lỗi THẬT cố ý gài — vẫn bắt được):
+- `ctor_check_m.py`: coi `>` của lambda (`a => …`) là ngoặc generic ⇒ đếm thiếu đối số (báo nhầm `QuenInfo`, `Profile`,
+  `DueResultLine`). Nay chỉ coi `<…>` là generic khi quét cân ngoặc thấy danh sách kiểu; bỏ qua tên kiểu lồng trùng nhau
+  (`SemanticChunker.Block` / `ReaderFormat.Block`). Đọc `resolve_check.py` thay vì bản sao `_m`.
+- `resolve_check.py`: tên viết hoa trước `(` mà không có `new` là LỜI GỌI HÀM, không phải dùng kiểu (`Step(...)`, `Grade(...)`).
+- `precedence_check.py`: bỏ phần chú thích — chú thích GIẢI THÍCH cái bẫy ở DemoSeeder bị báo ở mọi lần chạy.
+- `check_all.sh`: in "sạch" khi không còn dòng nào sau bộ lọc (trước in "TONG 22" dù không có lỗi nào).
+- Kết quả: `check_all.sh` **sạch hoàn toàn**, 13 mô phỏng xanh.
+
+**Tệp đã xoá** (bằng `DON-DEP-DOT35.cmd` — `git rm` cho tệp Git theo dõi, tệp chạy xong tự xoá):
+- Mã chỉ còn chú thích (đợt 22 làm rỗng, mục 9 cũ ghi "xoá tay"): `Zenith.Web/Hubs/{DocumentHub,NotificationHub}.cs`,
+  `Infrastructure/.../Hubs/DocumentHub.cs`, `Views/Shared/_ValidationScriptsPartial.cshtml`.
+- Không ai dùng: `Application/Common/Interfaces/IZenithHubMarker.cs`, `Web/Models/ErrorViewModel.cs` (mẫu template),
+  `tools/kiem-tra/resolve_check_m.py` (trùng từng byte `resolve_check.py`).
+- Giao diện cũ vẫn được Render phục vụ dù không trang nào nạp: `css/zenith.css`, `thien-dinh.css`, `thien-dinh-moi.css`,
+  `hien-dai.css` (~435 KB; mục 6n từng ghi "đã xoá" nhưng tệp vẫn trong kho). `wwwroot/lib/{bootstrap,jquery,jquery-validation,
+  jquery-validation-unobtrusive}` (~2,6 MB, mẫu template). Phông Playfair Display + giấy phép (từ đợt 30 không quy tắc nào dùng).
+- Gỡ khỏi `zenith-ui.css` ~120 dòng kiểu của trang chủ CŨ (`.lp-*`, không view nào dùng — đã quét).
+- Rác ngoài Git: `log.txt`, `log-*.txt`, `Claude outputs/` (zip đợt 25), `Zenith.Web/Logs/`, thư mục rỗng `tools/ci/`.
+- **Giữ lại có chủ ý:** `KHOI-TAO-GIT.cmd` (HUONG-DAN-DEPLOY dùng khi dựng lại máy khác), `KIEM-LECH-MO-HINH.cmd` (chẩn đoán
+  lệch mô hình EF), `DONG-GOI-NOP.ps1` (đóng gói nộp tháng 12).
+
+**Đã kiểm thêm, không lỗi:** đường dẫn tệp tĩnh trong view/JS/CSS/sw.js (0 gãy), danh sách đệm sẵn của `sw.js`, mọi view có
+action, khoá cấu hình mã đọc ↔ `appsettings.Example.json` ↔ `render.yaml` (khoá thiếu trong tệp mẫu đều có mặc định an toàn),
+log chạy thật 29/10 (không lỗi). **Việc vận hành:** `/health` trên Render trả `Unhealthy` (01/11) — khách không thấy chi tiết;
+đăng nhập Admin mở `/health` để biết là CSDL hay Qdrant (nhiều khả năng Qdrant Cloud tự tạm dừng → cloud.qdrant.io → Resume).
+**CHƯA:** `dotnet build`/`test` sau các thay đổi này (chạy `KIEM-TRA-THAT.cmd` sau `DON-DEP-DOT35.cmd`).
+
 ## 7. BỘ KIỂM TRA — `tools/kiem-tra/`
 
 ```bash
@@ -1618,7 +1675,7 @@ bash tools/kiem-tra/check_all.sh
 
 | Script | Bắt lỗi gì |
 |---|---|
-| `resolve_check_m.py` | Dùng kiểu mà thiếu `using` |
+| `resolve_check.py` | Dùng kiểu mà thiếu `using` |
 | `ctor_check_m.py` | Gọi hàm dựng sai số đối số |
 | `uow_check_m.py` | Gọi thành viên `IUnitOfWork` không tồn tại |
 | `razor_js_check.py` | Lỗi cú pháp JS nhúng trong `.cshtml` |
@@ -1758,17 +1815,11 @@ Kết quả 25/10: build 0 lỗi 0 cảnh báo · **1.764/1.764 test đạt** ·
 > - Khoá vẫn để trong `appsettings*.json` (August chọn giữ tại chỗ, không chuyển sang User Secrets).
 
 - 🔴 **Xoay 4 khoá API + đổi `Jwt.Secret`** trước khi nộp (xem 2.1)
-- 🟡 **Xoá tay 5 tệp đã được làm rỗng ở đợt 22** (chỉ còn chú thích, không ảnh hưởng bản dựng, nhưng
-  là rác): `Zenith.Web\Hubs\DocumentHub.cs`, `Zenith.Web\Hubs\NotificationHub.cs`,
-  `Zenith.Infrastructure\Services\Notification\Hubs\DocumentHub.cs`,
-  `Zenith.Web\Views\Shared\_ValidationScriptsPartial.cshtml`; và
-  `Zenith.Application\Common\Interfaces\IZenithHubMarker.cs` (interface rỗng, không ai dùng)
-- 🟡 Xoá `log.txt` ở gốc dự án và `tools\kiem-tra\resolve_check_m.py` (trùng từng byte với
-  `resolve_check.py` — bản `check_all.sh` gọi là bản KHÔNG có `_m`)
+- ✅ (đợt 35) Đã xoá 5 tệp làm rỗng ở đợt 22, `IZenithHubMarker.cs`, `log.txt`, `resolve_check_m.py` — xem 6s
 - 🔴 **Cấu hình `Email:Username` / `Email:Password`** nếu muốn trình diễn Quên mật khẩu: tệp mẫu để
   `placeholder`, khi đó trang vẫn báo "đã gửi" nhưng KHÔNG có thư nào đi (chỉ một dòng cảnh báo
   trong log). Từ đợt 22 link trong thư mới mở được form — trước đó là trang 500
-- 🟡 Chuyển thư mục "Claude outputs" (7,5 MB zip cũ) và `Zenith.Web\Logs\` ra ngoài dự án
+- ✅ (đợt 35) Đã xoá "Claude outputs" và `Zenith.Web\Logs\` (ngoài Git) — xem 6s
 
 ### Nợ mã
 
@@ -1778,8 +1829,7 @@ nội tuyến (31 + 19 chỗ không ai đếm), lệch thang đo, `AbilityTheta`
 chữ ký tệp DOCX, `/health`, `NotificationHub`.
 
 Còn lại:
-- `wwwroot/lib/` (bootstrap, jquery ~40 tệp) hoàn toàn không dùng — **chỉ xoá được trên máy**,
-  không chỗ nào tham chiếu tới (đã kiểm `.cshtml`, `.js`, `.csproj`)
+- ✅ (đợt 35) Đã xoá `wwwroot/lib/` bootstrap + jquery (~2,6 MB) — xem 6s
 - 35 thuộc tính `style=""` còn lại mang giá trị do dữ liệu quyết định (`width:@pct%`) — không
   bỏ được, và `nonce` không áp dụng cho thuộc tính style. Đây là giới hạn của chuẩn CSP, không
   phải nợ kỹ thuật
@@ -1998,6 +2048,8 @@ Sau khi đổi CSS/JS nhớ **Ctrl + Shift + R** một lần (service worker gi�
 | 30 | **Hệ giao diện mới "Zenith UI"**: một tệp `zenith-ui.css` thay bốn tệp chồng nhau · khung kiểu Linear · Đọc + hỏi ba cột kiểu NotebookLM · làm quiz/ôn thẻ kiểu Duolingo · bỏ nghiêng thẻ và mọi chuyển động trang trí (giữ nền sao ở Tổng quan) · vá `[hidden]` thua lớp có `display` (8 phần tử) · bộ kiểm `css_check.py`. Không migration. Chưa có `dotnet build` thật |
 | 31 | **Hệ chuyển động cho mọi chức năng** (`zenith-motion.js` + mục 7.30): chuyển trang bằng View Transitions, hiện dần so le khi cuộn, đếm số, thanh chạy từ 0, viên nền trượt theo điều hướng/nhóm chọn, lật thẻ 3D, vẽ chòm sao/sơ đồ tư duy, vòng lan đổi sáng/tối · vẫn không nghiêng thẻ theo chuột · giảm chuyển động tắt hết (đo bằng Playwright). Không migration. Chưa có `dotnet build` thật |
 | 33 | **Rà lỗi toàn bộ + sẵn sàng deploy Render/Azure SQL**: 7 lỗi đã sửa (4 việc định kỳ Hangfire không đăng ký ở Production; nút sinh lại kho của vòng chữa không lưu; TempData quá cỡ sau proxy; giờ chat lùi 7 tiếng; trang Đăng ký nuốt lỗi; link đặt lại mật khẩu tin Host; SMTP treo 2 phút) · Dockerfile, render.yaml, CI dựng Docker + chạy thử trên SQL Server trống, IP thật sau proxy, migration lúc khởi động, khoá Data Protection trong CSDL, `/healthz`, công tắc đăng ký, trần AI chung · HUONG-DAN-DEPLOY-RENDER.md. Không migration |
+| 34 | **Giao diện "điện ảnh" cho mọi trang** (`cinema.css` đè token: mực/giấy kem, Barlow Condensed, không bo góc) · thanh trên + trình đơn MENU toàn màn hình · trang chủ quả cầu Three.js + Lenis (tự lưu ở `wwwroot/lib/`) · người đã đăng nhập xem được trang chủ. Không migration |
+| 35 | **Dọn dẹp + debug**: khách bị đá sang Đăng nhập ở trang Quyền riêng tư / 404 (chuông gọi API khi chưa đăng nhập) · 4 bộ kiểm hết báo nhầm (`check_all.sh` sạch hoàn toàn) · xoá ~3 MB tệp chết (CSS cũ, bootstrap/jquery, Playfair, 7 tệp mã rỗng/không dùng, log, zip cũ) qua `DON-DEP-DOT35.cmd`. Không migration |
 | 32 | **Giao diện Aurora + tối ưu hiệu năng**: nền quầng tĩnh, bề mặt hơi trong, một gradient thương hiệu cho điểm nhấn, thang chữ mới, thẻ nổi bật viền gradient · quầng sáng theo chuột, gợn sóng khi bấm · nền sao canvas → CSS (Tổng quan ~30 → ~40 khung/giây khi CPU chậm 4×), chỉ hoạt cảnh transform/opacity, luồng chính giảm 10–49% (Tổng quan ≈ ngang) · máy chủ nén CSS/JS + cache dài hạn (~460 → ~120 KB lần đầu). Không migration. Chưa có `dotnet build` thật |
 | 18 | **21 lỗi từ ba lượt soi độc lập** — không thêm tính năng. Kế hoạch ôn tập chưa bao giờ chạy đúng · hai màn hình nói hai con số · ô tìm kiếm tài liệu làm mất cả danh sách · mọi lỗi 500 nền báo thành "lỗi kết nối" · 5 nơi vi phạm luật cận trên · lỗi tương phản màu đo được · **4 lỗi do chính đợt 17 tạo ra**, 2 lỗi do chính đợt 18 tạo ra |
 

@@ -56,6 +56,12 @@
     // cần biết "còn bao xa tới cấp sau". Giả định mỗi cấp 100 XP khớp với dòng "80/100 XP tới
     // Lv.2" đang hiện ở Dashboard; nếu LevelCalculator đổi công thức thì phải sửa cả chỗ này.
     var xpTrongCap = Math.Clamp(xp % 100, 0, 100);
+    // 🆕 (2026-11-01, đợt 35) Khung này còn phục vụ TRANG CÔNG KHAI (Quyền riêng tư, trang lỗi 404/500 qua
+    // UseStatusCodePagesWithReExecute). Khách chưa đăng nhập ở đó từng nhận nguyên khung ứng dụng: chuông thông báo gọi
+    // /notification/list → 401 → zenithFetch chuyển sang trang đăng nhập — tức là mở trang Quyền riêng tư (có link ở chân
+    // trang chủ) hay gõ sai đường dẫn đều bị đá sang Đăng nhập sau một giây. Phát hiện khi mở bản Render thật (01/11).
+    // Mọi phần cần đăng nhập (điều hướng, chuông, tài khoản, trình đơn, bong bóng trợ lý, bảng lệnh) nay chỉ dựng khi daVao.
+    var daVao = User.Identity?.IsAuthenticated == true;
 }
 
 <div class="layout">
@@ -67,7 +73,7 @@
        giữ nguyên #user-info-btn / #user-menu / openSearch() / toggleTheme() / #install-btn
        vì các hàm cũ tìm đúng những id/tên đó — đổi tên là gãy im lặng. *@
     <header class="td-top">
-        <a class="td-brand" href="/dashboard" aria-label="Zenith — về trang tổng quan">
+        <a class="td-brand" href="@(daVao ? "/dashboard" : "/")" aria-label="@(daVao ? "Zenith — về trang tổng quan" : "Zenith — về trang chủ")">
             <svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><circle cx="13" cy="13" r="12" fill="none" stroke="var(--border-strong)"/><path d="M13 3 L15 11 L23 13 L15 15 L13 23 L11 15 L3 13 L11 11 Z" fill="var(--accent)"/></svg>
             <span>Zenith</span>
         </a>
@@ -93,6 +99,8 @@
            nhạt tuỳ phông của từng máy, đứng cạnh nét SVG mảnh trông như hai sản phẩm ghép lại. *@
         @* 🔧 (đợt 30) Bọc điều hướng + "Thêm" trong .td-navwrap: điện thoại xuống thành hàng cuộn ngang riêng,
            còn menu "Thêm" nằm NGOÀI vùng cuộn để không bị cắt mất. *@
+        @if (daVao)
+        {
         <div class="td-navwrap">
         <nav class="td-nav" aria-label="Điều hướng chính">
             <a href="/dashboard" class="nav-item" data-page="dashboard">@Icon.Show("bolt") Tổng quan</a>
@@ -136,7 +144,10 @@
             </div>
         </details>
         </div>
+        }
 
+        @if (daVao)
+        {
         <div class="td-right">
             @* 🆕 (2026-08-27) Nút cài PWA — ẩn mặc định, JS chỉ bật khi trình duyệt bắn
                beforeinstallprompt. *@
@@ -188,6 +199,18 @@
                 <span id="cz-menu-label">Menu</span><span class="cz-burger" aria-hidden="true"><i></i></span>
             </button>
         </div>
+        }
+        else
+        {
+            @* Khách: chỉ đổi giao diện + hai lối vào. Không có chuông/tài khoản ⇒ không có lời gọi nào cần đăng nhập. *@
+            <div class="td-right">
+                <button type="button" class="td-iconbtn" data-act="toggleTheme" title="Đổi sáng / tối" aria-label="Đổi sáng / tối">
+                    <span id="theme-icon">@Icon.Show("moon")</span>
+                </button>
+                <a href="/auth/login" class="btn btn-sm">Đăng nhập</a>
+                <a href="/auth/register" class="btn btn-sm btn-primary">Đăng ký</a>
+            </div>
+        }
     </header>
 
     @* 🆕 (2026-10-29, đợt 34) TRÌNH ĐƠN TOÀN MÀN HÌNH — kiểu trang chủ (claudiuangheloni.com).
@@ -197,6 +220,8 @@
        và việc tài khoản — một chỗ cho mọi điểm đến, đánh số như trang mẫu.
        Danh sách mục CHÉP ĐÚNG đường dẫn của thanh trên và menu "Thêm" — thêm trang mới thì thêm ở cả hai chỗ.
        data-page để cinema.js tô mục đang đứng (cùng quy ước với .nav-item ở zenith.js). *@
+    @if (daVao)
+    {
     <nav class="cz-menu" id="cz-menu" aria-label="Trình đơn toàn màn hình">
         <div class="cz-menu-inner">
             <div>
@@ -248,6 +273,7 @@
             </div>
         </div>
     </nav>
+    }
 
     <!-- ── MAIN CONTENT ───────────────────────── -->
     @* 🔧 (đợt 30) Bỏ vạch tiến độ cuộn dưới thanh trên — chuyển động trang trí, không mang thông tin. *@
@@ -264,6 +290,8 @@
    sang MỌI trang (đang đọc tài liệu vẫn hỏi được) và kéo sang mép kia được nếu che nội
    dung. Câu hỏi gõ ở đây được chuyển sang trang Chat chứ không trả lời tại chỗ — câu trả lời
    RAG cần chỗ hiện nguồn trích dẫn, khung 360px không đủ (xem thien-dinh.js). *@
+@if (daVao)
+{
 <button type="button" id="td-bub" class="td-bub" aria-label="Mở trợ lý nhanh" aria-expanded="false" aria-controls="td-mini">
     @if (due > 0) { <span class="td-bub-badge" aria-hidden="true">@due</span> }
 </button>
@@ -292,6 +320,7 @@
         <button type="submit" aria-label="Gửi">➤</button>
     </form>
 </section>
+}
 
 @* ── COMMAND PALETTE (⌘K) ──────────────────────────────────────────────────
    🆕 (2026-08-27) Thay modal tìm kiếm cũ. Khác biệt so với bản cũ:
@@ -300,6 +329,8 @@
    • Điều khiển hoàn toàn bằng bàn phím: ↑/↓ chọn, Enter thực thi, Esc đóng.
    • Vẫn gọi đúng endpoint /search/query cũ cho phần dữ liệu (không đổi backend).
    Toàn bộ logic nằm trong initCommandPalette() ở zenith.js. *@
+@if (daVao)
+{
 <div id="cmdk" class="cmdk-backdrop" role="dialog" aria-modal="true" aria-label="Bảng lệnh">
     <div class="cmdk-panel">
         <div class="cmdk-input-row">
@@ -317,6 +348,7 @@
         </div>
     </div>
 </div>
+}
 
 @* 🆕 (2026-08-27) Biểu ngữ báo mất mạng — service worker vẫn phục vụ được các trang đã
    xem, nên cần nói rõ cho người dùng biết họ đang xem bản lưu tạm. *@

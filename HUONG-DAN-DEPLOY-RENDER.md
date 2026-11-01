@@ -66,11 +66,11 @@ trên máy bạn**.
 
 ## 2. Đưa mã lên GitHub (kho **riêng tư**)
 
-0. **Cài tệp CI (làm tay một lần).** Tạo thư mục `.github\workflows` trong `ZenithFinal`, rồi chép
-   `tools\ci\ci.yml` vào thành `.github\workflows\ci.yml`. Lý do phải làm tay: công cụ ghi tệp từ xa của Claude
-   **không được phép** ghi vào `.github/`, vì quy trình CI có thể đọc bí mật của kho. Thiếu tệp này thì GitHub không chạy
-   kiểm tra nào, mà `render.yaml` đặt `autoDeployTrigger: checksPass`, nên Render sẽ **không bao giờ tự deploy**. Nếu
-   không muốn dùng CI, đổi dòng đó thành `autoDeployTrigger: commit`.
+0. **Tệp CI.** 🔧 (đợt 35) Đã nằm sẵn trong kho ở `.github\workflows\ci.yml` (August chép tay ở đợt 33; bản sao
+   `tools\ci\` đã bỏ). Clone từ GitHub là có. Chỉ khi dựng từ một bản zip KHÔNG có thư mục `.github` thì mới phải tạo lại
+   tệp đó bằng tay — công cụ ghi tệp từ xa của Claude **không được phép** ghi vào `.github/`, vì quy trình CI có thể đọc bí
+   mật của kho. Thiếu tệp này thì GitHub không chạy kiểm tra nào, mà `render.yaml` đặt `autoDeployTrigger: checksPass`,
+   nên Render sẽ **không bao giờ tự deploy**. Nếu không muốn dùng CI, đổi dòng đó thành `autoDeployTrigger: commit`.
 1. Nếu chưa có kho Git, chạy `KHOI-TAO-GIT.cmd` (nó **dừng lại** nếu thấy tệp `appsettings` thật sắp bị đưa vào kho).
 2. Tạo kho **Private** trên GitHub (ví dụ `August308/zenith`), **không** thêm README hay .gitignore.
 3. Trong thư mục `ZenithFinal`:

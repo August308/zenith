@@ -66,6 +66,10 @@ for f in files:
         for m in re.finditer(r'(?<![\w.])([A-Z]\w*)\b(?=\s*(\.|\(|<|\s+\w+\s*[=;,)]|>|\?|\[\]))',line):
             c=m.group(1)
             if c not in types or c in local or c in alias: continue
+            # 🔧 (2026-11-01, đợt 35) Tên viết hoa đứng ngay trước "(" mà KHÔNG có "new" phía trước là LỜI GỌI HÀM hoặc
+            # khai báo hàm (Step(...), Grade(...), action Evidence(...)), không phải dùng kiểu — kiểu chỉ đi với "(" sau
+            # "new". Trước đây chỗ này báo nhầm mỗi khi một hàm trùng tên với một kiểu ở namespace khác.
+            if m.group(2)=='(' and not re.search(r'\bnew\s+$',line[:m.start()]): continue
             cands=[(n,pp) for n,pp,_ in types[c] if pp in vis]
             if not cands: 
                 continue

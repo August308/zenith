@@ -29,9 +29,9 @@ CU = ('zenith.css', 'thien-dinh.css', 'thien-dinh-moi.css', 'hien-dai.css')
 # mảnh tiền tố do Razor ghép (doc-ft-@loai). Đã kiểm tay từng cái ở đợt 30. Chỉ thêm vào đây
 # sau khi tự kiểm là cố ý — không thêm cho "sạch màn hình".
 CHO_PHEP = set('''badge- bar blank buoc cite d doc-ft- doc-status-badge end key meta mm-edges mm-nodes name
-nav-item note-tag- null of-cover opts paper q quiz-layout quiz-nav-row rp-days rp-empty rp-highlights
+note-tag- null of-cover opts paper q quiz-layout quiz-nav-row rp-days rp-empty rp-highlights
 rp-next rp-topics stream-body sub td-alert-pop td-badges td-coach-btn td-de-colsum td-de-rowsum
-td-empty-block td-heat td-heatmap td-remind-list td-today theme-toggle tt-stage viTriDung'''.split())
+td-empty-block td-heat td-heatmap td-remind-list td-today tt-stage viTriDung'''.split())
 TRANG_THAI = {'active', 'selected', 'open', 'copied'}   # cùng is-*/has-*: kiểu nằm ở bộ chọn ghép
 
 loi = 0

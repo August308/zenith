@@ -14,7 +14,7 @@ không biên dịch — và cả ba lần lỗi biên dịch lọt tới tay ng�
 
 | Script | Bắt lỗi gì | Lỗi thật đã từng bắt được |
 |---|---|---|
-| `resolve_check_m.py` | Dùng kiểu mà thiếu `using` | nhiều lần |
+| `resolve_check.py` | Dùng kiểu mà thiếu `using` | nhiều lần |
 | `ctor_check_m.py` | Gọi hàm dựng sai số đối số | nhiều lần |
 | `uow_check_m.py` | Gọi thành viên `IUnitOfWork` không tồn tại | `Uow.Enrolments` (sai chính tả) |
 | `razor_js_check.py` | Lỗi cú pháp JS nhúng trong `.cshtml` | `@foreach` sai ngữ cảnh Razor |

@@ -28,8 +28,12 @@ S="$(cd "$(dirname "$0")" && pwd)"
 # đều được gọi bằng tên đầy đủ (Zenith.Application.Features.…), nên không có mơ hồ khi biên dịch.
 # 🔧 (đợt 29) Thêm 'Page' (SkyLayout.Page trùng tên thuộc tính DTO.Page — báo nhầm) và "new Block(" (record có
 # tham số mặc định, công cụ đếm đối số không hiểu giá trị mặc định). Cả hai đã kiểm bằng dotnet build thật.
-echo "== phân giải tên"; python3 $S/resolve_check.py . | grep -v "Result'\|StudyGuide'\|Outline'\|'Response\|Response'\|'Line'\|'Status'\|'Attempt'\|'Item'\|'Estimate'\|'User'\|'Evidence'\|'MindMap'\|'Page'"
-echo "== hàm dựng"; python3 $S/ctor_check_m.py | grep -v "StreakSnapshot\|new Star(\|CourseCardVm\|new Trace(\|new ChunkTrace(\|new LeaderboardRow(\|new Block("
+# 🔧 (2026-11-01, đợt 35) In "sạch" khi không còn dòng nào sau bộ lọc. Trước đây dòng "TONG n" của script vẫn in ra
+# và đếm CẢ những mục đã lọc là báo nhầm — màn hình hiện "TONG 22" mà không có dòng lỗi nào, đọc như còn 22 lỗi.
+ra=$(python3 $S/resolve_check.py . | grep -v "^TONG\|Result'\|StudyGuide'\|Outline'\|'Response\|Response'\|'Line'\|'Status'\|'Attempt'\|'Item'\|'Estimate'\|'User'\|'Evidence'\|'MindMap'\|'Page'")
+echo "== phân giải tên"; [ -z "$ra" ] && echo "  sạch" || echo "$ra"
+ra=$(python3 $S/ctor_check_m.py | grep -v "^TONG\|StreakSnapshot\|new Star(\|CourseCardVm\|new Trace(\|new ChunkTrace(\|new LeaderboardRow(\|new Block(")
+echo "== hàm dựng"; [ -z "$ra" ] && echo "  sạch" || echo "$ra"
 echo "== unit of work"; python3 $S/uow_check_m.py | tail -2
 echo "== js tệp rời"; for f in Zenith.Web/wwwroot/js/*.js Zenith.Web/wwwroot/sw.js; do node --check $f || echo FAIL $f; done
 echo "== js trong razor"; python3 $S/razor_js_check.py

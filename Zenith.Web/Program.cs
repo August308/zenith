@@ -764,32 +764,16 @@ if (app.Environment.IsDevelopment())
 
 // CRITICAL: MapHub PHẢI sau UseRouting ♻️ EduRAG lesson
 //
-// 🔧 (2026-09-28, đợt 18) Ghi "nay mới xoá thật thư mục Zenith.Web/Hubs/" — nhưng tới đợt 22 hai
-// tệp VẪN còn trên đĩa của August (giải nén đè lên thư mục cũ không xoá tệp thừa). Đợt 22 làm
-// rỗng chúng thay vì lại ghi "đã xoá".
+// 🔧 (2026-11-01, đợt 35) Đã XOÁ THẬT thư mục Zenith.Web/Hubs/ (hai tệp DocumentHub.cs, NotificationHub.cs đã bị làm
+// rỗng từ đợt 22) và Infrastructure/.../Hubs/DocumentHub.cs (rỗng) — bằng `git rm` trong DON-DEP-DOT35.cmd, nên Git là
+// bằng chứng chứ không phải lời chú thích. Lịch sử: đợt 7 và đợt 18 đều GHI "đã xoá" trong khi tệp vẫn nằm trên đĩa
+// (giải nén đè không xoá tệp thừa). Bài học giữ lại: chú thích nói "đã xoá" mà không ai kiểm thì tệ hơn không viết gì.
 //
-// Chú thích đợt 7 bên dưới viết là "đã xoá", nhưng hai tệp vẫn nằm nguyên trên đĩa suốt từ đó
-// tới đợt 17 — lượt soi độc lập chỉ cần `ls Zenith.Web/Hubs` là thấy. Dự án vẫn biên dịch được
-// CHỈ VÌ tệp này không có `using Zenith.Web.Hubs;`, đúng cái điều kiện mong manh mà chính chú
-// thích đó cảnh báo. Quả mìn nằm nguyên trong khi tài liệu nói đã tháo.
-//
-// Bài học đáng giữ: một chú thích nói "đã xoá" mà không ai kiểm lại thì tệ hơn không viết gì —
-// nó làm mọi lượt soi sau bỏ qua đúng chỗ cần soi.
-//
-// ── Chú thích gốc đợt 7, giữ lại vì phần giải thích VÌ SAO vẫn đúng ──────────────────────
-// (đợt 7) Thư mục Zenith.Web/Hubs/ chứa hai lớp DocumentHub và
-// NotificationHub TRÙNG TÊN với hai lớp thật ở Infrastructure. Chúng là dấu vết còn sót
-// của lần chuyển hub sang tầng Infrastructure (đợt 25/08) và chưa bao giờ được dùng.
-//
-// Vì sao phải xoá chứ không kệ: hai dòng dưới đây chạy đúng CHỈ NHỜ file này tình cờ có
-// `using Zenith.Infrastructure.Services.Notification.Hubs;` mà KHÔNG có `using
-// Zenith.Web.Hubs;`. Thêm using thứ hai vào là biên dịch lỗi mơ hồ tên; tệ hơn, nếu một
-// ngày nào đó phép phân giải nghiêng về bản ở Web thì MapHub công bố một hub KHÔNG có
-// client nào, trong khi SignalRNotificationService vẫn đẩy thông báo vào bản
-// Infrastructure — mọi thông báo "tài liệu đã xử lý xong" biến mất, không lỗi, không log.
-// 🔧 (2026-10-04, đợt 22) Không còn /hubs/document: DocumentHub đã gộp vào NotificationHub (hai
-// lớp giống nhau từng dòng). Cả hai tệp trong Zenith.Web/Hubs/ và tệp DocumentHub.cs ở
-// Infrastructure nay là tệp RỖNG chỉ còn chú thích — xoá tay được, xem BAN-GIAO mục 9.
+// Vì sao bản trùng tên ở Web từng nguy hiểm (giữ lại để không ai tạo lại): hai lớp DocumentHub / NotificationHub ở Web
+// TRÙNG TÊN với lớp thật ở Infrastructure. Thêm `using Zenith.Web.Hubs;` cạnh using Infrastructure là lỗi mơ hồ tên;
+// tệ hơn, nếu phép phân giải nghiêng về bản ở Web thì MapHub công bố một hub KHÔNG có client nào, trong khi
+// SignalRNotificationService vẫn đẩy vào bản Infrastructure — thông báo biến mất, không lỗi, không log.
+// Đợt 22 gộp /hubs/document vào /hubs/notification (hai lớp giống nhau từng dòng).
 app.MapHub<NotificationHub>("/hubs/notification");
 app.MapHub<SupportHub>("/hubs/support");   // 🆕 (2026-09-12, đợt 10) hộp thư hỗ trợ
 app.MapHub<DuelHub>("/hubs/duel");         // 🆕 (2026-09-13, đợt 12) thi đấu 1-1

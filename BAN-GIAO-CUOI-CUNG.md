@@ -1,7 +1,7 @@
 # Zenith — Bàn giao cuối cùng (29/10/2026)
 
 > Đây là bản **tóm tắt một trang** cho người tiếp quản: Zenith đang ở đâu, chạy thế nào, sửa rồi đưa lên ra sao, còn gì
-> phải làm. Chi tiết kỹ thuật từng đợt (vì sao chọn cách này, đã kiểm gì) nằm trong **`BAN-GIAO.md`**, các mục 6n–6q.
+> phải làm. Chi tiết kỹ thuật từng đợt (vì sao chọn cách này, đã kiểm gì) nằm trong **`BAN-GIAO.md`**, các mục 6n–6s.
 > Tệp này **không chứa khoá hay mật khẩu nào**. Mọi bí mật nằm ở `appsettings.json` / `appsettings.Admin.json` trên máy
 > August và trong trang *Environment* của Render.
 
@@ -80,11 +80,11 @@ Khai trong `render.yaml`. Đổi giá trị: sửa trên Render → **Save**, Re
 4. Có migration mới thì **không** cần làm gì thêm: lần khởi động sau tự áp dụng.
 
 > ⚠️ `.github/workflows/ci.yml` phải sửa **bằng tay**: công cụ ghi tệp từ xa của Claude không được ghi vào `.github/`.
-> Bản sao nằm ở `tools/ci/ci.yml`; sửa xong một bên thì chép sang bên kia cho khớp.
+> 🔧 (đợt 35) Đây là bản DUY NHẤT — bản sao `tools/ci/` đã bỏ (hai bản từng lệch nhau). Claude cần đổi CI thì gửi nội dung mới.
 
 ---
 
-## 5. Đợt 30–33 đã làm gì (một dòng mỗi đợt)
+## 5. Đợt 30–35 đã làm gì (một dòng mỗi đợt)
 
 | Đợt | Nội dung | Chi tiết |
 |---|---|---|
@@ -92,6 +92,8 @@ Khai trong `render.yaml`. Đổi giá trị: sửa trên Render → **Save**, Re
 | 31 | Hệ chuyển động `zenith-motion.js` cho mọi chức năng (tôn trọng "giảm chuyển động") | 6o |
 | 32 | Giao diện **Aurora**; tối ưu: nền sao canvas → CSS, chỉ hoạt cảnh transform/opacity, nén Brotli/Gzip + cache dài hạn | 6p |
 | 33 | Rà lỗi toàn bộ, **8 lỗi đã sửa**, đóng gói Docker, đưa lên Render | 6q |
+| 34 | Giao diện **"điện ảnh"** cho mọi trang (`cinema.css`, Barlow Condensed, trình đơn MENU), trang chủ **Three.js + Lenis** | 6r |
+| 35 | Dọn dẹp + debug: khách bị đá sang Đăng nhập ở Quyền riêng tư / 404 · bộ kiểm hết báo nhầm · xoá ~3 MB tệp chết | 6s |
 
 Tám lỗi đợt 33 (đều đã sửa, có test hoặc CI chứng minh):
 1. Việc định kỳ Hangfire không đăng ký khi chạy Production.
@@ -120,7 +122,7 @@ Tám lỗi đợt 33 (đều đã sửa, có test hoặc CI chứng minh):
 
 | # | Làm | Đúng khi | Kết quả |
 |---|---|---|---|
-| 1 | Mở trang chủ | Giao diện Aurora | ☐ |
+| 1 | Mở trang chủ (chưa đăng nhập) | Nền đen, quả cầu 3D; bấm "Quyền riêng tư" ở chân trang **không** bị đá sang Đăng nhập | ☐ |
 | 2 | Đăng nhập Admin | Vào Tổng quan, có mục Quản trị | ☐ |
 | 3 | Tải PDF 2–5 trang | Hiện "Sẵn sàng" sau 1–3 phút | ☐ |
 | 4 | Hỏi đáp trên tài liệu đó | Có câu trả lời kèm nguồn [1][2] | ☐ |
@@ -139,7 +141,8 @@ không lên thì **chạy bản trên máy** (`https://localhost:7107`) — bả
 |---|---|---|
 | Hoàn thành danh sách kiểm tra mục 6 | Ngay | Lỗi thì chụp trang + tab Logs của Render |
 | **Gửi email thật** | Sau này (August chốt) | Ưu tiên **Brevo API** (chạy được trên Render Free); hoặc Render Starter + Gmail App Password. Xem BAN-GIAO **6q.5** |
-| Commit các tệp còn lại trên máy | Lần push tới | `BAN-GIAO.md` (ghi chú email), tệp này |
+| **Chạy `DON-DEP-DOT35.cmd` → `KIEM-TRA-THAT.cmd` → commit + push** | Ngay | Xoá tệp chết đợt 35 (tệp tự xoá sau khi chạy) |
+| Xem `/health` bằng tài khoản Admin | Ngay | 01/11 trả `Unhealthy` — CSDL hay Qdrant? Qdrant tạm dừng → cloud.qdrant.io → Resume |
 | **Đổi toàn bộ khoá API** | Trước khi nộp bài | OpenRouter, Cohere, Cloudinary, Qdrant — cập nhật cả `appsettings.json` lẫn Render |
 | Cập nhật `HUONG-DAN-DEPLOY-RENDER.md` theo Somee | Khi rảnh | Hiện tại vẫn viết theo Azure SQL |
 
@@ -167,6 +170,7 @@ không lên thì **chạy bản trên máy** (`https://localhost:7107`) — bả
 | `BAN-GIAO.md` | Cần lý do kỹ thuật của từng quyết định; mục 9b là danh sách kiểm tra tay (tới mục 157) |
 | `HUONG-DAN-DEPLOY-RENDER.md` | Dựng lại từ đầu trên một tài khoản Render khác |
 | `render.yaml` · `Dockerfile` · `.dockerignore` | Cấu hình triển khai |
-| `tools/ci/ci.yml` | Bản sao CI (bản thật ở `.github/workflows/ci.yml`) |
 | `tools/kiem-tra/check_all.sh` · `smoke_test.py` | Bộ kiểm tra tĩnh · bộ mở thử trang của CI |
 | `KIEM-TRA-THAT.cmd` · `TAO-MIGRATION-THAT.cmd` · `KHOI-TAO-GIT.cmd` | Build+test · tạo migration · khởi tạo Git (đã chạy) |
+| `KIEM-LECH-MO-HINH.cmd` · `DONG-GOI-NOP.ps1` | Chẩn đoán lệch mô hình EF · đóng gói bản nộp (tháng 12) |
+| `DON-DEP-DOT35.cmd` | Chạy một lần để xoá tệp chết đợt 35, rồi tự xoá |
