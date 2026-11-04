@@ -16,20 +16,20 @@
         <div class="td-eyebrow"><a href="/admin/course/@course.Id">← @course.Title</a></div>
         <h1 class="td-h1">Duyệt: @Model.Title</h1>
         @* 🔧 (2026-10-22, đợt 28) Rút gọn: giải thích vào nút "?". *@
-        <p class="td-lead is-short"><b class="td-em">@cau.Count</b> câu · @(Model.IsPublished ? "✅ đang phát hành" : "⏳ chưa phát hành") @Hint.Tip("AI có thể sinh sai đáp án. Đọc từng câu, sửa nếu cần — đáp án đúng phải trùng nguyên văn một lựa chọn.", "cách duyệt")</p>
+        <p class="td-lead is-short"><b class="td-em">@cau.Count</b> câu · @(Model.IsPublished ? "đang phát hành" : "chưa phát hành") @Hint.Tip("AI có thể sinh sai đáp án. Đọc từng câu, sửa nếu cần — đáp án đúng phải trùng nguyên văn một lựa chọn.", "cách duyệt")</p>
     </div>
     <form method="post" action="/admin/course/@course.Id/quiz" class="u-mb-0">
         @Html.AntiForgeryToken()
         <input type="hidden" name="quizId" value="@Model.Id" />
         <input type="hidden" name="from" value="review" />
         <input type="hidden" name="op" value="@(Model.IsPublished ? "unpublish" : "publish")" />
-        <button type="submit" class="btn @(Model.IsPublished ? "btn-secondary" : "btn-primary")">@(Model.IsPublished ? "Thu hồi về nháp" : "✅ Duyệt xong — Phát hành")</button>
+        <button type="submit" class="btn @(Model.IsPublished ? "btn-secondary" : "btn-primary")">@(Model.IsPublished ? "Thu hồi về nháp" : "Duyệt xong — Phát hành")</button>
     </form>
 </div>
 
-@if (TempData["Success"] != null) { <div class="td-alert is-ok" role="status">✅ @TempData["Success"]</div> }
-@if (Model.IsPublished) { <div class="td-alert is-err" role="status">🔒 Quiz đang phát hành nên không sửa được — bấm "Thu hồi về nháp" để sửa, xong phát hành lại.</div> }
-@if (TempData["Error"] != null) { <div class="td-alert is-err" role="alert">⚠️ @TempData["Error"]</div> }
+@if (TempData["Success"] != null) { <div class="td-alert is-ok" role="status">@Icon.Show("check") @TempData["Success"]</div> }
+@if (Model.IsPublished) { <div class="td-alert is-err" role="status">@Icon.Show("lock") Quiz đang phát hành nên không sửa được — bấm "Thu hồi về nháp" để sửa, xong phát hành lại.</div> }
+@if (TempData["Error"] != null) { <div class="td-alert is-err" role="alert">@Icon.Show("alert") @TempData["Error"]</div> }
 
 <div class="td-review-list">
 @foreach (var q in cau)

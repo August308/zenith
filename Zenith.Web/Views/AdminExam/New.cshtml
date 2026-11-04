@@ -27,14 +27,14 @@
     </div>
 </div>
 
-@if (TempData["Error"] != null) { <div class="td-alert is-err" role="alert">⚠️ @TempData["Error"]</div> }
-@if (!string.IsNullOrEmpty(Model.Error)) { <div class="td-alert is-err" role="alert">⚠️ @Model.Error</div> }
+@if (TempData["Error"] != null) { <div class="td-alert is-err" role="alert">@Icon.Show("alert") @TempData["Error"]</div> }
+@if (!string.IsNullOrEmpty(Model.Error)) { <div class="td-alert is-err" role="alert">@Icon.Show("alert") @Model.Error</div> }
 
 @if (Model.Topics.Count == 0)
 {
     <section class="td-panel">
         <div class="td-empty">
-            <div class="td-empty-art" aria-hidden="true">🗃️</div>
+            <div class="td-empty-art" aria-hidden="true">@Icon.Show("archive")</div>
             <b>Ngân hàng này chưa có câu hỏi nào đã duyệt</b>
             <p>Đề chỉ rút được câu ĐÃ DUYỆT. Vào ngân hàng, nhập hoặc soạn câu hỏi, đọc lại rồi bấm Duyệt.</p>
             <a href="@veNganHang" class="btn btn-primary btn-sm">Tới ngân hàng câu hỏi</a>

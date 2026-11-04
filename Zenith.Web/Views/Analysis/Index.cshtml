@@ -108,7 +108,7 @@
     </div>
     @* 🆕 (2026-09-13, đợt 12) Mang dữ liệu ra khỏi màn hình: trước kỳ thi người ta ôn trên giấy,
        trên điện thoại, trong lớp — không ngồi trước trang phân tích này. *@
-    <a class="btn btn-secondary" href="/analysis/revisionpack" title="Tải tệp gồm chủ đề yếu, câu từng sai và ghi chú của bạn">⬇ Tải gói ôn thi</a>
+    <a class="btn btn-secondary" href="/analysis/revisionpack" title="Tải tệp gồm chủ đề yếu, câu từng sai và ghi chú của bạn">@Icon.Show("arrow-down") Tải gói ôn thi</a>
 </div>
 
 @if (totalQuestions == 0)
@@ -167,7 +167,7 @@ else
        trở thành thông tin đọc cho biết. Mỗi nút ở đây rút chuỗi đó xuống còn một cú bấm. *@
     <div class="card study-plan-card">
         <div class="study-plan-head">
-            <h3 class="section-title">🎯 Việc nên làm tiếp theo
+            <h3 class="section-title">@Icon.Show("target") Việc nên làm tiếp theo
                 @Hint.Tip("Xếp theo mức độ cần kíp. Bài ôn được sinh từ chính đoạn tài liệu nói về chủ đề đó và mang đúng nhãn chủ đề cũ, nên lần đo sau sẽ thấy bạn có tiến bộ ở đúng chỗ này không.", "việc nên làm tiếp theo")</h3>
             @if (studyPlan.Items.Any())
             {
@@ -208,7 +208,7 @@ else
                             Sai @item.WrongCount/@item.TotalQuestions câu
                             @if (item.DocumentTitle != null)
                             {
-                                <span>· 📄 @item.DocumentTitle</span>
+                                <span>· @Icon.Show("doc") @item.DocumentTitle</span>
                             }
                         </div>
                     </div>
@@ -256,7 +256,7 @@ else
         else if (studyPlan.AllTopicsHealthy)
         {
             <div class="study-plan-empty">
-                <div class="study-plan-empty-icon">✅</div>
+                <div class="study-plan-empty-icon">@Icon.Show("check")</div>
                 <div>
                     <strong>Không có chủ đề nào cần ôn gấp.</strong>
                     <div>Cứ giữ nhịp này. @Hint.Tip("Mọi chủ đề đều trên " + Zenith.Application.Features.Analysis.StudyPlanBuilder.MasteredThreshold.ToString("F0") + "% và đã được ôn trong vòng " + Zenith.Application.Features.Analysis.StudyPlanBuilder.StaleAfterDays + " ngày.")</div>
@@ -266,7 +266,7 @@ else
         else
         {
             <div class="study-plan-empty">
-                <div class="study-plan-empty-icon">🌱</div>
+                <div class="study-plan-empty-icon">@Icon.Show("sprout")</div>
                 <div>
                     <strong>Chưa đủ dữ liệu để lập kế hoạch.</strong>
                     <div>Làm thêm một bài quiz nữa là có. @Hint.Tip("Mỗi chủ đề cần ít nhất " + Zenith.Application.Features.Analysis.StudyPlanBuilder.MinQuestionsForConfidence + " câu đã làm thì hệ thống mới dám kết luận.")</div>
@@ -321,7 +321,7 @@ else
         @if (!trend.HasEnoughData)
         {
             <div class="u-empty u-sm">
-                <div class="u-empty-art">📈</div>
+                <div class="u-empty-art">@Icon.Show("trend-up")</div>
                 Cần <strong>2 ngày</strong> có dữ liệu để vẽ xu hướng.
                 @Hint.Tip("Hệ thống tự chụp lại tình trạng học tập mỗi đêm — quay lại sau vài ngày học đều là biểu đồ có dữ liệu.")
             </div>
@@ -332,24 +332,24 @@ else
                 @* Rủi ro GIẢM là tin tốt — dấu âm ở đây dễ đọc ngược nên phải diễn giải bằng chữ. *@
                 @if (trend.RiskDelta < -1)
                 {
-                    <span class="badge badge-green">📉 Rủi ro giảm @Math.Abs(trend.RiskDelta).ToString("F0") điểm — bạn đang tiến bộ</span>
+                    <span class="badge badge-green">@Icon.Show("trend-down") Rủi ro giảm @Math.Abs(trend.RiskDelta).ToString("F0") điểm — bạn đang tiến bộ</span>
                 }
                 else if (trend.RiskDelta > 1)
                 {
-                    <span class="badge badge-red">📈 Rủi ro tăng @trend.RiskDelta.ToString("F0") điểm — cần chú ý</span>
+                    <span class="badge badge-red">@Icon.Show("trend-up") Rủi ro tăng @trend.RiskDelta.ToString("F0") điểm — cần chú ý</span>
                 }
                 else
                 {
-                    <span class="badge badge-yellow">➖ Rủi ro gần như không đổi</span>
+                    <span class="badge badge-yellow">@Icon.Show("minus") Rủi ro gần như không đổi</span>
                 }
 
                 @if (trend.MostImprovedTopic != null && trend.MostImprovedDelta > 0)
                 {
-                    <span class="badge badge-green">⬆️ Tiến bộ nhất: @trend.MostImprovedTopic (+@trend.MostImprovedDelta.ToString("F0")%)</span>
+                    <span class="badge badge-green">@Icon.Show("arrow-up") Tiến bộ nhất: @trend.MostImprovedTopic (+@trend.MostImprovedDelta.ToString("F0")%)</span>
                 }
                 @if (trend.MostDeclinedTopic != null && trend.MostDeclinedDelta < 0)
                 {
-                    <span class="badge badge-red">⬇️ Tụt nhiều nhất: @trend.MostDeclinedTopic (@trend.MostDeclinedDelta.ToString("F0")%)</span>
+                    <span class="badge badge-red">@Icon.Show("arrow-down") Tụt nhiều nhất: @trend.MostDeclinedTopic (@trend.MostDeclinedDelta.ToString("F0")%)</span>
                 }
             </div>
 
@@ -404,7 +404,7 @@ else
             <section class="td-panel u-mt-md" id="misconception-box">
                 <h3 class="section-title u-mb-xs">@Icon.Show("search") Bạn đang hiểu nhầm điều gì?
                     @Hint.Tip("Tìm những phương án sai bạn chọn đi chọn lại — chỗ đó thường là một hiểu lầm cụ thể, không phải \"yếu chung chung\". Mỗi lần bấm tốn một lượt AI.", "phân tích hiểu nhầm")</h3>
-                <button type="button" class="btn btn-secondary btn-sm" id="misconception-btn">🔍 Phân tích</button>
+                <button type="button" class="btn btn-secondary btn-sm" id="misconception-btn">@Icon.Show("search") Phân tích</button>
                 <div class="misconception-out" id="misconception-out" hidden></div>
             </section>
 
@@ -418,7 +418,7 @@ else
             <section class="td-panel u-mt-md" id="rootcause-box">
                 <h3 class="section-title u-mb-xs">@Icon.Show("target") Nên bắt đầu từ đâu?
                     @Hint.Tip("Dò xem chỗ yếu có bắt nguồn từ một kiến thức nền nào không — ôn đúng gốc thường nhanh hơn ôn lại chính chỗ đang sai.", "truy gốc rễ")</h3>
-                <button type="button" class="btn btn-secondary btn-sm" id="rootcause-btn">🧭 Truy gốc rễ</button>
+                <button type="button" class="btn btn-secondary btn-sm" id="rootcause-btn">@Icon.Show("compass") Truy gốc rễ</button>
                 <div class="rootcause-out" id="rootcause-out" hidden></div>
             </section>
 

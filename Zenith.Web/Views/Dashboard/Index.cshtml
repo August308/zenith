@@ -57,7 +57,7 @@
 {
     var soThuTu = homNay.Steps.ToList().IndexOf(viecDau) + 1;
     <section class="dash-next" aria-labelledby="next-title">
-        <span class="dash-next-ic" aria-hidden="true">@viecDau.Icon</span>
+        <span class="dash-next-ic" aria-hidden="true">@Icon.Emoji(viecDau.Icon)</span>
         <div class="dash-next-tx">
             <div class="td-eyebrow">@(homNay.IsOnboarding ? "Bước " + soThuTu + "/" + homNay.Steps.Count + " để bắt đầu" : "Việc nên làm ngay")@(viecDau.Minutes > 0 ? " · ~" + viecDau.Minutes + " phút" : "")</div>
             <h2 id="next-title">@viecDau.Title</h2>
@@ -143,7 +143,7 @@
         else
         {
             <div class="td-empty td-sky-empty">
-                <div class="td-empty-art" aria-hidden="true">✨</div>
+                <div class="td-empty-art" aria-hidden="true">@Icon.Show("sparkle")</div>
                 <b>Bầu trời còn trống</b>
                 <p>Mỗi chủ đề bạn làm quiz sẽ thành một ngôi sao. Bắt đầu với một tài liệu nhé.</p>
                 <a href="/document" class="btn btn-primary">Tải tài liệu lên</a>
@@ -184,7 +184,7 @@
                     foreach (var viec in homNay.Steps)
                     {
                         <a class="td-task @(ReferenceEquals(viec, viecDau) ? "is-lead" : "")" href="@viec.Url">
-                            <span class="td-task-ic" aria-hidden="true">@viec.Icon</span>
+                            <span class="td-task-ic" aria-hidden="true">@Icon.Emoji(viec.Icon)</span>
                             <span class="td-task-tx"><b>@viec.Title</b><small>@(viec.Detail + (viec.Minutes > 0 ? " · ~" + viec.Minutes + " phút" : ""))</small></span>
                             <span class="td-task-go" aria-hidden="true">→</span>
                         </a>
@@ -193,7 +193,7 @@
                 @if (Model.NextReminder is { IsDue: false } sapToi)
                 {
                     <a class="td-task" href="/reminder">
-                        <span class="td-task-ic" aria-hidden="true">🗓</span>
+                        <span class="td-task-ic" aria-hidden="true">@Icon.Show("calendar")</span>
                         <span class="td-task-tx"><b>@sapToi.Title</b><small>@(sapToi.DueLocal.Date == bayGio.Date ? "Hôm nay" : sapToi.DueLocal.ToString("dd/MM")) lúc @sapToi.DueLocal.ToString("HH:mm")</small></span>
                         <span class="td-task-go" aria-hidden="true">→</span>
                     </a>
@@ -252,7 +252,7 @@
                 @foreach (var a in Model.RecentActivities.Take(5))
                 {
                     <li>
-                        <span class="td-feed-ic" aria-hidden="true">@a.Icon</span>
+                        <span class="td-feed-ic" aria-hidden="true">@Icon.Emoji(a.Icon)</span>
                         <span class="td-feed-tx">@a.Description</span>
                         <time>@Zenith.Application.Common.VietnamTime.FromUtc(a.Timestamp).ToString("HH:mm")</time>
                     </li>
@@ -266,7 +266,7 @@
                         @foreach (var a in Model.RecentActivities.Skip(5))
                         {
                             <li>
-                                <span class="td-feed-ic" aria-hidden="true">@a.Icon</span>
+                                <span class="td-feed-ic" aria-hidden="true">@Icon.Emoji(a.Icon)</span>
                                 <span class="td-feed-tx">@a.Description</span>
                                 <time>@Zenith.Application.Common.VietnamTime.FromUtc(a.Timestamp).ToString("HH:mm")</time>
                             </li>
@@ -280,9 +280,9 @@
             <p class="td-muted-note">Chưa có hoạt động nào.</p>
         }
         <div class="td-feed-links">
-            <a href="/chat">💬 Hỏi tài liệu</a>
-            <a href="/quiz/create">⚡ Tạo quiz</a>
-            <a href="/document">📄 Tải tài liệu</a>
+            <a href="/chat">@Icon.Show("chat") Hỏi tài liệu</a>
+            <a href="/quiz/create">@Icon.Show("bolt") Tạo quiz</a>
+            <a href="/document">@Icon.Show("doc") Tải tài liệu</a>
         </div>
     </section>
 </div>
@@ -298,7 +298,7 @@
             @foreach (var b in Model.Badges)
             {
                 <div class="td-ach @(b.Earned ? "is-on" : "")" title="@b.Description">
-                    <span class="td-ach-ico" aria-hidden="true">@b.Icon</span>
+                    <span class="td-ach-ico" aria-hidden="true">@Icon.Emoji(b.Icon)</span>
                     <b>@b.Name</b>
                     @if (b.Earned)
                     {
@@ -326,7 +326,7 @@
     <p id="sd-msg" class="td-lead"></p>
     <div class="td-dialog-act">
         <a class="btn btn-primary" id="sd-practice" href="/analysis">Luyện chủ đề này</a>
-        <a class="btn btn-secondary" id="sd-plan" href="/reminder">⏰ Đặt lịch ôn</a>
+        <a class="btn btn-secondary" id="sd-plan" href="/reminder">@Icon.Show("clock") Đặt lịch ôn</a>
     </div>
 </dialog>
 

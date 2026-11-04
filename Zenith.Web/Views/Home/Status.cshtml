@@ -6,18 +6,18 @@
     // nếu không thì công sức giấu ấy đổ sông đổ biển ngay ở tầng giao diện.
     var (icon, tieuDe, moTa) = Model switch
     {
-        404 or 403 => ("🧭", "Không tìm thấy trang này",
+        404 or 403 => ("compass", "Không tìm thấy trang này",
             "Đường dẫn có thể đã cũ, hoặc nội dung này không thuộc về tài khoản của bạn."),
-        500 => ("⚠️", "Máy chủ gặp sự cố",
+        500 => ("alert", "Máy chủ gặp sự cố",
             "Lỗi đã được ghi lại. Bạn thử lại sau ít phút, hoặc nhắn cho Admin nếu vẫn không được."),
-        _ => ("🛰", $"Lỗi {Model}",
+        _ => ("activity", $"Lỗi {Model}",
             "Có gì đó không đúng ở bước này. Quay lại trang trước hoặc về Tổng quan nhé."),
     };
     ViewData["Title"] = tieuDe;
 }
 
 <section class="td-panel td-status-page">
-    <div class="td-status-icon" aria-hidden="true">@icon</div>
+    <div class="td-status-icon" aria-hidden="true">@Icon.Show(icon)</div>@* 🔧 (2026-11-04, đợt 36) tên icon thay emoji *@
     <div class="td-eyebrow">Mã lỗi @Model</div>
     <h1 class="td-h1">@tieuDe</h1>
     <p class="td-lead">@moTa</p>

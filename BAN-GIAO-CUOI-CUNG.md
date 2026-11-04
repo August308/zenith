@@ -1,7 +1,7 @@
 # Zenith — Bàn giao cuối cùng (29/10/2026)
 
 > Đây là bản **tóm tắt một trang** cho người tiếp quản: Zenith đang ở đâu, chạy thế nào, sửa rồi đưa lên ra sao, còn gì
-> phải làm. Chi tiết kỹ thuật từng đợt (vì sao chọn cách này, đã kiểm gì) nằm trong **`BAN-GIAO.md`**, các mục 6n–6s.
+> phải làm. Chi tiết kỹ thuật từng đợt (vì sao chọn cách này, đã kiểm gì) nằm trong **`BAN-GIAO.md`**, các mục 6n–6t.
 > Tệp này **không chứa khoá hay mật khẩu nào**. Mọi bí mật nằm ở `appsettings.json` / `appsettings.Admin.json` trên máy
 > August và trong trang *Environment* của Render.
 
@@ -12,8 +12,8 @@
 | Hạng mục | Tình trạng |
 |---|---|
 | Web công khai | **https://zenith-fnon.onrender.com**: Live từ 29/10/2026 11:36, bản `d24d6c7` |
-| Build trên máy | 0 lỗi, 0 cảnh báo (29/10) |
-| Test | **1.858 / 1.858 đạt** (gồm 10 test mới của đợt 33) |
+| Build trên máy | 0 lỗi, 0 cảnh báo (01/11, sau đợt 35) |
+| Test | **1.858 / 1.858 đạt** (01/11, sau đợt 35). Đợt 36 chỉ sửa giao diện, không đụng tầng Application — vẫn phải chạy lại `KIEM-TRA-THAT.cmd` vì có sửa `Icon.cs` và view |
 | CI GitHub | Lần chạy đầu: `build` xanh; `docker` bắt được lỗi 8 (Cloudinary) và đã sửa. Lần chạy sau bản sửa: August báo xanh; **cần xác nhận cả ô `docker`** (job dựng image, chạy 19 migration trên SQL Server trống, mở thử khoảng 30 trang) |
 | Migration | 19 migration, mới nhất `20261026134639_WeaknessRemediation`. Mô hình khớp, không còn migration chờ |
 | Kho mã | GitHub **riêng tư** `August308/zenith`, nhánh `main`. Đã kiểm: không có `appsettings` thật nào trong kho |
@@ -84,7 +84,7 @@ Khai trong `render.yaml`. Đổi giá trị: sửa trên Render → **Save**, Re
 
 ---
 
-## 5. Đợt 30–35 đã làm gì (một dòng mỗi đợt)
+## 5. Đợt 30–36 đã làm gì (một dòng mỗi đợt)
 
 | Đợt | Nội dung | Chi tiết |
 |---|---|---|
@@ -94,6 +94,7 @@ Khai trong `render.yaml`. Đổi giá trị: sửa trên Render → **Save**, Re
 | 33 | Rà lỗi toàn bộ, **8 lỗi đã sửa**, đóng gói Docker, đưa lên Render | 6q |
 | 34 | Giao diện **"điện ảnh"** cho mọi trang (`cinema.css`, Barlow Condensed, trình đơn MENU), trang chủ **Three.js + Lenis** | 6r |
 | 35 | Dọn dẹp + debug: khách bị đá sang Đăng nhập ở Quyền riêng tư / 404 · bộ kiểm hết báo nhầm · xoá ~3 MB tệp chết | 6s |
+| 36 | Hoàn thiện giao diện: câu hỏi trang chữa điểm yếu đọc được lại · văn xuôi chữ đọc ~70 ký tự/dòng · bỏ toàn bộ emoji (icon SVG) · bỏ bóng đổ sót · màn ôn thẻ / làm quiz / thi kiểu điện ảnh · trang đăng nhập hai cột | 6t |
 
 Tám lỗi đợt 33 (đều đã sửa, có test hoặc CI chứng minh):
 1. Việc định kỳ Hangfire không đăng ký khi chạy Production.
@@ -141,7 +142,7 @@ không lên thì **chạy bản trên máy** (`https://localhost:7107`) — bả
 |---|---|---|
 | Hoàn thành danh sách kiểm tra mục 6 | Ngay | Lỗi thì chụp trang + tab Logs của Render |
 | **Gửi email thật** | Sau này (August chốt) | Ưu tiên **Brevo API** (chạy được trên Render Free); hoặc Render Starter + Gmail App Password. Xem BAN-GIAO **6q.5** |
-| **Chạy `DON-DEP-DOT35.cmd` → `KIEM-TRA-THAT.cmd` → commit + push** | Ngay | Xoá tệp chết đợt 35 (tệp tự xoá sau khi chạy) |
+| **Chạy `KIEM-TRA-THAT.cmd` → commit + push đợt 36** | Ngay | Đợt 35 đã xong (01/11: dọn, build, 1.858 test, push `1d5f8b3`) |
 | Xem `/health` bằng tài khoản Admin | Ngay | 01/11 trả `Unhealthy` — CSDL hay Qdrant? Qdrant tạm dừng → cloud.qdrant.io → Resume |
 | **Đổi toàn bộ khoá API** | Trước khi nộp bài | OpenRouter, Cohere, Cloudinary, Qdrant — cập nhật cả `appsettings.json` lẫn Render |
 | Cập nhật `HUONG-DAN-DEPLOY-RENDER.md` theo Somee | Khi rảnh | Hiện tại vẫn viết theo Azure SQL |

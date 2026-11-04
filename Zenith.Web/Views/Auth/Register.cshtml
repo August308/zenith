@@ -10,7 +10,11 @@
     <title>@ViewData["Title"] — Zenith</title>
 </head>
 <body>
+@* 🔧 (2026-11-04, đợt 36) Trang đặt Layout = null nên phải tự nhúng sprite — trước đợt này trang chỉ dùng emoji,
+   nay mắt hiện mật khẩu / icon thông báo là <use href="#i-..."> và sẽ thành ô trống nếu thiếu dòng này. *@
+@await Html.PartialAsync("_IconSprite")
 <div class="auth-layout">
+    @await Html.PartialAsync("_AuthAside")
     <div class="auth-card">
         <div class="auth-logo">
             <svg viewBox="0 0 26 26" aria-hidden="true"><circle cx="13" cy="13" r="12" fill="none" stroke="var(--border-strong)"/><path d="M13 3 L15 11 L23 13 L15 15 L13 23 L11 15 L3 13 L11 11 Z" fill="var(--accent)"/></svg>
@@ -18,7 +22,7 @@
             <div class="logo-sub">AI Student Operating System</div>
         </div>
 
-        <h2 class="auth-title">Tạo tài khoản mới ✨</h2>
+        <h2 class="auth-title">Tạo tài khoản mới</h2>
         <p class="auth-subtitle">Bắt đầu hành trình học tập thông minh</p>
 
         @* 🔧 (2026-10-29, đợt 33) HIỆN LỖI TỪ MÁY CHỦ. AuthController.Register đẩy lỗi vào ModelState ("Email đã được sử
@@ -61,7 +65,7 @@
                 <label class="form-label">Mật khẩu</label>
                 <div class="password-field-wrap">
                     <input asp-for="Password" type="password" id="reg-password" class="form-input" placeholder="Tối thiểu 8 ký tự" required minlength="8" autocomplete="new-password" />
-                    <button type="button" class="password-toggle-btn" data-act="togglePasswordVisibility" data-pass-self="true" tabindex="-1">👁</button>
+                    <button type="button" class="password-toggle-btn" data-act="togglePasswordVisibility" data-pass-self="true" tabindex="-1">@Icon.Show("eye")</button>
                 </div>
                 @* 🆕 (2026-08-25) Thước đo độ mạnh mật khẩu — ♻️ port từ ResetPassword.cshtml
                    (đã có sẵn), Register trước đây không có gì tương tự dù cùng thu thập mật khẩu. *@
@@ -76,7 +80,7 @@
                 <label class="form-label">Xác nhận mật khẩu</label>
                 <div class="password-field-wrap">
                     <input asp-for="ConfirmPassword" type="password" class="form-input" placeholder="Nhập lại mật khẩu" required minlength="8" autocomplete="new-password" />
-                    <button type="button" class="password-toggle-btn" data-act="togglePasswordVisibility" data-pass-self="true" tabindex="-1">👁</button>
+                    <button type="button" class="password-toggle-btn" data-act="togglePasswordVisibility" data-pass-self="true" tabindex="-1">@Icon.Show("eye")</button>
                 </div>
             </div>
             <button type="submit" class="btn btn-primary w-full jc-center p-12 mt-4" disabled="@(ViewBag.RegistrationClosed == true)">

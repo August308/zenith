@@ -6,7 +6,7 @@
     string NhanNgay(DateTime d) => d.Date == homNay ? "Hôm nay"
         : d.Date == homNay.AddDays(1) ? "Ngày mai"
         : d.ToString("dddd, dd/MM", vi);
-    string IconChang(string p) => p switch { "Học" => "📘", "Lặp lại" => "🔁", _ => "🎯" };
+    string IconChang(string p) => p switch { "Học" => "book", "Lặp lại" => "repeat", _ => "target" };   // 🔧 đợt 36: tên icon thay emoji
 }
 
 @* 🆕 (2026-09-15, đợt 14) LỊCH ÔN NGƯỢC TỪ NGÀY THI.
@@ -27,8 +27,8 @@
     <a class="btn btn-secondary btn-sm" asp-controller="Reminder" asp-action="Index">← Lịch học</a>
 </div>
 
-@if (TempData["Success"] != null) { <div class="td-alert is-ok" role="status">✅ @TempData["Success"]</div> }
-@if (TempData["Error"] != null) { <div class="td-alert is-err" role="alert">⚠️ @TempData["Error"]</div> }
+@if (TempData["Success"] != null) { <div class="td-alert is-ok" role="status">@Icon.Show("check") @TempData["Success"]</div> }
+@if (TempData["Error"] != null) { <div class="td-alert is-err" role="alert">@Icon.Show("alert") @TempData["Error"]</div> }
 
 @* Form XEM TRƯỚC dùng GET có chủ ý: nó không thay đổi gì trên máy chủ, nên phải xem trước được
    bằng cách dán lại đường dẫn, và bấm F5 không được tạo ra lời nhắc nào. *@
@@ -58,7 +58,7 @@
 {
     foreach (var canhBao in ke.Problems)
     {
-        <div class="td-alert is-warn" role="status">💡 @canhBao</div>
+        <div class="td-alert is-warn" role="status">@Icon.Show("lightbulb") @canhBao</div>
     }
 
     if (ke.Sessions.Count > 0)
@@ -76,7 +76,7 @@
                             <small>@b.WhenLocal.ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture)</small>
                         </span>
                         <span class="td-list-main">
-                            <b>@IconChang(b.Phase) @b.Title</b>
+                            <b>@Icon.Show(IconChang(b.Phase)) @b.Title</b>
                             <small>@b.Reason</small>
                         </span>
                         <span class="td-exam-phase">@b.Phase</span>
@@ -90,7 +90,7 @@
                 @Html.AntiForgeryToken()
                 <input type="hidden" name="examDate" value="@(Model.ExamDate?.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture))" />
                 <input type="hidden" name="quizId" value="@Model.QuizId" />
-                <button type="submit" class="btn btn-primary">📅 Tạo @ke.Sessions.Count lời nhắc</button>
+                <button type="submit" class="btn btn-primary">@Icon.Show("calendar") Tạo @ke.Sessions.Count lời nhắc</button>
             </form>
         </section>
     }
@@ -98,7 +98,7 @@
 else
 {
     <div class="card u-empty">
-        <div class="u-empty-art">📅</div>
+        <div class="u-empty-art">@Icon.Show("calendar")</div>
         <p>Chọn ngày thi ở trên để xem lịch ôn đề xuất. Chưa có gì được lưu cho tới khi bạn bấm tạo.</p>
     </div>
 }

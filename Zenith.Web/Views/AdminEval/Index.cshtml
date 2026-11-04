@@ -40,14 +40,14 @@
     }
 </div>
 
-@if (TempData["Success"] != null) { <div class="td-alert is-ok" role="status">✅ @TempData["Success"]</div> }
-@if (TempData["Error"] != null) { <div class="td-alert is-err" role="alert">⚠️ @TempData["Error"]</div> }
+@if (TempData["Success"] != null) { <div class="td-alert is-ok" role="status">@Icon.Show("check") @TempData["Success"]</div> }
+@if (TempData["Error"] != null) { <div class="td-alert is-err" role="alert">@Icon.Show("alert") @TempData["Error"]</div> }
 
 @if (doc == null)
 {
     <section class="td-panel">
         <div class="td-empty">
-            <div class="td-empty-art">📄</div>
+            <div class="td-empty-art">@Icon.Show("doc")</div>
             <b>Chưa có tài liệu nào để đánh giá</b>
             <p>Bộ đánh giá chạy trên một tài liệu đã xử lý xong của bạn (hoặc tài liệu khoá học). Tải một tài liệu lên, chờ trạng thái “Sẵn sàng”, rồi quay lại đây.</p>
             <a href="/document" class="btn btn-primary btn-sm">Tới trang Tài liệu</a>
@@ -124,7 +124,7 @@ else
         @if (Model.Questions.Count == 0)
         {
             <div class="td-empty">
-                <div class="td-empty-art">🧪</div>
+                <div class="td-empty-art">@Icon.Show("flask")</div>
                 <b>Chưa có câu hỏi nào</b>
                 <p>Bấm “Sinh câu hỏi tự động” để hệ thống đặt câu hỏi từ các đoạn rải đều khắp tài liệu, hoặc tự viết vài câu ở mục phía trên.</p>
             </div>
@@ -188,7 +188,7 @@ else
             if (dangChay == null)
             {
                 <div class="td-empty">
-                    <div class="td-empty-art">📊</div>
+                    <div class="td-empty-art">@Icon.Show("chart")</div>
                     <b>Chưa có lượt đánh giá nào hoàn tất</b>
                     <p>Khi đã có bộ câu hỏi, bấm “Chạy đánh giá”. Kết quả so ba cấu hình truy hồi sẽ hiện ở đây.</p>
                 </div>
@@ -312,7 +312,7 @@ else
     @if (Model.Perf.Count == 0)
     {
         <div class="td-empty">
-            <div class="td-empty-art">⏱️</div>
+            <div class="td-empty-art">@Icon.Show("timer")</div>
             <b>Chưa có lần đo nào</b>
             <p>Dùng thử các tính năng (hỏi tài liệu, sinh quiz, tải tài liệu, mở trang Điểm yếu) rồi quay lại — mỗi thao tác được đo sẽ có một dòng ở đây.</p>
         </div>

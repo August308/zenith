@@ -8,9 +8,11 @@
 
    Một partial, ba phần bắt buộc: CÁI GÌ đang trống · VÌ SAO / làm gì tiếp · MỘT nút chính.
    Nút là thẻ a (mở trang khác) hoặc button mang data-act (mở hộp thoại ngay trên trang) —
-   không bao giờ cả hai. *@
+   không bao giờ cả hai.
+   🔧 (2026-11-04, đợt 36) Model.Icon vẫn nhận emoji (bảy chỗ gọi giữ nguyên) nhưng vẽ thành icon nét mảnh qua
+   Icon.Emoji — xem ghi chú "BỎ HẲN EMOJI" đầu _IconSprite.cshtml. *@
 <div class="td-panel td-empty td-empty-block">
-    <div class="td-empty-art" aria-hidden="true">@Model.Icon</div>
+    <div class="td-empty-art" aria-hidden="true">@Icon.Emoji(Model.Icon)</div>
     <b>@Model.Title</b>
     <p>@Model.Text</p>
     @if (!string.IsNullOrEmpty(Model.ActionLabel) && !string.IsNullOrEmpty(Model.ActionAct))

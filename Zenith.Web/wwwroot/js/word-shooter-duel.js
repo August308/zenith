@@ -345,7 +345,7 @@
             var li = document.createElement('li');
             li.className = 'td-list-row';
             var b = document.createElement('b');
-            b.textContent = (chiSo === 0 ? '🏆 ' : '') + p.name;
+            b.textContent = String(chiSo + 1).padStart(2, '0') + '  ' + p.name;   // 🔧 đợt 36: số hạng thay 🏆
             var s = document.createElement('small');
             s.textContent = p.score + ' điểm · ' + p.hits + ' trúng · ' + p.misses + ' trượt';
             var main = document.createElement('div');

@@ -9,7 +9,6 @@
     // nên phần thân view bên dưới gần như không phải sửa.
     var mucKho   = Model.DifficultyLevel;
     var nhanKho  = AdaptiveQuizEngine.LevelLabel(mucKho);
-    var iconKho  = AdaptiveQuizEngine.LevelIcon(mucKho);
 
     // 🆕 (2026-09-04, đợt 6) Định dạng năng lực RA BIẾN, không nhúng thẳng lời gọi ToString có
     // chuỗi định dạng vào giữa phần đánh dấu — dấu nháy lồng trong nháy là loại lỗi Razor báo
@@ -61,6 +60,10 @@
     <!-- QUESTION CARD -->
     <main class="focus-main">
     <div class="question-card">
+        @* 🆕 (2026-11-04, đợt 36) Số câu in rỗng khổng lồ sau câu hỏi — cùng thủ pháp chữ "ZENITH" viền ở trang đăng nhập:
+           người làm bài biết mình ở câu mấy mà không phải liếc lên thanh trên. Chỉ trang trí (aria-hidden), bộ đếm
+           đọc được vẫn là .quiz-counter. *@
+        <div class="cz-qno" aria-hidden="true">@((Model.QuestionIndex + 1).ToString("00"))</div>
         <div class="d-flex ai-center jc-between g-10 u-wrap">
             <div class="question-topic">@Model.Question.Topic</div>
             @* 🆕 (2026-09-01) Hiện mức khó của chính câu này. Ở bài thích ứng đây là phản hồi
@@ -68,7 +71,7 @@
                mình, thay vì có cảm giác câu hỏi ra ngẫu nhiên. *@
             <span class="badge @(mucKho >= 3 ? "badge-red" : mucKho == 2 ? "badge-yellow" : "badge-green")"
                   title="Mức khó của câu hỏi này">
-                @iconKho @nhanKho
+                @nhanKho
             </span>
         </div>
         <div class="question-text">@Model.Question.Content</div>
@@ -147,11 +150,11 @@
             <span class="u-sm u-muted">
                 @if (Model.UsesIrt)
                 {
-                    <text>🎯 Thích ứng theo mô hình IRT — năng lực ước lượng: <strong>@nangLuc</strong> logit</text>
+                    <text>@Icon.Show("target") Thích ứng theo mô hình IRT — năng lực ước lượng: <strong>@nangLuc</strong> logit</text>
                 }
                 else
                 {
-                    <text>🎯 Bài thích ứng — độ khó tự điều chỉnh theo bạn</text>
+                    <text>@Icon.Show("target") Bài thích ứng — độ khó tự điều chỉnh theo bạn</text>
                 }
             </span>
         }

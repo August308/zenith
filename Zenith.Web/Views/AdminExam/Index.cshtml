@@ -26,14 +26,14 @@
     </form>
 </div>
 
-@if (TempData["Success"] != null) { <div class="td-alert is-ok" role="status">✅ @TempData["Success"]</div> }
-@if (TempData["Error"] != null) { <div class="td-alert is-err" role="alert">⚠️ @TempData["Error"]</div> }
+@if (TempData["Success"] != null) { <div class="td-alert is-ok" role="status">@Icon.Show("check") @TempData["Success"]</div> }
+@if (TempData["Error"] != null) { <div class="td-alert is-err" role="alert">@Icon.Show("alert") @TempData["Error"]</div> }
 
 @if (Model.Papers.Count == 0)
 {
     <section class="td-panel">
         <div class="td-empty">
-            <div class="td-empty-art" aria-hidden="true">📝</div>
+            <div class="td-empty-art" aria-hidden="true">@Icon.Show("note")</div>
             <b>Chưa có đề thi nào</b>
             <p>Trước hết cần có câu hỏi đã duyệt trong ngân hàng. Sau đó chọn ngân hàng ở góc trên và bấm “Tạo đề mới” để lập ma trận.</p>
             <a href="/admin/bank" class="btn btn-secondary btn-sm">Tới ngân hàng câu hỏi</a>

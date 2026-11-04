@@ -23,7 +23,7 @@
 @* ── Sảnh ───────────────────────────────────────────────────────────────────────── *@
 <section id="duel-lobby" class="td-course-cols">
     <div class="td-panel">
-        <h2 class="td-h2">🎮 Mở phòng</h2>
+        <h2 class="td-h2">@Icon.Show("gamepad") Mở phòng</h2>
         @if (!Model.Any())
         {
             <p class="td-muted-note">Bạn chưa có quiz nào. <a href="/quiz/create">Tạo quiz từ tài liệu →</a></p>
@@ -45,7 +45,7 @@
     </div>
 
     <div class="td-panel">
-        <h2 class="td-h2">🔑 Vào phòng bạn bè</h2>
+        <h2 class="td-h2">@Icon.Show("key") Vào phòng bạn bè</h2>
         <label class="td-field">
             <span>Mã phòng (@DuelRules.CodeLength ký tự)</span>
             <input id="duel-code" class="td-input td-code-input" maxlength="@DuelRules.CodeLength" value="@maVao" placeholder="VD: K7QMP" autocomplete="off" />
@@ -63,7 +63,7 @@
             <p class="td-muted-note" id="duel-room-quiz"></p>
         </div>
         <div class="td-row-act">
-            <button type="button" id="duel-copy" class="btn btn-secondary btn-sm">📋 Chép mã</button>
+            <button type="button" id="duel-copy" class="btn btn-secondary btn-sm">@Icon.Show("clipboard") Chép mã</button>
             <button type="button" id="duel-start" class="btn btn-primary" hidden>▶ Bắt đầu</button>
             <button type="button" id="duel-leave" class="btn btn-sm td-btn-danger">Rời phòng</button>
         </div>

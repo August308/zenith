@@ -12,9 +12,12 @@
     <title>Hoàn thành — Zenith</title>
 </head>
 <body>
+@* 🔧 (2026-11-04, đợt 36) Trang đặt Layout = null nên phải tự nhúng sprite — trước đợt này trang chỉ dùng emoji,
+   nay mắt hiện mật khẩu / icon thông báo là <use href="#i-..."> và sẽ thành ô trống nếu thiếu dòng này. *@
+@await Html.PartialAsync("_IconSprite")
 <div class="screen-shell jc-center u-center">
 
-    <div class="fc-done-art" aria-hidden="true">🎉</div>
+    <div class="fc-done-art" aria-hidden="true">@Icon.Show("party")</div>
     <h1 class="fs-28 fw-black u-primary-text mb-8">Hoàn thành rồi!</h1>
     <p class="fs-15 u-muted mb-32">
         Bạn đã ôn xong tất cả flashcard cần ôn hôm nay
@@ -44,7 +47,7 @@
            (không cần đổi backend/DB), dựa trên ngày hoàn thành phiên ôn gần nhất. *@
         <div class="stat-card minw-120">
             <div class="stat-value fs-18" id="streak-value">
-                <span class="streak-flame">🔥</span> <span id="streak-count">–</span>
+                <span class="streak-flame">@Icon.Show("flame")</span> <span id="streak-count">–</span>
             </div>
             <div class="stat-label">Chuỗi ngày ôn</div>
         </div>
@@ -52,13 +55,13 @@
 
     <div class="d-flex g-12 u-wrap jc-center">
         <a href="/flashcard" class="btn btn-secondary">← Về danh sách</a>
-        <a href="/dashboard" class="btn btn-primary">⚡ Tổng quan</a>
-        <a href="/quiz" class="btn btn-secondary">🧠 Làm Quiz</a>
+        <a href="/dashboard" class="btn btn-primary">@Icon.Show("bolt") Tổng quan</a>
+        <a href="/quiz" class="btn btn-secondary">@Icon.Show("quiz") Làm Quiz</a>
     </div>
 
     <!-- Motivational tip -->
     <div class="td-alert is-info fc-done-tip">
-        <div class="fs-13 fw-bold u-accent mb-6">💡 Mẹo spaced repetition</div>
+        <div class="fs-13 fw-bold u-accent mb-6">@Icon.Show("lightbulb") Mẹo spaced repetition</div>
         <p class="fs-12 u-secondary lh-normal">
             Ôn <b class="td-em">đúng ngày hẹn</b> để nhớ lâu với ít lần ôn nhất.
         </p>

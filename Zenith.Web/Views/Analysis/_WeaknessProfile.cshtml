@@ -34,7 +34,7 @@
 
     @if (Model.RelapsedNow > 0)
     {
-        <div class="td-alert is-warn wp-mb">⚠️ @Model.RelapsedNow chủ đề từng vững nay sai lại trong quiz gần đây — đã mở lại ca chữa.</div>
+        <div class="td-alert is-warn wp-mb">@Icon.Show("alert") @Model.RelapsedNow chủ đề từng vững nay sai lại trong quiz gần đây — đã mở lại ca chữa.</div>
     }
 
     @* ── KPI ── *@

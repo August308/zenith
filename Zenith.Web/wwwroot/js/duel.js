@@ -15,7 +15,7 @@
 
     function hienLoi(msg) {
         err.hidden = false;
-        err.textContent = '⚠️ ' + msg;
+        err.textContent = msg;   // 🔧 đợt 36: bỏ ⚠️ — khung lỗi đã có vạch đỏ bên trái
         // Lỗi tự ẩn sau 6 giây: phần lớn là lỗi thao tác ("phòng đủ người"), để mãi trên màn
         // hình sẽ che mất trạng thái thật của trận đang diễn ra.
         setTimeout(() => { err.hidden = true; }, 6000);
@@ -119,7 +119,7 @@
             const toi = (ds || []).find(p => String(p.userId) === String(toiId));
             const doiThu = (ds || []).find(p => String(p.userId) !== String(toiId));
             let nhan = 'Kết thúc';
-            if (toi && doiThu) nhan = toi.score > doiThu.score ? '🏆 Bạn thắng!' : toi.score < doiThu.score ? 'Bạn thua — ván sau gỡ nhé' : '🤝 Hoà';
+            if (toi && doiThu) nhan = toi.score > doiThu.score ? 'Bạn thắng!' : toi.score < doiThu.score ? 'Bạn thua — ván sau gỡ nhé' : 'Hoà';
             $('duel-result-title').textContent = nhan;
             const list = $('duel-result-list');
             list.textContent = '';
@@ -129,7 +129,7 @@
                 const main = document.createElement('span');
                 main.className = 'td-list-main';
                 const b = document.createElement('b');
-                b.textContent = (i === 0 ? '🥇 ' : '') + p.name;
+                b.textContent = String(i + 1).padStart(2, '0') + '  ' + p.name;   // 🔧 đợt 36: số hạng in to thay huy chương emoji
                 main.append(b);
                 const s = document.createElement('b');
                 s.className = 'duel-score';

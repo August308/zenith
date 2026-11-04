@@ -150,7 +150,7 @@
         <h2 class="td-h2">@(lanDau ? "Kiểm bằng câu mới" : $"Kiểm lại lần {ca.CheckRound + 1}/3")</h2>
         @if (Model.Stage == RemediationPolicy.Stage.DaVung)
         {
-            <p class="rc-done">🎉 Đã vững từ @Ngay(ca.MasteredAt). Nếu quiz sau này sai lại chủ đề này, ca sẽ tự mở lại.</p>
+            <p class="rc-done">@Icon.Show("party") Đã vững từ @Ngay(ca.MasteredAt). Nếu quiz sau này sai lại chủ đề này, ca sẽ tự mở lại.</p>
         }
         else if (dangKiem)
         {

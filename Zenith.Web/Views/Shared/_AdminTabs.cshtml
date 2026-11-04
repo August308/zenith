@@ -1,18 +1,19 @@
 @model string
 @* 🆕 (2026-09-11, đợt 10) Thanh tab chung cho mọi trang quản trị. Model = khoá tab đang mở.
    Tách partial để bốn trang quản trị không tự chép lại cùng một thanh — chép tay là cách chắc
-   chắn để một trang quên mục mới thêm. *@
+   chắn để một trang quên mục mới thêm.
+   🔧 (2026-11-04, đợt 36) Bỏ emoji đầu nhãn: tab là chữ in hoa giãn rộng như thanh điều hướng chính. *@
 @{
     var tabs = new[] {
-        ("overview", "/admin", "📊 Giám sát"),
-        ("courses", "/admin/course", "📚 Khoá học"),
-        ("users", "/admin/users", "👥 Người dùng"),
-        ("support", "/admin/support", "💬 Hộp thư"),
+        ("overview", "/admin", "Giám sát"),
+        ("courses", "/admin/course", "Khoá học"),
+        ("users", "/admin/users", "Người dùng"),
+        ("support", "/admin/support", "Hộp thư"),
         // 🆕 (2026-10-07, đợt 23) Bộ đánh giá RAG + số đo hiệu năng.
-        ("eval", "/admin/eval", "🧪 Đánh giá"),
+        ("eval", "/admin/eval", "Đánh giá"),
         // 🆕 (2026-10-08, đợt 24) Hệ thống ra đề: ngân hàng câu hỏi → đề thi (kèm ca thi và phân tích).
-        ("bank", "/admin/bank", "🗃 Ngân hàng câu hỏi"),
-        ("exams", "/admin/exams", "📝 Đề thi")
+        ("bank", "/admin/bank", "Ngân hàng câu hỏi"),
+        ("exams", "/admin/exams", "Đề thi")
     };
 }
 <nav class="td-admin-tabs" aria-label="Quản trị">

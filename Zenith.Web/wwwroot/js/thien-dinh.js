@@ -61,13 +61,15 @@
             list.replaceChildren();
             if (items.length === 0) {
                 const p = document.createElement('p'); p.className = 'td-noti-empty';
-                p.textContent = 'Không có gì cần làm lúc này. Bầu trời đang sáng ✨';
+                p.textContent = 'Không có gì cần làm lúc này. Bầu trời đang sáng.';
                 list.appendChild(p); return;
             }
             items.forEach(i => {
                 const a = document.createElement('a');
                 a.href = i.url; a.className = 'td-noti-item' + (doc.has(i.id) ? '' : ' is-new');
-                const ic = document.createElement('span'); ic.className = 'td-noti-ic'; ic.textContent = i.icon;
+                const ic = document.createElement('span'); ic.className = 'td-noti-ic';
+                // 🔧 (2026-11-04, đợt 36) emoji của thông báo (NotificationRules) → icon SVG cùng bộ (zIconOf ở zenith.js).
+                if (typeof zIcon === 'function') ic.appendChild(zIcon(zIconOf(i.icon))); else ic.textContent = i.icon;
                 const bd = document.createElement('span'); bd.className = 'td-noti-bd';
                 const b = document.createElement('b'); b.textContent = i.title;
                 const s = document.createElement('small'); s.textContent = i.body;

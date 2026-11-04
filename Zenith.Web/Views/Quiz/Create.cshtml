@@ -23,7 +23,7 @@
                 @if (!documents.Any())
                 {
                     <div class="p-12 bg-warning-light bd-warning r-md fs-13 u-warning">
-                        ⚠️ Chưa có tài liệu nào sẵn sàng. <a class="u-warning fw-bold" href="/document">Upload tài liệu trước →</a>
+                        @Icon.Show("alert") Chưa có tài liệu nào sẵn sàng. <a class="u-warning fw-bold" href="/document">Upload tài liệu trước →</a>
                     </div>
                 }
                 else
@@ -109,20 +109,20 @@
                 <div class="difficulty-picker">
                     <label class="difficulty-option">
                         <input type="radio" name="Difficulty" value="easy" />
-                        <span>😌 Dễ</span>
+                        <span>@Icon.Show("sprout") Dễ</span>
                     </label>
                     <label class="difficulty-option">
                         <input type="radio" name="Difficulty" value="medium" checked />
-                        <span>🎯 Trung bình</span>
+                        <span>@Icon.Show("target") Trung bình</span>
                     </label>
                     <label class="difficulty-option">
                         <input type="radio" name="Difficulty" value="hard" />
-                        <span>🔥 Khó</span>
+                        <span>@Icon.Show("flame") Khó</span>
                     </label>
                     @* 🆕 (2026-09-01) Chế độ thích ứng — xem AdaptiveQuizEngine. *@
                     <label class="difficulty-option">
                         <input type="radio" name="Difficulty" value="adaptive" />
-                        <span>🎚️ Thích ứng</span>
+                        <span>@Icon.Show("sliders") Thích ứng</span>
                     </label>
                 </div>
             </div>

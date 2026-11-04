@@ -28,7 +28,7 @@
    quay lại trang này là CHƠI, không phải tạo bộ. Chưa có bộ nào thì khung mở sẵn. Trong khung, chỉ "Tài liệu"
    là bắt buộc — tên bộ, yêu cầu cho AI và số thẻ nằm trong "Tuỳ chỉnh". *@
 <details class="td-fold is-panel" open="@(Model.Count == 0 ? "open" : null)">
-    <summary>✨ Tạo bộ thẻ từ tài liệu @Icon.Show("chevron-down")</summary>
+    <summary>@Icon.Show("sparkle") Tạo bộ thẻ từ tài liệu @Icon.Show("chevron-down")</summary>
 
     @if (docSanSang.Count == 0)
     {
@@ -84,13 +84,13 @@
 
     @if (Model.Any(p => p.Playable))
     {
-        <p><a href="/wordshooter/duel" class="btn btn-secondary">⚔️ Đấu với bạn bè</a></p>
+        <p><a href="/wordshooter/duel" class="btn btn-secondary">@Icon.Show("swords") Đấu với bạn bè</a></p>
     }
 
     @if (Model.Count == 0)
     {
         <div class="td-empty">
-            <div class="td-empty-art" aria-hidden="true">🚀</div>
+            <div class="td-empty-art" aria-hidden="true">@Icon.Show("rocket")</div>
             <b>Chưa có bộ thẻ nào để chơi</b>
             <p>Tạo bộ đầu tiên ở khung phía trên: chọn một tài liệu, Zenith rút thuật ngữ thành các thẻ để bạn gõ bắn.</p>
         </div>

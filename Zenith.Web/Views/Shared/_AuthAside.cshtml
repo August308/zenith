@@ -1,0 +1,18 @@
+@* 🆕 (2026-11-04, đợt 36) CỘT TRÁI của bốn trang Đăng nhập · Đăng ký · Quên / Đặt lại mật khẩu.
+
+   Trước đợt này hai phần ba bên trái trang chỉ có một dòng chữ nhỏ (::after của .auth-layout) và chữ "ZENITH" viền
+   rỗng: trên màn rộng người mở trang nhìn vào một khoảng đen lớn trước khi tìm thấy ô nhập. Cột này lấp chỗ đó bằng
+   đúng ngôn ngữ của trang chủ (chữ in hoa khổng lồ, ba dòng đánh số 01–03 như mục dịch vụ của trang mẫu) và nói luôn
+   Zenith làm gì — người được gửi link đăng nhập lần đầu thường chưa xem trang chủ.
+
+   Chỉ chữ + CSS (cinema.css mục 8.6), không nạp Three.js: trang đăng nhập phải mở nhanh nhất, kể cả trên máy chủ
+   Render vừa thức dậy. Dưới 900px cột ẩn đi — trên điện thoại, ô nhập là thứ duy nhất cần thấy. *@
+<aside class="cz-auth-aside">
+    <div class="cz-auth-eyebrow">Tài liệu của bạn — gia sư riêng của bạn</div>
+    <p class="cz-auth-big">Học từ chính<br />giáo trình<br />của bạn.</p>
+    <ol class="cz-auth-steps">
+        <li><b>01</b><span>Tải giáo trình PDF, DOCX, PPTX lên một lần</span></li>
+        <li><b>02</b><span>Hỏi AI — câu trả lời kèm đoạn nguồn bấm được</span></li>
+        <li><b>03</b><span>Quiz, thẻ ôn FSRS và phân tích điểm yếu tự sinh</span></li>
+    </ol>
+</aside>

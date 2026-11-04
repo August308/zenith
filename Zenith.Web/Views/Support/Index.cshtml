@@ -16,18 +16,18 @@
     </div>
 </div>
 
-@if (TempData["Success"] != null) { <div class="td-alert is-ok" role="status">✅ @TempData["Success"]</div> }
-@if (TempData["Error"] != null) { <div class="td-alert is-err" role="alert">⚠️ @TempData["Error"]</div> }
+@if (TempData["Success"] != null) { <div class="td-alert is-ok" role="status">@Icon.Show("check") @TempData["Success"]</div> }
+@if (TempData["Error"] != null) { <div class="td-alert is-err" role="alert">@Icon.Show("alert") @TempData["Error"]</div> }
 
 <div class="td-course-cols">
     <form class="td-panel" method="post" action="/support/create">
         @Html.AntiForgeryToken()
-        <h2 class="td-h2">✉️ Thư mới</h2>
+        <h2 class="td-h2">@Icon.Show("mail") Thư mới</h2>
         <fieldset class="td-field">
             <legend>Loại</legend>
             <div class="td-seg" role="radiogroup">
-                <label><input type="radio" name="kind" value="0" checked /><span>🛟 Cần hỗ trợ</span></label>
-                <label><input type="radio" name="kind" value="1" /><span>💡 Góp ý</span></label>
+                <label><input type="radio" name="kind" value="0" checked /><span>@Icon.Show("lifebuoy") Cần hỗ trợ</span></label>
+                <label><input type="radio" name="kind" value="1" /><span>@Icon.Show("lightbulb") Góp ý</span></label>
             </div>
         </fieldset>
         <label class="td-field"><span>Tiêu đề</span><input name="subject" class="td-input" maxlength="150" required placeholder="VD: Không upload được file PDF" /></label>
@@ -36,7 +36,7 @@
     </form>
 
     <section class="td-panel">
-        <h2 class="td-h2">📬 Thư của bạn</h2>
+        <h2 class="td-h2">@Icon.Show("inbox") Thư của bạn</h2>
         <ul class="td-list">
             @if (!Model.Any()) { <li class="td-muted-note">Bạn chưa gửi thư nào.</li> }
             @foreach (var t in Model)

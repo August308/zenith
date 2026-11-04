@@ -29,8 +29,8 @@
     <span class="td-chip @lopCa">@ExamSessionRules.StateLabel(Model.State)</span>
 </div>
 
-@if (TempData["Success"] != null) { <div class="td-alert is-ok" role="status">✅ @TempData["Success"]</div> }
-@if (TempData["Error"] != null) { <div class="td-alert is-err" role="alert">⚠️ @TempData["Error"]</div> }
+@if (TempData["Success"] != null) { <div class="td-alert is-ok" role="status">@Icon.Show("check") @TempData["Success"]</div> }
+@if (TempData["Error"] != null) { <div class="td-alert is-err" role="alert">@Icon.Show("alert") @TempData["Error"]</div> }
 
 <section class="td-panel td-mb" id="session-root" data-sid="@ca.Id" data-state="@Model.State" data-started="@Model.Rows.Count" data-submitted="@daNop">
     <div class="td-de-codebox">
@@ -86,7 +86,7 @@
     @if (Model.Rows.Count == 0)
     {
         <div class="td-empty">
-            <div class="td-empty-art" aria-hidden="true">🪑</div>
+            <div class="td-empty-art" aria-hidden="true">@Icon.Show("seat")</div>
             <b>Chưa ai vào thi</b>
             <p>@(dangMo ? "Ca đang mở. Danh sách tự cập nhật khi có người nhập mã và bắt đầu làm bài." : "Khi ca mở và có người vào thi, họ sẽ hiện ở đây.")</p>
         </div>

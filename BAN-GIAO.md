@@ -1665,7 +1665,40 @@ nút theo trạng thái. Đã chụp xác nhận: khách không còn lời gọi
 action, khoá cấu hình mã đọc ↔ `appsettings.Example.json` ↔ `render.yaml` (khoá thiếu trong tệp mẫu đều có mặc định an toàn),
 log chạy thật 29/10 (không lỗi). **Việc vận hành:** `/health` trên Render trả `Unhealthy` (01/11) — khách không thấy chi tiết;
 đăng nhập Admin mở `/health` để biết là CSDL hay Qdrant (nhiều khả năng Qdrant Cloud tự tạm dừng → cloud.qdrant.io → Resume).
-**CHƯA:** `dotnet build`/`test` sau các thay đổi này (chạy `KIEM-TRA-THAT.cmd` sau `DON-DEP-DOT35.cmd`).
+✅ 01/11 August chạy `DON-DEP-DOT35.cmd` → `KIEM-TRA-THAT.cmd`: build 0 lỗi 0 cảnh báo, mô hình EF khớp, CSDL không còn migration
+chờ, **1.858/1.858 test**; push `1d5f8b3`, Render chạy bản mới (đã mở kiểm: khách vào Quyền riêng tư không bị đá đi).
+
+## 6t. ĐỢT 36 (04/11) — HOÀN THIỆN GIAO DIỆN MỌI TRANG
+
+Chụp lại cả 61 view (máy tính + điện thoại, sáng + tối) — các trang sau đăng nhập dựng tĩnh từ mã nguồn với dữ liệu mẫu vì
+phiên rà không đăng nhập được; trang công khai mở trên Render. Sáu việc, mỗi việc một mục trong `cinema.css` mục 8:
+
+1. **Lỗi thật — câu hỏi trang chữa điểm yếu không đọc được** (`Tutor/Case`, `Tutor/Due`): câu hỏi nằm trong `<legend>`, mà
+   đợt 34 biến mọi `legend` thành nhãn 12,5px in hoa giãn chữ màu mờ. Trả về chữ đọc (Be Vietnam Pro, 17–19px); phương án
+   thành hàng kẻ mảnh, chọn thì có vạch trái (8.2).
+2. **Văn xuôi** (8.3): đo trên web thật, đoạn văn trang Quyền riêng tư rộng 1.178px bằng Barlow Condensed. Đoạn nhiều câu
+   (p không lớp, đoạn dẫn, ghi chú, danh sách trần) nay dùng `--font-read`, dừng ở ~70 ký tự. Viết bằng `:where()` (độ ưu
+   tiên 0) nên không quy tắc riêng nào của thành phần bị đè; khối căn giữa tự căn đoạn văn.
+3. **Bỏ toàn bộ emoji** (8.1): khoảng 230 chỗ trong 54 view + 48 chỗ trong 7 tệp JS + favicon + trang ngoại tuyến. Thêm 45 icon
+   Lucide vào sprite (`eye`, `key`, `lock`, `mail`, `calendar`, `trend-up`…); `Icon.Show` mở thêm `arrow-left`, `x`, `bell` có
+   sẵn từ đợt 30 mà chưa từng cho dùng. Emoji trong DỮ LIỆU tầng Application (hoạt động, việc hôm nay, huy hiệu, thông báo,
+   kết quả tìm kiếm, ô trống) **không sửa ở đó** — tầng trình bày đổi qua `Icon.Emoji()` (C#) và `zIconOf()` (zenith.js), nên
+   test và dữ liệu cũ trong CSDL giữ nguyên. Huy chương 🥇🥈🥉 → số hạng in to `01 02 03`; bốn mặt cười nút đánh giá thẻ → số
+   phím `1–4`. Năm trang đứng một mình (4 trang xác thực, Hoàn thành ôn thẻ) nay tự nhúng sprite.
+4. **Phẳng hoá** (8.4): quét bằng Playwright mọi phần tử có bóng/gradient/bo góc — còn 9 khối của Aurora (thẻ "việc tiếp theo"
+   ở Tổng quan, hạng của bạn, điểm quiz, hồ sơ điểm yếu, mặt sau thẻ ôn, ô nhiệt, ô điền đáp án, thẻ khoá học nền trắng ở
+   chế độ sáng, ô chọn ngày nền trắng). Quét lại: 0.
+5. **Màn đang học kiểu điện ảnh** (8.5): làm quiz có số câu viền rỗng khổng lồ sau câu hỏi (`.cz-qno`, chỉ trang trí),
+   câu hỏi chữ hẹp 28–52px, phương án hàng kẻ mảnh; ôn thẻ có mặt trước chữ hẹp 30–64px, mặt sau chữ đọc; làm bài thi mỗi câu
+   một hàng kẻ, đồng hồ chữ hẹp 34px; đọc + hỏi đầu trang in hoa. Không đổi id / data-act nào mà script dựa vào.
+6. **Trang đăng nhập / đăng ký / quên / đặt lại mật khẩu hai cột** (8.6, `Views/Shared/_AuthAside.cshtml`): bên trái câu lớn
+   "Học từ chính giáo trình của bạn." + ba dòng 01–03, vòng tròn viền mảnh gợi đường chân trời quả cầu trang chủ (không nạp
+   Three.js). Dưới 900px cột trái ẩn. Bỏ icon khỏi tiêu đề thẻ biểu mẫu.
+
+**Kèm theo:** `sw.js` v30 · `css_check.py` bỏ `sub` khỏi danh sách cho phép (nay đã có kiểu) · THIRD-PARTY-NOTICES ghi
+Lucide 0.460.0. **Đã kiểm:** `check_all.sh` sạch, 13 mô phỏng xanh; `node --check` mọi JS; `Icon.cs`/controller sửa qua
+tree-sitter C# không lỗi cú pháp; bảng emoji → icon không trùng khoá, mọi tên có trong sprite; chụp lại 61 trang không trang
+nào tràn ngang (trừ chỗ do chữ mẫu quá dài). **CHƯA:** `dotnet build`/`test` thật — chạy `KIEM-TRA-THAT.cmd`.
 
 ## 7. BỘ KIỂM TRA — `tools/kiem-tra/`
 
@@ -2050,6 +2083,7 @@ Sau khi đổi CSS/JS nhớ **Ctrl + Shift + R** một lần (service worker gi�
 | 33 | **Rà lỗi toàn bộ + sẵn sàng deploy Render/Azure SQL**: 7 lỗi đã sửa (4 việc định kỳ Hangfire không đăng ký ở Production; nút sinh lại kho của vòng chữa không lưu; TempData quá cỡ sau proxy; giờ chat lùi 7 tiếng; trang Đăng ký nuốt lỗi; link đặt lại mật khẩu tin Host; SMTP treo 2 phút) · Dockerfile, render.yaml, CI dựng Docker + chạy thử trên SQL Server trống, IP thật sau proxy, migration lúc khởi động, khoá Data Protection trong CSDL, `/healthz`, công tắc đăng ký, trần AI chung · HUONG-DAN-DEPLOY-RENDER.md. Không migration |
 | 34 | **Giao diện "điện ảnh" cho mọi trang** (`cinema.css` đè token: mực/giấy kem, Barlow Condensed, không bo góc) · thanh trên + trình đơn MENU toàn màn hình · trang chủ quả cầu Three.js + Lenis (tự lưu ở `wwwroot/lib/`) · người đã đăng nhập xem được trang chủ. Không migration |
 | 35 | **Dọn dẹp + debug**: khách bị đá sang Đăng nhập ở trang Quyền riêng tư / 404 (chuông gọi API khi chưa đăng nhập) · 4 bộ kiểm hết báo nhầm (`check_all.sh` sạch hoàn toàn) · xoá ~3 MB tệp chết (CSS cũ, bootstrap/jquery, Playfair, 7 tệp mã rỗng/không dùng, log, zip cũ) qua `DON-DEP-DOT35.cmd`. Không migration |
+| 36 | **Hoàn thiện giao diện mọi trang**: câu hỏi trang chữa điểm yếu đọc được lại (legend bị nhãn hoá) · văn xuôi Be Vietnam Pro ~70 ký tự/dòng · bỏ toàn bộ emoji → icon SVG (`Icon.Emoji`, `zIconOf`, +45 icon Lucide) · bỏ 9 khối bóng/gradient sót · ôn thẻ, làm quiz, thi, đọc + hỏi kiểu điện ảnh · trang xác thực hai cột (`_AuthAside`). `cinema.css` mục 8, `sw.js` v30. Không migration |
 | 32 | **Giao diện Aurora + tối ưu hiệu năng**: nền quầng tĩnh, bề mặt hơi trong, một gradient thương hiệu cho điểm nhấn, thang chữ mới, thẻ nổi bật viền gradient · quầng sáng theo chuột, gợn sóng khi bấm · nền sao canvas → CSS (Tổng quan ~30 → ~40 khung/giây khi CPU chậm 4×), chỉ hoạt cảnh transform/opacity, luồng chính giảm 10–49% (Tổng quan ≈ ngang) · máy chủ nén CSS/JS + cache dài hạn (~460 → ~120 KB lần đầu). Không migration. Chưa có `dotnet build` thật |
 | 18 | **21 lỗi từ ba lượt soi độc lập** — không thêm tính năng. Kế hoạch ôn tập chưa bao giờ chạy đúng · hai màn hình nói hai con số · ô tìm kiếm tài liệu làm mất cả danh sách · mọi lỗi 500 nền báo thành "lỗi kết nối" · 5 nơi vi phạm luật cận trên · lỗi tương phản màu đo được · **4 lỗi do chính đợt 17 tạo ra**, 2 lỗi do chính đợt 18 tạo ra |
 

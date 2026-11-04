@@ -40,13 +40,13 @@
         {
             @* 🆕 (2026-09-13, đợt 11) Tải bảng điểm lớp về máy: giáo viên nào cũng cần con số
                này trong Excel để chấm và để gửi đi, không thể chép tay từ màn hình. *@
-            <a class="btn btn-secondary" href="/admin/export?course=@c.Id" title="Tải bảng điểm lớp (CSV, mở bằng Excel)">⬇ Xuất CSV</a>
+            <a class="btn btn-secondary" href="/admin/export?course=@c.Id" title="Tải bảng điểm lớp (CSV, mở bằng Excel)">@Icon.Show("arrow-down") Xuất CSV</a>
         }
     }
 </div>
 
-@if (TempData["Success"] != null) { <div class="td-alert is-ok" role="status">✅ @TempData["Success"]</div> }
-@if (TempData["Error"] != null) { <div class="td-alert is-err" role="alert">⚠️ @TempData["Error"]</div> }
+@if (TempData["Success"] != null) { <div class="td-alert is-ok" role="status">@Icon.Show("check") @TempData["Success"]</div> }
+@if (TempData["Error"] != null) { <div class="td-alert is-err" role="alert">@Icon.Show("alert") @TempData["Error"]</div> }
 
 @if (c == null)
 {
@@ -119,7 +119,7 @@ else
                         </div>
                     </td>
                     <td class="td-right-col">
-                        <button type="button" class="btn btn-sm btn-secondary" data-alert-to="@s.Id" data-alert-name="@s.Name" data-alert-weak="@yeu" data-alert-absent="@(s.Attendance == MonitorRules.Attendance.Absent ? "1" : "0")">📣 Cảnh báo @(s.UnreadAlerts > 0 ? $"({s.UnreadAlerts} chưa xem)" : "")</button>
+                        <button type="button" class="btn btn-sm btn-secondary" data-alert-to="@s.Id" data-alert-name="@s.Name" data-alert-weak="@yeu" data-alert-absent="@(s.Attendance == MonitorRules.Attendance.Absent ? "1" : "0")">@Icon.Show("megaphone") Cảnh báo @(s.UnreadAlerts > 0 ? $"({s.UnreadAlerts} chưa xem)" : "")</button>
                     </td>
                 </tr>
             }

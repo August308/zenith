@@ -362,7 +362,7 @@ public class DocumentController : ZenithControllerBase
             {
                 Messages = lichSu.Data ?? new List<Zenith.Application.Common.DTOs.Chat.ChatMessageDto>(),
                 ShowDocumentNames = false,
-                Greeting = "👋 Đọc tới đâu thắc mắc tới đó cứ hỏi. Mỗi câu trả lời kèm số đoạn nguồn — bấm vào là tài liệu bên trái cuộn tới đúng đoạn đó.",
+                Greeting = "Đọc tới đâu thắc mắc tới đó cứ hỏi. Mỗi câu trả lời kèm số đoạn nguồn — bấm vào là tài liệu bên trái cuộn tới đúng đoạn đó.",
                 InputPlaceholder = "Hỏi về tài liệu đang đọc..."
             }
         });

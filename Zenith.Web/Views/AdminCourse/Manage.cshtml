@@ -10,10 +10,10 @@
     <div>
         <div class="td-eyebrow"><a href="/admin/course">← Tất cả khoá học</a></div>
         <h1 class="td-h1">@c.Title</h1>
-        <p class="td-lead">@(c.IsPublished ? "🟢 Đang mở cho sinh viên." : "🟡 Bản nháp — sinh viên chưa thấy khoá này.")</p>
+        <p class="td-lead"><span class="status-dot @(c.IsPublished ? "ready" : "processing")" aria-hidden="true"></span> @(c.IsPublished ? "Đang mở cho sinh viên." : "Bản nháp — sinh viên chưa thấy khoá này.")</p>
     </div>
     <div class="td-row-act">
-        <a class="btn btn-secondary" href="/course/detail/@c.Id">👁 Xem như sinh viên</a>
+        <a class="btn btn-secondary" href="/course/detail/@c.Id">@Icon.Show("eye") Xem như sinh viên</a>
         <form method="post" action="/admin/course/@c.Id/publish" class="u-mb-0">
             @Html.AntiForgeryToken()
             <input type="hidden" name="publish" value="@(c.IsPublished ? "false" : "true")" />
@@ -22,12 +22,12 @@
     </div>
 </div>
 
-@if (TempData["Success"] != null) { <div class="td-alert is-ok" role="status">✅ @TempData["Success"]</div> }
-@if (TempData["Error"] != null) { <div class="td-alert is-err" role="alert">⚠️ @TempData["Error"]</div> }
+@if (TempData["Success"] != null) { <div class="td-alert is-ok" role="status">@Icon.Show("check") @TempData["Success"]</div> }
+@if (TempData["Error"] != null) { <div class="td-alert is-err" role="alert">@Icon.Show("alert") @TempData["Error"]</div> }
 
 <div class="td-course-cols">
     <section class="td-panel">
-        <h2 class="td-h2">📄 Tài liệu mẫu</h2>
+        <h2 class="td-h2">@Icon.Show("doc") Tài liệu mẫu</h2>
         <ul class="td-list">
             @if (!Model.Documents.Any()) { <li class="td-muted-note">Chưa gắn tài liệu nào.</li> }
             @foreach (var d in Model.Documents)
@@ -35,7 +35,7 @@
                 <li class="td-list-row">
                     <span class="td-list-main"><b>@d.Title</b><small>@d.FileType.ToUpper() · @d.TotalChunks đoạn</small></span>
                     <span class="td-row-act">
-                        <a class="btn btn-secondary btn-sm" href="/quiz/create?documentId=@d.Id" title="Sinh quiz bằng AI từ tài liệu này, xong quay lại đây gắn vào khoá">✨ Sinh quiz AI</a>
+                        <a class="btn btn-secondary btn-sm" href="/quiz/create?documentId=@d.Id" title="Sinh quiz bằng AI từ tài liệu này, xong quay lại đây gắn vào khoá">@Icon.Show("sparkle") Sinh quiz AI</a>
                         <form method="post" action="/admin/course/@c.Id/doc" class="u-mb-0">
                             @Html.AntiForgeryToken()
                             <input type="hidden" name="documentId" value="@d.Id" /><input type="hidden" name="attach" value="false" />
@@ -58,7 +58,7 @@
     </section>
 
     <section class="td-panel">
-        <h2 class="td-h2">📝 Quiz</h2>
+        <h2 class="td-h2">@Icon.Show("note") Quiz</h2>
         <ul class="td-list">
             @if (!Model.Quizzes.Any()) { <li class="td-muted-note">Chưa gắn quiz nào.</li> }
             @foreach (var q in Model.Quizzes)
@@ -66,7 +66,7 @@
                 <li class="td-list-row">
                     <span class="td-list-main">
                         <b>@q.Title</b>
-                        <small>@q.TotalQuestions câu · @(q.IsPublished ? "✅ đã phát hành" : "⏳ chờ duyệt")</small>
+                        <small>@q.TotalQuestions câu · @(q.IsPublished ? "đã phát hành" : "chờ duyệt")</small>
                     </span>
                     <span class="td-row-act">
                         <a class="btn btn-secondary btn-sm" href="/admin/course/quiz/@q.Id/review">Duyệt / sửa</a>
@@ -90,7 +90,7 @@
             @Html.AntiForgeryToken()
             <label class="td-muted-note" for="fe-count">Đề thi cuối khoá</label>
             <input id="fe-count" class="td-input" type="number" name="questionCount" min="10" max="60" value="20" aria-label="Số câu của đề thi cuối khoá" />
-            <button type="submit" class="btn btn-secondary btn-sm">🎓 Dựng đề cuối khoá</button>
+            <button type="submit" class="btn btn-secondary btn-sm">@Icon.Show("graduation") Dựng đề cuối khoá</button>
         </form>
 
         <form method="post" action="/admin/course/@c.Id/quiz" class="td-inline-form">
@@ -108,7 +108,7 @@
 <div class="td-course-cols">
     <form class="td-panel" method="post" action="/admin/course/@c.Id/update">
         @Html.AntiForgeryToken()
-        <h2 class="td-h2">✏️ Thông tin khoá</h2>
+        <h2 class="td-h2">@Icon.Show("pencil") Thông tin khoá</h2>
         <label class="td-field"><span>Tên khoá</span><input name="title" class="td-input" maxlength="150" required value="@c.Title" /></label>
         <label class="td-field"><span>Mô tả</span><textarea name="description" class="td-input" rows="3" maxlength="1000">@c.Description</textarea></label>
         <div class="td-row-act">
@@ -117,7 +117,7 @@
     </form>
 
     <section class="td-panel">
-        <h2 class="td-h2">👥 Học viên (@Model.Students.Count)</h2>
+        <h2 class="td-h2">@Icon.Show("users") Học viên (@Model.Students.Count)</h2>
         <ul class="td-list">
             @if (!Model.Students.Any()) { <li class="td-muted-note">Chưa ai ghi danh.</li> }
             @foreach (var u in Model.Students)
@@ -131,7 +131,7 @@
         </ul>
         <form method="post" action="/admin/course/@c.Id/delete" class="u-mb-0" data-confirm="Xoá khoá học? Tài liệu và quiz vẫn còn trong kho của bạn, ghi danh sẽ bị xoá.">
             @Html.AntiForgeryToken()
-            <button type="submit" class="btn btn-sm td-btn-danger">🗑 Xoá khoá học</button>
+            <button type="submit" class="btn btn-sm td-btn-danger">@Icon.Show("trash") Xoá khoá học</button>
         </form>
     </section>
 </div>

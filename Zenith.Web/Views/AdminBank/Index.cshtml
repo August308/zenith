@@ -33,8 +33,8 @@
     </form>
 </div>
 
-@if (TempData["Success"] != null) { <div class="td-alert is-ok" role="status">✅ @TempData["Success"]</div> }
-@if (TempData["Error"] != null) { <div class="td-alert is-err" role="alert">⚠️ @TempData["Error"]</div> }
+@if (TempData["Success"] != null) { <div class="td-alert is-ok" role="status">@Icon.Show("check") @TempData["Success"]</div> }
+@if (TempData["Error"] != null) { <div class="td-alert is-err" role="alert">@Icon.Show("alert") @TempData["Error"]</div> }
 
 <section class="td-panel td-mb">
     <div class="td-kpis">
@@ -144,7 +144,7 @@
     @if (Model.Questions.Count == 0)
     {
         <div class="td-empty">
-            <div class="td-empty-art" aria-hidden="true">🗃️</div>
+            <div class="td-empty-art" aria-hidden="true">@Icon.Show("archive")</div>
             @if (dangLoc)
             {
                 <b>Không có câu hỏi nào khớp bộ lọc</b>

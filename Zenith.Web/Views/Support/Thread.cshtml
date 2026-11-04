@@ -36,7 +36,7 @@
     }
 </div>
 
-@if (TempData["Success"] != null) { <div class="td-alert is-ok" role="status">✅ @TempData["Success"]</div> }
+@if (TempData["Success"] != null) { <div class="td-alert is-ok" role="status">@Icon.Show("check") @TempData["Success"]</div> }
 
 <section class="td-panel td-support">
     <div class="td-support-log" id="support-thread" data-thread="@Model.Id" data-me-admin="@(laAdmin ? "1" : "0")" aria-live="polite">

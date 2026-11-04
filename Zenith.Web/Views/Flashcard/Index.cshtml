@@ -93,7 +93,7 @@ else
             <div class="card card-hover-lift">
                 <div class="d-flex ai-center jc-between mb-10">
                     <span class="badge @(card.IsDueToday ? "badge-yellow" : card.Repetitions >= 3 ? "badge-green" : "badge-blue")">
-                        @(card.IsDueToday ? "⏰ Cần ôn" : card.Repetitions >= 3 ? "✅ Đã thuộc" : $"📅 {card.NextReviewAt:dd/MM}")
+                        @(card.IsDueToday ? "Cần ôn" : card.Repetitions >= 3 ? "Đã thuộc" : $"{card.NextReviewAt:dd/MM}")
                     </span>
                     <span class="fs-11 u-muted">Lv.@card.Repetitions</span>
                 </div>

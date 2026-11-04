@@ -86,7 +86,7 @@
 {
     <section class="td-panel td-mb rp-empty">
         <div class="td-empty">
-            <div class="td-empty-art" aria-hidden="true">🌱</div>
+            <div class="td-empty-art" aria-hidden="true">@Icon.Show("sprout")</div>
             <h2 class="td-h2">@(r.IsCurrentWeek ? "Tuần này chưa có buổi học nào" : "Tuần này không có hoạt động học")</h2>
             <p>@(cuaMinh ? "Một quiz ngắn hoặc mười thẻ ôn là đủ để báo cáo có số liệu đầu tiên." : "Học viên chưa làm quiz, ôn thẻ hay hỏi AI trong tuần này.")</p>
             @if (cuaMinh && r.IsCurrentWeek)

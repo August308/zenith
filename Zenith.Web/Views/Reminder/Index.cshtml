@@ -4,7 +4,7 @@
     var homNay = Zenith.Application.Common.VietnamTime.Now.Date;
     string NhanNgay(DateTime d) => d.Date == homNay ? "Hôm nay" : d.Date == homNay.AddDays(1) ? "Ngày mai" : d.ToString("dddd, dd/MM", new System.Globalization.CultureInfo("vi-VN"));
     string NhanLap(int r) => r == 1 ? "Hằng ngày" : r == 2 ? "Hằng tuần" : "";
-    string IconLoai(string k) => k switch { "document" => "📄", "quiz" => "📝", "flashcards" => "🗂", _ => "✏️" };
+    string IconLoai(string k) => k switch { "document" => "doc", "quiz" => "note", "flashcards" => "cards", _ => "pencil" };   // 🔧 đợt 36: tên icon thay emoji
 }
 
 @* 🆕 (2026-09-11, đợt 9) LỊCH HỌC. Bố cục hai cột: trái đặt lịch, phải là dòng thời gian các
@@ -16,23 +16,23 @@
         <h1 class="td-h1">Lịch học</h1>
         @* 🔧 (2026-10-22, đợt 28) Lời dẫn một dòng + nút "?". *@
         <p class="td-lead is-short">Tới giờ, chuông sẽ nhắc và đưa bạn thẳng vào bài
-            @Hint.Tip("Chọn bài và giờ học — tới giờ, chuông trên thanh điều hướng báo \"⏰ Đến giờ học\" và đưa bạn thẳng vào bài.", "lịch học")</p>
+            @Hint.Tip("Chọn bài và giờ học — tới giờ, chuông trên thanh điều hướng báo \"Đến giờ học\" và đưa bạn thẳng vào bài.", "lịch học")</p>
     </div>
     @* 🆕 (2026-09-15, đợt 14) Lối vào lịch ôn ngược. Đặt ngay cạnh tiêu đề vì hai trang trả lời
        hai câu hỏi khác nhau: trang này là "tối nay học gì", trang kia là "từ giờ tới ngày thi
        học thế nào" — và người sắp thi sẽ đi tìm câu thứ hai. *@
-    <a class="btn btn-primary btn-sm" asp-controller="Reminder" asp-action="Exam">🎯 Lịch ôn thi</a>
+    <a class="btn btn-primary btn-sm" asp-controller="Reminder" asp-action="Exam">@Icon.Show("target") Lịch ôn thi</a>
 </div>
 
-@if (TempData["Success"] != null) { <div class="td-alert is-ok" role="status">✅ @TempData["Success"]</div> }
-@if (TempData["Error"] != null) { <div class="td-alert is-err" role="alert">⚠️ @TempData["Error"]</div> }
+@if (TempData["Success"] != null) { <div class="td-alert is-ok" role="status">@Icon.Show("check") @TempData["Success"]</div> }
+@if (TempData["Error"] != null) { <div class="td-alert is-err" role="alert">@Icon.Show("alert") @TempData["Error"]</div> }
 
 @* 🆕 (2026-09-13, đợt 12) ĐỀ NGHỊ LỊCH ÔN. Đặt TRÊN form tạo lịch: mục đích của cả khối là để
    người học KHÔNG phải tự nghĩ rồi gõ tay — đặt dưới form thì họ đã gõ xong mới nhìn thấy. *@
 @if (Model.Suggestions.Any())
 {
     <section class="td-panel td-suggest" aria-labelledby="suggest-title">
-        <h2 class="td-h2" id="suggest-title">✨ Hệ thống đề nghị</h2>
+        <h2 class="td-h2" id="suggest-title">@Icon.Show("sparkle") Hệ thống đề nghị</h2>
         <p class="td-muted-note">Bấm để thêm vào lịch @Hint.Tip("Gợi ý dựa trên thẻ tới hạn, chủ đề bạn còn yếu và khung giờ bạn hay học.")</p>
         <ul class="td-list">
             @foreach (var g in Model.Suggestions)
@@ -61,10 +61,10 @@
         <fieldset class="td-field">
             <legend>Học gì</legend>
             <div class="td-seg" role="radiogroup">
-                <label><input type="radio" name="Kind" value="flashcards" checked="@(Model.PrefillKind == "flashcards")" /><span>🗂 Ôn thẻ</span></label>
-                <label><input type="radio" name="Kind" value="document" checked="@(Model.PrefillKind == "document")" /><span>📄 Tài liệu</span></label>
-                <label><input type="radio" name="Kind" value="quiz" checked="@(Model.PrefillKind == "quiz")" /><span>📝 Quiz</span></label>
-                <label><input type="radio" name="Kind" value="custom" checked="@(Model.PrefillKind == "custom")" /><span>✏️ Việc riêng</span></label>
+                <label><input type="radio" name="Kind" value="flashcards" checked="@(Model.PrefillKind == "flashcards")" /><span>@Icon.Show("cards") Ôn thẻ</span></label>
+                <label><input type="radio" name="Kind" value="document" checked="@(Model.PrefillKind == "document")" /><span>@Icon.Show("doc") Tài liệu</span></label>
+                <label><input type="radio" name="Kind" value="quiz" checked="@(Model.PrefillKind == "quiz")" /><span>@Icon.Show("note") Quiz</span></label>
+                <label><input type="radio" name="Kind" value="custom" checked="@(Model.PrefillKind == "custom")" /><span>@Icon.Show("pencil") Việc riêng</span></label>
             </div>
         </fieldset>
 
@@ -115,7 +115,7 @@
             <textarea name="Note" id="remind-note" class="td-input" rows="2" maxlength="@Zenith.Application.Features.Reminders.ReminderRules.MaxNote" placeholder="Mục tiêu của buổi học…"></textarea>
         </label>
 
-        <button type="submit" class="btn btn-primary td-btn-wide">⏰ Lưu lịch học</button>
+        <button type="submit" class="btn btn-primary td-btn-wide">@Icon.Show("clock") Lưu lịch học</button>
     </form>
 
     <section class="td-panel td-remind-list" aria-label="Các buổi học sắp tới">
@@ -123,7 +123,7 @@
         @if (!Model.Reminders.Any())
         {
             <div class="td-empty">
-                <div class="td-empty-art" aria-hidden="true">🗓</div>
+                <div class="td-empty-art" aria-hidden="true">@Icon.Show("calendar")</div>
                 <b>Chưa có buổi học nào</b>
                 <p>Đặt một lịch ôn thẻ hằng ngày lúc 20:00 là cách dễ nhất để giữ chuỗi ngày học.</p>
             </div>
@@ -137,9 +137,9 @@
                     <article class="td-remind @(r.IsDue ? "is-due" : "")">
                         <time class="td-remind-time">@r.DueLocal.ToString("HH:mm")</time>
                         <div class="td-remind-body">
-                            <b>@IconLoai(r.Kind) @r.Title</b>
+                            <b>@Icon.Show(IconLoai(r.Kind)) @r.Title</b>
                             @if (r.IsDue) { <span class="td-chip is-hot">Đến giờ</span> }
-                            @if (r.Repeat > 0) { <span class="td-chip">🔁 @NhanLap(r.Repeat)</span> }
+                            @if (r.Repeat > 0) { <span class="td-chip">@Icon.Show("repeat") @NhanLap(r.Repeat)</span> }
                             @if (!string.IsNullOrEmpty(r.Note)) { <small>@r.Note</small> }
                         </div>
                         <div class="td-remind-act">

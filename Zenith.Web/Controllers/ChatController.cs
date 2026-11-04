@@ -197,7 +197,7 @@ public class ChatController : ZenithControllerBase
             model.Panel.ShowDocumentNames = true;
             model.Panel.Greeting = soTl == 0
                 ? "Khoá học này chưa có tài liệu nào ở trạng thái Sẵn sàng, nên mình chưa có gì để tra. Bạn quay lại khi khoá có tài liệu nhé."
-                : $"👋 Mình sẽ tra trong cả {soTl} tài liệu của khoá \"{current.CourseTitle}\" và ghi rõ mỗi ý lấy từ tài liệu nào.";
+                : $"Mình sẽ tra trong cả {soTl} tài liệu của khoá \"{current.CourseTitle}\" và ghi rõ mỗi ý lấy từ tài liệu nào.";
             model.Panel.InputPlaceholder = "Hỏi về nội dung của cả khoá học...";
         }
         else
@@ -208,7 +208,7 @@ public class ChatController : ZenithControllerBase
                 : $"Đang hỏi trên mọi tài liệu của bạn ({cuaToi.Count})";
             model.Panel.ShowDocumentNames = true;
             if (cuaToi.Count > 1)
-                model.Panel.Greeting = $"👋 Mình sẽ tra trong cả {cuaToi.Count} tài liệu của bạn và ghi rõ mỗi ý lấy từ tài liệu nào. Muốn hỏi sâu một tài liệu, chọn nó ở ô Phạm vi phía trên.";
+                model.Panel.Greeting = $"Mình sẽ tra trong cả {cuaToi.Count} tài liệu của bạn và ghi rõ mỗi ý lấy từ tài liệu nào. Muốn hỏi sâu một tài liệu, chọn nó ở ô Phạm vi phía trên.";
             else if (cuaToi.Count == 0)
                 model.Panel.Greeting = "Bạn chưa có tài liệu nào ở trạng thái Sẵn sàng. Hãy vào trang Tài liệu để tải lên — mình chỉ trả lời dựa trên tài liệu của bạn, không bịa từ kiến thức bên ngoài.";
         }

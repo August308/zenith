@@ -14,8 +14,8 @@
     </div>
 </div>
 
-@if (TempData["Success"] != null) { <div class="td-alert is-ok" role="status">✅ @TempData["Success"]</div> }
-@if (TempData["Error"] != null) { <div class="td-alert is-err" role="alert">⚠️ @TempData["Error"]</div> }
+@if (TempData["Success"] != null) { <div class="td-alert is-ok" role="status">@Icon.Show("check") @TempData["Success"]</div> }
+@if (TempData["Error"] != null) { <div class="td-alert is-err" role="alert">@Icon.Show("alert") @TempData["Error"]</div> }
 
 @if (!Model.Any())
 {
@@ -31,16 +31,16 @@ else
         {
             <a class="td-course-card @(c.IsEnrolled ? "is-mine" : "")" href="/course/detail/@c.Id">
                 <div class="td-course-top">
-                    <span class="td-course-ico" aria-hidden="true">📚</span>
+                    <span class="td-course-ico" aria-hidden="true">@Icon.Show("book")</span>
                     @if (c.IsEnrolled) { <span class="td-chip is-admin">Đã ghi danh</span> }
                     @if (!c.IsPublished) { <span class="td-chip">Bản nháp</span> }
                 </div>
                 <h2 class="td-course-title">@c.Title</h2>
                 @if (!string.IsNullOrEmpty(c.Description)) { <p class="td-course-desc">@c.Description</p> }
                 <div class="td-course-meta">
-                    <span>📄 @c.DocumentCount tài liệu</span>
-                    <span>📝 @c.PublishedQuizCount quiz</span>
-                    <span>👥 @c.StudentCount học viên</span>
+                    <span>@Icon.Show("doc") @c.DocumentCount tài liệu</span>
+                    <span>@Icon.Show("note") @c.PublishedQuizCount quiz</span>
+                    <span>@Icon.Show("users") @c.StudentCount học viên</span>
                 </div>
                 @* 🆕 (2026-09-13, đợt 11) Tiến độ chỉ hiện với khoá ĐÃ GHI DANH và CÓ quiz.
                    Với khoá chưa ghi danh, một thanh 0% không nói lên điều gì ngoài việc làm

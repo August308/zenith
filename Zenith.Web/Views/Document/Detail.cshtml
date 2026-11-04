@@ -3,7 +3,6 @@
 @{
     var doc = Model.Doc;
     ViewData["Title"] = doc.Title;
-    var bieuTuong = doc.FileType == "pdf" ? "📕" : doc.FileType == "pptx" ? "📙" : "📘";
     var ban = Model.BriefData;
 }
 
@@ -23,7 +22,7 @@
 <div class="td-page-head">
     <div>
         <div class="td-eyebrow"><a href="/document">← Tài liệu</a></div>
-        <h1 class="td-h1"><span aria-hidden="true">@bieuTuong</span> @doc.Title</h1>
+        <h1 class="td-h1">@doc.Title</h1>@* 🔧 (2026-11-04, đợt 36) bỏ emoji sách màu theo loại tệp: tiêu đề in hoa khổng lồ không cần nó, loại tệp đã có ở dòng dưới. *@
         <p class="td-muted-note td-doc-meta">
             <span>@doc.FileType.ToUpperInvariant()</span>
             <span>@doc.FileSizeFormatted</span>
@@ -37,8 +36,8 @@
     </span>
 </div>
 
-@if (TempData["Success"] != null) { <div class="td-alert is-ok" role="status">✅ @TempData["Success"]</div> }
-@if (TempData["Error"] != null) { <div class="td-alert is-err" role="alert">⚠️ @TempData["Error"]</div> }
+@if (TempData["Success"] != null) { <div class="td-alert is-ok" role="status">@Icon.Show("check") @TempData["Success"]</div> }
+@if (TempData["Error"] != null) { <div class="td-alert is-err" role="alert">@Icon.Show("alert") @TempData["Error"]</div> }
 
 @if (doc.Status == DocumentStatus.Failed)
 {

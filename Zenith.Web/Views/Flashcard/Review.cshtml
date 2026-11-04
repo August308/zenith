@@ -95,24 +95,26 @@
         @* 🆕 (2026-09-01) Nhãn dưới mỗi nút giờ là KHOẢNG CÁCH THẬT do FSRS tính trước, không
            còn là "×1.2 / ×EF" — người học nhìn thấy hệ quả của cú bấm trước khi bấm. Làm được
            điều này vì FsrsScheduler là hàm thuần: chạy thử cả 4 mức không gây tác dụng phụ. *@
+        @* 🔧 (2026-11-04, đợt 36) Bốn mặt cười emoji → số phím 1–4 in to: chính là phím tắt người ôn bấm, và đơn sắc
+           như phần còn lại của màn (màu mức nhớ chỉ còn ở vạch trên đầu nút). *@
         <div class="rating-buttons">
             <button class="rating-btn rating-again" data-act="rateCard" data-arg="1">
-                <span class="rating-emoji" aria-hidden="true">😰</span>
+                <span class="rating-key" aria-hidden="true">1</span>
                 <b>Quên rồi</b>
                 <small>@(ngay(xem[0]))</small>
             </button>
             <button class="rating-btn rating-hard" data-act="rateCard" data-arg="2">
-                <span class="rating-emoji" aria-hidden="true">😅</span>
+                <span class="rating-key" aria-hidden="true">2</span>
                 <b>Khó nhớ</b>
                 <small>@(ngay(xem[1]))</small>
             </button>
             <button class="rating-btn rating-good" data-act="rateCard" data-arg="3">
-                <span class="rating-emoji" aria-hidden="true">😊</span>
+                <span class="rating-key" aria-hidden="true">3</span>
                 <b>Nhớ được</b>
                 <small>@(ngay(xem[2]))</small>
             </button>
             <button class="rating-btn rating-easy" data-act="rateCard" data-arg="4">
-                <span class="rating-emoji" aria-hidden="true">😄</span>
+                <span class="rating-key" aria-hidden="true">4</span>
                 <b>Dễ lắm!</b>
                 <small>@(ngay(xem[3]))</small>
             </button>

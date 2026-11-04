@@ -19,8 +19,8 @@
     </div>
 </div>
 
-@if (TempData["Success"] != null) { <div class="td-alert is-ok" role="status">✅ @TempData["Success"]</div> }
-@if (TempData["Error"] != null) { <div class="td-alert is-err" role="alert">⚠️ @TempData["Error"]</div> }
+@if (TempData["Success"] != null) { <div class="td-alert is-ok" role="status">@Icon.Show("check") @TempData["Success"]</div> }
+@if (TempData["Error"] != null) { <div class="td-alert is-err" role="alert">@Icon.Show("alert") @TempData["Error"]</div> }
 
 <section class="td-panel">
     <h2 class="td-h2">Sẽ tạo ra những gì</h2>
@@ -41,14 +41,14 @@
     <div class="u-row u-gap-sm u-wrap">
         <form method="post" asp-controller="Demo" asp-action="Seed" class="u-mb-0">
             @Html.AntiForgeryToken()
-            <button type="submit" class="btn btn-primary">🎬 @(coDemo ? "Gieo lại dữ liệu trình diễn" : "Gieo dữ liệu trình diễn")</button>
+            <button type="submit" class="btn btn-primary">@Icon.Show("clapperboard") @(coDemo ? "Gieo lại dữ liệu trình diễn" : "Gieo dữ liệu trình diễn")</button>
         </form>
 
         @if (coDemo)
         {
             <form method="post" asp-controller="Demo" asp-action="Clear" class="u-mb-0">
                 @Html.AntiForgeryToken()
-                <button type="submit" class="btn btn-secondary">🧹 Xoá dữ liệu trình diễn</button>
+                <button type="submit" class="btn btn-secondary">@Icon.Show("eraser") Xoá dữ liệu trình diễn</button>
             </form>
         }
     </div>

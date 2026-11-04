@@ -144,6 +144,44 @@ function toggleTheme() {
 })();
 
 // ─────────────────────────────────────────────────────────────
+// 🆕 (2026-11-04, đợt 36) ICON SVG DỰNG TỪ JS — thay cho emoji trong thông báo, bảng lệnh, chuông, nút.
+// ─────────────────────────────────────────────────────────────
+// Cùng sprite với @Icon.Show phía máy chủ (Views/Shared/_IconSprite.cshtml). Dựng bằng createElementNS chứ không
+// ghép chuỗi vào innerHTML: tên icon có khi đi từ dữ liệu máy chủ (zIconOf), và một đường innerHTML là một đường
+// chèn HTML phải canh. zIconHtml chỉ dùng cho chỗ ĐÃ dựng chuỗi HTML sẵn (bảng lệnh) — tên bị lọc còn [a-z0-9-].
+function zIcon(name, cls) {
+    const ns = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(ns, 'svg');
+    svg.setAttribute('class', 'icon' + (cls ? ' ' + cls : ''));
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('aria-hidden', 'true');
+    svg.setAttribute('focusable', 'false');
+    const use = document.createElementNS(ns, 'use');
+    use.setAttribute('href', '#i-' + String(name).replace(/[^a-z0-9-]/g, ''));
+    svg.appendChild(use);
+    return svg;
+}
+function zIconHtml(name) {
+    return '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#i-'
+        + String(name).replace(/[^a-z0-9-]/g, '') + '"></use></svg>';
+}
+// Emoji → tên icon. Bản C# là Icon.FromEmoji (Zenith.Web/Helpers/Icon.cs) — thêm emoji mới thì thêm cả hai nơi.
+// Emoji trong dữ liệu (thông báo, kết quả tìm kiếm) vẫn do tầng Application sinh, đổi ở tầng trình bày là đủ.
+const Z_EMOJI_ICON = {
+    '📄': 'doc', '📃': 'doc', '📘': 'book', '📕': 'book', '📙': 'book', '📖': 'book', '📚': 'book', '📝': 'note',
+    '✏️': 'pencil', '✍️': 'pencil', '🗂': 'cards', '🗂️': 'cards', '🃏': 'cards', '🧠': 'quiz', '❓': 'help', '🎯': 'target',
+    '📊': 'chart', '📈': 'trend-up', '📉': 'trend-down', '⚡': 'bolt', '🔥': 'flame', '⏰': 'clock', '⏳': 'hourglass',
+    '🗓': 'calendar', '🗓️': 'calendar', '📅': 'calendar', '🎓': 'graduation', '🏆': 'trophy', '🥇': 'medal', '🏅': 'medal',
+    '🎖': 'medal', '⭐': 'star', '✨': 'sparkle', '🎉': 'party', '🌱': 'sprout', '💬': 'chat', '✉️': 'mail', '📬': 'inbox',
+    '📥': 'inbox', '🛟': 'lifebuoy', '💡': 'lightbulb', '⚠️': 'alert', '🚨': 'alert', '❌': 'x', '✅': 'check',
+    '👋': 'user', '👤': 'user', '👥': 'users', '⚔️': 'swords', '🔑': 'key', '🔒': 'lock', '🔍': 'search', '🔎': 'search',
+    '📌': 'pin', '📣': 'megaphone', '🧭': 'compass', '🧪': 'flask', '🔁': 'repeat', '🎧': 'headphones', '🔔': 'bell'
+};
+function zIconOf(emoji) {
+    return Z_EMOJI_ICON[String(emoji == null ? '' : emoji).trim()] || 'sparkle';
+}
+
+// ─────────────────────────────────────────────────────────────
 // 2. TOAST NOTIFICATIONS
 // ─────────────────────────────────────────────────────────────
 function showToast(message, type = 'info', duration = 4000) {
@@ -172,9 +210,11 @@ function showToast(message, type = 'info', duration = 4000) {
     //      tương lai là lỗ hổng này sống lại ngay, và lúc đó không ai nhớ rằng nó từng tồn tại.
     //   ② innerHTML còn dựng được cả <script>, <iframe>, <svg onload> — nhiều thứ trong số đó
     //      không do script-src-attr chi phối.
-    const icons = { success: '✅', error: '❌', info: 'ℹ️', warning: '⚠️' };
+    // 🔧 (2026-11-04, đợt 36) icon nét mảnh thay emoji ✅ ❌ ℹ️ ⚠️ — màu lấy theo loại thông báo (cinema.css mục 8).
+    const icons = { success: 'check', error: 'x', info: 'info', warning: 'alert' };
     const spanIcon = document.createElement('span');
-    spanIcon.textContent = icons[type] || 'ℹ️';
+    spanIcon.className = 'toast-ic';
+    spanIcon.appendChild(zIcon(icons[type] || 'info'));
     const spanMsg = document.createElement('span');
     spanMsg.textContent = message == null ? '' : String(message);
     toast.appendChild(spanIcon);
@@ -229,7 +269,7 @@ async function initSignalR() {
             .build();
 
         notificationHub.on('DocumentReady', (data) => {
-            showToast(`✅ Tài liệu "${data.title}" đã xử lý xong (${data.totalChunks} đoạn)`, 'success');
+            showToast(`Tài liệu "${data.title}" đã xử lý xong (${data.totalChunks} đoạn)`, 'success');
             // 🆕 (2026-09-11, đợt 9) Cập nhật chuông ngay, không đợi lượt hỏi định kỳ 2 phút.
             window.zenithRefreshNotifications?.();
             // Đổi nhãn trạng thái từ "Đang xử lý" → "Sẵn sàng" ngay trên trang Tài liệu.
@@ -238,7 +278,7 @@ async function initSignalR() {
         });
 
         notificationHub.on('DocumentFailed', (data) => {
-            showToast(`❌ Lỗi xử lý tài liệu: ${data.errorMessage}`, 'error', 8000);
+            showToast(`Lỗi xử lý tài liệu: ${data.errorMessage}`, 'error', 8000);
             window.zenithRefreshNotifications?.();
             updateDocumentStatus(data.documentId, 'failed');
             ketThucTienDoTaiLieu(data.documentId);
@@ -460,7 +500,7 @@ async function guiTinNhan(input, content) {
         // ngày) và máy chủ gửi kèm lời giải thích. Trước đây nó rơi xuống khối catch và hiện
         // "Không thể kết nối. Thử lại sau." — người dùng bấm thử lại mãi mà không biết phải chờ.
         if (response.status === 429) {
-            appendBubble('assistant', '⏳ ' + await docThongBaoHanMuc(response), new Date().toISOString(), []);
+            appendBubble('assistant', await docThongBaoHanMuc(response), new Date().toISOString(), []);
             scrollChatToBottom();
             return;
         }
@@ -472,11 +512,11 @@ async function guiTinNhan(input, content) {
             appendBubble('assistant', data.content, data.createdAt, data.sourceChunks || []);
             loadFollowUps();   // gọi cả ở đường dự phòng, để hai lối gửi tin không lệch nhau
         } else {
-            appendBubble('assistant', '❌ Lỗi: ' + data.message, new Date().toISOString(), []);
+            appendBubble('assistant', 'Lỗi: ' + data.message, new Date().toISOString(), []);
         }
     } catch (err) {
         removeTypingIndicator(typingId);
-        appendBubble('assistant', '❌ Không thể kết nối. Thử lại sau.', new Date().toISOString(), []);
+        appendBubble('assistant', 'Không thể kết nối. Thử lại sau.', new Date().toISOString(), []);
     }
 
     scrollChatToBottom();
@@ -743,7 +783,9 @@ function togglePasswordVisibility(btn) {
     const input = btn.previousElementSibling;
     if (!input) return;
     input.type = input.type === 'password' ? 'text' : 'password';
-    btn.textContent = input.type === 'password' ? '👁' : '🙈';
+    // 🔧 (2026-11-04, đợt 36) mắt mở / mắt gạch (SVG) thay 👁 🙈. Gán textContent sẽ xoá thẻ <svg> nên thay cả nút con.
+    btn.replaceChildren(zIcon(input.type === 'password' ? 'eye' : 'eye-off'));
+    btn.setAttribute('aria-label', input.type === 'password' ? 'Hiện mật khẩu' : 'Ẩn mật khẩu');
 }
 
 // 🆕 (2026-08-25) Confetti nhẹ (canvas thuần, không thư viện ngoài) — ăn mừng khi đạt điểm
@@ -946,27 +988,27 @@ const CMDK_COMMANDS = [
     // Danh sách cũng thiếu bốn trang thêm từ đợt 10–20 (Khoá học, Lịch học, Thi đấu, Bắn Chữ)
     // và trang Nhắn Admin: bảng lệnh là nơi người ta tìm thứ KHÔNG thấy trên menu, nên thiếu
     // đúng những trang đó là thiếu ở chỗ cần nhất.
-    { group: 'Điều hướng', icon: '⚡', title: 'Tổng quan',          sub: 'Tiến độ học tập và việc cho hôm nay', url: '/dashboard',  keywords: 'dashboard tong quan trang chu home bang dieu khien' },
-    { group: 'Điều hướng', icon: '📄', title: 'Tài liệu',           sub: 'Danh sách PDF / DOCX / PPTX đã tải lên', url: '/document', keywords: 'tai lieu document pdf docx file' },
-    { group: 'Điều hướng', icon: '💬', title: 'Hỏi tài liệu',       sub: 'Hỏi AI về tài liệu của bạn', url: '/chat',      keywords: 'chat hoi dap ai rag tro chuyen hoi tai lieu' },
-    { group: 'Điều hướng', icon: '🧠', title: 'Quiz',               sub: 'Danh sách bài kiểm tra', url: '/quiz',          keywords: 'quiz trac nghiem kiem tra bai tap' },
-    { group: 'Điều hướng', icon: '🃏', title: 'Ôn thẻ',             sub: 'Thẻ ghi nhớ, ôn theo lịch lặp lại ngắt quãng', url: '/flashcard', keywords: 'flashcard the ghi nho on tap on the' },
-    { group: 'Điều hướng', icon: '📊', title: 'Điểm yếu',           sub: 'Chủ đề cần cải thiện + gợi ý', url: '/analysis', keywords: 'phan tich diem yeu weakness thong ke bao cao' },
+    { group: 'Điều hướng', icon: 'bolt', title: 'Tổng quan',          sub: 'Tiến độ học tập và việc cho hôm nay', url: '/dashboard',  keywords: 'dashboard tong quan trang chu home bang dieu khien' },
+    { group: 'Điều hướng', icon: 'doc', title: 'Tài liệu',           sub: 'Danh sách PDF / DOCX / PPTX đã tải lên', url: '/document', keywords: 'tai lieu document pdf docx file' },
+    { group: 'Điều hướng', icon: 'chat', title: 'Hỏi tài liệu',       sub: 'Hỏi AI về tài liệu của bạn', url: '/chat',      keywords: 'chat hoi dap ai rag tro chuyen hoi tai lieu' },
+    { group: 'Điều hướng', icon: 'quiz', title: 'Quiz',               sub: 'Danh sách bài kiểm tra', url: '/quiz',          keywords: 'quiz trac nghiem kiem tra bai tap' },
+    { group: 'Điều hướng', icon: 'cards', title: 'Ôn thẻ',             sub: 'Thẻ ghi nhớ, ôn theo lịch lặp lại ngắt quãng', url: '/flashcard', keywords: 'flashcard the ghi nho on tap on the' },
+    { group: 'Điều hướng', icon: 'chart', title: 'Điểm yếu',           sub: 'Chủ đề cần cải thiện + gợi ý', url: '/analysis', keywords: 'phan tich diem yeu weakness thong ke bao cao' },
     // 🆕 (2026-10-21, đợt 26) Hai trang mới.
-    { group: 'Điều hướng', icon: '🎓', title: 'Gia sư',             sub: 'Gia sư AI kèm từng bước: giảng → kiểm tra → tạo thẻ', url: '/tutor', keywords: 'gia su ai tutor hoc kem day giang bai' },
-    { group: 'Điều hướng', icon: '📈', title: 'Báo cáo tuần',       sub: 'Tiến bộ tuần này so với tuần trước, in ra PDF', url: '/report', keywords: 'bao cao tuan tien bo weekly report pdf in' },
-    { group: 'Điều hướng', icon: '📚', title: 'Khoá học',           sub: 'Khoá do Admin soạn sẵn tài liệu và quiz', url: '/course', keywords: 'khoa hoc course lop mon hoc ghi danh' },
-    { group: 'Điều hướng', icon: '⏰', title: 'Lịch học',           sub: 'Nhắc giờ học và lịch ôn ngược từ ngày thi', url: '/reminder', keywords: 'lich hoc nhac nho reminder lich on thi ngay thi' },
-    { group: 'Điều hướng', icon: '⚔️', title: 'Thi đấu',            sub: 'Đấu quiz 1-1 với bạn', url: '/duel', keywords: 'thi dau duel dau 1-1 doi khang' },
-    { group: 'Điều hướng', icon: '🎯', title: 'Bắn Chữ',            sub: 'Gõ đúng đáp án để bắn vỡ thuyền', url: '/wordshooter', keywords: 'ban chu game tro choi go phim word shooter' },
-    { group: 'Điều hướng', icon: '🏆', title: 'Xếp hạng',           sub: 'So sánh với người học khác', url: '/leaderboard', keywords: 'bang xep hang leaderboard rank thu hang' },
-    { group: 'Điều hướng', icon: '✉️', title: 'Nhắn Admin',         sub: 'Hỗ trợ và góp ý', url: '/support', keywords: 'nhan admin ho tro gop y support hop thu' },
+    { group: 'Điều hướng', icon: 'tutor', title: 'Gia sư',             sub: 'Gia sư AI kèm từng bước: giảng → kiểm tra → tạo thẻ', url: '/tutor', keywords: 'gia su ai tutor hoc kem day giang bai' },
+    { group: 'Điều hướng', icon: 'report', title: 'Báo cáo tuần',       sub: 'Tiến bộ tuần này so với tuần trước, in ra PDF', url: '/report', keywords: 'bao cao tuan tien bo weekly report pdf in' },
+    { group: 'Điều hướng', icon: 'book', title: 'Khoá học',           sub: 'Khoá do Admin soạn sẵn tài liệu và quiz', url: '/course', keywords: 'khoa hoc course lop mon hoc ghi danh' },
+    { group: 'Điều hướng', icon: 'clock', title: 'Lịch học',           sub: 'Nhắc giờ học và lịch ôn ngược từ ngày thi', url: '/reminder', keywords: 'lich hoc nhac nho reminder lich on thi ngay thi' },
+    { group: 'Điều hướng', icon: 'swords', title: 'Thi đấu',            sub: 'Đấu quiz 1-1 với bạn', url: '/duel', keywords: 'thi dau duel dau 1-1 doi khang' },
+    { group: 'Điều hướng', icon: 'target', title: 'Bắn Chữ',            sub: 'Gõ đúng đáp án để bắn vỡ thuyền', url: '/wordshooter', keywords: 'ban chu game tro choi go phim word shooter' },
+    { group: 'Điều hướng', icon: 'trophy', title: 'Xếp hạng',           sub: 'So sánh với người học khác', url: '/leaderboard', keywords: 'bang xep hang leaderboard rank thu hang' },
+    { group: 'Điều hướng', icon: 'mail', title: 'Nhắn Admin',         sub: 'Hỗ trợ và góp ý', url: '/support', keywords: 'nhan admin ho tro gop y support hop thu' },
 
-    { group: 'Hành động',  icon: '✨', title: 'Tạo quiz mới',       sub: 'AI sinh câu hỏi từ tài liệu', url: '/quiz/create', keywords: 'tao quiz moi sinh cau hoi generate them' },
+    { group: 'Hành động',  icon: 'sparkle', title: 'Tạo quiz mới',       sub: 'AI sinh câu hỏi từ tài liệu', url: '/quiz/create', keywords: 'tao quiz moi sinh cau hoi generate them' },
     { group: 'Hành động',  icon: '▶️', title: 'Bắt đầu ôn thẻ',     sub: 'Ôn các thẻ đến hạn hôm nay', url: '/flashcard/review', keywords: 'on tap flashcard review bat dau hoc on the' },
-    { group: 'Hành động',  icon: '🌓', title: 'Đổi giao diện sáng / tối', sub: 'Chuyển dark ⇄ light', keywords: 'doi giao dien theme sang toi dark light mau',
+    { group: 'Hành động',  icon: 'sun', title: 'Đổi giao diện sáng / tối', sub: 'Chuyển dark ⇄ light', keywords: 'doi giao dien theme sang toi dark light mau',
       run: () => { toggleTheme(); showToast('Đã đổi giao diện', 'info', 1800); } },
-    { group: 'Hành động',  icon: '🚪', title: 'Đăng xuất',          sub: 'Thoát khỏi tài khoản hiện tại', keywords: 'dang xuat logout thoat roi di',
+    { group: 'Hành động',  icon: 'logout', title: 'Đăng xuất',          sub: 'Thoát khỏi tài khoản hiện tại', keywords: 'dang xuat logout thoat roi di',
       run: () => {
           // Gửi form POST thật (kèm anti-forgery token có sẵn trong menu user) thay vì
           // điều hướng GET — endpoint /auth/logout chỉ nhận POST.
@@ -1117,7 +1159,7 @@ function cmdkRender(query) {
 
             const found = (data && data.results) ? data.results.map(r => ({
                 group: 'Kết quả tìm kiếm',
-                icon: r.icon || '🔎',
+                icon: zIconOf(r.icon || '🔎'),   // 🔧 đợt 36: emoji từ máy chủ → tên icon
                 title: r.title,
                 sub: r.subtitle,
                 url: r.url
@@ -1152,7 +1194,7 @@ function cmdkPaintList(list, items, query) {
         }
         html += `
             <div class="cmdk-item${i === _cmdkActive ? ' is-active' : ''}" data-index="${i}" role="option">
-                <span class="cmdk-item-icon">${escapeHtml(item.icon || '•')}</span>
+                <span class="cmdk-item-icon">${zIconHtml(item.icon || 'sparkle')}</span>
                 <div class="cmdk-item-body">
                     <div class="cmdk-item-title">${escapeHtml(item.title)}</div>
                     ${item.sub ? `<div class="cmdk-item-sub">${escapeHtml(item.sub)}</div>` : ''}
@@ -1190,7 +1232,7 @@ function initPwa() {
     window.addEventListener('appinstalled', () => {
         _deferredInstallPrompt = null;
         document.getElementById('install-btn')?.classList.remove('is-available');
-        showToast('Đã cài Zenith vào thiết bị của bạn 🎉', 'success');
+        showToast('Đã cài Zenith vào thiết bị của bạn', 'success');
     });
 
     // 3. Biểu ngữ ngoại tuyến
@@ -1287,7 +1329,7 @@ function initVoiceInput(btnId, inputId) {
             _recognition.start();
             _isRecording = true;
             btn.classList.add('is-recording');
-            btn.textContent = '⏹';
+            btn.replaceChildren(zIcon('stop'));   // 🔧 đợt 36: SVG thay ⏹
             btn.title = 'Bấm để dừng ghi';
         } catch (err) {
             // start() ném lỗi nếu gọi khi đang chạy — trạng thái UI lệch, đồng bộ lại
@@ -1300,7 +1342,7 @@ function stopVoiceUi(btn) {
     _isRecording = false;
     if (!btn) return;
     btn.classList.remove('is-recording');
-    btn.textContent = '🎙';
+    btn.replaceChildren(zIcon('mic'));   // 🔧 đợt 36: SVG thay 🎙
     btn.title = 'Nhập bằng giọng nói';
 }
 
@@ -1595,9 +1637,11 @@ function renderExplainBlock(x) {
     details.className = 'rag-explain';
 
     const summary = document.createElement('summary');
-    summary.textContent = x.fromCache
-        ? '🔍 Vì sao AI trả lời vậy — trả lời lấy từ bộ nhớ đệm'
-        : `🔍 Vì sao AI trả lời vậy — ${x.finalCount || 0}/${x.fusedCount || 0} đoạn được chọn`;
+    // 🔧 (2026-11-04, đợt 36) kính lúp SVG thay emoji 🔍; chữ vẫn qua textContent.
+    summary.appendChild(zIcon('search'));
+    summary.appendChild(document.createTextNode(x.fromCache
+        ? ' Vì sao AI trả lời vậy — trả lời lấy từ bộ nhớ đệm'
+        : ` Vì sao AI trả lời vậy — ${x.finalCount || 0}/${x.fusedCount || 0} đoạn được chọn`));
     details.appendChild(summary);
 
     const themDong = (nhan, giaTri) => {
@@ -1885,7 +1929,8 @@ function initSourceChips() {
             panel.textContent = '';
             const dau = document.createElement('div');
             dau.className = 'source-panel-head';
-            dau.textContent = '📄 ' + (data.title || '') + ' · ' + viTri;
+            dau.appendChild(zIcon('doc'));   // 🔧 đợt 36: SVG thay 📄
+            dau.appendChild(document.createTextNode(' ' + (data.title || '') + ' · ' + viTri));
             panel.appendChild(dau);
 
             const than = document.createElement('div');

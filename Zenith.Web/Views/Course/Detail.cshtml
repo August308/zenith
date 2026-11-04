@@ -12,10 +12,10 @@
         <div class="td-eyebrow"><a href="/course">← Khoá học</a></div>
         <h1 class="td-h1">@Model.Course.Title</h1>
         @if (!string.IsNullOrEmpty(Model.Course.Description)) { <p class="td-lead">@Model.Course.Description</p> }
-        <p class="td-muted-note">👥 @Model.StudentCount học viên</p>
+        <p class="td-muted-note">@Icon.Show("users") @Model.StudentCount học viên</p>
     </div>
     <div class="td-row-act">
-        @if (Model.IsAdmin) { <a class="btn btn-secondary" href="/admin/course/@Model.Course.Id">🛡 Soạn khoá này</a> }
+        @if (Model.IsAdmin) { <a class="btn btn-secondary" href="/admin/course/@Model.Course.Id">@Icon.Show("shield") Soạn khoá này</a> }
         @* 🆕 (2026-10-07, đợt 23) Hỏi đáp trên CẢ khoá: một câu hỏi được tra trong mọi tài liệu của
            khoá, và câu trả lời ghi rõ ý nào lấy từ tài liệu nào. Chỉ hiện khi đã vào được khoá
            (cùng điều kiện với việc mở từng tài liệu) — ChatController kiểm lại quyền ở máy chủ. *@
@@ -34,14 +34,14 @@
         {
             <form method="post" action="/course/enroll/@Model.Course.Id" class="u-mb-0">
                 @Html.AntiForgeryToken()
-                <button type="submit" class="btn btn-primary">✨ Ghi danh</button>
+                <button type="submit" class="btn btn-primary">@Icon.Show("sparkle") Ghi danh</button>
             </form>
         }
     </div>
 </div>
 
-@if (TempData["Success"] != null) { <div class="td-alert is-ok" role="status">✅ @TempData["Success"]</div> }
-@if (TempData["Error"] != null) { <div class="td-alert is-err" role="alert">⚠️ @TempData["Error"]</div> }
+@if (TempData["Success"] != null) { <div class="td-alert is-ok" role="status">@Icon.Show("check") @TempData["Success"]</div> }
+@if (TempData["Error"] != null) { <div class="td-alert is-err" role="alert">@Icon.Show("alert") @TempData["Error"]</div> }
 
 @* 🆕 (2026-09-13, đợt 11) DẢI TIẾN ĐỘ + "HỌC TIẾP".
    Trước đợt này trang khoá là hai danh sách phẳng: vào khoá không biết nên bắt đầu từ đâu và
@@ -65,7 +65,7 @@
         }
         else if (Model.Documents.Any())
         {
-            <a class="btn btn-secondary" href="/document/read/@Model.Documents[0].Id">🎉 Đã làm hết — đọc lại tài liệu</a>
+            <a class="btn btn-secondary" href="/document/read/@Model.Documents[0].Id">@Icon.Show("party") Đã làm hết — đọc lại tài liệu</a>
         }
     </section>
 }
@@ -78,7 +78,7 @@
         <div class="td-exam-head">
             <div>
                 <div class="td-eyebrow">Thi tổng kết</div>
-                <h2 class="td-h2">🎓 @de.Title</h2>
+                <h2 class="td-h2">@Icon.Show("graduation") @de.Title</h2>
                 <p class="td-muted-note">
                     @de.TotalQuestions câu
                     @if (de.TimeLimitSeconds is int giay) { <text> · @(giay / 60) phút đếm ngược</text> }
@@ -100,7 +100,7 @@
                 @foreach (var r in Model.Leaderboard)
                 {
                     <tr class="@(r.IsMe ? "is-me" : "")">
-                        <td class="td-num">@(r.Rank == 1 ? "🥇" : r.Rank == 2 ? "🥈" : r.Rank == 3 ? "🥉" : r.Rank.ToString())</td>
+                        <td class="td-num"><span class="cz-rank@(r.Rank <= 3 ? " is-top" : "")">@r.Rank.ToString("00")</span></td>
                         <td>@r.Name @(r.IsMe ? "(bạn)" : "")</td>
                         <td class="td-num">@r.Score</td>
                         <td class="td-num">@(r.TimeTakenSeconds > 0 ? $"{r.TimeTakenSeconds / 60}p{r.TimeTakenSeconds % 60:00}" : "—")</td>
@@ -119,7 +119,7 @@
 
 <div class="td-course-cols">
     <section class="td-panel">
-        <h2 class="td-h2">📄 Tài liệu mẫu</h2>
+        <h2 class="td-h2">@Icon.Show("doc") Tài liệu mẫu</h2>
         @if (!Model.Documents.Any()) { <p class="td-muted-note">Khoá chưa có tài liệu nào.</p> }
         <ul class="td-list">
             @foreach (var d in Model.Documents)
@@ -133,14 +133,14 @@
                             <a class="btn btn-secondary btn-sm" href="/chat?documentId=@d.Id">Hỏi AI</a>
                         </span>
                     }
-                    else { <span class="td-muted-note">🔒 Ghi danh để mở</span> }
+                    else { <span class="td-muted-note">@Icon.Show("lock") Ghi danh để mở</span> }
                 </li>
             }
         </ul>
     </section>
 
     <section class="td-panel">
-        <h2 class="td-h2">📝 Quiz của khoá</h2>
+        <h2 class="td-h2">@Icon.Show("note") Quiz của khoá</h2>
         @if (!Model.Quizzes.Any()) { <p class="td-muted-note">Chưa có quiz nào được phát hành.</p> }
         <ul class="td-list">
             @foreach (var (q, best, luot) in Model.Quizzes)
@@ -154,7 +154,7 @@
                     {
                         <a class="btn btn-sm @(luot == 0 ? "btn-primary" : "btn-secondary")" href="/quiz/take/@q.Id">@(luot == 0 ? "Làm bài" : "Làm lại")</a>
                     }
-                    else { <span class="td-muted-note">🔒</span> }
+                    else { <span class="td-muted-note">@Icon.Show("lock")</span> }
                 </li>
             }
         </ul>

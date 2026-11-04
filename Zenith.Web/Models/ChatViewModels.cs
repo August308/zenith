@@ -22,7 +22,7 @@ public class ChatPanelViewModel
     public bool ShowDocumentNames { get; set; }
 
     /// <summary>Lời chào khi phiên chưa có tin nhắn nào.</summary>
-    public string Greeting { get; set; } = "👋 Xin chào! Tôi là AI học tập của bạn. Hãy hỏi tôi bất cứ điều gì về tài liệu của bạn!";
+    public string Greeting { get; set; } = "Xin chào! Tôi là AI học tập của bạn. Hãy hỏi tôi bất cứ điều gì về tài liệu của bạn!";
 
     public string InputPlaceholder { get; set; } = "Hỏi AI về tài liệu của bạn...";
 

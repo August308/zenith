@@ -1665,7 +1665,7 @@ a.row-title:hover { color: var(--accent-text); text-decoration: none; }
 .rating-btn:active { transform: translateY(1px); }
 .rating-btn b { font-size: var(--fs-sm); color: var(--c); }
 .rating-btn small { font: 500 11px var(--font-mono); color: var(--text-muted); }
-.rating-emoji { font-size: 20px; line-height: 1.2; }
+/* 🔧 (2026-11-04, đợt 36) .rating-emoji (mặt cười) bỏ — nút đánh giá nay có số phím .rating-key (cinema.css mục 8.5). */
 .rating-again { --c: var(--danger); } .rating-hard { --c: var(--warning); } .rating-good { --c: var(--accent); } .rating-easy { --c: var(--success); }
 .fc-retention { margin-top: var(--sp-3); text-align: center; font-size: var(--fs-sm); color: var(--text-muted); }
 #rating-loading { text-align: center; width: 100%; }
@@ -2964,7 +2964,7 @@ a.row-title:hover { color: var(--accent-text); text-decoration: none; }
   .fc-rate .rating-btn:nth-child(3) { animation-delay: 380ms; } .fc-rate .rating-btn:nth-child(4) { animation-delay: 440ms; }
   .fc-rate .fc-rate-q, .fc-rate .fc-retention { animation: zFade 400ms var(--ease-out) 200ms backwards; }
   .rating-btn:hover { transform: translateY(-3px); }
-  .rating-btn:hover .rating-emoji { animation: zHop 520ms var(--spring); }
+  .rating-btn:hover .rating-key { animation: zHop 520ms var(--spring); }
   .fc-reveal .btn { animation: zPopUp 500ms var(--spring) 200ms backwards; }
 }
 @keyframes zHop { 30% { translate: 0 -6px; scale: 1.15; } 100% { translate: 0 0; scale: 1; } }

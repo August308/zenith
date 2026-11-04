@@ -19,7 +19,7 @@
 @await Html.PartialAsync("_IconSprite")
 <div class="minh-screen d-flex ai-center jc-center bg-secondary p-24">
     <div class="u-center maxw-480">
-        <div class="fs-80 mb-16">@(code == 404 ? "🔍" : code == 403 ? "🔒" : "⚡")</div>
+        <div class="fs-80 mb-16" aria-hidden="true">@Icon.Show(code == 404 ? "search" : code == 403 ? "lock" : "bolt")</div>
         <h1 class="err-code">@code</h1>
         <h2 class="fs-20 fw-bold u-primary-text mb-12">
             @(code == 404 ? "Trang không tồn tại" : code == 403 ? "Không có quyền truy cập" : "Lỗi hệ thống")

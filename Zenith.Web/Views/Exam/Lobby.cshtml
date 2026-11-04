@@ -19,7 +19,7 @@
     <span class="td-chip @lop">@ExamSessionRules.StateLabel(Model.State)</span>
 </div>
 
-@if (TempData["Error"] != null) { <div class="td-alert is-err" role="alert">⚠️ @TempData["Error"]</div> }
+@if (TempData["Error"] != null) { <div class="td-alert is-err" role="alert">@Icon.Show("alert") @TempData["Error"]</div> }
 
 <section class="td-panel td-thi-lobby">
     <div class="td-kpis">

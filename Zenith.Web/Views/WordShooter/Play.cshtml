@@ -54,9 +54,9 @@
             @* Hai nút này gắn qua data-act của zenith.js, KHÔNG phải onclick nội tuyến: CSP đặt
                script-src-attr 'none' nên mọi thuộc tính on* bị chặn im lặng (bài học đợt 17). *@
             <button type="button" class="ws-iconbtn" data-act="wsPause" title="Tạm dừng (Esc)"
-                    aria-label="Tạm dừng">⏸</button>
+                    aria-label="Tạm dừng">@Icon.Show("pause")</button>
             <button type="button" id="ws-sound" class="ws-iconbtn" data-act="wsSound"
-                    aria-label="Tắt âm" aria-pressed="true">🔊</button>
+                    aria-label="Tắt âm" aria-pressed="true">@Icon.Show("volume")</button>
         </span>
     </header>
 
@@ -73,7 +73,7 @@
 
         <div id="ws-paused" class="ws-overlay" hidden>
             <h2 class="td-h2">Tạm dừng</h2>
-            <p class="td-muted-note">Nhấn <kbd>Esc</kbd> hoặc bấm ⏸ để chơi tiếp.</p>
+            <p class="td-muted-note">Nhấn <kbd>Esc</kbd> hoặc bấm @Icon.Show("pause") để chơi tiếp.</p>
         </div>
 
         <div id="ws-start" class="ws-overlay">

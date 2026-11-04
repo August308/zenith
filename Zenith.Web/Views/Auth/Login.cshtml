@@ -10,7 +10,11 @@
     <title>@ViewData["Title"] — Zenith</title>
 </head>
 <body>
+@* 🔧 (2026-11-04, đợt 36) Trang đặt Layout = null nên phải tự nhúng sprite — trước đợt này trang chỉ dùng emoji,
+   nay mắt hiện mật khẩu / icon thông báo là <use href="#i-..."> và sẽ thành ô trống nếu thiếu dòng này. *@
+@await Html.PartialAsync("_IconSprite")
 <div class="auth-layout">
+    @await Html.PartialAsync("_AuthAside")
     <div class="auth-card">
         <div class="auth-logo">
             <svg viewBox="0 0 26 26" aria-hidden="true"><circle cx="13" cy="13" r="12" fill="none" stroke="var(--border-strong)"/><path d="M13 3 L15 11 L23 13 L15 15 L13 23 L11 15 L3 13 L11 11 Z" fill="var(--accent)"/></svg>
@@ -18,7 +22,7 @@
             <div class="logo-sub">AI Student Operating System</div>
         </div>
 
-        <h2 class="auth-title">Chào mừng trở lại 👋</h2>
+        <h2 class="auth-title">Chào mừng trở lại</h2>
         <p class="auth-subtitle">Đăng nhập để tiếp tục học tập</p>
 
         @if (!ViewData.ModelState.IsValid)
@@ -49,7 +53,7 @@
                    chèn nội dung động vào onclick nên an toàn, không lặp lỗi escape cũ. *@
                 <div class="password-field-wrap">
                     <input asp-for="Password" type="password" class="form-input" placeholder="••••••••" required autocomplete="current-password" />
-                    <button type="button" class="password-toggle-btn" data-act="togglePasswordVisibility" data-pass-self="true" tabindex="-1">👁</button>
+                    <button type="button" class="password-toggle-btn" data-act="togglePasswordVisibility" data-pass-self="true" tabindex="-1">@Icon.Show("eye")</button>
                 </div>
             </div>
             <div class="d-flex ai-center jc-between mb-20">

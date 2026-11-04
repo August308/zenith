@@ -27,8 +27,8 @@
     </div>
 </div>
 
-@if (TempData["Success"] != null) { <div class="td-alert is-ok" role="status">✅ @TempData["Success"]</div> }
-@if (TempData["Error"] != null) { <div class="td-alert is-err" role="alert">⚠️ @TempData["Error"]</div> }
+@if (TempData["Success"] != null) { <div class="td-alert is-ok" role="status">@Icon.Show("check") @TempData["Success"]</div> }
+@if (TempData["Error"] != null) { <div class="td-alert is-err" role="alert">@Icon.Show("alert") @TempData["Error"]</div> }
 
 @if (!Model.Any())
 {
@@ -152,7 +152,7 @@ else
                 </div>
                 <input class="d-none" type="file" id="file-input" name="File" accept=".pdf,.docx,.pptx" data-act-change="handleFileSelect" required />
                 <div id="file-preview" class="file-preview d-none">
-                    <span id="file-icon">📄</span>
+                    <span id="file-icon">@Icon.Show("doc")</span>
                     <span class="file-preview-name" id="file-name"></span>
                     <span class="td-muted-note" id="file-size"></span>
                 </div>
@@ -223,7 +223,8 @@ function setFilePreview(file) {
     dt.items.add(file);
     document.getElementById('file-input').files = dt.files;
 
-    document.getElementById('file-icon').textContent = file.name.toLowerCase().endsWith('.pdf') ? '📕' : file.name.toLowerCase().endsWith('.pptx') ? '📙' : '📘';
+    // 🔧 (2026-11-04, đợt 36) Không đổi biểu tượng theo đuôi tệp nữa (trước là ba emoji sách màu): #file-icon giữ icon
+    // tài liệu nét mảnh, gán textContent ở đây sẽ xoá mất thẻ <svg> bên trong. Đuôi tệp vẫn đọc được trong #file-name.
     document.getElementById('file-name').textContent = file.name;
     document.getElementById('file-size').textContent = file.size < 1024*1024
         ? (file.size/1024).toFixed(1) + ' KB'

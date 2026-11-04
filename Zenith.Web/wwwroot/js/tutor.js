@@ -280,7 +280,10 @@
         try {
             const d = await layBangChung(chip.dataset.doc, chip.dataset.chunk, hienTai ? hienTai.lesson : '');
             p.textContent = '';
-            p.appendChild(el('div', 'source-panel-head', '📄 ' + (d.title || '') + ' · Đoạn ' + (d.chunkIndex + 1) + (d.totalChunks ? ' / ' + d.totalChunks : '')));
+            // 🔧 (2026-11-04, đợt 36) icon tài liệu SVG (zIcon, zenith.js) thay emoji 📄.
+            const dau = el('div', 'source-panel-head', ' ' + (d.title || '') + ' · Đoạn ' + (d.chunkIndex + 1) + (d.totalChunks ? ' / ' + d.totalChunks : ''));
+            if (typeof zIcon === 'function') dau.prepend(zIcon('doc'));
+            p.appendChild(dau);
             const t = el('div', 'source-panel-body');
             (d.paragraphs || []).forEach((doanVan, i) => {
                 const para = document.createElement('p');
@@ -412,7 +415,7 @@
                     const r = await guiJson('/tutor/reinforce', { attemptId: d.attemptId });
                     muc.cards = r.created || 0;
                     dong.textContent = muc.cards > 0
-                        ? '🗂 Đã tạo ' + muc.cards + ' thẻ ghi nhớ từ câu sai — chúng sẽ đến hạn ôn theo lịch FSRS. '
+                        ? 'Đã tạo ' + muc.cards + ' thẻ ghi nhớ từ câu sai — chúng sẽ đến hạn ôn theo lịch FSRS. '
                         : (r.message || 'Không có thẻ mới (các câu này đã có thẻ).') + ' ';
                     if (muc.cards > 0) {
                         const a = el('a', null, 'Ôn ngay →');

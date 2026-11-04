@@ -37,14 +37,14 @@ else
     {
         <div class="rank-hero">
             <div class="rank-hero-number">
-                @(Model.MyEntry.Rank == 1 ? "🥇" : Model.MyEntry.Rank == 2 ? "🥈" : Model.MyEntry.Rank == 3 ? "🥉" : "#" + Model.MyEntry.Rank)
+                @Model.MyEntry.Rank.ToString("00")
             </div>
             <div class="rank-hero-body">
                 <div class="rank-hero-title">Hạng của bạn trong @(Model.Period == "all" ? "toàn bộ thời gian" : Model.Period == "month" ? "tháng này" : "tuần này") · trên tổng @Model.TotalRankedUsers người</div>
                 <div class="rank-hero-stats">
-                    <span>⭐ Điểm TB: <strong>@Model.MyEntry.AverageScore.ToString("F0")%</strong></span>
-                    <span>📝 @Model.MyEntry.AttemptCount bài đã làm</span>
-                    <span>🎯 Cao nhất: @Model.MyEntry.BestScore%</span>
+                    <span>@Icon.Show("star") Điểm TB: <strong>@Model.MyEntry.AverageScore.ToString("F0")%</strong></span>
+                    <span>@Icon.Show("note") @Model.MyEntry.AttemptCount bài đã làm</span>
+                    <span>@Icon.Show("target") Cao nhất: @Model.MyEntry.BestScore%</span>
                 </div>
             </div>
         </div>
@@ -64,7 +64,7 @@ else
             var rankClass = entry.Rank <= 3 ? $"top{entry.Rank}" : "";
             <div class="leaderboard-row @(entry.IsCurrentUser ? "is-me" : "")">
                 <div class="leaderboard-rank @rankClass">
-                    @(entry.Rank == 1 ? "🥇" : entry.Rank == 2 ? "🥈" : entry.Rank == 3 ? "🥉" : "#" + entry.Rank)
+                    @entry.Rank.ToString("00")
                 </div>
                 @if (!string.IsNullOrEmpty(entry.AvatarUrl))
                 {

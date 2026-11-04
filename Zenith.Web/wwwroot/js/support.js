@@ -81,11 +81,11 @@
         // Tin do phía MÌNH gửi (tab khác, hoặc Admin khác trả lời) không cần toast — chỉ báo tin của phía bên kia.
         if ((document.body.dataset.admin === '1') === !!m.fromAdmin) return;
         if (typeof showToast === 'function')
-            showToast((m.fromAdmin ? '💬 Admin: ' : '📥 ' + m.senderName + ': ') + String(m.body).slice(0, 80), 'info', 6000);
+            showToast((m.fromAdmin ? 'Admin: ' : m.senderName + ': ') + String(m.body).slice(0, 80), 'info', 6000);   // 🔧 đợt 36: bỏ emoji, toast đã có icon
         window.zenithRefreshNotifications?.();
     });
     conn.on('SupportThreadNew', t => {
-        if (typeof showToast === 'function') showToast('📥 ' + t.kind + ' mới: ' + t.subject, 'info', 6000);
+        if (typeof showToast === 'function') showToast(t.kind + ' mới: ' + t.subject, 'info', 6000);
         window.zenithRefreshNotifications?.();
     });
     conn.start().catch(err => console.warn('SignalR SupportHub không kết nối được:', err));

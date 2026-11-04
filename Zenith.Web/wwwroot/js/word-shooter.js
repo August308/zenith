@@ -285,7 +285,9 @@
     function capNhatNutAm() {
         if (!oAm || !dk) return;
         var bat = dk.dangBatAmThanh();
-        oAm.textContent = bat ? '🔊' : '🔇';
+        // 🔧 (2026-11-04, đợt 36) loa SVG thay 🔊 🔇 — textContent sẽ xoá thẻ <svg>, nên thay cả nút con.
+        if (typeof zIcon === 'function') oAm.replaceChildren(zIcon(bat ? 'volume' : 'volume-x'));
+        else oAm.textContent = bat ? 'Âm: bật' : 'Âm: tắt';
         oAm.setAttribute('aria-label', bat ? 'Tắt âm' : 'Bật âm');
         oAm.setAttribute('aria-pressed', bat ? 'true' : 'false');
     }
@@ -303,7 +305,7 @@
         oDem.hidden = true;
         oManDung.hidden = true;
 
-        document.getElementById('ws-over-title').textContent = hetThe ? '🎉 Hết bộ thẻ!' : 'Hết mạng';
+        document.getElementById('ws-over-title').textContent = hetThe ? 'Hết bộ thẻ!' : 'Hết mạng';
         oManKetThuc.hidden = false;
 
         luuVan();

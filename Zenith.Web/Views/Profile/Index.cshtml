@@ -13,13 +13,13 @@
 @if (TempData["Success"] != null)
 {
     <div class="alert-inline is-success mb-20">
-        ✅ @TempData["Success"]
+        @Icon.Show("check") @TempData["Success"]
     </div>
 }
 @if (TempData["Error"] != null)
 {
     <div class="alert-inline is-danger mb-20">
-        ❌ @TempData["Error"]
+        @Icon.Show("x") @TempData["Error"]
     </div>
 }
 
@@ -164,12 +164,12 @@
 @if (ViewBag.Badges is List<Zenith.Application.Features.Dashboard.Achievements.Badge> huyHieu && huyHieu.Any())
 {
     <section class="td-panel u-mt-md">
-        <h2 class="td-h2">🏅 Huy hiệu <span class="td-chip">@huyHieu.Count(b => b.Earned)/@huyHieu.Count</span></h2>
+        <h2 class="td-h2">@Icon.Show("medal") Huy hiệu <span class="td-chip">@huyHieu.Count(b => b.Earned)/@huyHieu.Count</span></h2>
         <div class="td-ach-grid">
             @foreach (var b in huyHieu)
             {
                 <div class="td-ach @(b.Earned ? "is-on" : "")" title="@b.Description">
-                    <span class="td-ach-ico">@b.Icon</span>
+                    <span class="td-ach-ico" aria-hidden="true">@Icon.Emoji(b.Icon)</span>
                     <b>@b.Name</b>
                     <small>@b.Description</small>
                     @if (b.Earned)
