@@ -771,12 +771,6 @@ function escapeHtml(str) {
     return div.innerHTML;
 }
 
-function formatDate(isoString) {
-    return new Date(isoString).toLocaleDateString('vi-VN', {
-        day: '2-digit', month: '2-digit', year: 'numeric'
-    });
-}
-
 // 🆕 (2026-08-25) Hiện/ẩn mật khẩu — dùng cho Login/Register/ResetPassword. `btn` là nút
 // đứng ngay sau input trong .password-field-wrap (xem CSS .password-toggle-btn).
 function togglePasswordVisibility(btn) {

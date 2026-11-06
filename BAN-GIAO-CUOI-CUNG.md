@@ -1,7 +1,7 @@
 # Zenith — Bàn giao cuối cùng (29/10/2026)
 
 > Đây là bản **tóm tắt một trang** cho người tiếp quản: Zenith đang ở đâu, chạy thế nào, sửa rồi đưa lên ra sao, còn gì
-> phải làm. Chi tiết kỹ thuật từng đợt (vì sao chọn cách này, đã kiểm gì) nằm trong **`BAN-GIAO.md`**, các mục 6n–6t.
+> phải làm. Chi tiết kỹ thuật từng đợt (vì sao chọn cách này, đã kiểm gì) nằm trong **`BAN-GIAO.md`**, các mục 6n–6u.
 > Tệp này **không chứa khoá hay mật khẩu nào**. Mọi bí mật nằm ở `appsettings.json` / `appsettings.Admin.json` trên máy
 > August và trong trang *Environment* của Render.
 
@@ -84,7 +84,7 @@ Khai trong `render.yaml`. Đổi giá trị: sửa trên Render → **Save**, Re
 
 ---
 
-## 5. Đợt 30–36 đã làm gì (một dòng mỗi đợt)
+## 5. Đợt 30–37 đã làm gì (một dòng mỗi đợt)
 
 | Đợt | Nội dung | Chi tiết |
 |---|---|---|
@@ -95,6 +95,7 @@ Khai trong `render.yaml`. Đổi giá trị: sửa trên Render → **Save**, Re
 | 34 | Giao diện **"điện ảnh"** cho mọi trang (`cinema.css`, Barlow Condensed, trình đơn MENU), trang chủ **Three.js + Lenis** | 6r |
 | 35 | Dọn dẹp + debug: khách bị đá sang Đăng nhập ở Quyền riêng tư / 404 · bộ kiểm hết báo nhầm · xoá ~3 MB tệp chết | 6s |
 | 36 | Hoàn thiện giao diện: câu hỏi trang chữa điểm yếu đọc được lại · văn xuôi chữ đọc ~70 ký tự/dòng · bỏ toàn bộ emoji (icon SVG) · bỏ bóng đổ sót · màn ôn thẻ / làm quiz / thi kiểu điện ảnh · trang đăng nhập hai cột | 6t |
+| 37 | Dọn mã và tệp không ai dùng (lớp, hàm, ~50 quy tắc CSS, 3 tệp công cụ) · sửa 2 lỗi mất từ đợt 30: sơ đồ tư duy không hiện cạnh nối, Tổng quan âm thanh mất màu người dẫn | 6u |
 
 Tám lỗi đợt 33 (đều đã sửa, có test hoặc CI chứng minh):
 1. Việc định kỳ Hangfire không đăng ký khi chạy Production.
@@ -142,7 +143,7 @@ không lên thì **chạy bản trên máy** (`https://localhost:7107`) — bả
 |---|---|---|
 | Hoàn thành danh sách kiểm tra mục 6 | Ngay | Lỗi thì chụp trang + tab Logs của Render |
 | **Gửi email thật** | Sau này (August chốt) | Ưu tiên **Brevo API** (chạy được trên Render Free); hoặc Render Starter + Gmail App Password. Xem BAN-GIAO **6q.5** |
-| **Chạy `KIEM-TRA-THAT.cmd` → commit + push đợt 36** | Ngay | Đợt 35 đã xong (01/11: dọn, build, 1.858 test, push `1d5f8b3`) |
+| **Bấm đúp `DON-DEP-DOT37.cmd` → `KIEM-TRA-THAT.cmd` → commit + push đợt 37** | Ngay | Đợt 36 đã xong (04/11: build, 1.858 test, push `4544e5e`) |
 | Xem `/health` bằng tài khoản Admin | Ngay | 01/11 trả `Unhealthy` — CSDL hay Qdrant? Qdrant tạm dừng → cloud.qdrant.io → Resume |
 | **Đổi toàn bộ khoá API** | Trước khi nộp bài | OpenRouter, Cohere, Cloudinary, Qdrant — cập nhật cả `appsettings.json` lẫn Render |
 | Cập nhật `HUONG-DAN-DEPLOY-RENDER.md` theo Somee | Khi rảnh | Hiện tại vẫn viết theo Azure SQL |
@@ -172,6 +173,5 @@ không lên thì **chạy bản trên máy** (`https://localhost:7107`) — bả
 | `HUONG-DAN-DEPLOY-RENDER.md` | Dựng lại từ đầu trên một tài khoản Render khác |
 | `render.yaml` · `Dockerfile` · `.dockerignore` | Cấu hình triển khai |
 | `tools/kiem-tra/check_all.sh` · `smoke_test.py` | Bộ kiểm tra tĩnh · bộ mở thử trang của CI |
-| `KIEM-TRA-THAT.cmd` · `TAO-MIGRATION-THAT.cmd` · `KHOI-TAO-GIT.cmd` | Build+test · tạo migration · khởi tạo Git (đã chạy) |
-| `KIEM-LECH-MO-HINH.cmd` · `DONG-GOI-NOP.ps1` | Chẩn đoán lệch mô hình EF · đóng gói bản nộp (tháng 12) |
-| `DON-DEP-DOT35.cmd` | Chạy một lần để xoá tệp chết đợt 35, rồi tự xoá |
+| `KIEM-TRA-THAT.cmd` · `TAO-MIGRATION-THAT.cmd` · `DONG-GOI-NOP.ps1` | Build+test · tạo migration · đóng gói bản nộp (tháng 12) |
+| `DON-DEP-DOT37.cmd` | Chạy một lần để xoá tệp thừa đợt 37, rồi tự xoá |

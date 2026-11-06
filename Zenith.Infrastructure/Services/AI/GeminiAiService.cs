@@ -640,14 +640,6 @@ public class GeminiAiService : IAiService
         return await SendChatCompletionAsync(body, ct);
     }
 
-    public async Task<string> GradeCvAsync(string cvText, CancellationToken ct = default)
-    {
-        var prompt = "Cham diem CV bang tieng Viet: format 20, noi dung 35, ATS 25, ngon ngu 20. "
-            + "Tra ve JSON THUAN TUY dang: {\"total\":0,\"format\":0,\"content\":0,\"ats\":0,\"language\":0,\"feedback\":\"...\"}\n\n"
-            + cvText[..Math.Min(cvText.Length, 4000)];
-        return await GenerateJsonAsync(prompt, ct);
-    }
-
     // response_format=json_object của OpenRouter/OpenAI CHỈ chấp nhận JSON object ở root
     // (không cho phép array trần) — nên prompt yêu cầu model bọc trong {"questions":[...]}
     // / {"flashcards":[...]}. Hàm này bóc mảng bên trong ra để trả về đúng dạng JSON array

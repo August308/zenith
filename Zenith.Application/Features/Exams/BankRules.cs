@@ -46,16 +46,6 @@ public static class BankRules
         _ => "Chưa phân loại"
     };
 
-    /// <summary>Nhãn ngắn cho tiêu đề cột của bảng ma trận.</summary>
-    public static string LevelShort(int level) => level switch
-    {
-        1 => "NB",
-        2 => "TH",
-        3 => "VD",
-        4 => "VDC",
-        _ => "?"
-    };
-
     public static int ClampLevel(int level) => Math.Clamp(level, MinLevel, MaxLevel);
 
     public static string StatusLabel(string? status) => status switch

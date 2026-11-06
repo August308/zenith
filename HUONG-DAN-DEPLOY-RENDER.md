@@ -71,7 +71,8 @@ trên máy bạn**.
    tệp đó bằng tay — công cụ ghi tệp từ xa của Claude **không được phép** ghi vào `.github/`, vì quy trình CI có thể đọc bí
    mật của kho. Thiếu tệp này thì GitHub không chạy kiểm tra nào, mà `render.yaml` đặt `autoDeployTrigger: checksPass`,
    nên Render sẽ **không bao giờ tự deploy**. Nếu không muốn dùng CI, đổi dòng đó thành `autoDeployTrigger: commit`.
-1. Nếu chưa có kho Git, chạy `KHOI-TAO-GIT.cmd` (nó **dừng lại** nếu thấy tệp `appsettings` thật sắp bị đưa vào kho).
+1. Kho Git đã có (GitHub `August308/zenith`). Dựng trên máy khác thì `git clone` rồi chép `appsettings.Example.json` thành
+   `appsettings.json` và điền khoá — **không bao giờ** commit tệp đó (đã có trong `.gitignore`).
 2. Tạo kho **Private** trên GitHub (ví dụ `August308/zenith`), **không** thêm README hay .gitignore.
 3. Trong thư mục `ZenithFinal`:
    ```

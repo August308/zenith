@@ -234,11 +234,4 @@ public static class AbilityEstimator
         var p = ItemCalibration.Probability(ability, difficulty);
         return p * (1.0 - p);
     }
-
-    /// <summary>
-    /// Quy θ về bậc 1-3, dùng cho phần HIỂN THỊ (nhãn "Dễ/Trung bình/Khó" cạnh câu hỏi) và
-    /// cho các đường mã cũ còn nhận bậc. Dùng đúng ranh giới của ItemCalibration để nhãn hiện
-    /// ra không mâu thuẫn với độ khó đã hiệu chuẩn.
-    /// </summary>
-    public static int ToLevel(double ability) => ItemCalibration.ToDifficultyLevel(ability);
 }

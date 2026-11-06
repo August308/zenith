@@ -237,14 +237,6 @@ public static class AdaptiveQuizEngine
         _            => "Khó"
     };
 
-    /// <summary>Biểu tượng cho mức khó, hiển thị cạnh câu hỏi.</summary>
-    public static string LevelIcon(int level) => level switch
-    {
-        <= EasyLevel => "🟢",
-        MediumLevel  => "🟡",
-        _            => "🔴"
-    };
-
     /// <summary>
     /// Quy đổi chuỗi mức khó do AI trả về thành số 1–3.
     /// Chấp nhận cả tiếng Việt lẫn tiếng Anh, có dấu hoặc không, vì mô hình không phải lúc nào

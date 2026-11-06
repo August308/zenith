@@ -42,25 +42,4 @@ public class JwtService : IJwtService
         RandomNumberGenerator.Fill(bytes);
         return Convert.ToBase64String(bytes);
     }
-
-    public Guid? GetUserIdFromExpiredToken(string token)
-    {
-        try
-        {
-            var secret = _config["Jwt:Secret"] ?? "";
-            var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(secret));
-            var handler = new JwtSecurityTokenHandler();
-            var principal = handler.ValidateToken(token, new TokenValidationParameters
-            {
-                ValidateIssuerSigningKey = true,
-                IssuerSigningKey = key,
-                ValidateIssuer = false,
-                ValidateAudience = false,
-                ValidateLifetime = false
-            }, out _);
-            var claim = principal.FindFirst(ClaimTypes.NameIdentifier);
-            return claim != null && Guid.TryParse(claim.Value, out var id) ? id : null;
-        }
-        catch { return null; }
-    }
 }

@@ -79,7 +79,7 @@ echo "== mô phỏng thuật toán"
 #                 bộ 19 tham số cũ, và (nếu đã `pip install fsrs==6.3.2`) đối chiếu công thức với py-fsrs
 #   🆕 (đợt 27) audio_sim.py  đọc kết quả AI của Tổng quan âm thanh (vá JSON cụt, làm sạch lời đọc) và của
 #                 Contextual Retrieval (lập lô, bỏ số đoạn bịa) — cùng vectơ với hai tệp test C#
-for sim in $S/shooter_sim.py $S/scale_sim.py $S/ability_sim.py $S/upload_sim.py $S/exam_sim.py $S/prereq_sim.py $S/phien_sim.py $S/eval_sim.py $S/dongho_sim.py $S/hoc_sim.py $S/de_sim.py $S/fsrs6_sim.py $S/audio_sim.py; do
+for sim in $S/shooter_sim.py $S/scale_sim.py $S/ability_sim.py $S/upload_sim.py $S/exam_sim.py $S/prereq_sim.py $S/phien_sim.py $S/eval_sim.py $S/dongho_sim.py $S/hoc_sim.py $S/de_sim.py $S/fsrs6_sim.py $S/audio_sim.py $S/demo_check.py; do
     ten=$(basename "$sim")
     ra=$(python3 "$sim" 2>&1)
     # ⚠️ ĐỪNG đổi `ra=$(…)` thành `local ra=$(…)`: với `local`/`declare`/`export` đứng trước thì

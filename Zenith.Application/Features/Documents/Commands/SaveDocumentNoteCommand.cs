@@ -83,8 +83,9 @@ public class SaveDocumentNoteCommandHandler
     }
 
     /// <summary>
-    /// Dựng DTO. Đặt static + internal để GetDocumentNotesQuery dùng chung — hai nơi tự dựng
+    /// Dựng DTO. Đặt static + internal để GetDocumentReaderQuery dùng chung — hai nơi tự dựng
     /// DTO một kiểu là cách chắc chắn để chúng lệch nhau (bài học từ FlashcardMapper).
+    /// 🔧 (2026-11-04, đợt 37) GetDocumentNotesQuery (nơi dùng chung cũ) đã xoá: đăng ký DI mà không controller nào gọi.
     /// </summary>
     internal static DocumentNoteDto ToDto(DocumentNote n, int totalChunks) => new()
     {

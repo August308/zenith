@@ -519,7 +519,6 @@ builder.Services.AddScoped<CreateFlashcardsFromSelectionCommandHandler>();      
 // 🆕 (2026-09-03, đợt 5) Ghi chú và tô sáng trong trình đọc
 builder.Services.AddScoped<SaveDocumentNoteCommandHandler>();
 builder.Services.AddScoped<DeleteDocumentNoteCommandHandler>();
-builder.Services.AddScoped<GetDocumentNotesQueryHandler>();
 builder.Services.AddScoped<GetDocumentOutlineQueryHandler>();               // 🆕 (2026-09-04, đợt 6) lộ trình học theo mục lục tài liệu
 builder.Services.AddScoped<Zenith.Application.Features.Export.Queries.ExportStudyGuideQueryHandler>();  // 🆕 (2026-09-07, đợt 7) xuất đề cương ôn tập
 // Quizzes

@@ -62,25 +62,35 @@ for i in range(DAYS):
 dai=0;chay=0
 for d in sorted(ds,key=lambda x:-x[0]):
     chay=chay+1 if d[1] else 0; dai=max(dai,chay)
-print("so ngay:",len(ds),"offset unique:",len(set(d[0] for d in ds)))
-print("chuoi hien tai:",cur,"(can 6)")
-print("chuoi dai nhat:",dai,"(can >=13)")
-print("co ngay nghi:",any(not d[1] for d in ds))
-print("ngay nghi 0 action:",all((d[2]>0) == d[1] for d in ds))
-print("luot deu roi vao ngay hoc:",all(a[0] in {d[0] for d in ds if d[1]} for a in at))
-print("moi ngay <=1 luot:",len(set(a[0] for a in at))==len(at))
-print("diem chia het:",all(a[2]*a[3]%100==0 for a in at))
-print("diem 0..100:",all(0<=a[2]<=100 for a in at))
-print("moi chu de co luot:",all(any(a[1]==t[0] for a in at) for t in TOPICS))
-tb={}
-for a in at: tb.setdefault(a[1],[]).append(a[2])
-avg={k:sum(v)/len(v) for k,v in tb.items()}
-print("trung binh:",{k:round(v,1) for k,v in avg.items()})
-print("co yeu <70:",any(v<70 for v in avg.values()),"co kha >=70:",any(v>=70 for v in avg.values()))
-gan=[a[2] for a in at if a[0]<DAYS//2]; xa=[a[2] for a in at if a[0]>=DAYS//2]
-print(f"gan={sum(gan)/len(gan):.1f} xa={sum(xa)/len(xa):.1f} -> tang:",sum(gan)/len(gan)>sum(xa)/len(xa))
-print("thoi gian duong:",all(a[4]>0 for a in at))
-xp=sum(10+a[2]//10 for a in at)+sum(1 for d in ds if d[1])*5
-xp1=sum(10+a[2]//10 for a in at[:1])+sum(1 for d in ds if d[1])*5
-print("xp:",xp,"> xp1:",xp1, xp>xp1)
-print("so luot:",len(at))
+# 🔧 (2026-11-04, đợt 37) In PASS/FAIL thay cho True/False để check_all.sh chạy được tệp này: trước đợt 37 nó chỉ in
+# giá trị thật/giả, vòng mô phỏng (cần dòng PASS) không nhận nên tệp đứng ngoài bộ kiểm — chạy tay mới thấy.
+import sys
+_loi = 0
+def kiem(ten, dung):
+    global _loi
+    print(("PASS " if dung else "FAIL ") + ten)
+    if not dung: _loi += 1
+
+kiem("mỗi ngày một offset riêng", len(ds) == len(set(d[0] for d in ds)))
+kiem(f"chuỗi hiện tại = 6 (thấy {cur})", cur == 6)
+kiem(f"chuỗi dài nhất >= 13 (thấy {dai})", dai >= 13)
+kiem("có ngày nghỉ", any(not d[1] for d in ds))
+kiem("ngày nghỉ không có hoạt động", all((d[2] > 0) == d[1] for d in ds))
+kiem("lượt làm đều rơi vào ngày học", all(a[0] in {d[0] for d in ds if d[1]} for a in at))
+kiem("mỗi ngày <= 1 lượt", len(set(a[0] for a in at)) == len(at))
+kiem("điểm chia hết", all(a[2] * a[3] % 100 == 0 for a in at))
+kiem("điểm trong 0..100", all(0 <= a[2] <= 100 for a in at))
+kiem("chủ đề nào cũng có lượt", all(any(a[1] == t[0] for a in at) for t in TOPICS))
+tb = {}
+for a in at: tb.setdefault(a[1], []).append(a[2])
+avg = {k: sum(v) / len(v) for k, v in tb.items()}
+kiem("có chủ đề yếu < 70", any(v < 70 for v in avg.values()))
+kiem("có chủ đề khá >= 70", any(v >= 70 for v in avg.values()))
+gan = [a[2] for a in at if a[0] < DAYS // 2]; xa = [a[2] for a in at if a[0] >= DAYS // 2]
+kiem(f"điểm gần đây cao hơn ({sum(gan)/len(gan):.1f} > {sum(xa)/len(xa):.1f})", sum(gan) / len(gan) > sum(xa) / len(xa))
+kiem("thời gian làm bài dương", all(a[4] > 0 for a in at))
+xp = sum(10 + a[2] // 10 for a in at) + sum(1 for d in ds if d[1]) * 5
+xp1 = sum(10 + a[2] // 10 for a in at[:1]) + sum(1 for d in ds if d[1]) * 5
+kiem(f"XP cộng dồn theo lượt ({xp} > {xp1})", xp > xp1)
+print("so luot:", len(at))
+sys.exit(1 if _loi else 0)

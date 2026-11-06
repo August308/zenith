@@ -107,12 +107,6 @@ public interface IAiService
         IReadOnlyList<byte> imageBytes, string mimeType, string prompt, CancellationToken ct = default);
 
     /// <summary>
-    /// Chấm điểm CV theo rubric — Phase 2.
-    /// Rubric: format 20%, content 35%, ATS 25%, language 20%.
-    /// </summary>
-    Task<string> GradeCvAsync(string cvText, CancellationToken ct = default);
-
-    /// <summary>
     /// 🆕 (2026-09-29, đợt 20) Trích BỘ THẺ cho game Bắn Chữ từ nội dung tài liệu.
     /// Dạng trả về: <c>[{"prompt":"…","answer":"…","hint":"…"}]</c>
     ///

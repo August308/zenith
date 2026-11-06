@@ -6,7 +6,6 @@ namespace Zenith.Domain.Interfaces.Repositories;
 public interface IDocumentRepository : IRepository<Document>
 {
     Task<IReadOnlyList<Document>> GetByUserIdAsync(Guid userId, CancellationToken ct = default);
-    Task<IReadOnlyList<Document>> GetByStatusAsync(DocumentStatus status, CancellationToken ct = default);
     Task<Document?> GetWithChunksAsync(Guid documentId, CancellationToken ct = default);
     Task AddChunkAsync(DocumentChunk chunk, CancellationToken ct = default);
     Task DeleteChunksAsync(Guid documentId, CancellationToken ct = default);

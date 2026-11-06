@@ -17,8 +17,6 @@ public class DocumentRepository : BaseRepository<Document>, IDocumentRepository
     }
     public async Task<IReadOnlyList<Document>> GetByUserIdAsync(Guid userId, CancellationToken ct = default)
         => await _set.Where(d => d.UserId == userId).OrderByDescending(d => d.CreatedAt).ToListAsync(ct);
-    public async Task<IReadOnlyList<Document>> GetByStatusAsync(DocumentStatus status, CancellationToken ct = default)
-        => await _set.Where(d => d.Status == status).ToListAsync(ct);
     public async Task<Document?> GetWithChunksAsync(Guid documentId, CancellationToken ct = default)
         => await _set.Include(d => d.Chunks).FirstOrDefaultAsync(d => d.Id == documentId, ct);
     public async Task AddChunkAsync(DocumentChunk chunk, CancellationToken ct = default)

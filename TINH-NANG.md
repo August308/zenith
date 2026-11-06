@@ -143,7 +143,7 @@ Dành cho giảng viên (tài khoản Admin). Luật nằm ở `Zenith.Applicati
 | PWA: cài được, chạy offline một phần | `wwwroot/sw.js`, `manifest.webmanifest` |
 | Tìm kiếm toàn cục (⌘K) | `Features/Search/Queries/GlobalSearchQuery.cs` |
 | Trang lỗi tuỳ biến (404/500) | `Controllers/HomeController.cs`, `Views/Home/Status.cshtml` |
-| Giao diện "Thiên đỉnh", sáng/tối | `wwwroot/css/thien-dinh.css` |
+| Giao diện "điện ảnh", sáng/tối | `wwwroot/css/zenith-ui.css` (thành phần) + `cinema.css` (lớp đè, đợt 34–36) |
 | 🆕 Hạn mức lượt AI theo ngày cho mỗi người | `Common/AiQuota.cs`, `Controllers/ZenithControllerBase.cs` (`LaActionGoiAi`) |
 | 🆕 Trạng thái rỗng dùng chung · thông báo một lần ở mọi trang | `Views/Shared/_EmptyState.cshtml`, `Views/Shared/_Layout.cshtml` (`#td-flash`) |
 | **Chế độ trình diễn** (gieo/dọn dữ liệu mẫu) | `Features/Demo/DemoPlan.cs`, `Infrastructure/Data/DemoSeeder.cs` |

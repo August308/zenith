@@ -32,8 +32,3 @@ public class ProfileDto
     public string Initial => string.IsNullOrWhiteSpace(FullName) ? "U" : FullName.Trim()[..1].ToUpper();
 }
 
-/// <summary>Dữ liệu người dùng gửi lên khi lưu hồ sơ.</summary>
-public class UpdateProfileDto
-{
-    public string FullName { get; set; } = string.Empty;
-}

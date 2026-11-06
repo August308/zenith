@@ -49,7 +49,7 @@ PDF:           PdfPig (C# native — không cần Python)
 |----------|----------|
 | ♻️ Copy nguyên | `Result<T>`, SignalR group pattern, Serilog config, BCrypt WF12 |
 | 🆙 Nâng cấp | Session auth → JWT · Task.Run → Hangfire · Python FastAPI → C# native · 2-topic → N-topic radar |
-| 🗑️ Loại bỏ | Python backend · Course/Role/Enrollment models · Admin panel |
+| 🗑️ Loại bỏ | Python backend (khoá học, vai trò Admin và hộp thư hỗ trợ được làm lại từ đầu ở đợt 10) |
 
 ---
 

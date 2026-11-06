@@ -17,8 +17,8 @@ namespace Zenith.Infrastructure.Data;
 /// ━━ VÌ SAO TỰ VIẾT, KHÔNG DÙNG PersistKeysToDbContext ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 /// Bản có sẵn cần thêm gói NuGet Microsoft.AspNetCore.DataProtection.EntityFrameworkCore, một DbSet trong AppDbContext và
 /// một migration mới — ba thay đổi chạm vào mô hình dữ liệu của đồ án chỉ để chứa vài dòng XML. Lớp này ~80 dòng, tự tạo
-/// bảng riêng (IF OBJECT_ID … IS NULL) nên không cần migration, và không nằm trong mô hình EF nên công cụ so lệch mô hình
-/// (KIEM-LECH-MO-HINH.cmd) không bị ảnh hưởng.
+/// bảng riêng (IF OBJECT_ID … IS NULL) nên không cần migration, và không nằm trong mô hình EF nên bước kiểm lệch mô hình
+/// (`has-pending-model-changes` trong KIEM-TRA-THAT.cmd) không bị ảnh hưởng.
 ///
 /// ━━ GIỚI HẠN PHẢI BIẾT ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 /// Khoá lưu KHÔNG mã hoá (ASP.NET ghi một cảnh báo lúc khởi động). Chấp nhận được vì ai đọc được bảng này thì đã đọc được

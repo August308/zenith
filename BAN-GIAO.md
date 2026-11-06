@@ -128,8 +128,8 @@ Zenith.Application.Tests  53 tệp test (xUnit)
 - **Mọi quyết định nghiệp vụ nằm trong lớp `static` THUẦN**: không chạm cơ sở dữ liệu,
   **thời gian luôn là tham số truyền vào** (không gọi `DateTime.UtcNow` bên trong).
   Nhờ vậy test trực tiếp, không cần mock. Đây là nguyên tắc quan trọng nhất của dự án
-- Migration **viết tay** (cả `.Designer.cs` lẫn `AppDbContextModelSnapshot.cs`) —
-  xem `tools/kiem-tra/mig.py`
+- Migration: từ đợt 29 sinh bằng `dotnet ef` thật qua `TAO-MIGRATION-THAT.cmd`. (Trước đó viết tay với
+  `tools/kiem-tra/mig.py` — đã xoá ở đợt 37, còn trong lịch sử Git.)
 - Kiểm quyền tập trung ở `CourseRules.CanRead*Async` — gọi nó, đừng chép tay điều kiện
 
 ### Các lớp luật thuần chính
@@ -1659,7 +1659,7 @@ nút theo trạng thái. Đã chụp xác nhận: khách không còn lời gọi
 - Gỡ khỏi `zenith-ui.css` ~120 dòng kiểu của trang chủ CŨ (`.lp-*`, không view nào dùng — đã quét).
 - Rác ngoài Git: `log.txt`, `log-*.txt`, `Claude outputs/` (zip đợt 25), `Zenith.Web/Logs/`, thư mục rỗng `tools/ci/`.
 - **Giữ lại có chủ ý:** `KHOI-TAO-GIT.cmd` (HUONG-DAN-DEPLOY dùng khi dựng lại máy khác), `KIEM-LECH-MO-HINH.cmd` (chẩn đoán
-  lệch mô hình EF), `DONG-GOI-NOP.ps1` (đóng gói nộp tháng 12).
+  lệch mô hình EF), `DONG-GOI-NOP.ps1` (đóng gói nộp tháng 12). → Đợt 37 xoá nốt hai tệp `.cmd` đầu (xem 6u).
 
 **Đã kiểm thêm, không lỗi:** đường dẫn tệp tĩnh trong view/JS/CSS/sw.js (0 gãy), danh sách đệm sẵn của `sw.js`, mọi view có
 action, khoá cấu hình mã đọc ↔ `appsettings.Example.json` ↔ `render.yaml` (khoá thiếu trong tệp mẫu đều có mặc định an toàn),
@@ -1699,6 +1699,86 @@ phiên rà không đăng nhập được; trang công khai mở trên Render. S�
 Lucide 0.460.0. **Đã kiểm:** `check_all.sh` sạch, 13 mô phỏng xanh; `node --check` mọi JS; `Icon.cs`/controller sửa qua
 tree-sitter C# không lỗi cú pháp; bảng emoji → icon không trùng khoá, mọi tên có trong sprite; chụp lại 61 trang không trang
 nào tràn ngang (trừ chỗ do chữ mẫu quá dài). **CHƯA:** `dotnet build`/`test` thật — chạy `KIEM-TRA-THAT.cmd`.
+✅ 04/11 August build + chạy test: **1.858/1.858**; push `4544e5e`.
+
+## 6u. ĐỢT 37 (04/11) — DỌN MÃ VÀ TỆP KHÔNG AI DÙNG
+
+**Cách tìm** (mỗi mục đều quét lại sau khi xoá):
+- Mã C#: mọi kiểu / hàm public / thành viên interface của bốn project — đếm chỗ dùng ngoài chính định nghĩa, tính cả
+  test, view, `Program.cs`.
+- CSS: phân tích cú pháp bằng css-tree; một bộ chọn còn sống khi mọi lớp trong nó xuất hiện ở view / JS / C#. Lớp
+  **dựng lúc chạy** (`"mm-c" + nhánh`, `'md-h' + level`, `$"top{rank}"`, `"f-" + enum`) nhận qua tiền tố và được giữ.
+- Biến CSS: khai báo mà không `var()` nào đọc, và ngược lại `var()` không có khai báo nào.
+- Tệp công cụ / `.cmd`: còn quy trình hay tài liệu nào dùng không.
+
+**Đã xoá — mã C#** (không chỗ nào gọi, kể cả test):
+- `UserDto`, `UploadDocumentDto` (tệp riêng) và `UpdateProfileDto` (trong `ProfileDto.cs`).
+- `GetDocumentNotesQuery` + dòng đăng ký DI trong `Program.cs` — không controller nào nhận nó. Hàm `ToDto` dùng chung
+  nay chỉ còn `GetDocumentReaderQuery` dùng.
+- `IAiService.GradeCvAsync` (+ bản cài ở `GeminiAiService`), `IJwtService.GetUserIdFromExpiredToken` (+ `JwtService`),
+  `IDocumentRepository.GetByStatusAsync`, `IDocumentNoteRepository.CountByChunkAsync` (+ bản cài).
+- `BankRules.LevelShort`, `AbilityEstimator.ToLevel`, `AdaptiveQuizEngine.LevelIcon`. Riêng `LevelIcon` còn một dòng
+  assert trong test — bỏ dòng đó, số test không đổi.
+
+**Đã xoá — giao diện** (~1,5 KB):
+- `zenith-ui.css`: 46 quy tắc không view nào dùng (lớp tiện ích `fs-10`, `g-14`, `maxw-*`, `mb-*`/`mt-*`/`p-*`…,
+  `.panel-cell-wide`, `.td-sub`, `.stat-icon-circle`, `.td-dot*`, `.option-btn.correct/.wrong`, `.quiz-explanation`…),
+  hai keyframes (`shimmer`, `tdCited`), bốn biến (`--info`, `--font-display`, `--dur-6`, `--topbar-height`).
+- `cinema.css`: 5 quy tắc + các bộ chọn chết trong danh sách (`.page-title`, `.cz-invert`, `.td-sky-node`,
+  `.chat-messages .message-content`, `.msg-content`).
+- `landing.css`: biến `--lpc-paper-2`. `zenith.js`: hàm `formatDate`.
+
+**Đã xoá — công cụ** (qua `DON-DEP-DOT37.cmd`, tệp tự xoá sau khi chạy):
+- `tools/kiem-tra/mig.py` — dựng tay tệp Designer cho migration viết tay; từ đợt 29 migration sinh bằng `dotnet ef`
+  thật. Chú thích trong hai migration cũ vẫn nhắc tên nó — để nguyên vì không sửa migration đã áp dụng.
+- `KHOI-TAO-GIT.cmd` — Git đã khởi tạo và push; máy khác thì `git clone` (HUONG-DAN-DEPLOY bước 1 đã sửa theo).
+- `KIEM-LECH-MO-HINH.cmd` — trùng bước `has-pending-model-changes` đã có trong `KIEM-TRA-THAT.cmd`.
+
+**Hai lỗi thật tìm ra khi dọn.** Cả hai bị mất từ đợt 30, lúc gộp bốn tệp CSS thành `zenith-ui.css`:
+1. **Sơ đồ tư duy.** Bảy dòng `.mm-c0…6 { --mm: … }` bị rơi, nên `--mm` không xác định:
+   - cạnh nối **không hiện** (`stroke: none`);
+   - viền nút nhánh mất, chấm nút con màu đen;
+   - `--mm-g0`, `--mm-g1`, `--mm-canvas` cũng rơi, nên nút gốc tô đen và nền khung trống.
+2. **Tổng quan âm thanh.** `--ao-a`, `--ao-b`, `--ao-a-soft`, `--ao-b-soft` không khai báo, nên:
+   - ảnh đại diện hai người dẫn mất nền;
+   - sóng âm và dòng đang đọc mất màu.
+   Nay lấy theo `--accent` / `--accent-2`, nên đổi theo chế độ sáng / tối.
+- **Đo bằng Playwright, CSS cũ ↔ mới:**
+  - cạnh sơ đồ: `none` → màu nhánh, ở cả hai chế độ;
+  - ảnh đại diện: `none` → dải màu.
+- **Vì sao so ảnh không thấy:** trang xem trước không có dữ liệu sơ đồ.
+- **Vì sao tìm ra:** nhờ hai phép quét biến ở trên. Sau đợt 37, cả hai danh sách đều rỗng.
+
+**Bẫy gặp khi dọn (đã xử lý trước khi giao):**
+- Quy tắc chữ đọc ở `cinema.css` viết bằng `:is(…)`, mà độ ưu tiên của `:is()` lấy theo nhánh **cao nhất**.
+- Bỏ nhánh chết `.chat-messages .message-content` (0,2,0) kéo cả quy tắc xuống (0,1,0). Quy tắc đó thua
+  `.rc-explain textarea`, nên ô tự giải thích ở Tutor/Case cao thêm 3px.
+- So ảnh bắt được lỗi này. Sửa bằng `:root ` đặt phía trước, giữ đúng (0,2,0).
+- **Bài học:** xoá nhánh trong `:is()` / `:where()` phải xem lại độ ưu tiên.
+
+**Kèm theo:**
+- `demo_check.py` nay in PASS/FAIL và trả mã thoát, đã vào `check_all.sh`. Trước đây nó chỉ in True/False nên đứng
+  ngoài bộ kiểm. Đã thử ca hỏng cố ý: FAIL, mã thoát 1.
+- `sw.js` lên v31.
+- README / TINH-NANG / HUONG-DAN-DEPLOY bỏ chỗ nhắc tệp đã xoá.
+
+**Giữ lại có chủ ý:**
+- Hàm chỉ test gọi (`CoverageNote`, `IsBelow`, `LogLoss`, `OutcomeLabel`, `ResultFor`, `PositionOf`, `SplitClaims`):
+  test dùng chúng để kiểm thuật toán.
+- Các hàm giao dịch của `IUnitOfWork`.
+- Lớp CSS dựng lúc chạy (xem trên).
+- Giấy phép thư viện, `canvas-confetti` (zenith.js dùng), `docker-compose.yml`, `tools/bao-ve`, `DONG-GOI-NOP.ps1`,
+  `TAO-MIGRATION-THAT.cmd`, `SETUP.md`.
+
+**Đã kiểm:**
+- `check_all.sh` sạch, 14 mô phỏng xanh.
+- tree-sitter C#: 16 tệp sửa, 0 lỗi cú pháp; `node --check` mọi JS.
+- Quét lại mọi tên đã xoá: 0 chỗ còn gọi.
+- So ảnh CSS cũ (đợt 36) ↔ mới trên 61 trang, ở 1440px và 390px, chỉ khung nhìn, cùng một lần chạy: giống nhau.
+  Một ô ở thanh trên lệch ngẫu nhiên giữa các lần chạy (mỗi điểm ảnh < 30/255, chạy lại thì đổi trang). Ô này không
+  do CSS.
+
+**CHƯA:** `dotnet build`/`test` thật — chạy `DON-DEP-DOT37.cmd` → `KIEM-TRA-THAT.cmd`.
 
 ## 7. BỘ KIỂM TRA — `tools/kiem-tra/`
 
@@ -1718,7 +1798,6 @@ bash tools/kiem-tra/check_all.sh
 | `decl_order_check.py` | 🆕 (đợt 20) Dùng biến cục bộ TRƯỚC điểm khai báo (**CS0841**). Lớp lỗi này lọt qua cả ba script trên và làm **cả solution không biên dịch được** — đợt 20 mắc đúng nó khi dời một khối tính toán xuống dưới chỗ dùng |
 | `razor_expr_check.py` | 🆕 (đợt 20) Biểu thức Razor NGẦM bắt đầu bằng `new`/`typeof`/`default`… (**CS1526**). Cũng làm cả solution không biên dịch được, và cũng lọt qua mọi script khác: chúng chỉ đọc `.cs`, còn `razor_js_check` chỉ kiểm phần JavaScript trong `.cshtml` |
 | `hint_check.py` | 🆕 (đợt 28) Nút "?" (`@Hint.Tip`): nằm trong `<label>` không `for=` bọc ô nhập (cướp nhãn), nằm trong giá trị thuộc tính HTML, nháy/ngoặc lệch. `--tu-thu` chạy 10 ca hỏng cố ý |
-| `mig.py` | Hỗ trợ viết migration tay. 🔧 (đợt 20) Đường dẫn nay suy từ vị trí tệp — bản cũ ghi cứng một workspace đã không còn, nên `snapshot()` nổ ngay dòng đầu và công cụ đã **chết trong im lặng** mấy đợt |
 | `phien_sim.py` | 🆕 (đợt 22) Quyết định làm mới access token (`JwtCookieMiddleware.SapHetHan`) + lịch Hangfire **đọc từ chính `Program.cs`** rồi quy về giờ Việt Nam. Đã thử trên ca hỏng cố ý (đổi một cron về giờ cũ): FAIL đúng dòng, mã thoát 1 |
 | `razor_ctx_check.py` | 🆕 (đợt 23) Khối `@{ }` lồng trong khối mã Razor (**RZ1010**). Có `--tu-thu`, `check_all.sh` chạy tự thử trước mỗi lần quét |
 | `dynamic_pattern_check.py` | 🆕 (đợt 23) Biến mẫu (`is int x`) nối `&&`/`||` với phép so sánh trên `ViewBag` (**CS0165**) — từng vế hợp lệ, ghép lại thì không biên dịch được. Đợt 23 dính đúng lỗi này |
@@ -1726,7 +1805,7 @@ bash tools/kiem-tra/check_all.sh
 | `de_sim.py` | 🆕 (đợt 24) Hệ thống ra đề: SplitMix64 khớp vectơ thử · trộn mã đề (ba luật) · rút theo ma trận · chấm + đổi vị trí hiển thị về chỉ số gốc · phân tích câu hỏi (p, D, r, KR-20) · luật ca thi · khoá phân biệt của ngân hàng · 28 mối nối view ↔ controller. `--vecto` in vectơ cho test C#. Bảng thử ca hỏng ở 6h.5 |
 | `fsrs6_sim.py` · `audio_sim.py` | 🆕 (đợt 27) Bộ lập lịch FSRS-6 (mọi tính chất trong `FsrsSchedulerTests`, nâng bộ 19 tham số; có `fsrs==6.3.2` thì đối chiếu từng công thức) · đọc kết quả AI của Tổng quan âm thanh và Contextual Retrieval (vá JSON cụt, làm sạch lời đọc, bỏ số đoạn bịa) |
 | `shooter_sim.py` · `prereq_sim.py` · `exam_sim.py` · `scale_sim.py` · `ability_sim.py` · `upload_sim.py` | Mô phỏng thuật toán bằng Python. 🆕 (đợt 20) **Đã gộp vào `check_all.sh`** — xem luật 2.4 bước 8 |
-| `demo_check.py` | Kiểm dữ liệu mẫu (chạy tay, cần DB) |
+| `demo_check.py` | Mô phỏng `Random` của .NET để kiểm dữ liệu mẫu (chuỗi ngày học, điểm, XP). 🔧 (đợt 37) In PASS/FAIL + mã thoát, đã vào `check_all.sh` — trước đó chỉ in True/False nên phải chạy tay |
 
 **Kết quả SẠCH hiện tại** (mọi con số dưới đây là cảnh báo giả đã xác minh từng cái):
 ```
@@ -1742,7 +1821,7 @@ Razor thiếu ngoặc:    BIEU THUC RAZOR THIEU NGOAC: 0
 @{ lồng:              RAZOR @{ LONG TRONG KHOI MA: 0
 biến mẫu + dynamic:   BIEN MAU + SO SANH DYNAMIC: 0
 mô phỏng:      shooter 117 · scale 11 · ability 16 · upload 37 · exam 20 · prereq 20 · phien 29
-               · eval 25 · dongho 32 · hoc 26 · de 102 · fsrs6 54 · audio 39  — toàn ✓
+               · eval 25 · dongho 32 · hoc 26 · de 102 · fsrs6 54 · audio 39 · demo 15  — toàn ✓
 ```
 Khác con số này ⇒ có lỗi thật, phải soi.
 
@@ -1824,7 +1903,6 @@ Ba tệp ở thư mục gốc, bấm đúp trong File Explorer (đừng bấm th
 |---|---|---|
 | `KIEM-TRA-THAT.cmd` | build → `ef database update` → kiểm mô hình khớp snapshot → test | `log-build/ef/ef-model/test.txt` |
 | `TAO-MIGRATION-THAT.cmd` | mẫu: để **`dotnet ef` tự sinh** migration, rồi build/update/kiểm/test | thêm `log-ef-add.txt`, `log-build2.txt` |
-| `KIEM-LECH-MO-HINH.cmd` | khi mô hình lệch: sinh thử migration để xem lệch ở đâu, rồi dọn sạch | `log-lech-*.txt` |
 
 **Luật migration đổi từ đợt 29:** migration mới do `dotnet ef migrations add` sinh trên máy August (sửa
 tên migration trong `TAO-MIGRATION-THAT.cmd`), **không viết tay nữa**. Lần chạy thật đầu tiên (25/10) cho
@@ -2084,6 +2162,7 @@ Sau khi đổi CSS/JS nhớ **Ctrl + Shift + R** một lần (service worker gi�
 | 34 | **Giao diện "điện ảnh" cho mọi trang** (`cinema.css` đè token: mực/giấy kem, Barlow Condensed, không bo góc) · thanh trên + trình đơn MENU toàn màn hình · trang chủ quả cầu Three.js + Lenis (tự lưu ở `wwwroot/lib/`) · người đã đăng nhập xem được trang chủ. Không migration |
 | 35 | **Dọn dẹp + debug**: khách bị đá sang Đăng nhập ở trang Quyền riêng tư / 404 (chuông gọi API khi chưa đăng nhập) · 4 bộ kiểm hết báo nhầm (`check_all.sh` sạch hoàn toàn) · xoá ~3 MB tệp chết (CSS cũ, bootstrap/jquery, Playfair, 7 tệp mã rỗng/không dùng, log, zip cũ) qua `DON-DEP-DOT35.cmd`. Không migration |
 | 36 | **Hoàn thiện giao diện mọi trang**: câu hỏi trang chữa điểm yếu đọc được lại (legend bị nhãn hoá) · văn xuôi Be Vietnam Pro ~70 ký tự/dòng · bỏ toàn bộ emoji → icon SVG (`Icon.Emoji`, `zIconOf`, +45 icon Lucide) · bỏ 9 khối bóng/gradient sót · ôn thẻ, làm quiz, thi, đọc + hỏi kiểu điện ảnh · trang xác thực hai cột (`_AuthAside`). `cinema.css` mục 8, `sw.js` v30. Không migration |
+| 37 | **Dọn mã và tệp không ai dùng**: 4 lớp DTO/truy vấn + 7 hàm C# không ai gọi · ~50 quy tắc CSS chết, 5 biến, 2 keyframes, `formatDate` · `mig.py`, `KHOI-TAO-GIT.cmd`, `KIEM-LECH-MO-HINH.cmd` (qua `DON-DEP-DOT37.cmd`). **Hai lỗi thật** mất từ đợt 30: sơ đồ tư duy không hiện cạnh nối, Tổng quan âm thanh mất màu người dẫn. `demo_check.py` vào `check_all.sh`, `sw.js` v31. Không migration |
 | 32 | **Giao diện Aurora + tối ưu hiệu năng**: nền quầng tĩnh, bề mặt hơi trong, một gradient thương hiệu cho điểm nhấn, thang chữ mới, thẻ nổi bật viền gradient · quầng sáng theo chuột, gợn sóng khi bấm · nền sao canvas → CSS (Tổng quan ~30 → ~40 khung/giây khi CPU chậm 4×), chỉ hoạt cảnh transform/opacity, luồng chính giảm 10–49% (Tổng quan ≈ ngang) · máy chủ nén CSS/JS + cache dài hạn (~460 → ~120 KB lần đầu). Không migration. Chưa có `dotnet build` thật |
 | 18 | **21 lỗi từ ba lượt soi độc lập** — không thêm tính năng. Kế hoạch ôn tập chưa bao giờ chạy đúng · hai màn hình nói hai con số · ô tìm kiếm tài liệu làm mất cả danh sách · mọi lỗi 500 nền báo thành "lỗi kết nối" · 5 nơi vi phạm luật cận trên · lỗi tương phản màu đo được · **4 lỗi do chính đợt 17 tạo ra**, 2 lỗi do chính đợt 18 tạo ra |
 

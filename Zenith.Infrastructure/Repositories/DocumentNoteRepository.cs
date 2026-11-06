@@ -25,21 +25,4 @@ public class DocumentNoteRepository : BaseRepository<DocumentNote>, IDocumentNot
             .OrderBy(n => n.ChunkIndex)
             .ThenBy(n => n.CreatedAt)
             .ToListAsync(ct);
-
-    /// <summary>
-    /// Gom nhóm DƯỚI SQL. Trình đọc chỉ cần biết đoạn nào CÓ ghi chú và có mấy cái để vẽ chấm
-    /// đánh dấu — kéo cả nội dung ghi chú lên rồi đếm trong bộ nhớ là lãng phí đúng loại đã sửa
-    /// ở GetBestStudyHourAsync.
-    /// </summary>
-    public async Task<IReadOnlyDictionary<int, int>> CountByChunkAsync(
-        Guid userId, Guid documentId, CancellationToken ct = default)
-    {
-        var nhom = await _set.AsNoTracking()
-            .Where(n => n.UserId == userId && n.DocumentId == documentId)
-            .GroupBy(n => n.ChunkIndex)
-            .Select(g => new { Doan = g.Key, SoLuong = g.Count() })
-            .ToListAsync(ct);
-
-        return nhom.ToDictionary(x => x.Doan, x => x.SoLuong);
-    }
 }

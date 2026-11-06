@@ -283,7 +283,6 @@ public class AdaptiveQuizEngineTests
         for (var muc = 1; muc <= 3; muc++)
         {
             Assert.False(string.IsNullOrWhiteSpace(AdaptiveQuizEngine.LevelLabel(muc)));
-            Assert.False(string.IsNullOrWhiteSpace(AdaptiveQuizEngine.LevelIcon(muc)));
         }
 
         Assert.Equal("Dễ", AdaptiveQuizEngine.LevelLabel(1));
