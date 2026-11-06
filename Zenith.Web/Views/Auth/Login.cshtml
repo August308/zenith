@@ -22,7 +22,8 @@
             <div class="logo-sub">AI Student Operating System</div>
         </div>
 
-        <h2 class="auth-title">Chào mừng trở lại</h2>
+        @* 🔧 (2026-11-06, đợt 38) h2 → h1: trang chưa có thẻ h1 nào, trình đọc màn hình và Lighthouse ("page-has-heading-one") coi như trang không có tiêu đề chính. Cỡ chữ do lớp quyết định nên giao diện giữ nguyên. *@
+        <h1 class="auth-title">Chào mừng trở lại</h1>
         <p class="auth-subtitle">Đăng nhập để tiếp tục học tập</p>
 
         @if (!ViewData.ModelState.IsValid)

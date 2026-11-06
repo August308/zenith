@@ -1352,7 +1352,9 @@ mark.td-evidence { background: var(--tdm-evidence); color: inherit; border-radiu
 .td-study-back:hover { background: var(--bg-hover); color: var(--text-primary); text-decoration: none; }
 .td-study-back .icon { width: 18px; height: 18px; }
 .td-study-title { flex: 1; min-width: 0; display: grid; }
-.td-study-title b { font-size: var(--fs-lg); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* 🔧 (2026-11-06, đợt 38) Tên tài liệu ở màn học đổi từ <b> sang <h1> (trang cần một tiêu đề chính). Giữ cả b để bản view
+   cũ còn trong cache trình duyệt vẫn đúng kiểu; :is() giữ nguyên độ ưu tiên (0,1,1) của quy tắc cũ. */
+.td-study-title :is(b, h1) { font-size: var(--fs-lg); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .td-study-title small { color: var(--text-muted); }
 .td-study-jump { display: flex; align-items: center; gap: 6px; flex: none; }
 .td-study-jump label { font-size: var(--fs-xs); color: var(--text-muted); white-space: nowrap; }

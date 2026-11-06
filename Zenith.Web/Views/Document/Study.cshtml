@@ -21,7 +21,10 @@
     <header class="td-study-head">
         <a href="/document/detail/@Model.DocumentId" class="td-study-back" title="Về trang tài liệu" aria-label="Về trang tài liệu">@Icon.Show("arrow-left")</a>
         <div class="td-study-title">
-            <b>@Model.Title</b>
+            @* 🔧 (2026-11-06, đợt 38) <b> → <h1>: màn học là trang riêng nhưng không có thẻ h1 nào, nên trình đọc màn hình
+               không biết tên tài liệu là tiêu đề chính. Quy tắc kiểu đã phủ cả hai thẻ (".td-study-title :is(b, h1)" ở zenith-ui.css,
+               ".td-study-title h1" ở cinema.css) nên giao diện giữ nguyên. *@
+            <h1>@Model.Title</h1>
             <small id="study-where">@Model.TotalChunks đoạn</small>
         </div>
         <form class="td-study-jump" id="study-jump" autocomplete="off">

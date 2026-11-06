@@ -1780,6 +1780,52 @@ nào tràn ngang (trừ chỗ do chữ mẫu quá dài). **CHƯA:** `dotnet buil
 
 **CHƯA:** `dotnet build`/`test` thật — chạy `DON-DEP-DOT37.cmd` → `KIEM-TRA-THAT.cmd`.
 
+## 6v. ĐỢT 38 (06/11) — KIỂM TRA LẦN CUỐI TRƯỚC KHI VIẾT BÁO CÁO
+
+Không thêm tính năng. Kiểm trên bản `9c0b4e2` (đợt 37, đã push và đang chạy trên Render).
+
+**Mã nguồn — sạch:**
+- `dotnet build` 0 lỗi 0 cảnh báo, 1.858/1.858 test, CSDL không còn migration chờ, mô hình khớp (máy August, 06/11 19:16).
+- `check_all.sh`: 14 nhóm kiểm tĩnh sạch, 14 mô phỏng xanh (543 PASS).
+- Thử ca hỏng cố ý trước khi tin (luật 2.4): JS sai cú pháp, CSS `!important`, `onclick` nội tuyến, bẫy `x % 3 switch`,
+  lớp dựng trong JS / view không có kiểu — **cả 6 đều bị bắt**.
+- Quét `var(--x)` không có khai báo (lớp lỗi đợt 37 tìm ra): 0.
+- Lớp CSS đợt 37 xoá: quét lại cả view / JS / C#, 0 chỗ còn dùng. Riêng `.status-dot.uploading`: view dựng lớp từ
+  `doc.Status.ToString().ToLower()`, nhưng tài liệu mới tạo ra đã ở `Processing` (UploadDocumentCommand) nên trạng thái
+  `Uploading` không bao giờ hiện — xoá là đúng.
+- Kho mã: không khoá / mật khẩu thật nào (chỉ mật khẩu `sa` của container SQL tạm trong CI).
+
+**Giao diện trên web thật (trình duyệt, 1440px và 375px):**
+- Trang chủ: màn chờ tắt sau ~2 giây, quả cầu 3D, cuộn hết 10.700px không còn chữ nào kẹt ẩn sau hiệu ứng hiện dần,
+  không tràn ngang. Có đủ lưới an toàn: chờ phông tối đa 1,5 giây, 5 giây hiện hết, không WebGL thì Canvas 2D, tôn trọng
+  "giảm chuyển động".
+- Đăng nhập, Đăng ký, Quên mật khẩu, Quyền riêng tư, 404, ngoại tuyến: không tràn ngang ở 375px, ô nhập ≥ 16px (iPhone
+  không tự phóng), nút ≥ 24×24px (WCAG 2.2 AA), mọi nút / liên kết có tên đọc được, không ảnh hỏng, console sạch.
+- Tiêu đề bảo mật đủ: CSP, `X-Frame-Options: DENY`, trang HTML `no-store`. `/healthz` trả `Healthy`.
+
+**Đã sửa (3 chỗ nhỏ, không đổi giao diện):**
+- Bốn trang xác thực không có thẻ `h1` (tiêu đề chính là `h2`) ⇒ đổi sang `h1`. Lighthouse / axe báo
+  `page-has-heading-one`, trình đọc màn hình không biết tiêu đề trang.
+- Màn học (`Document/Study`): tên tài liệu là `<b>` ⇒ `<h1>`. `zenith-ui.css` đổi `.td-study-title b` thành
+  `.td-study-title :is(b, h1)` — cùng độ ưu tiên (0,1,1); `cinema.css` vốn đã phủ `h1`.
+- `sw.js` lên v32.
+- **Đo trên trang thật, thẻ cũ ↔ thẻ mới:** cỡ chữ, phông, giãn chữ, chữ hoa, lề, màu, kích thước khối, cắt "…" khi
+  tên dài — giống hệt.
+
+**Sự cố hạ tầng (06/11):** cluster Qdrant Cloud miễn phí cũ đã **bị xoá** (không dùng quá 4 tuần sau khi bị tạm dừng);
+`/health` báo `qdrant: Unhealthy` từ 01/11. Đã tạo cluster mới trên **GCP `australia-southeast1` (Sydney)** — gần
+Render Singapore hơn mọi vùng AWS miễn phí. Phải cập nhật `Qdrant__Host` / `Qdrant__ApiKey` trên Render và
+`appsettings.json` trên máy, rồi **xử lý lại từng tài liệu** (vector cũ mất hết). Collection `zenith_documents` tự tạo ở
+lần ghi đầu (`EnsureCollectionExistsAsync`).
+
+**Còn lại của đợt 38:**
+- Kiểm các trang sau đăng nhập trên trình duyệt (Tổng quan, Tài liệu, Hỏi đáp, Quiz, Thẻ, Phân tích, Quản trị) — cần
+  August đăng nhập trong khung trình duyệt. CI đã mở thử ~30 trang này trên CSDL trống, không trang nào lỗi 500.
+- Các màn tập trung (Hỏi đáp, Làm quiz, Kết quả quiz, Ôn thẻ, Làm bài thi, Bắn chữ) vẫn không có `h1` — để nguyên vì
+  thêm `h1` hiện hình sẽ đổi bố cục; nếu cần điểm Lighthouse thì thêm `h1` ẩn (chưa có lớp `.sr-only` trong CSS).
+
+**CHƯA:** `KIEM-TRA-THAT.cmd` trên máy sau khi nhận 7 tệp đợt 38.
+
 ## 7. BỘ KIỂM TRA — `tools/kiem-tra/`
 
 ```bash
@@ -2163,6 +2209,7 @@ Sau khi đổi CSS/JS nhớ **Ctrl + Shift + R** một lần (service worker gi�
 | 35 | **Dọn dẹp + debug**: khách bị đá sang Đăng nhập ở trang Quyền riêng tư / 404 (chuông gọi API khi chưa đăng nhập) · 4 bộ kiểm hết báo nhầm (`check_all.sh` sạch hoàn toàn) · xoá ~3 MB tệp chết (CSS cũ, bootstrap/jquery, Playfair, 7 tệp mã rỗng/không dùng, log, zip cũ) qua `DON-DEP-DOT35.cmd`. Không migration |
 | 36 | **Hoàn thiện giao diện mọi trang**: câu hỏi trang chữa điểm yếu đọc được lại (legend bị nhãn hoá) · văn xuôi Be Vietnam Pro ~70 ký tự/dòng · bỏ toàn bộ emoji → icon SVG (`Icon.Emoji`, `zIconOf`, +45 icon Lucide) · bỏ 9 khối bóng/gradient sót · ôn thẻ, làm quiz, thi, đọc + hỏi kiểu điện ảnh · trang xác thực hai cột (`_AuthAside`). `cinema.css` mục 8, `sw.js` v30. Không migration |
 | 37 | **Dọn mã và tệp không ai dùng**: 4 lớp DTO/truy vấn + 7 hàm C# không ai gọi · ~50 quy tắc CSS chết, 5 biến, 2 keyframes, `formatDate` · `mig.py`, `KHOI-TAO-GIT.cmd`, `KIEM-LECH-MO-HINH.cmd` (qua `DON-DEP-DOT37.cmd`). **Hai lỗi thật** mất từ đợt 30: sơ đồ tư duy không hiện cạnh nối, Tổng quan âm thanh mất màu người dẫn. `demo_check.py` vào `check_all.sh`, `sw.js` v31. Không migration |
+| 38 | **Kiểm tra lần cuối trước báo cáo**: mã sạch (build, 1.858 test, 14 nhóm kiểm tĩnh + 14 mô phỏng, 6 ca hỏng cố ý đều bị bắt), trang công khai ở 1440/375px không lỗi bố cục / hiệu ứng / console · 4 trang xác thực + màn học thêm `h1` (giao diện đo giống hệt), `sw.js` v32 · Qdrant Cloud cũ bị xoá, tạo cluster mới GCP Sydney. Không migration |
 | 32 | **Giao diện Aurora + tối ưu hiệu năng**: nền quầng tĩnh, bề mặt hơi trong, một gradient thương hiệu cho điểm nhấn, thang chữ mới, thẻ nổi bật viền gradient · quầng sáng theo chuột, gợn sóng khi bấm · nền sao canvas → CSS (Tổng quan ~30 → ~40 khung/giây khi CPU chậm 4×), chỉ hoạt cảnh transform/opacity, luồng chính giảm 10–49% (Tổng quan ≈ ngang) · máy chủ nén CSS/JS + cache dài hạn (~460 → ~120 KB lần đầu). Không migration. Chưa có `dotnet build` thật |
 | 18 | **21 lỗi từ ba lượt soi độc lập** — không thêm tính năng. Kế hoạch ôn tập chưa bao giờ chạy đúng · hai màn hình nói hai con số · ô tìm kiếm tài liệu làm mất cả danh sách · mọi lỗi 500 nền báo thành "lỗi kết nối" · 5 nơi vi phạm luật cận trên · lỗi tương phản màu đo được · **4 lỗi do chính đợt 17 tạo ra**, 2 lỗi do chính đợt 18 tạo ra |
 

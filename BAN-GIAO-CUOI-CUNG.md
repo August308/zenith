@@ -1,7 +1,7 @@
-# Zenith — Bàn giao cuối cùng (29/10/2026)
+# Zenith — Bàn giao cuối cùng (cập nhật 06/11/2026, đợt 38)
 
 > Đây là bản **tóm tắt một trang** cho người tiếp quản: Zenith đang ở đâu, chạy thế nào, sửa rồi đưa lên ra sao, còn gì
-> phải làm. Chi tiết kỹ thuật từng đợt (vì sao chọn cách này, đã kiểm gì) nằm trong **`BAN-GIAO.md`**, các mục 6n–6u.
+> phải làm. Chi tiết kỹ thuật từng đợt (vì sao chọn cách này, đã kiểm gì) nằm trong **`BAN-GIAO.md`**, các mục 6n–6v.
 > Tệp này **không chứa khoá hay mật khẩu nào**. Mọi bí mật nằm ở `appsettings.json` / `appsettings.Admin.json` trên máy
 > August và trong trang *Environment* của Render.
 
@@ -11,14 +11,15 @@
 
 | Hạng mục | Tình trạng |
 |---|---|
-| Web công khai | **https://zenith-fnon.onrender.com**: Live từ 29/10/2026 11:36, bản `d24d6c7` |
-| Build trên máy | 0 lỗi, 0 cảnh báo (01/11, sau đợt 35) |
-| Test | **1.858 / 1.858 đạt** (01/11, sau đợt 35). Đợt 36 chỉ sửa giao diện, không đụng tầng Application — vẫn phải chạy lại `KIEM-TRA-THAT.cmd` vì có sửa `Icon.cs` và view |
-| CI GitHub | Lần chạy đầu: `build` xanh; `docker` bắt được lỗi 8 (Cloudinary) và đã sửa. Lần chạy sau bản sửa: August báo xanh; **cần xác nhận cả ô `docker`** (job dựng image, chạy 19 migration trên SQL Server trống, mở thử khoảng 30 trang) |
+| Web công khai | **https://zenith-fnon.onrender.com**: Live từ 29/10/2026. Bản đang chạy `9c0b4e2` (đợt 37, kiểm 06/11: `sw.js` v31) |
+| Build trên máy | 0 lỗi, 0 cảnh báo (06/11, sau đợt 37) |
+| Test | **1.858 / 1.858 đạt** (06/11, sau đợt 37). Đợt 38 chỉ sửa 5 view + 1 dòng CSS + `sw.js` — vẫn chạy lại `KIEM-TRA-THAT.cmd` trước khi push |
+| CI GitHub | Xanh cả `build` lẫn `docker` (job dựng image, chạy 19 migration trên SQL Server trống, mở thử ~30 trang) — bằng chứng: Render đã tự deploy đợt 37, mà Render chỉ deploy khi CI xanh |
+| Qdrant | **Cluster mới 06/11** (cluster cũ bị Qdrant xoá vì không dùng quá lâu): GCP `australia-southeast1`. Phải khai Host + ApiKey mới ở Render và máy, rồi xử lý lại tài liệu — xem mục 7 |
 | Migration | 19 migration, mới nhất `20261026134639_WeaknessRemediation`. Mô hình khớp, không còn migration chờ |
 | Kho mã | GitHub **riêng tư** `August308/zenith`, nhánh `main`. Đã kiểm: không có `appsettings` thật nào trong kho |
 
-**Chưa kiểm trên web thật** (cần làm theo bảng ở mục 6): tải PDF, hỏi đáp có nguồn, `/health` báo Qdrant đạt.
+**Chưa kiểm trên web thật** (cần làm theo bảng ở mục 6): tải PDF, hỏi đáp có nguồn, `/health` báo Qdrant đạt (sau khi đổi sang cluster mới).
 
 ---
 
@@ -27,7 +28,8 @@
 ```
 Trình duyệt ──https──► Render  (dịch vụ "zenith", gói Free, Singapore, chạy bằng Docker)
                          ├── Somee      MS SQL 2022 Express, CSDL "zenithh"   ← dữ liệu + Hangfire + khoá Data Protection
-                         ├── Qdrant Cloud   collection "zenith_documents"     ← vector tài liệu (dùng chung với máy August)
+                         ├── Qdrant Cloud   collection "zenith_documents"     ← vector tài liệu (dùng chung với máy August;
+                         │                  cluster GCP Sydney tạo 06/11)
                          ├── Cloudinary                                       ← tệp PDF/DOCX gốc
                          └── OpenRouter (google/gemini-3.5-flash-lite) + Cohere (embed-v4.0, rerank-v3.5)
 ```
@@ -84,7 +86,7 @@ Khai trong `render.yaml`. Đổi giá trị: sửa trên Render → **Save**, Re
 
 ---
 
-## 5. Đợt 30–37 đã làm gì (một dòng mỗi đợt)
+## 5. Đợt 30–38 đã làm gì (một dòng mỗi đợt)
 
 | Đợt | Nội dung | Chi tiết |
 |---|---|---|
@@ -96,6 +98,7 @@ Khai trong `render.yaml`. Đổi giá trị: sửa trên Render → **Save**, Re
 | 35 | Dọn dẹp + debug: khách bị đá sang Đăng nhập ở Quyền riêng tư / 404 · bộ kiểm hết báo nhầm · xoá ~3 MB tệp chết | 6s |
 | 36 | Hoàn thiện giao diện: câu hỏi trang chữa điểm yếu đọc được lại · văn xuôi chữ đọc ~70 ký tự/dòng · bỏ toàn bộ emoji (icon SVG) · bỏ bóng đổ sót · màn ôn thẻ / làm quiz / thi kiểu điện ảnh · trang đăng nhập hai cột | 6t |
 | 37 | Dọn mã và tệp không ai dùng (lớp, hàm, ~50 quy tắc CSS, 3 tệp công cụ) · sửa 2 lỗi mất từ đợt 30: sơ đồ tư duy không hiện cạnh nối, Tổng quan âm thanh mất màu người dẫn | 6u |
+| 38 | Kiểm tra lần cuối trước báo cáo: mã sạch, trang công khai không lỗi ở 1440/375px · 4 trang xác thực + màn học có `h1` (giao diện giữ nguyên) · `sw.js` v32 · đổi sang cluster Qdrant mới | 6v |
 
 Tám lỗi đợt 33 (đều đã sửa, có test hoặc CI chứng minh):
 1. Việc định kỳ Hangfire không đăng ký khi chạy Production.
@@ -117,7 +120,7 @@ Tám lỗi đợt 33 (đều đã sửa, có test hoặc CI chứng minh):
 | Render 512 MB RAM, 0,1 CPU | Xử lý PDF chậm; PDF quá lớn có thể làm sập tiến trình (*Exited with status 137*) | Demo bằng tài liệu **đã xử lý sẵn**, PDF dưới khoảng 20 trang |
 | Somee 30 MB dữ liệu | Đầy nếu tải nhiều giáo trình dày | 3–5 tài liệu vừa phải, xoá tài liệu thử |
 | Somee xoá CSDL không hoạt động 30 ngày | Mất toàn bộ dữ liệu web | Đăng nhập somee.com và mở web **ít nhất 2 tuần/lần** |
-| Qdrant Cloud miễn phí tự tạm dừng | Hỏi đáp mất phần tìm theo nghĩa, chỉ còn tìm từ khoá | cloud.qdrant.io → **Resume** trước buổi demo |
+| Qdrant Cloud miễn phí tự tạm dừng sau **1 tuần** không dùng, **bị xoá** sau 4 tuần (đã xảy ra 06/11) | Hỏi đáp mất phần tìm theo nghĩa, chỉ còn tìm từ khoá; bị xoá thì mất hết vector | Dùng hỏi đáp **ít nhất mỗi tuần một lần**; tạm dừng thì cloud.qdrant.io → **Resume** |
 | Khoá Cohere Trial: 10 lượt/phút | Một câu hỏi có thể dùng hết hạn mức của phút đó | Hỏi chậm khi demo, không bấm liên tục |
 
 **Danh sách kiểm tra web thật** (chưa làm, ghi kết quả vào đây):
@@ -143,8 +146,10 @@ không lên thì **chạy bản trên máy** (`https://localhost:7107`) — bả
 |---|---|---|
 | Hoàn thành danh sách kiểm tra mục 6 | Ngay | Lỗi thì chụp trang + tab Logs của Render |
 | **Gửi email thật** | Sau này (August chốt) | Ưu tiên **Brevo API** (chạy được trên Render Free); hoặc Render Starter + Gmail App Password. Xem BAN-GIAO **6q.5** |
-| **Bấm đúp `DON-DEP-DOT37.cmd` → `KIEM-TRA-THAT.cmd` → commit + push đợt 37** | Ngay | Đợt 36 đã xong (04/11: build, 1.858 test, push `4544e5e`) |
-| Xem `/health` bằng tài khoản Admin | Ngay | 01/11 trả `Unhealthy` — CSDL hay Qdrant? Qdrant tạm dừng → cloud.qdrant.io → Resume |
+| **Đổi sang cluster Qdrant mới** | Ngay | Render → Environment: `Qdrant__Host` = `f4f874a2-08d7-4f0b-bad4-40763595727d.australia-southeast1-0.gcp.cloud.qdrant.io` (không `https://`, không cổng), `Qdrant__ApiKey` = khoá mới → Save. Máy: sửa mục `Qdrant` trong `appsettings.json` (Port 6334, Https true) |
+| **Xử lý lại từng tài liệu** | Sau khi `/health` báo Qdrant `Healthy` | Cả web lẫn máy. Từng cái một — khoá Cohere Trial chỉ 10 lượt/phút |
+| **`KIEM-TRA-THAT.cmd` → commit + push đợt 38** | Ngay | 7 tệp: 4 view xác thực, `Document/Study.cshtml`, `zenith-ui.css`, `sw.js` (+ 2 tệp bàn giao) |
+| Xem `/health` bằng tài khoản Admin | Sau khi đổi Qdrant | 06/11 trước khi đổi: `database` Healthy, `qdrant` Unhealthy (cluster cũ đã bị xoá) |
 | **Đổi toàn bộ khoá API** | Trước khi nộp bài | OpenRouter, Cohere, Cloudinary, Qdrant — cập nhật cả `appsettings.json` lẫn Render |
 | Cập nhật `HUONG-DAN-DEPLOY-RENDER.md` theo Somee | Khi rảnh | Hiện tại vẫn viết theo Azure SQL |
 
@@ -158,7 +163,7 @@ không lên thì **chạy bản trên máy** (`https://localhost:7107`) — bả
 | Logs: `Login failed for user` | Sai mật khẩu trong chuỗi Somee | Environment → sửa `ConnectionStrings__DefaultConnection` → Save |
 | Logs: `server was not found` / `network-related` | Somee bảo trì hoặc CSDL bị xoá vì không hoạt động | Đăng nhập somee.com kiểm tra CSDL |
 | Logs: `Không áp dụng được migration — dừng khởi động` | CSDL không kết nối được, hoặc đầy 30 MB | Như trên; xoá bớt dữ liệu |
-| Hỏi đáp không có nguồn | Qdrant tạm dừng | cloud.qdrant.io → Resume |
+| Hỏi đáp không có nguồn | Qdrant tạm dừng, hoặc cluster đã bị xoá | cloud.qdrant.io → Resume. Không còn cluster nào thì tạo mới, khai lại Host + ApiKey, xử lý lại tài liệu |
 | *Exited with status 137* | Hết 512 MB RAM | PDF nhỏ hơn, hoặc gói Starter |
 | CI đỏ | Xem log job đỏ | Gửi log cho Claude |
 
