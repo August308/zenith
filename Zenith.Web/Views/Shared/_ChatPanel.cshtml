@@ -22,6 +22,16 @@
                 @Model.Greeting
             </div>
         </div>
+        @* 🆕 (2026-11-11, đợt 40) Ba câu mở đầu cho phiên còn trống — trước đó màn hình chỉ có một câu chào giữa khoảng trống lớn, và
+           người mới không biết nên hỏi gì (đúng rào cản mà gợi ý "Hỏi tiếp" sau mỗi câu trả lời được làm ra để gỡ). Dùng lại khung
+           #follow-ups + nút .follow-up-chip: bấm là gửi luôn (initFollowUps), và khung tự biến mất khi câu trả lời đầu tiên về
+           (clearFollowUps) — không cần thêm dòng JavaScript nào. *@
+        <div class="follow-ups chat-starters" id="follow-ups">
+            <span class="follow-ups-label">Thử hỏi:</span>
+            <button type="button" class="follow-up-chip">Tóm tắt những ý chính của tài liệu</button>
+            <button type="button" class="follow-up-chip">Giải thích khái niệm quan trọng nhất trong tài liệu</button>
+            <button type="button" class="follow-up-chip">Đặt cho tôi 3 câu hỏi để tự kiểm tra</button>
+        </div>
     }
 
     @foreach (var msg in Model.Messages)

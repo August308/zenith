@@ -60,6 +60,11 @@ public interface IActivityLogRepository : IRepository<UserActivityLog>
     /// lâu năm đó là hàng chục nghìn dòng cho năm dòng hiển thị, ngay trên trang đầu tiên sau
     /// khi đăng nhập. Cùng loại sai lầm mà GetBestStudyHourAsync đã phải sửa ở đợt 5.
     /// </summary>
+    /// <param name="actionPrefixes">
+    /// 🆕 (2026-11-11, đợt 40) Chỉ lấy hoạt động có Action bắt đầu bằng một trong các tiền tố này (lọc dưới SQL, cùng
+    /// cách GetDailyActivityAsync làm). null = mọi hoạt động như trước. Mục "Gần đây" ở Tổng quan truyền
+    /// StudyStreak.StudyActionPrefixes: trước đó bốn trên năm dòng là "Đăng nhập" — mở ứng dụng, không phải học.
+    /// </param>
     Task<IReadOnlyList<UserActivityLog>> GetRecentAsync(
-        Guid userId, int count, CancellationToken ct = default);
+        Guid userId, int count, IReadOnlyList<string>? actionPrefixes = null, CancellationToken ct = default);
 }

@@ -285,7 +285,7 @@ public class ChatController : ZenithControllerBase
                 UserId     = userId.Value,
                 DocumentId = documentId,
                 CourseId   = courseId,
-                Title      = socratic ? "Học kiểu Socratic" : "Cuộc hội thoại mới",
+                Title      = socratic ? "Học kiểu Socratic" : Zenith.Application.Features.Chat.ChatTitle.Default,
                 IsSocratic = socratic,
 
                 // 🔧 (2026-09-03) PHẢI đặt LastActiveAt. Để null thì SQL Server đẩy phiên mới

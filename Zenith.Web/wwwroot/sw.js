@@ -19,7 +19,9 @@
 // 🔧 (2026-09-11, đợt 9) Nâng phiên bản cache. Lớp giao diện Thiên đỉnh sửa token trong
 // zenith.css; giữ tên cũ thì service worker trả zenith.css BẢN CŨ từ cache trước (chiến
 // lược stale-while-revalidate ở dưới) và giao diện mới hiện ra lẫn màu cũ ở lần tải đầu.
-const CACHE_VERSION = 'zenith-v32-2026-11-06-dot38';   // 🔧 v32: đợt 38 — zenith-ui.css: tiêu đề màn học là h1 (.td-study-title :is(b, h1))
+const CACHE_VERSION = 'zenith-v34-2026-11-11-dot40';   // 🔧 v34: đợt 40 — rà giao diện: zenith-ui/cinema/landing.css, zenith.js, zenith-motion.js, cinema.js
+// v33 (đợt 39): zenith-ui.css bỏ .icon-tile* và @keyframes spin (không ai dùng)
+// v32: đợt 38 — zenith-ui.css: tiêu đề màn học là h1 (.td-study-title :is(b, h1))
 // v31: đợt 37 — dọn CSS chết (zenith-ui/cinema/landing), trả lại màu sơ đồ tư duy + tổng quan âm thanh, zenith.js bỏ formatDate
 // v30: đợt 36 — cinema.css mục 8 (chữ đọc, màn đang học, trang đăng nhập), emoji → icon SVG (zenith.js, sprite)
 // v29: đợt 34 — lớp giao diện điện ảnh (cinema.css/js), phông Barlow Condensed, trang chủ Three.js + Lenis

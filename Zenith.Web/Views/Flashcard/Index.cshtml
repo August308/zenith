@@ -15,7 +15,9 @@
 <div class="page-header">
     <div class="page-header-row">
         <div>
-            <h1>@Icon.Show("cards") Flashcard</h1>
+            @* 🔧 (2026-11-11, đợt 40) Tiêu đề "Flashcard" → "Ôn thẻ" cho khớp tên mục trên thanh điều hướng; chữ "Flashcard" lùi xuống nhãn. *@
+            <div class="td-eyebrow">Flashcard · FSRS-6</div>
+            <h1>@Icon.Show("cards") Ôn thẻ</h1>
             <p>Ôn đúng lúc sắp quên @Hint.Tip("Lịch ôn tính bằng FSRS-6: mỗi thẻ có độ bền trí nhớ riêng, thẻ được hẹn lại đúng lúc khả năng nhớ sắp tụt dưới 90%.", "lịch ôn")</p>
         </div>
         <div class="d-flex g-8">
@@ -40,6 +42,10 @@
 </div>
 
 <!-- Stats -->
+@* 🔧 (2026-11-11, đợt 40) Chưa có thẻ nào thì bỏ hàng bốn số liệu (0 · 0 · 0 · —) — nó chỉ nhắc lại điều ô trạng thái rỗng bên dưới đã
+   nói, và đẩy nút "Tạo thẻ đầu tiên" xuống dưới mép màn hình. *@
+@if (Model.Any())
+{
 <div class="grid-4 mb-24">
     <div class="stat-card">
         <div class="stat-value">@Model.Count</div>
@@ -61,6 +67,7 @@
         <div class="stat-label">Độ bền TB (ngày) @Hint.Tip("Độ bền trí nhớ: số ngày để khả năng nhớ một thẻ tụt còn 90%. Càng cao càng nhớ lâu.", "độ bền")</div>
     </div>
 </div>
+}
 
 @if (dueCount > 0)
 {

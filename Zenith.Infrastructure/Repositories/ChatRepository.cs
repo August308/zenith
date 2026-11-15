@@ -1,5 +1,7 @@
 using Microsoft.EntityFrameworkCore;
+using Zenith.Application.Features.Chat;
 using Zenith.Domain.Entities;
+using Zenith.Domain.Enums;
 using Zenith.Domain.Interfaces.Repositories;
 using Zenith.Infrastructure.Data;
 
@@ -48,7 +50,7 @@ public class ChatRepository : BaseRepository<ChatSession>, IChatRepository
             .FirstOrDefaultAsync(ct);
 
         if (session != null) return session;
-        session = new ChatSession { UserId = userId, DocumentId = documentId, Title = "Cuộc hội thoại mới", LastActiveAt = DateTime.UtcNow };
+        session = new ChatSession { UserId = userId, DocumentId = documentId, Title = ChatTitle.Default, LastActiveAt = DateTime.UtcNow };
         await _set.AddAsync(session, ct);
         return session;
     }
@@ -85,7 +87,16 @@ public class ChatRepository : BaseRepository<ChatSession>, IChatRepository
     {
         await _db.ChatMessages.AddAsync(message, ct);
         var session = await _set.FindAsync(new object[] { message.SessionId }, ct);
-        if (session != null) { session.TotalMessages++; session.LastActiveAt = DateTime.UtcNow; }
+        if (session != null)
+        {
+            session.TotalMessages++;
+            session.LastActiveAt = DateTime.UtcNow;
+            // 🆕 (2026-11-11, đợt 40) Phiên còn mang tên mặc định ⇒ đặt tên theo câu hỏi vừa gửi. Làm ở ĐÂY vì đây là
+            // điểm chung duy nhất của cả hai đường gửi tin (SendMessageCommand và bản stream) — đặt ở từng handler thì
+            // đường thứ hai sẽ quên. Cùng lượt SaveChanges với tin nhắn nên không có lệnh ghi riêng. Xem ChatTitle.
+            if (message.Role == MessageRole.User && ChatTitle.ShouldRename(session.Title))
+                session.Title = ChatTitle.FromQuestion(message.Content);
+        }
     }
 
     /// <summary>

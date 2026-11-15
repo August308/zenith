@@ -32,7 +32,8 @@ public class AdminController : AdminControllerBase
             .OrderByDescending(u => u.Role).ThenBy(u => u.FullName)
             .ToList();
         ViewBag.Query = tu;
-        ViewBag.AdminCount = all.Count(u => u.Role == UserRole.Admin && u.IsActive);
+        // 🔧 (2026-11-11, đợt 39) Bỏ ViewBag.AdminCount: Users.cshtml không đọc nó. Luật "còn ít nhất một Admin" được
+        // kiểm ở SetRole/SetActive bằng AdminRules, đếm lại ngay lúc đổi quyền, nên trang danh sách không cần con số này.
         ViewBag.MeId = CurrentUser.UserId;
         return View(ds);
     }

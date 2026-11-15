@@ -29,7 +29,6 @@ public class UnitOfWork : IUnitOfWork
     private IRepository<Domain.Entities.SupportThread>? _supportThreads;
     private IRepository<Domain.Entities.SupportMessage>? _supportMessages;
     private IWordPackRepository? _wordPacks;                                   // 🆕 (2026-09-29, đợt 20)
-    private IRepository<Domain.Entities.WordPackItem>? _wordPackItems;
     private IRepository<Domain.Entities.WordShooterRun>? _wordShooterRuns;
     private IRepository<Domain.Entities.EvalQuestion>? _evalQuestions;         // 🆕 (2026-10-07, đợt 23)
     private IRepository<Domain.Entities.EvalRun>? _evalRuns;
@@ -79,7 +78,7 @@ public class UnitOfWork : IUnitOfWork
 
     // 🆕 (2026-09-29, đợt 20) Game Bắn Chữ.
     public IWordPackRepository WordPacks => _wordPacks ??= new WordPackRepository(_db);
-    public IRepository<Domain.Entities.WordPackItem> WordPackItems => _wordPackItems ??= new BaseRepository<Domain.Entities.WordPackItem>(_db);
+    // 🔧 (2026-11-11, đợt 39) Bỏ WordPackItems — xem chú thích ở IUnitOfWork (thẻ đi qua WordPack.Items).
     public IRepository<Domain.Entities.WordShooterRun> WordShooterRuns => _wordShooterRuns ??= new BaseRepository<Domain.Entities.WordShooterRun>(_db);
 
     // 🆕 (2026-10-07, đợt 23) Bộ đánh giá RAG + giờ thi ở máy chủ.

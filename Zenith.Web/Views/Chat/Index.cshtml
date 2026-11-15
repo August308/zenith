@@ -14,9 +14,16 @@
     <aside class="chat-sidebar" aria-label="Các cuộc hội thoại">
         <div class="chat-sidebar-head">
             <b>Hội thoại</b>
+            @* 🆕 (2026-11-11, đợt 40) Chỉ hiện trên màn hẹp (≤ 980px): danh sách thu gọn mặc định để ô gõ câu hỏi không bị đẩy xuống dưới
+               mép màn hình — bấm nút này mới mở. Xem chatMoDanhSach trong zenith.js và .chat-fold-btn trong zenith-ui.css. *@
+            @if (Model.Sessions.Count > 0)
+            {
+                <button type="button" class="btn btn-ghost btn-sm chat-fold-btn" data-act="chatMoDanhSach" data-pass-self="true"
+                        aria-expanded="false" aria-controls="chat-session-list">@Model.Sessions.Count cuộc trước</button>
+            }
             <a href="/chat" class="btn btn-secondary btn-sm">@Icon.Show("plus") Mới</a>
         </div>
-        <div class="chat-session-list">
+        <div class="chat-session-list" id="chat-session-list">
         @foreach (var session in Model.Sessions)
         {
             <a class="chat-session-item @(session.Id == Model.SessionId ? "active" : "")" href="/chat?sessionId=@session.Id"

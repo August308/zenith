@@ -33,7 +33,9 @@ public class GetDashboardQueryHandler
         // Bản cũ kéo TOÀN BỘ nhật ký của người dùng về rồi mới cắt lấy năm dòng. Với người
         // dùng lâu năm đó là hàng chục nghìn thực thể được dựng lên rồi vứt đi, ngay trên
         // trang đầu tiên sau khi đăng nhập. Nay TOP 5 chạy dưới SQL.
-        var logs     = await _uow.ActivityLogs.GetRecentAsync(userId, 6, ct);
+        // 🔧 (2026-11-11, đợt 40) Chỉ hoạt động HỌC (cùng danh sách trắng với bản đồ nhiệt): trước đó mỗi lần đăng nhập
+        // là một dòng "Đăng nhập", và người vừa vào app ba lần thấy mục "Gần đây" gần như chỉ toàn dòng đó.
+        var logs     = await _uow.ActivityLogs.GetRecentAsync(userId, 6, StudyStreak.StudyActionPrefixes, ct);
 
         // 🆕 (2026-09-07, đợt 7) Dữ liệu bản đồ nhiệt — gom theo ngày ngay dưới SQL.
         //

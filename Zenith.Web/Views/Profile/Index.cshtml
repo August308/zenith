@@ -6,6 +6,7 @@
 @* 🆕 (2026-08-29) F-AU-06 — trang hồ sơ. Trước đây Phase 1 thiếu đúng màn hình này. *@
 
 <div class="page-header">
+    <div class="td-eyebrow">Tài khoản</div>
     <h1>@Icon.Show("user") Hồ sơ cá nhân</h1>
     <p>Xem và cập nhật thông tin tài khoản của bạn</p>
 </div>
@@ -48,8 +49,14 @@
                         }
                     </div>
                     <div class="fx-1 mw-0">
-                        <input type="file" name="avatar" id="avatar-input" accept="image/png,image/jpeg,image/webp,image/gif"
-                               class="form-input p-8 fs-12" />
+                        @* 🔧 (2026-11-11, đợt 40) Ô chọn tệp gốc của trình duyệt hiện chữ TIẾNG ANH theo ngôn ngữ máy ("Choose File · No file chosen")
+                           giữa giao diện tiếng Việt, và không theo kiểu nút của trang. Ô thật vẫn còn (u-sr-only: vẫn nhận tiêu điểm bàn phím,
+                           vẫn gửi cùng form); nhãn <label for> đóng vai nút, dòng bên cạnh hiện tên tệp vừa chọn (script cuối trang). *@
+                        <input type="file" name="avatar" id="avatar-input" accept="image/png,image/jpeg,image/webp,image/gif" class="u-sr-only" />
+                        <div class="d-flex ai-center g-8 u-wrap">
+                            <label for="avatar-input" class="btn btn-secondary btn-sm">@Icon.Show("upload", "icon-sm") Chọn ảnh mới</label>
+                            <span class="form-hint u-break" id="avatar-file-name">Chưa chọn ảnh mới</span>
+                        </div>
                         <div class="form-hint mt-6">JPG, PNG, WEBP hoặc GIF · tối đa 5MB</div>
                     </div>
                 </div>
@@ -92,7 +99,7 @@
                     : 0;
             }
             <div class="td-meter"><i style="width:@(pct)%"></i></div>
-            <div class="fs-115 u-muted mt-6">
+            <div class="fs-12 u-muted mt-6">
                 Còn @(Model.XpForNextLevel - Model.XpIntoLevel) XP nữa để lên Lv.@(Model.Level + 1)
             </div>
         </div>
@@ -192,13 +199,18 @@
         // Xem trước ảnh ngay khi chọn file — không phải bấm Lưu rồi mới biết chọn nhầm ảnh nào.
         document.getElementById('avatar-input')?.addEventListener('change', function () {
             const file = this.files && this.files[0];
-            if (!file) return;
+            // 🆕 (2026-11-11, đợt 40) Tên tệp hiện cạnh nút "Chọn ảnh mới" — ô chọn tệp gốc đã ẩn nên phải tự báo đã chọn gì
+            // (và báo lại "chưa chọn" khi tệp bị từ chối, để không hiện tên một tệp sẽ không được gửi đi).
+            const nhanTen = document.getElementById('avatar-file-name');
+            if (!file) { if (nhanTen) nhanTen.textContent = 'Chưa chọn ảnh mới'; return; }
 
             if (file.size > 5 * 1024 * 1024) {
                 showToast('Ảnh vượt quá 5MB — hãy chọn ảnh nhỏ hơn', 'error', 5000);
                 this.value = '';
+                if (nhanTen) nhanTen.textContent = 'Chưa chọn ảnh mới';
                 return;
             }
+            if (nhanTen) nhanTen.textContent = file.name;
 
             const url = URL.createObjectURL(file);
             const wrap = document.getElementById('avatar-preview-wrap');

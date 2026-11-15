@@ -1,7 +1,7 @@
 # 📋 BÀN GIAO — Dự án Zenith
 
 > **Dành cho phiên trò chuyện MỚI.** Đọc hết file này trước khi làm bất cứ việc gì.
-> Cập nhật: 22/10/2026 · Sau đợt 27 · Phiên bản service worker `zenith-v22-2026-10-22-dot27`
+> Cập nhật: 11/11/2026 · Sau đợt 40 · Phiên bản service worker `zenith-v34-2026-11-11-dot40`
 
 ---
 
@@ -1826,6 +1826,126 @@ lần ghi đầu (`EnsureCollectionExistsAsync`).
 
 **CHƯA:** `KIEM-TRA-THAT.cmd` trên máy sau khi nhận 7 tệp đợt 38.
 
+## 6w. ĐỢT 39 (11/11) — RÀ LẠI MÃ CHẾT SAU ĐỢT 37
+
+August yêu cầu dọn mọi thứ dư thừa, chọn **chỉ mã chết** (không bỏ chức năng) và **không đụng CSDL**. Tiêu chí: một khai
+báo chỉ bị xoá khi **không chỗ nào dùng, kể cả test** — nhờ vậy số test (1.858) và các con số trong báo cáo giữ nguyên.
+
+**Cách quét** (công cụ tạm trong workspace, không thêm vào `tools/`):
+- C#: tree-sitter, mọi kiểu / hàm / thuộc tính / trường / hằng / thành viên enum của 5 project; đếm tên trên `.cs`
+  (bỏ chú thích), `.cshtml`, `.js` (cả chuỗi — tên hàm hub SignalR gọi bằng chuỗi) và dạng camelCase cho JSON.
+- DI: lớp đăng ký trong `Program.cs` mà không nơi nào nhận. `ViewBag`/`ViewData`/`TempData` gán mà không view nào đọc.
+- View: mọi `.cshtml` phải có action trùng tên hoặc được gọi bằng tên. Tài nguyên tĩnh: phông, icon, thư viện phải có
+  chỗ trỏ tới. JS: acorn, hàm khai báo mà không chỗ nào gọi.
+- CSS: css-tree; bộ chọn sống khi mọi lớp của nó xuất hiện ở view / JS / C#, hoặc khớp tiền tố **dựng lúc chạy** có gạch
+  nối cuối (`'mm-c' + x`, `` `is-${x}` ``, `class="f-@x"`…). Tiền tố không gạch nối như `td`, `icon` bị loại khỏi danh
+  sách tiền tố vì chúng che mất mọi lớp `td-*` / `icon-*`. Biến CSS: khai báo không ai đọc và ngược lại.
+- Gói NuGet: gói có trong `.csproj` mà không tệp nào `using`.
+
+**Đã xoá:**
+- `TopicCanonicalizer.MinOverlap` — `SameTopic` chỉ dùng `StrongOverlap`; ngưỡng 0.5 của mục lục là
+  `DocumentOutline.MinTopicOverlap` (vẫn giữ).
+- `MockExamRules.MediumRatio` — số câu vừa = tổng − dễ − khó; chú thích ghi lại vì sao không cần hằng.
+- `StudyStreak.NonStudyActionPrefixes` — mảng không ai đọc, `cref` tới công cụ `ActionPrefixCheck` không còn tồn tại.
+  Phần giải thích vì sao Login / DailyChallenge / FsrsTraining / ReprocessDoc không tính giữ lại ở dạng chú thích.
+- `IUnitOfWork.WordPackItems` + bản cài trong `UnitOfWork` — thẻ bộ từ luôn đi qua `WordPack.Items`.
+- `ViewBag.AdminCount` ở `AdminController.Users` — `Users.cshtml` không đọc.
+- `zenith-ui.css`: `.icon-tile`, `.icon-tile-md`, `.icon-tile-lg`, `@keyframes spin` (trùng `zSpin`, không ai gọi).
+- Gói `FluentValidation` trong `Zenith.Application.csproj` — không tệp nào dùng.
+- `sw.js` lên v33.
+
+**Giữ lại có chủ ý** (máy quét báo nhưng KHÔNG phải mã chết):
+- 28 lớp `*Configuration` — EF nạp bằng `ApplyConfigurationsFromAssembly` (phản chiếu). `AppDbContextFactory` — `dotnet ef`
+  dùng lúc thiết kế. `HomeController` — route mặc định.
+- `AppDbContext.ChatSessions`, `AppDbContext.WordPackItems`, `User.ChatSessions`, `Document.ChatSessions` — thuộc mô hình
+  EF. Bỏ `DbSet` thì tên bảng mặc định đổi (`WordPackItems` → `WordPackItem`) và sinh migration — trái yêu cầu không
+  đụng CSDL.
+- 7 hàm chỉ test gọi (như đợt 37), `FlashcardRating.Hard/Good/Easy` (đọc qua ép kiểu số).
+
+**Kết quả quét:** 71/71 view có đường vào · 260 hàm JS, 0 hàm chết · mọi phông / icon / thư viện có chỗ dùng ·
+155 biến CSS, 0 lệch · mọi script trong `tools/kiem-tra` còn được `check_all.sh`/CI gọi.
+
+**Đã kiểm:** tree-sitter 6 tệp C# sửa, 0 lỗi cú pháp; css-tree đọc lại `zenith-ui.css`; `node --check sw.js`;
+`.csproj` hợp lệ XML; `check_all.sh` sạch, 14 mô phỏng xanh (`de_sim` 102 PASS khi có đủ tệp migration); quét lại mọi
+tên đã xoá: 0 chỗ còn gọi. Không đổi entity / cấu hình / DbContext ⇒ không migration mới.
+
+**CHƯA:** `KIEM-TRA-THAT.cmd` trên máy (build + test thật; restore sẽ bỏ FluentValidation khỏi `obj/`).
+
+## 6x. ĐỢT 40 (11/11) — RÀ GIAO DIỆN WEB VÀ SỬA TOÀN BỘ
+
+August yêu cầu rà giao diện bản Render rồi "sửa hết một cách chỉnh chu". Rà bằng trình duyệt thật ở 1440×900, laptop 1366×768
+và điện thoại 375px (trang công khai + mọi trang bên trong với tài khoản Admin), đo bằng JS trên trang. Mọi sửa CSS được thử
+trước bằng cách tiêm vào bản Render rồi chụp lại; phần máy chủ (C#) chỉ kiểm tĩnh — xem "CHƯA" cuối mục.
+
+**4 lỗi thật:**
+| Lỗi | Nguyên nhân | Sửa |
+|---|---|---|
+| Ô gõ câu hỏi ở **Hỏi tài liệu** và **Đọc + hỏi** nằm dưới mép màn hình (1366×768: chỉ ló 10px) | `cinema.css` `.page-container.page-container { padding-top/bottom }` cùng độ ưu tiên và nạp sau quy tắc "khung toàn màn" của `zenith-ui.css` ⇒ hai màn cao 100dvh bị đẩy thêm 54–72px + 96px đệm | `cinema.css` mục 5: `.page-container ×3 :has(> :is(.chat-layout, .td-study)) { padding: 0 }` |
+| **Nhịp học · 18 tuần** ở Tổng quan không bao giờ hiện | Nhiệt đồ bị giấu bằng `clip-path` trên chính nó; Chrome tính IntersectionObserver SAU khi cắt ⇒ tỉ lệ giao luôn 0, ngưỡng 0.2 không tới | `zenith-motion.js` ③: với `.heatmap` quan sát khung `.heatmap-wrap` rồi gắn `.is-play` cho nhiệt đồ (`GIAU_BANG_CAT`) |
+| Bản tóm tắt tài liệu hiện nguyên dấu `**` | View in thẳng `doc.Summary` (Markdown của AI) ra `<p class="td-lead">` 20px | Khối `data-md` + `hydrateMarkdownBlocks()` (zenith.js) dùng LẠI `renderMarkdown` của khung chat; `data-md="chu"` cho dòng trích hai dòng ở danh sách (chỉ lấy chữ). Áp ở Detail, Index, Read |
+| Chat trên điện thoại: danh sách hội thoại chiếm nửa màn | — | Nút "n cuộc trước" (`chatMoDanhSach`) chỉ hiện ≤ 980px; danh sách thu gọn mặc định |
+
+**Đồng bộ / trải nghiệm:**
+- Tiêu đề trang 44–104px → 36–64px (`cinema.css`); lời chào Tổng quan giữ cỡ lớn qua `.td-h1.is-hero`. Đệm đầu trang nhỏ lại.
+- Đầu trang `.page-header` không có `.page-header-row` (Hồ sơ, Xếp hạng, Tạo quiz) xếp dọc — trước đó đoạn dẫn bị đẩy sang mép phải.
+- Điểm yếu: đầu trang theo khuôn chung (nhãn → `td-h1` → `td-lead`); nút "Tải gói ôn thi" chỉ hiện khi đã có câu trả lời.
+- Thanh tab Quản trị: viên thuốc bo tròn → thanh phụ chữ in hoa gạch chân (`cinema.css`).
+- Tên trang khớp menu: "Flashcard" → **Ôn thẻ**; "Hôm nay học gì?" → **Gia sư AI** (câu hỏi chuyển xuống nhãn).
+- Hồ sơ: ô chọn tệp gốc ("Choose File") thay bằng nút "Chọn ảnh mới" + tên tệp (ô thật vẫn còn, `u-sr-only`).
+- Gia sư: "Hoặc chọn từ tài liệu" chỉ khi có khối đề nghị phía trên, không thì "Chọn chủ đề từ tài liệu".
+- Ôn thẻ: chưa có thẻ thì không hiện hàng bốn số 0. Hỏi tài liệu: phiên trống có 3 câu gợi ý (dùng lại `#follow-ups` +
+  `.follow-up-chip` nên bấm là gửi và tự biến mất sau câu trả lời đầu — không thêm JS).
+- **Tên cuộc hội thoại** lấy từ câu hỏi đầu: `ChatTitle` (Application/Features/Chat, có test) gọi trong
+  `ChatRepository.AddMessageAsync` — điểm chung của cả hai đường gửi tin; chỉ đổi khi tên còn là "Cuộc hội thoại mới".
+- **Gần đây** ở Tổng quan chỉ còn hoạt động học: `IActivityLogRepository.GetRecentAsync` thêm tham số `actionPrefixes`
+  (lọc dưới SQL, cùng biểu thức với `GetDailyActivityAsync`), Dashboard truyền `StudyStreak.StudyActionPrefixes`.
+- **Mục lục màn Đọc + hỏi**: (1) cột lưới `minmax(0, 1fr)` để tên dài hiện "…" (trước đó ô lưới phình 630px trong cột 250px)
+  + `title` tên đầy đủ; (2) `ReaderFormat.BuildToc` lọc nhãn không phải tiêu đề (`IsTocWorthy`: dấu chấm dẫn của trang Mục lục,
+  chữ thường sau số, câu dài, chương > 30; `LooksLikeTableRow` + `MinTableRun`: dãy ≥ 3 hàng bảng liền nhau). Với báo cáo
+  đồ án của August: 60 mục → 33, bỏ đúng 27 dòng rác. Chỉ lọc MỤC LỤC — luật đoán tiêu đề của `SemanticChunker` giữ nguyên
+  (đổi nó là phải xử lý lại toàn bộ tài liệu).
+
+**Khung chung:**
+- Gỡ menu "Thêm" (`<details class="td-more">` + CSS + khối JS) — `cinema.css` đã ẩn nó từ đợt 34, MENU toàn màn hình có đủ
+  mục. Trang phụ (không có trên thanh trên) được đánh dấu bằng gạch chân chữ MENU (`cinema.js` → `.has-active`).
+- Nút đổi sáng/tối rời thanh trên vào menu tài khoản (và vẫn có trong MENU). Bong bóng trợ lý: 9 lối tắt → 4.
+- Hiệu ứng vào trang chỉ chạy LẦN ĐẦU mỗi đường dẫn trong phiên: `_HeadCommon` gắn `html.z-calm` (sessionStorage
+  `zenith_trang_da_mo`, tối đa 60), `zenith-motion.js` bỏ ②③④⑤ khi có lớp đó, `cinema.css` tắt hoạt ảnh tiêu đề. Thẻ đăng
+  nhập không còn hiệu ứng trồi lên.
+- **Thang cỡ chữ**: thêm `--fs-2xs` (zenith-ui 11px / cinema 12px); ~40 cỡ lẻ viết thẳng (10,5 / 11,5 / 12,5 / 13,5 / 15,5 /
+  16,5px) đổi sang biến của thang; xoá tiện ích `.fs-115`, `.fs-125` (2 view đổi sang `.fs-12`, `.fs-13`). Nhãn ô nhập
+  12,5px → `--fs-sm`, sáng hơn một bậc.
+- **Mốc co giãn**: 17 mốc → 560 · 768 · 980 · 1100 · 1240 (gom về mốc LỚN hơn gần nhất — xem đầu `zenith-ui.css`).
+
+**Trang chủ + đăng nhập:**
+- Thanh trên lùi đi khi cuộn xuống, quay lại khi cuộn lên (`.is-away`) — hết cảnh ZENITH/MENU đè lên tiêu đề mục.
+- Thêm "Đăng nhập" (đã đăng nhập: "Vào học") cạnh MENU.
+- Trang 10.741px → 7.187px ở 1440×900 (đo bằng CSS tiêm vào bản Render): bốn con số thành một hàng, bốn "dự án" thành lưới
+  hai cột (auto-fit — lọc còn một thì tự chiếm hết bề ngang), đệm mục 80–150px → 64–120px. Điện thoại: bốn con số 2 × 2.
+- Đoạn văn dùng phông đọc Be Vietnam Pro (`--lpc-read`) thay Barlow Condensed hẹp. Điện thoại: bóng chữ cho đoạn giới thiệu
+  nằm trên viền quả cầu.
+- Đăng nhập trên điện thoại: bỏ chữ "ZENITH" viền khổng lồ đè mép thẻ.
+
+**Tệp đổi:** `ChatTitle.cs` (mới), `Dot40UiTests.cs` (mới, 23 ca), `ChatRepository.cs`, `ChatController.cs`,
+`IActivityLogRepository.cs`, `ActivityLogRepository.cs`, `GetDashboardQuery.cs`, `ReaderFormat.cs` · views `_Layout`,
+`_HeadCommon`, `_ChatPanel`, `Chat/Index`, `Document/Detail|Index|Read|Study`, `Analysis/Index`, `Flashcard/Index`,
+`Profile/Index`, `Quiz/Result`, `Tutor/Index`, `Dashboard/Index`, `Home/Index` · `zenith-ui.css`, `cinema.css`, `landing.css`,
+`zenith.js`, `zenith-motion.js`, `cinema.js`, `sw.js` (v34).
+
+**Đã kiểm:** `check_all.sh` sạch (sau khi sửa một chú thích Razor có chữ `class="td-more"` làm `css_check` báo nhầm), 14 mô
+phỏng xanh; tree-sitter 8 tệp C# 0 lỗi; css-tree đọc lại 3 tệp CSS; `node --check` mọi JS; máy quét CSS chết: không thêm quy
+tắc chết nào; luật mục lục chạy thử bằng Python trên đúng 60 nhãn thật. Thử trực tiếp trên bản Render (tiêm CSS + mô phỏng
+markup): ô chat 705–744px / 768 ở 1366×768 và 749–788 / 812 trên điện thoại, màn Đọc + hỏi vừa khít 76→768, nhiệt đồ hiện,
+mục lục có "…", tab Quản trị, Hồ sơ, trang chủ 1440 + 375. Không đổi entity / cấu hình / DbContext ⇒ **không migration**.
+
+**Kiểm thật (15/11, trước khi push):** `dotnet build Zenith.sln` 0 lỗi, 0 cảnh báo C#; `dotnet test` **1.881 / 1.881 đạt**;
+so mô hình EF với `AppDbContextModelSnapshot` (cùng phép của `has-pending-model-changes`): 19 migration, không thay đổi chờ.
+Rà thêm trước khi push: biến CSS dùng mà không khai báo (0), `asp-action` trỏ tới action không có (0), partial thiếu (0),
+id trùng thật (0 — các chỗ trùng đều nằm ở hai nhánh if/else), mọi đường dẫn trong danh sách tải sẵn của `sw.js` đều có tệp.
+Trên bản Render (đợt 38) ở khổ 390px: 32 trang người học + quản trị không tràn ngang, không ảnh hỏng, không nút thiếu tên,
+console 0 lỗi. Giữ nguyên nhãn thứ 10px của nhiệt đồ: cố ý khớp hàng ô 12px và đã `aria-hidden`.
+**CHƯA:** deploy Render rồi xem lại các màn trên.
+
 ## 7. BỘ KIỂM TRA — `tools/kiem-tra/`
 
 ```bash
@@ -2210,6 +2330,8 @@ Sau khi đổi CSS/JS nhớ **Ctrl + Shift + R** một lần (service worker gi�
 | 36 | **Hoàn thiện giao diện mọi trang**: câu hỏi trang chữa điểm yếu đọc được lại (legend bị nhãn hoá) · văn xuôi Be Vietnam Pro ~70 ký tự/dòng · bỏ toàn bộ emoji → icon SVG (`Icon.Emoji`, `zIconOf`, +45 icon Lucide) · bỏ 9 khối bóng/gradient sót · ôn thẻ, làm quiz, thi, đọc + hỏi kiểu điện ảnh · trang xác thực hai cột (`_AuthAside`). `cinema.css` mục 8, `sw.js` v30. Không migration |
 | 37 | **Dọn mã và tệp không ai dùng**: 4 lớp DTO/truy vấn + 7 hàm C# không ai gọi · ~50 quy tắc CSS chết, 5 biến, 2 keyframes, `formatDate` · `mig.py`, `KHOI-TAO-GIT.cmd`, `KIEM-LECH-MO-HINH.cmd` (qua `DON-DEP-DOT37.cmd`). **Hai lỗi thật** mất từ đợt 30: sơ đồ tư duy không hiện cạnh nối, Tổng quan âm thanh mất màu người dẫn. `demo_check.py` vào `check_all.sh`, `sw.js` v31. Không migration |
 | 38 | **Kiểm tra lần cuối trước báo cáo**: mã sạch (build, 1.858 test, 14 nhóm kiểm tĩnh + 14 mô phỏng, 6 ca hỏng cố ý đều bị bắt), trang công khai ở 1440/375px không lỗi bố cục / hiệu ứng / console · 4 trang xác thực + màn học thêm `h1` (giao diện đo giống hệt), `sw.js` v32 · Qdrant Cloud cũ bị xoá, tạo cluster mới GCP Sydney. Không migration |
+| 39 | **Rà lại mã chết** (chỉ xoá thứ không ai dùng, kể cả test — số test giữ 1.858): 3 hằng/mảng C#, `IUnitOfWork.WordPackItems`, `ViewBag.AdminCount`, 3 quy tắc CSS + `@keyframes spin`, gói FluentValidation · `sw.js` v33. Không đụng CSDL, không migration |
+| 40 | **Rà giao diện web và sửa toàn bộ** (mục 6x): 4 lỗi thật (ô chat dưới mép màn hình, nhiệt đồ không bao giờ hiện, `**` trong bản tóm tắt, chat điện thoại), tiêu đề trang nhỏ lại, đặt tên hội thoại theo câu hỏi đầu, "Gần đây" chỉ hoạt động học, mục lục lọc dòng rác, gỡ menu "Thêm", hiệu ứng chỉ lần đầu mỗi trang, thang cỡ chữ + 5 mốc co giãn, trang chủ 10.741 → 7.187px · +23 test · `sw.js` v34. Không migration |
 | 32 | **Giao diện Aurora + tối ưu hiệu năng**: nền quầng tĩnh, bề mặt hơi trong, một gradient thương hiệu cho điểm nhấn, thang chữ mới, thẻ nổi bật viền gradient · quầng sáng theo chuột, gợn sóng khi bấm · nền sao canvas → CSS (Tổng quan ~30 → ~40 khung/giây khi CPU chậm 4×), chỉ hoạt cảnh transform/opacity, luồng chính giảm 10–49% (Tổng quan ≈ ngang) · máy chủ nén CSS/JS + cache dài hạn (~460 → ~120 KB lần đầu). Không migration. Chưa có `dotnet build` thật |
 | 18 | **21 lỗi từ ba lượt soi độc lập** — không thêm tính năng. Kế hoạch ôn tập chưa bao giờ chạy đúng · hai màn hình nói hai con số · ô tìm kiếm tài liệu làm mất cả danh sách · mọi lỗi 500 nền báo thành "lỗi kết nối" · 5 nơi vi phạm luật cận trên · lỗi tương phản màu đo được · **4 lỗi do chính đợt 17 tạo ra**, 2 lỗi do chính đợt 18 tạo ra |
 

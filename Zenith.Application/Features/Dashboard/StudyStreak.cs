@@ -102,24 +102,18 @@ public static class StudyStreak
         "TutorLesson"           // 🆕 (2026-10-21, đợt 26) nghe gia sư AI giảng một chủ đề
     };
 
-    /// <summary>
-    /// Những tiền tố CỐ Ý KHÔNG tính, ghi ra tường minh để lần sau không ai phải đoán xem
-    /// chúng bị bỏ sót hay bị loại. <see cref="ActionPrefixCheck"/> ở bộ công cụ kiểm tra
-    /// đối chiếu hai danh sách này với mọi lời gọi LogAsync trong mã nguồn.
-    ///
-    ///   • Login / Register / UpdateProfile — mở ứng dụng, không phải học.
-    ///   • DailyChallenge — do DailyDigestJob sinh cho MỌI người dùng mỗi đêm. Tính nó thì
-    ///     chuỗi ngày KHÔNG BAO GIỜ ĐỨT ĐƯỢC, kể cả với người không mở ứng dụng lần nào.
-    ///     Đây là ca tệ hơn hẳn Login: máy tự ghi, người dùng không làm gì cả.
-    ///   • FsrsTraining — FsrsTrainingJob ghi lại kết quả huấn luyện tham số, là hoạt động
-    ///     của MÁY trên dữ liệu của người dùng, không phải của người dùng.
-    /// </summary>
-    public static readonly IReadOnlyList<string> NonStudyActionPrefixes = new[]
-    {
-        "Login", "Register", "UpdateProfile", "DailyChallenge", "FsrsTraining",
-        // 🆕 (2026-10-21, đợt 26) Bấm "Xử lý lại" (đợt 25) là thao tác bảo trì tài liệu, không phải học.
-        "ReprocessDoc"
-    };
+    // Những tiền tố CỐ Ý KHÔNG có trong danh sách trắng ở trên, ghi ra để lần sau không ai phải
+    // đoán xem chúng bị bỏ sót hay bị loại:
+    //   • Login / Register / UpdateProfile — mở ứng dụng, không phải học.
+    //   • DailyChallenge — do DailyDigestJob sinh cho MỌI người dùng mỗi đêm. Tính nó thì
+    //     chuỗi ngày KHÔNG BAO GIỜ ĐỨT ĐƯỢC, kể cả với người không mở ứng dụng lần nào.
+    //     Đây là ca tệ hơn hẳn Login: máy tự ghi, người dùng không làm gì cả.
+    //   • FsrsTraining — FsrsTrainingJob ghi lại kết quả huấn luyện tham số, là hoạt động
+    //     của MÁY trên dữ liệu của người dùng, không phải của người dùng.
+    //   • ReprocessDoc — bấm "Xử lý lại" (đợt 25) là thao tác bảo trì tài liệu, không phải học.
+    // 🔧 (2026-11-11, đợt 39) Trước đây danh sách này là mảng NonStudyActionPrefixes, nhưng không mã nào đọc nó
+    // (công cụ ActionPrefixCheck nhắc trong chú thích cũ không còn tồn tại). Danh sách trắng đã tự loại mọi thứ
+    // không có tên trong nó, nên chỉ giữ lại phần giải thích ở dạng chú thích.
 
     /// <summary>Một ô trên bản đồ nhiệt.</summary>
     /// <param name="Date">Ngày (giờ Việt Nam), phần giờ luôn là 00:00.</param>

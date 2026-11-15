@@ -119,32 +119,10 @@
             <a href="/tutor" class="nav-item" data-page="tutor">@Icon.Show("tutor") Gia sư</a>
         </nav>
 
-        <details class="td-more" id="td-more">
-            <summary aria-label="Các mục khác">@Icon.Show("menu") <span>Thêm</span></summary>
-            <div class="td-more-menu">
-                @* 🆕 (2026-10-21, đợt 26) Báo cáo tiến bộ tuần. *@
-                <a href="/report" class="td-more-item" data-page="report">@Icon.Show("report") <span>Báo cáo tuần</span></a>
-                <a href="/course" class="td-more-item" data-page="course">@Icon.Show("book") <span>Khoá học</span></a>
-                <a href="/reminder" class="td-more-item" data-page="reminder">@Icon.Show("clock") <span>Lịch học</span></a>
-                @* 🆕 (2026-10-08, đợt 24) Ca thi do giảng viên mở — xem ExamController. *@
-                <a href="/exam" class="td-more-item" data-page="exam">@Icon.Show("quiz") <span>Ca thi</span></a>
-                <a href="/duel" class="td-more-item" data-page="duel">@Icon.Show("flame") <span>Thi đấu</span></a>
-                @* 🆕 (2026-09-29, đợt 20) Game Bắn Chữ *@
-                <a href="/wordshooter" class="td-more-item" data-page="wordshooter">@Icon.Show("target") <span>Bắn Chữ</span></a>
-                <a href="/leaderboard" class="td-more-item" data-page="leaderboard">@Icon.Show("trophy") <span>Xếp hạng</span></a>
-                @* 🆕 (2026-09-11, đợt 10) Mục Quản trị CHỈ render cho Admin. Ẩn bằng máy chủ chứ không
-                   bằng CSS/JS: người không có quyền không nhận được cả đường dẫn. Dù vậy trang /admin
-                   vẫn tự kiểm quyền (AdminControllerBase) — ẩn mục menu không phải là bảo mật. *@
-                @if (ViewBag.IsAdmin == true)
-                {
-                    <div class="td-more-sep" role="separator"></div>
-                    <a href="/admin" class="td-more-item td-nav-admin" data-page="admin">@Icon.Show("shield") <span>Quản trị</span></a>
-                    @* 🆕 (2026-09-15, đợt 14) Lối vào chế độ trình diễn. Chỉ Admin thấy ở đây; người
-                       dùng thường chỉ vào được khi cấu hình bật Demo:Enabled (xem DemoController). *@
-                    <a href="/demo" class="td-more-item td-nav-admin" data-page="demo">@Icon.Show("play") <span>Trình diễn</span></a>
-                }
-            </div>
-        </details>
+        @* 🔧 (2026-11-11, đợt 40) Bỏ menu "Thêm" (thẻ details mang lớp td-more). Từ đợt 34 cinema.css đã ẩn nó (".td-more { display: none }")
+           và nút MENU (#cz-menu) mang đủ bảy mục phụ + lối vào Admin — khối này chỉ còn là bản chép thứ hai của cùng danh sách,
+           mà chú thích đợt 34 nhắc "thêm trang mới thì thêm ở cả hai chỗ". Nay chỉ còn MỘT chỗ. Khi đang đứng ở một trang phụ,
+           cinema.js tô nút MENU (.has-active) để vẫn thấy mình đang ở đâu — việc nút "Thêm" từng làm. *@
         </div>
         }
 
@@ -174,9 +152,8 @@
                     <div class="td-noti-list" id="td-noti-list"><p class="td-noti-empty">Đang tải…</p></div>
                 </section>
             </div>
-            <button type="button" class="td-iconbtn" data-act="toggleTheme" title="Đổi sáng / tối" aria-label="Đổi sáng / tối">
-                <span id="theme-icon">@Icon.Show("moon")</span>
-            </button>
+            @* 🔧 (2026-11-11, đợt 40) Nút đổi sáng/tối chuyển vào menu tài khoản (và vẫn có trong MENU): cụm phải từng có sáu nút
+               (cài app, tìm, chuông, sáng/tối, tài khoản, MENU) cho một việc người dùng làm một lần rồi thôi. *@
             @* 🆕 (2026-10-29, đợt 34) Nút MENU mở trình đơn toàn màn hình (#cz-menu, cinema.js) — mẫu của trang chủ. *@
             <div class="td-me">
                 <button type="button" class="td-me-btn" data-act="toggleUserMenu" id="user-info-btn" aria-haspopup="menu"
@@ -190,6 +167,8 @@
                     @* 🆕 (2026-08-29) F-AU-06 — lối vào trang hồ sơ cá nhân *@
                     <a href="/profile" class="user-menu-item" role="menuitem">@Icon.Show("user") <span>Hồ sơ cá nhân</span></a>
                     <a href="/support" class="user-menu-item" role="menuitem">@Icon.Show("chat") <span>Nhắn Admin</span></a>
+                    @* 🆕 (2026-11-11, đợt 40) Chỗ mới của nút đổi sáng/tối. #theme-icon là nơi zenith.js (setTheme) đổi trăng ⇄ mặt trời. *@
+                    <button type="button" class="user-menu-item" role="menuitem" data-act="toggleTheme"><span id="theme-icon">@Icon.Show("moon")</span> <span>Đổi sáng / tối</span></button>
                     <div class="user-menu-sep"></div>
                     <form action="/auth/logout" method="post" class="u-mb-0">
                         @Html.AntiForgeryToken()
@@ -305,13 +284,11 @@
     </div>
     <div class="td-log" id="td-log" aria-live="polite">
         <div class="td-msg ai">Chào @name! Bạn muốn làm gì tiếp?</div>
+        @* 🔧 (2026-11-11, đợt 40) Chín lối tắt → bốn việc của vòng học (ôn thẻ đến hạn khi có, hỏi, tạo quiz, tải tài liệu).
+           Năm lối còn lại (việc hôm nay, lịch học, nhắn Admin, thi đấu, Bắn Chữ) đã có trên thanh trên, chuông hoặc MENU —
+           bong bóng liệt kê lại chín mục thì thành một bản menu thứ tư, và mục cần dùng chìm giữa các mục giải trí. *@
         <div class="td-quick">
             @if (due > 0) { <a href="/flashcard/review">@Icon.Show("cards") Ôn @due thẻ đến hạn</a> }
-            <a href="/dashboard">@Icon.Show("check") Xem việc cho hôm nay</a>
-            <a href="/reminder">@Icon.Show("clock") Đặt lịch học</a>
-            <a href="/support">@Icon.Show("chat") Nhắn Admin (hỗ trợ / góp ý)</a>
-            <a href="/duel">@Icon.Show("swords") Thi đấu 1-1 với bạn</a>
-            <a href="/wordshooter">@Icon.Show("target") Bắn Chữ — gõ đúng thì bắn vỡ</a>
             <a href="/chat">@Icon.Show("help") Hỏi tài liệu</a>
             <a href="/quiz/create">@Icon.Show("sparkle") Tạo quiz từ tài liệu</a>
             <a href="/document">@Icon.Show("doc") Tải tài liệu mới</a>

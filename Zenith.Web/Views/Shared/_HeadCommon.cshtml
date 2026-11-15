@@ -54,6 +54,11 @@
 
    ⑧ 🆕 (2026-10-29, đợt 34) cinema.css nạp sau zenith-ui.css + preload Barlow Condensed 600 (phông chính mới).
 
+   ⑨ 🆕 (2026-11-11, đợt 40) Lớp html.z-calm: trang này ĐÃ mở trong phiên trình duyệt hiện tại ⇒ không chạy hiệu ứng vào trang
+     (khối trồi lên, số đếm, tiêu đề lộ dần). Rà giao diện đợt 40: hiệu ứng đẹp ở lần đầu, nhưng người học quay lại Tổng quan, Tài
+     liệu, Quiz hàng chục lần một buổi — lần nào cũng chờ 0,5–1,1 giây cho nội dung "diễn" là chậm. Nhớ theo ĐƯỜNG DẪN trong
+     sessionStorage (đóng tab là quên), tối đa 60 đường dẫn. Hiệu ứng tương tác (rê, bấm, chuyển sáng/tối) không bị ảnh hưởng.
+
    Script mang nonce vì CSP chỉ cho script nội tuyến có nonce chạy (SecurityHeadersMiddleware). *@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -68,6 +73,12 @@
     try {
         if ('IntersectionObserver' in window && !(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches))
             document.documentElement.classList.add('z-motion');
+    } catch (e) { }
+    // 🆕 (2026-11-11, đợt 40) Xem mục ⑨ ở đầu tệp. Khoá 'zenith_trang_da_mo' chỉ dùng ở đây và zenith-motion.js chỉ ĐỌC lớp z-calm.
+    try {
+        var duong = location.pathname.toLowerCase(), daMo = JSON.parse(sessionStorage.getItem('zenith_trang_da_mo') || '[]');
+        if (daMo.indexOf(duong) >= 0) document.documentElement.classList.add('z-calm');
+        else { daMo.push(duong); sessionStorage.setItem('zenith_trang_da_mo', JSON.stringify(daMo.slice(-60))); }
     } catch (e) { }
 </script>
 <link rel="preload" href="~/fonts/be-vietnam-pro-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin />

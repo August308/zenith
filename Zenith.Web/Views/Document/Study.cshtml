@@ -49,7 +49,8 @@
             <ol>
                 @foreach (var muc in Model.Toc)
                 {
-                    <li class="is-d@(Math.Min(muc.Depth, 2))"><a href="#chunk-@muc.ChunkIndex" data-study-chunk="@muc.ChunkIndex">@muc.Title</a></li>
+                    @* 🔧 (2026-11-11, đợt 40) title = tên đầy đủ: cột 250px cắt tên dài thành "…", rê chuột vào là đọc được cả dòng. *@
+                    <li class="is-d@(Math.Min(muc.Depth, 2))"><a href="#chunk-@muc.ChunkIndex" data-study-chunk="@muc.ChunkIndex" title="@muc.Title">@muc.Title</a></li>
                 }
             </ol>
         }

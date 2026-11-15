@@ -28,6 +28,9 @@
   --lpc-line-paper: rgba(17, 18, 20, .16);
   --lpc-accent:     #5CC4FF;   /* xanh trời của Zenith — chỉ dùng cho DẤU SAO và điểm nhấn rất nhỏ */
   --lpc-font:       'Barlow Condensed', 'Arial Narrow', 'Be Vietnam Pro', sans-serif;
+  /* 🆕 (2026-11-11, đợt 40) Phông ĐỌC cho đoạn văn: Barlow Condensed là chữ HẸP — hợp tiêu đề in hoa, nhưng một đoạn tiếng Việt
+     có dấu dài ba dòng bằng chữ hẹp màu xám thì mỏi mắt. Cùng phông đọc với phần ứng dụng (--font-read ở cinema.css). */
+  --lpc-read:       'Be Vietnam Pro', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --lpc-max:        1320px;
   --lpc-pad:        clamp(16px, 4vw, 44px);
   --lpc-ease:       cubic-bezier(.22, 1, .36, 1);
@@ -106,7 +109,15 @@ html:has(> body.lp-c-body) { scrollbar-gutter: auto; }
 .lp-c-top {
   position: fixed; top: 0; left: 0; right: 0; z-index: 60;
   mix-blend-mode: difference; color: #fff;
+  /* 🆕 (2026-11-11, đợt 40) Thanh trong suốt nên khi cuộn, chữ ZENITH và MENU chồng thẳng lên tiêu đề mục ("SẼ KHÁC.", nhãn "ĐÁNH
+     GIÁ / …"). Cuộn XUỐNG để đọc ⇒ thanh lùi lên khỏi màn (.is-away, gắn ở script trang chủ); cuộn LÊN ⇒ thanh quay lại ngay. */
+  transition: translate .5s var(--lpc-ease);
 }
+.lp-c-top.is-away { translate: 0 -110%; }
+/* 🆕 (2026-11-11, đợt 40) Lối vào cho người ĐÃ có tài khoản ngay trên thanh — trước đó chỉ có trong MENU (mục /04) và cuối trang. */
+.lp-c-top-right { display: flex; align-items: center; gap: clamp(18px, 3vw, 40px); }
+.lp-c-top-link { font: 600 14px/1 var(--lpc-font); letter-spacing: .22em; text-transform: uppercase; color: inherit; text-decoration: none; padding: 10px 0; border-bottom: 1px solid transparent; transition: border-color .3s; }
+.lp-c-top-link:hover { border-bottom-color: currentColor; }
 .lp-c-top .lp-c-wrap { display: flex; align-items: center; justify-content: space-between; height: 84px; }
 .lp-c-mark { display: inline-flex; align-items: center; gap: 12px; }
 .lp-c-mark svg { width: 34px; height: 34px; }
@@ -214,7 +225,7 @@ html:has(> body.lp-c-body) { scrollbar-gutter: auto; }
   display: flex; justify-content: space-between; align-items: flex-end; gap: 24px; flex-wrap: wrap;
   margin-top: clamp(22px, 3vh, 34px);
 }
-.lp-c-hero-tag p { margin: 0; max-width: 460px; color: var(--lpc-fg-dim); font-size: clamp(17px, 1.5vw, 20px); line-height: 1.45; }
+.lp-c-hero-tag p { margin: 0; max-width: 460px; color: var(--lpc-fg-dim); font: 400 clamp(16px, 1.25vw, 18px)/1.6 var(--lpc-read); letter-spacing: 0; }
 .lp-c-hero-tag .lp-c-label { color: var(--lpc-fg); }
 .lp-c-hero-cta { display: flex; gap: 14px; flex-wrap: wrap; }
 
@@ -239,14 +250,15 @@ html:has(> body.lp-c-body) { scrollbar-gutter: auto; }
 .lp-c-anim.is-ready .lp-c-badges { opacity: 1; transform: none; transition: opacity .9s .6s, transform .9s var(--lpc-ease) .6s; }
 
 /* ── MỤC CHUNG ───────────────────────────────────────────────────────────────────────────────────────── */
-.lp-c-section { position: relative; padding: clamp(80px, 13vh, 150px) 0; }
+/* 🔧 (2026-11-11, đợt 40) Đệm mục 80–150px → 64–120px — một phần của việc rút trang từ ~12 màn hình xuống ~7 (xem cuối tệp). */
+.lp-c-section { position: relative; padding: clamp(64px, 10vh, 120px) 0; }
 .lp-c-dark  { background: var(--lpc-ink); color: var(--lpc-fg); }
 .lp-c-paper { background: var(--lpc-paper); color: var(--lpc-on-paper); }
 .lp-c-paper .lp-c-label { color: var(--lpc-on-paper-dim); }
 .lp-c-h2 {
   margin: 20px 0 0; font-size: clamp(46px, 7.4vw, 112px); font-weight: 700; line-height: 1.1; letter-spacing: -.01em; text-transform: uppercase;
 }
-.lp-c-lead { max-width: 520px; margin: 26px 0 0; font-size: clamp(17px, 1.4vw, 20px); line-height: 1.5; color: var(--lpc-fg-dim); }
+.lp-c-lead { max-width: 520px; margin: 26px 0 0; font: 400 clamp(16px, 1.2vw, 18px)/1.65 var(--lpc-read); letter-spacing: 0; color: var(--lpc-fg-dim); }
 .lp-c-paper .lp-c-lead { color: var(--lpc-on-paper-dim); }
 
 /* ── SỐ LIỆU KHỔ LỚN (nền kem) ───────────────────────────────────────────────────────────────────────── */
@@ -255,7 +267,7 @@ html:has(> body.lp-c-body) { scrollbar-gutter: auto; }
 .lp-c-stat .lp-c-label { grid-column: 1 / -1; padding-bottom: 14px; border-bottom: 1px solid var(--lpc-line-paper); margin-bottom: 4px; }
 .lp-c-stat-num { font-size: clamp(84px, 12vw, 176px); font-weight: 600; line-height: .82; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
 .lp-c-stat-num sup { font-size: .42em; vertical-align: .95em; margin-left: .04em; }
-.lp-c-stat p { margin: 0; max-width: 380px; font-size: 18px; line-height: 1.45; color: var(--lpc-on-paper-dim); }
+.lp-c-stat p { margin: 0; max-width: 380px; font: 400 16px/1.6 var(--lpc-read); letter-spacing: 0; color: var(--lpc-on-paper-dim); }
 
 /* ── TÍNH NĂNG (nền kem, danh sách đánh số) ──────────────────────────────────────────────────────────── */
 .lp-c-services-head { display: grid; grid-template-columns: 1fr; gap: 0; margin-top: clamp(90px, 14vh, 160px); margin-bottom: 54px; }
@@ -275,7 +287,7 @@ html:has(> body.lp-c-body) { scrollbar-gutter: auto; }
 .lp-c-svc-no { font-size: 14px; font-weight: 600; letter-spacing: .14em; color: var(--lpc-on-paper-dim); transition: color .3s; }
 .lp-c-svc h3 { margin: 0; font-size: clamp(30px, 3.6vw, 52px); font-weight: 700; line-height: .95; text-transform: uppercase; transition: transform .5s var(--lpc-ease); }
 .lp-c-svc li:hover h3 { transform: translateX(10px); }
-.lp-c-svc p { margin: 0; font-size: 18px; line-height: 1.45; color: var(--lpc-on-paper-dim); transition: color .3s; }
+.lp-c-svc p { margin: 0; font: 400 16px/1.6 var(--lpc-read); letter-spacing: 0; color: var(--lpc-on-paper-dim); transition: color .3s; }
 .lp-c-svc-tag { justify-self: end; font-size: 13px; font-weight: 600; letter-spacing: .16em; text-transform: uppercase; color: var(--lpc-on-paper-dim); white-space: nowrap; transition: color .3s; }
 .lp-c-svc-cta { margin-top: 48px; }
 
@@ -286,7 +298,7 @@ html:has(> body.lp-c-body) { scrollbar-gutter: auto; }
 /* Số viền rỗng: chữ khổng lồ nhưng "nhẹ", không tranh với tiêu đề bước bên dưới. */
 .lp-c-step-no { display: block; font-size: clamp(90px, 10vw, 150px); font-weight: 700; line-height: .85; color: transparent; -webkit-text-stroke: 1px rgba(236, 236, 236, .55); }
 .lp-c-step h3 { margin: 26px 0 10px; font-size: clamp(26px, 2.4vw, 34px); font-weight: 700; text-transform: uppercase; line-height: 1; }
-.lp-c-step p { margin: 0; color: var(--lpc-fg-dim); font-size: 18px; line-height: 1.5; }
+.lp-c-step p { margin: 0; color: var(--lpc-fg-dim); font: 400 16px/1.6 var(--lpc-read); letter-spacing: 0; }
 
 /* ── BÊN TRONG (nền tối, "dự án" khổ lớn) ────────────────────────────────────────────────────────────── */
 .lp-c-work-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 30px; flex-wrap: wrap; }
@@ -316,9 +328,9 @@ html:has(> body.lp-c-body) { scrollbar-gutter: auto; }
 .lp-c-case-meta > :last-child { white-space: nowrap; }
 .lp-c-case-title { margin: 12px 0 0; font-size: clamp(38px, 5.4vw, 84px); font-weight: 700; line-height: 1.1; text-transform: uppercase; }
 .lp-c-case-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px 56px; margin-top: 24px; }
-.lp-c-case-body p { margin: 0; color: var(--lpc-fg-dim); font-size: 18px; line-height: 1.55; }
+.lp-c-case-body p { margin: 0; color: var(--lpc-fg-dim); font: 400 16px/1.65 var(--lpc-read); letter-spacing: 0; }
 .lp-c-facts { list-style: none; margin: 0; padding: 0; }
-.lp-c-facts li { display: flex; gap: 14px; padding: 11px 0; border-top: 1px solid var(--lpc-line-dark); font-size: 17px; line-height: 1.4; color: var(--lpc-fg-dim); }
+.lp-c-facts li { display: flex; gap: 14px; padding: 11px 0; border-top: 1px solid var(--lpc-line-dark); font: 400 15px/1.5 var(--lpc-read); letter-spacing: 0; color: var(--lpc-fg-dim); }
 .lp-c-facts li::before { content: "✦"; color: var(--lpc-accent); font-size: 12px; line-height: 1.9; }
 .lp-c-facts b { color: var(--lpc-fg); font-weight: 600; }
 .lp-c-work-cta { margin-top: 70px; }
@@ -376,6 +388,29 @@ html:has(> body.lp-c-body) { scrollbar-gutter: auto; }
 .lp-c-rv { opacity: 0; transform: translateY(40px); }
 .lp-c-rv.is-in { opacity: 1; transform: none; transition: opacity .9s var(--lpc-ease), transform 1.1s var(--lpc-ease); transition-delay: var(--lpc-d, 0s); }
 
+/* ── 🆕 (2026-11-11, đợt 40) RÚT GỌN TRANG Ở MÀN RỘNG ───────────────────────────────────────────────────────────────────
+   Đo trên bản Render (1440×900): trang dài 10.741px ≈ 12 màn hình, trong đó bốn "dự án" của mục Bên trong xếp chồng chiếm
+   4.989px và bốn con số xếp chồng chiếm 1.030px. Ở màn rộng: bốn con số thành MỘT hàng, bốn dự án thành lưới hai cột (auto-fit
+   nên khi lọc chỉ còn một dự án thì nó tự chiếm hết bề ngang). Dưới 980px giữ nguyên xếp chồng như cũ. */
+@media (min-width: 981px) {
+  .lp-c-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-bottom: 1px solid var(--lpc-line-paper); }
+  .lp-c-stat { grid-template-columns: minmax(0, 1fr); align-content: start; gap: 18px; padding: 30px 28px 34px 0; border-bottom: 0; }
+  .lp-c-stat + .lp-c-stat { padding-left: 28px; border-left: 1px solid var(--lpc-line-paper); }
+  .lp-c-stat-num { font-size: clamp(64px, 7vw, 120px); }
+  .lp-c-cases { grid-template-columns: repeat(auto-fit, minmax(min(100%, 520px), 1fr)); gap: clamp(56px, 8vh, 96px) clamp(28px, 3vw, 48px); align-items: start; }
+  .lp-c-case-title { font-size: clamp(30px, 3.2vw, 52px); }
+  .lp-c-case-body { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+}
+/* Màn hẹp: bốn con số thành lưới 2 × 2 thay vì bốn khối xếp chồng (tiết kiệm ~420px chiều cao trên điện thoại 375px). Nhãn giữ
+   tối thiểu hai dòng để hai số cùng hàng thẳng nhau dù nhãn bên này một dòng, bên kia hai dòng. */
+@media (max-width: 980px) {
+  .lp-c-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 20px; }
+  .lp-c-stat { grid-template-columns: minmax(0, 1fr); align-content: start; gap: 12px; padding: 24px 0 26px; }
+  .lp-c-stat .lp-c-label { min-height: 2.6em; }
+  .lp-c-stat-num { font-size: clamp(56px, 15vw, 96px); }
+  .lp-c-stat p { font-size: 15px; }
+}
+
 /* ── MÀN HÌNH NHỎ ────────────────────────────────────────────────────────────────────────────────────── */
 @media (max-width: 900px) {
   .lp-c-grid .lp-c-wrap { grid-template-columns: repeat(2, 1fr); }
@@ -392,6 +427,9 @@ html:has(> body.lp-c-body) { scrollbar-gutter: auto; }
 }
 @media (max-width: 600px) {
   .lp-c { font-size: 17px; }
+  /* 🆕 (2026-11-11, đợt 40) Đoạn giới thiệu nằm đè lên viền sáng của quả cầu ⇒ thêm bóng chữ tối để chữ xám vẫn tách khỏi nền. */
+  .lp-c-hero-tag p, .lp-c-hero-tag .lp-c-label { text-shadow: 0 1px 2px rgba(7, 8, 11, .9), 0 0 18px rgba(7, 8, 11, .85); }
+  .lp-c-top-link { letter-spacing: .14em; }
   .lp-c-top .lp-c-wrap { height: 68px; }
   .lp-c-mark-text, .lp-c-menu-btn > span:first-child { display: none; }
   .lp-c-line:first-child { padding-left: 0; }

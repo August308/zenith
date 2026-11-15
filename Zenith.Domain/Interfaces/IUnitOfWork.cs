@@ -34,11 +34,12 @@ public interface IUnitOfWork : IDisposable
 
     /// <summary>
     /// 🆕 (2026-09-29, đợt 20) Game Bắn Chữ. WordPacks cần interface riêng vì phải nạp kèm thẻ
-    /// con (Include), còn hai bảng kia dùng IRepository&lt;T&gt; chung — chưa có truy vấn nào
+    /// con (Include), còn WordShooterRuns dùng IRepository&lt;T&gt; chung — chưa có truy vấn nào
     /// đáng một interface riêng.
     /// </summary>
     IWordPackRepository WordPacks { get; }
-    IRepository<Entities.WordPackItem> WordPackItems { get; }
+    // 🔧 (2026-11-11, đợt 39) Bỏ WordPackItems: thẻ của bộ từ luôn được thêm/đọc qua WordPack.Items (Include trong
+    // WordPackRepository), không chỗ nào gọi kho riêng của bảng này. Bảng WordPackItems trong CSDL giữ nguyên.
     IRepository<Entities.WordShooterRun> WordShooterRuns { get; }
 
     /// <summary>

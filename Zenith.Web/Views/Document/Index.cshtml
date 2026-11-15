@@ -83,7 +83,8 @@ else
                     </div>
                     @if (!string.IsNullOrEmpty(doc.Summary))
                     {
-                        <p class="td-doc-clamp">@doc.Summary</p>
+                        @* 🔧 (2026-11-11, đợt 40) data-md="chu": dòng trích hai dòng chỉ cần CHỮ — bỏ dấu ** của Markdown (xem hydrateMarkdownBlocks). *@
+                        <p class="td-doc-clamp" data-md="chu">@doc.Summary</p>
                     }
                     @if (doc.Status == Zenith.Domain.Enums.DocumentStatus.Failed && !string.IsNullOrWhiteSpace(doc.ErrorMessage))
                     {

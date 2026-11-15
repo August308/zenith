@@ -77,11 +77,14 @@ public static class ReaderFormat
     /// <summary>
     /// Mục lục từ nhãn "[tiêu đề]" mà SemanticChunker gắn đầu mỗi đoạn: mỗi tiêu đề lấy ĐOẠN ĐẦU TIÊN mang nó.
     /// Dùng lại DocumentOutline.HeadingOf/SplitNumber/DepthOf — cùng một cách đọc nhãn với trang Lộ trình học.
+    /// 🔧 (2026-11-11, đợt 40) Lọc nhãn không phải tiêu đề thật TRƯỚC khi cắt ở <see cref="MaxTocItems"/> — xem
+    /// <see cref="IsTocWorthy"/> và <see cref="MinTableRun"/>.
     /// </summary>
     public static List<TocItem> BuildToc(IReadOnlyList<(int ChunkIndex, string Content)>? chunks, int chunksPerPage)
     {
         var ketQua = new List<TocItem>();
         if (chunks is null || chunks.Count == 0 || chunksPerPage <= 0) return ketQua;
+        var ungVien = new List<(TocItem Muc, bool LaHangBang)>();
         string? truoc = null;
         var thuTu = 0;
         foreach (var (idx, content) in chunks.OrderBy(c => c.ChunkIndex))
@@ -90,11 +93,78 @@ public static class ReaderFormat
             var nhan = DocumentOutline.HeadingOf(content);
             if (string.IsNullOrWhiteSpace(nhan) || string.Equals(nhan, truoc, StringComparison.Ordinal)) continue;
             truoc = nhan;
+            if (!IsTocWorthy(nhan)) continue;
             var (so, _) = DocumentOutline.SplitNumber(nhan);
             var sau = string.IsNullOrEmpty(so) ? 0 : Math.Min(2, DocumentOutline.DepthOf(so));
-            ketQua.Add(new TocItem(nhan, sau, idx, vt / chunksPerPage));
-            if (ketQua.Count >= MaxTocItems) break;
+            ungVien.Add((new TocItem(nhan, sau, idx, vt / chunksPerPage), LooksLikeTableRow(nhan)));
         }
-        return ketQua;
+
+        // Bỏ cả DÃY ≥ MinTableRun nhãn liền nhau trông như hàng bảng; nhãn đứng lẻ thì giữ (có thể là "1 Giới thiệu").
+        for (var i = 0; i < ungVien.Count;)
+        {
+            var j = i;
+            while (j < ungVien.Count && ungVien[j].LaHangBang) j++;
+            if (j - i >= MinTableRun) { i = j; continue; }
+            for (var k = i; k < Math.Max(j, i + 1) && k < ungVien.Count; k++) ketQua.Add(ungVien[k].Muc);
+            i = Math.Max(j, i + 1);
+        }
+        return ketQua.Count > MaxTocItems ? ketQua.Take(MaxTocItems).ToList() : ketQua;
     }
+
+    // ── 🆕 (2026-11-11, đợt 40) Lọc nhãn cho MỤC LỤC ─────────────────────────────────────────────────────────────
+    // SemanticChunker CỐ Ý dễ dãi khi đoán tiêu đề (đoán nhầm chỉ làm một đoạn có nhãn thừa — xem IsHeadingLine). Mục lục thì
+    // không được dễ dãi như vậy: rà bản Render ngày 11/11 với chính báo cáo đồ án của August, cột mục lục 60 dòng có tới 27 dòng
+    // không phải tiêu đề — dòng của trang "Mục lục" trong tài liệu (có dấu chấm dẫn "…… 14"), hàng bảng ký hiệu viết tắt
+    // ("2 API Application Programming …"), hàng bảng kiểm thử ("1 Đăng nhập Đúng email … Đạt"), câu mô tả chương bị cắt
+    // ("Chương 1 Tổng quan đề tài: Trình bày …") và mảnh số liệu ("2.5 điểm"). Lọc ở ĐÂY (chỉ mục lục), không sửa luật của
+    // SemanticChunker: đổi luật đó là đổi nhãn đã lưu trong mọi đoạn — phải xử lý lại toàn bộ tài liệu, và kéo theo Lộ trình
+    // học, bộ đánh giá truy hồi.
+
+    /// <summary>Số nhãn "hàng bảng" liền nhau tối thiểu để coi cả dãy là một bảng bị rút thành chữ.</summary>
+    public const int MinTableRun = 3;
+
+    private static readonly System.Text.RegularExpressions.Regex ChamDan =
+        new(@"(\.\s?){4,}|…{2,}", System.Text.RegularExpressions.RegexOptions.Compiled);
+    private static readonly System.Text.RegularExpressions.Regex SoTran =
+        new(@"^\d{1,3}\s+\S", System.Text.RegularExpressions.RegexOptions.Compiled);
+
+    private static int SoTu(string s) => s.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).Length;
+
+    /// <summary>
+    /// Nhãn có đáng vào mục lục không. Loại: dòng có dấu chấm dẫn (trang "Mục lục" của chính tài liệu); phần chữ sau số bắt đầu
+    /// bằng chữ THƯỜNG ("2.5 điểm" — tiêu đề luôn viết hoa chữ đầu); câu dài (≥ 16 tiếng; có dấu phẩy và ≥ 9 tiếng; hoặc sau
+    /// dấu hai chấm còn ≥ 8 tiếng — câu mô tả chương); số mục cấp một lớn hơn 30 ("100. ScoreRisk được tính…" — không tài liệu
+    /// học nào có chương 100).
+    /// </summary>
+    public static bool IsTocWorthy(string? label)
+    {
+        if (string.IsNullOrWhiteSpace(label)) return false;
+        var t = label.Trim();
+        if (ChamDan.IsMatch(t)) return false;
+
+        var (so, chu) = DocumentOutline.SplitNumber(t);
+        if (!string.IsNullOrEmpty(so))
+        {
+            if (chu.Length > 0 && char.IsLetter(chu[0]) && char.IsLower(chu[0])) return false;
+            var dau = so.Split('.')[0];
+            if (int.TryParse(dau, out var cap1) && cap1 > 30) return false;
+        }
+
+        // Đếm theo TIẾNG (tiếng Việt tách âm tiết bằng dấu cách) nên ngưỡng cao hơn cảm giác: "3.2.4. Xây dựng mô-đun phân tích
+        // điểm yếu dựa trên kết quả làm bài" là 14 tiếng mà vẫn là tiêu đề thật.
+        var tu = SoTu(t);
+        if (tu >= 16) return false;
+        if (tu >= 9 && t.Contains(", ")) return false;
+        var haiCham = t.IndexOf(": ", StringComparison.Ordinal);
+        if (haiCham > 0 && SoTu(t[(haiCham + 2)..]) >= 8) return false;   // "Chương 2 …: Trình bày các khái niệm …"
+        return true;
+    }
+
+    /// <summary>
+    /// Nhãn trông như MỘT HÀNG BẢNG bị rút thành chữ: số trần không dấu chấm ("2 API …", không phải "2. Kiến trúc") theo sau
+    /// bởi ít nhất 6 từ. Một nhãn như vậy đứng lẻ vẫn có thể là tiêu đề kiểu "1 Giới thiệu chung về hệ thống" — chỉ khi
+    /// <see cref="MinTableRun"/> nhãn như thế đứng LIỀN NHAU (STT 1, 2, 3… của bảng) thì BuildToc mới bỏ cả dãy.
+    /// </summary>
+    public static bool LooksLikeTableRow(string? label)
+        => !string.IsNullOrWhiteSpace(label) && SoTran.IsMatch(label.Trim()) && SoTu(label) >= 7;
 }

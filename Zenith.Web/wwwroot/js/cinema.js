@@ -19,6 +19,10 @@
     menu.querySelectorAll('a[data-page]').forEach(function (a) {
         if (a.getAttribute('data-page') === trang) { a.classList.add('active'); a.setAttribute('aria-current', 'page'); }
     });
+    // 🆕 (2026-11-11, đợt 40) Trang đang đứng KHÔNG có trên thanh trên (Báo cáo tuần, Lịch học, Xếp hạng, Quản trị…) ⇒ đánh dấu nút MENU
+    // (.has-active, gạch chân ở cinema.css). Việc này trước do menu "Thêm" làm — menu đó đã gỡ ở đợt 40. Trang chủ "/" không tính.
+    var trenThanh = document.querySelector('.td-nav .nav-item[data-page="' + trang + '"]');
+    if (!trenThanh && trang !== 'home' && menu.querySelector('a.active')) nut.classList.add('has-active');
 
     var truocDo = null;   // phần tử có tiêu điểm trước khi mở — trả tiêu điểm về đó khi đóng (người dùng bàn phím)
     function dat(mo) {

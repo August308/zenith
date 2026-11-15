@@ -101,14 +101,21 @@
    (2) thêm hàng tóm tắt 3 số liệu phía trên để có nội dung thật thay vì chỉ có badge rủi ro đơn
    độc, (3) card chủ đề yếu nhất được nêu bật riêng thay vì chỉ ẩn trong danh sách. *@
 
+@* 🔧 (2026-11-11, đợt 40) Đầu trang theo CÙNG khuôn mọi trang khác (nhãn → td-h1 → td-lead): trước đây h1/p trần không lớp nên trang
+   này là trang duy nhất có tiêu đề chữ thường nhỏ kèm icon. Nút "Tải gói ôn thi" chỉ hiện khi đã có câu trả lời — trước đó gói
+   tải về là tệp rỗng, và nút nằm ngay trên ô "Chưa có dữ liệu để phân tích". *@
 <div class="td-page-head">
     <div>
-        <h1>@Icon.Show("chart") Phân tích điểm yếu</h1>
-        <p>Dựa trên @totalQuestions câu hỏi đã làm · Cập nhật @(Zenith.Application.Common.VietnamTime.FromUtc(Model.GeneratedAt).ToString("HH:mm dd/MM"))</p>
+        <div class="td-eyebrow">Phân tích</div>
+        <h1 class="td-h1">Điểm yếu</h1>
+        <p class="td-lead">Dựa trên @totalQuestions câu hỏi đã làm · Cập nhật @(Zenith.Application.Common.VietnamTime.FromUtc(Model.GeneratedAt).ToString("HH:mm dd/MM"))</p>
     </div>
     @* 🆕 (2026-09-13, đợt 12) Mang dữ liệu ra khỏi màn hình: trước kỳ thi người ta ôn trên giấy,
        trên điện thoại, trong lớp — không ngồi trước trang phân tích này. *@
-    <a class="btn btn-secondary" href="/analysis/revisionpack" title="Tải tệp gồm chủ đề yếu, câu từng sai và ghi chú của bạn">@Icon.Show("arrow-down") Tải gói ôn thi</a>
+    @if (totalQuestions > 0)
+    {
+        <a class="btn btn-secondary" href="/analysis/revisionpack" title="Tải tệp gồm chủ đề yếu, câu từng sai và ghi chú của bạn">@Icon.Show("arrow-down") Tải gói ôn thi</a>
+    }
 </div>
 
 @if (totalQuestions == 0)

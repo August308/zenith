@@ -31,7 +31,8 @@
     <div>
         <div class="td-eyebrow">@thu, @bayGio.ToString("dd/MM")</div>
         @* 🔧 (2026-10-27, đợt 32) Tên người học bằng chữ gradient — điểm nhấn màu đầu tiên của trang (zenith-ui.css .td-grad). *@
-        <h1 class="td-h1">@loiChao, <span class="td-grad">@firstName</span></h1>
+        @* 🔧 (2026-11-11, đợt 40) .is-hero: lời chào là chỗ DUY NHẤT giữ cỡ tiêu đề khổng lồ — các trang làm việc khác đã nhỏ lại (cinema.css). *@
+        <h1 class="td-h1 is-hero">@loiChao, <span class="td-grad">@firstName</span></h1>
         <p class="td-lead is-short">
             @if (soSaoMo > 0 && Model.FlashcardsDueToday > 0) { <text><b class="td-em">@Model.FlashcardsDueToday thẻ</b> đến hạn · <b class="td-em is-warn">@soSaoMo chủ đề</b> đang mờ</text> }
             else if (soSaoMo > 0) { <text><b class="td-em is-warn">@soSaoMo chủ đề</b> đang mờ — bấm một ngôi sao để xem nên ôn gì</text> }

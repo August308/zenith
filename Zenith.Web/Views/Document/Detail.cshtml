@@ -96,7 +96,9 @@ else
                 {
                     @if (!string.IsNullOrWhiteSpace(doc.Summary))
                     {
-                        <p class="td-lead td-doc-summary">@doc.Summary</p>
+                        @* 🔧 (2026-11-11, đợt 40) <p class="td-lead"> → khối data-md: bản tóm tắt AI viết bằng Markdown, in thẳng ra thì hiện nguyên
+                           dấu ** và dồn thành một đoạn chữ 20px. zenith.js (hydrateMarkdownBlocks) dựng lại bằng bộ luật của khung chat. *@
+                        <div class="td-doc-summary" data-md>@doc.Summary</div>
                     }
                     <div class="td-doc-brief-cta">
                         <p class="td-muted-note">5 ý chính · thuật ngữ · câu hỏi gợi ý @Hint.Tip("Zenith soạn một lần rồi lưu lại ở đây — lần sau mở ra ngay, không tốn thêm lượt AI.")</p>

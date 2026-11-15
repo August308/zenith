@@ -48,9 +48,12 @@ public static class MockExamRules
     /// khó không phân loại được ai — mọi người cùng thấp; đề toàn câu dễ cũng vậy — mọi người
     /// cùng cao. Đây chính là điều mà ItemCalibration làm cho khả thi: trước khi có độ khó
     /// đáng tin thì tỉ lệ này chỉ là con số trên giấy.
+    ///
+    /// 🔧 (2026-11-11, đợt 39) Không có hằng cho mức vừa: số câu vừa = tổng − dễ − khó (xem
+    /// PickQuestions, bước ②), để tổng luôn đúng số câu dù làm tròn hai mức kia. Hằng MediumRatio = 0.50
+    /// cũ không chỗ nào đọc nên đã bỏ; 50% vẫn là phần còn lại của 30% + 20%.
     /// </summary>
     public const double EasyRatio   = 0.30;
-    public const double MediumRatio = 0.50;
     public const double HardRatio   = 0.20;
 
     /// <summary>Giới hạn thời gian cho một đề, tính bằng giây.</summary>

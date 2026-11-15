@@ -35,7 +35,8 @@
        dài đặt trên đoạn đầu tiên đẩy nội dung chính xuống dưới màn hình. *@
     <details class="td-fold is-panel reader-summary">
         <summary>@Icon.Show("sparkle") Tóm tắt của AI @Icon.Show("chevron-down")</summary>
-        <p class="u-sm u-secondary u-break">@Model.Summary</p>
+        @* 🔧 (2026-11-11, đợt 40) Bản tóm tắt viết bằng Markdown ⇒ để zenith.js dựng (data-md), không in nguyên dấu **. *@
+        <div class="u-sm u-secondary u-break" data-md>@Model.Summary</div>
     </details>
 }
 

@@ -36,8 +36,9 @@ namespace Zenith.Application.Features.Analysis;
 /// </summary>
 public static class TopicCanonicalizer
 {
-    /// <summary>Tỉ lệ trùng token tối thiểu để xét gộp. Bằng DocumentOutline.MinTopicOverlap.</summary>
-    public const double MinOverlap = 0.5;
+    // 🔧 (2026-11-11, đợt 39) Bỏ hằng MinOverlap = 0.5: SameTopic chỉ gộp khi hai nhãn bao nhau hoặc trùng
+    // ≥ StrongOverlap, nên ngưỡng 0.5 không còn chỗ nào đọc. Ngưỡng 0.5 của mục lục vẫn ở
+    // DocumentOutline.MinTopicOverlap — đó là chỗ đang dùng thật.
 
     /// <summary>Tỉ lệ trùng đòi hỏi khi hai nhãn KHÔNG bao nhau — xem chú thích trong SameTopic.</summary>
     public const double StrongOverlap = 0.75;

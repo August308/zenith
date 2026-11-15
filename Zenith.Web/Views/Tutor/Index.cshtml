@@ -20,8 +20,10 @@
 
 <div class="td-page-head">
     <div>
-        <div class="td-eyebrow">Gia sư AI · học kèm từng bước</div>
-        <h1 class="td-h1">@Icon.Show("tutor") Hôm nay học gì?</h1>
+        @* 🔧 (2026-11-11, đợt 40) Tiêu đề = tên mục trên thanh điều hướng ("Gia sư"): bấm "Gia sư" mà trang lớn chữ "HÔM NAY HỌC GÌ?" thì
+           phải đọc tới dòng nhãn mới biết mình đã tới đúng chỗ. Câu hỏi chuyển xuống làm nhãn. *@
+        <div class="td-eyebrow">Học kèm từng bước · hôm nay học gì?</div>
+        <h1 class="td-h1">@Icon.Show("tutor") Gia sư AI</h1>
         @* 🔧 (2026-10-22, đợt 28) Lời dẫn một dòng; cách gia sư làm việc vào nút "?". *@
         <p class="td-lead is-short">Giảng → kiểm tra → củng cố, đúng chỗ bạn đang hổng
             @Hint.Tip("Gia sư chọn chỗ bạn đang hổng, giảng lại từ chính tài liệu của bạn, kiểm tra bằng 5 câu ngắn rồi tự quyết định bước tiếp: sang chủ đề mới, tạo thẻ ôn, hay giảng lại theo cách khác.", "gia sư AI")</p>
@@ -127,7 +129,9 @@
                 }
 
                 <section class="td-panel td-mb" aria-labelledby="tt-pick-title">
-                    <h2 class="td-h2" id="tt-pick-title">@Icon.Show("book") Hoặc chọn từ tài liệu</h2>
+                    @* 🔧 (2026-11-11, đợt 40) "Hoặc …" chỉ đúng khi phía trên có khối "Gia sư đề nghị". Chưa có đề nghị (chưa làm quiz, hoặc mọi
+                       chủ đề đều vững) thì đây là lựa chọn DUY NHẤT — chữ "Hoặc" đứng một mình đọc như thiếu mất một vế. *@
+                    <h2 class="td-h2" id="tt-pick-title">@Icon.Show("book") @(Model.Candidates.Count > 0 ? "Hoặc chọn từ tài liệu" : "Chọn chủ đề từ tài liệu")</h2>
                     <label class="td-field">
                         <span>Tài liệu</span>
                         <select class="td-input" id="tt-doc">

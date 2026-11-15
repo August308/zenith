@@ -75,10 +75,15 @@
                 <svg aria-hidden="true"><use href="#lpc-star" /></svg>
                 <span class="lp-c-mark-text">Zenith</span>
             </a>
-            <button type="button" class="lp-c-menu-btn" id="lpcMenuBtn" aria-expanded="false" aria-controls="lpcMenu">
-                <span id="lpcMenuLabel">Menu</span>
-                <span class="lp-c-burger" aria-hidden="true"><i></i></span>
-            </button>
+            @* 🔧 (2026-11-11, đợt 40) Thêm lối "Đăng nhập" (hoặc "Vào học" khi đã đăng nhập) cạnh MENU: người dùng cũ — kể cả thầy lúc
+               xem demo — là người mở trang chủ nhiều nhất, và trước đây phải mở MENU hay kéo xuống tận cuối trang mới thấy. *@
+            <div class="lp-c-top-right">
+                <a class="lp-c-top-link" href="@(daVao ? "/dashboard" : "/auth/login")">@(daVao ? "Vào học" : "Đăng nhập")</a>
+                <button type="button" class="lp-c-menu-btn" id="lpcMenuBtn" aria-expanded="false" aria-controls="lpcMenu">
+                    <span id="lpcMenuLabel">Menu</span>
+                    <span class="lp-c-burger" aria-hidden="true"><i></i></span>
+                </button>
+            </div>
         </div>
     </header>
 
@@ -599,6 +604,29 @@
                 if (goc.classList.contains('lp-c-menu-open')) lenis.stop(); else lenis.start();
             }).observe(goc, { attributes: true, attributeFilter: ['class'] });
         } catch (loi) { lenis = null; }
+    }
+
+    // ── ②c 🆕 (2026-11-11, đợt 40) Thanh trên lùi đi khi cuộn xuống, quay lại khi cuộn lên ────────────────────────────────
+    // Thanh trong suốt (mix-blend difference) nên khi cuộn nó chồng thẳng lên tiêu đề mục. Ẩn khi đang đọc xuôi, hiện ngay khi người
+    // dùng cuộn ngược (dấu hiệu muốn đi chỗ khác). Không ẩn ở 160px đầu trang và không ẩn khi trình đơn đang mở. Đọc vị trí trong
+    // MỘT khung hình mỗi lượt (requestAnimationFrame) — sự kiện scroll bắn hàng trăm lần mỗi giây.
+    var thanhTren = document.querySelector('.lp-c-top');
+    if (thanhTren) {
+        var yTruoc = window.scrollY, choKhung = false;
+        window.addEventListener('scroll', function () {
+            if (choKhung) return;
+            choKhung = true;
+            requestAnimationFrame(function () {
+                choKhung = false;
+                var y = window.scrollY;
+                if (Math.abs(y - yTruoc) < 6) return;   // rung tay trên bàn rê cảm ứng — bỏ qua
+                var an = y > yTruoc && y > 160 && !goc.classList.contains('lp-c-menu-open');
+                thanhTren.classList.toggle('is-away', an);
+                yTruoc = y;
+            });
+        }, { passive: true });
+        // Bàn phím: Tab tới một liên kết trên thanh đang ẩn ⇒ đưa thanh về để thấy tiêu điểm.
+        thanhTren.addEventListener('focusin', function () { thanhTren.classList.remove('is-away'); });
     }
 
     // ── ③ Lọc "dự án" ở mục Bên trong ───────────────────────────────────────────────────────────────────

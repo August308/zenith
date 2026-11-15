@@ -876,31 +876,16 @@ document.addEventListener('DOMContentLoaded', function() {
     // 🔧 (2026-10-04, đợt 22) Đã bỏ đoạn bật/tắt #sidebar-toggle: thanh bên bị thay bằng thanh
     // trên từ đợt 9, không view nào còn phần tử đó.
 
-    // Tô mục điều hướng đang đứng. Từ đợt 22 có HAI nơi chứa mục: thanh trên (.nav-item) và
-    // menu "Thêm" (.td-more-item). Chỉ tô thanh trên thì người đang ở trang Lịch học hay Xếp
-    // hạng nhìn lên không thấy mục nào sáng — mất dấu "mình đang ở đâu". Nên khi mục đang đứng
-    // nằm trong menu, tô luôn nút "Thêm" (.has-active) để dấu hiệu đó hiện ra mà không cần mở.
+    // Tô mục điều hướng đang đứng trên thanh trên.
+    // 🔧 (2026-11-11, đợt 40) Bỏ phần menu "Thêm" (.td-more-item, #td-more): menu đó đã gỡ khỏi _Layout. Trang phụ (không có trên
+    // thanh trên) nay được đánh dấu ở nút MENU — xem cinema.js, nơi đã tô các mục của trình đơn toàn màn hình.
     const currentPath = window.location.pathname.split('/')[1] || 'home';
-    document.querySelectorAll('.nav-item, .td-more-item').forEach(item => {
+    document.querySelectorAll('.nav-item').forEach(item => {
         if (item.dataset.page === currentPath) item.classList.add('active');
     });
-    const menuThem = document.getElementById('td-more');
-    if (menuThem) {
-        if (menuThem.querySelector('.td-more-item.active')) menuThem.classList.add('has-active');
-        // <details> tự mở/đóng khi bấm vào <summary>, nhưng KHÔNG tự đóng khi bấm ra ngoài hay
-        // nhấn Esc — thiếu hai thứ đó thì menu cứ treo đè lên nội dung cho tới khi bấm lại đúng
-        // nút, khác hẳn mọi menu thả xuống khác trên trang (menu người dùng, chuông).
-        document.addEventListener('click', e => {
-            if (menuThem.open && !menuThem.contains(e.target)) menuThem.open = false;
-        });
-        document.addEventListener('keydown', e => {
-            if (e.key === 'Escape' && menuThem.open) {
-                menuThem.open = false;
-                const nut = menuThem.querySelector('summary');
-                if (nut) nut.focus();
-            }
-        });
-    }
+
+    // 🆕 (2026-11-11, đợt 40) Văn bản Markdown do máy chủ in ra dạng chữ thường (bản tóm tắt tài liệu…) — xem hydrateMarkdownBlocks.
+    hydrateMarkdownBlocks();
 
     // Init SignalR if logged in
     const isLoggedIn = document.body.dataset.userId;
@@ -2278,6 +2263,45 @@ function hydrateMarkdownBubbles() {
         bubble.appendChild(body);
         keep.filter(el => el.classList.contains('bubble-sources')).forEach(el => bubble.appendChild(el));
     });
+}
+
+/**
+ * 🆕 (2026-11-11, đợt 40) Hiển thị Markdown cho khối NGOÀI khung chat: phần tử mang data-md.
+ *
+ * Bản tóm tắt tài liệu do AI viết bằng Markdown ("**ASP.NET Core 8.0**, …"), nhưng ba view in thẳng nó ra thẻ chữ nên người dùng
+ * thấy nguyên dấu ** (rà giao diện đợt 40: mười cặp ** trong một đoạn tóm tắt). Dùng LẠI renderMarkdown của khung chat — cùng lý
+ * do hydrateMarkdownBubbles không render ở máy chủ: một bộ luật duy nhất thì không thể lệch nhau.
+ *   data-md        → dựng HTML đầy đủ (đậm, nghiêng, danh sách, đoạn).
+ *   data-md="chu"  → chỉ lấy CHỮ đã bỏ dấu Markdown — cho dòng trích ngắn bị cắt hai dòng (danh sách tài liệu), nơi in đậm
+ *                    hay xuống dòng chỉ làm vỡ khung cắt.
+ * Không có JavaScript thì khối vẫn hiện chữ gốc (kèm dấu **) — vẫn đọc được, chỉ kém đẹp.
+ */
+function hydrateMarkdownBlocks() {
+    document.querySelectorAll('[data-md]').forEach(el => {
+        if (el.dataset.mdDone === '1') return;
+        el.dataset.mdDone = '1';
+        const goc = el.textContent.trim();
+        if (!goc) return;
+        const html = renderMarkdown(goc, []);
+        if (el.dataset.md === 'chu') {
+            const tam = document.createElement('div');
+            tam.innerHTML = html;          // renderMarkdown đã thoát ký tự — an toàn để đọc lại textContent
+            el.textContent = tam.textContent.replace(/\s+/g, ' ').trim();
+        } else {
+            el.innerHTML = html;
+        }
+    });
+}
+
+/**
+ * 🆕 (2026-11-11, đợt 40) Mở / thu danh sách hội thoại trên màn hẹp (trang Hỏi tài liệu). Trên màn rộng nút này bị ẩn và danh sách luôn
+ * hiện — xem .chat-fold-btn trong zenith-ui.css. Gọi qua <button data-act="chatMoDanhSach" data-pass-self="true">.
+ */
+function chatMoDanhSach(nut) {
+    const cot = nut && nut.closest ? nut.closest('.chat-sidebar') : null;
+    if (!cot) return;
+    const mo = cot.classList.toggle('is-open');
+    nut.setAttribute('aria-expanded', mo ? 'true' : 'false');
 }
 
 /* ══════════════════════════════════════════════════════════════════════════════

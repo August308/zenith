@@ -35,6 +35,9 @@
     var giam = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (giam || !('IntersectionObserver' in window)) { goc.classList.remove('z-motion'); return; }
     goc.classList.add('z-motion');
+    // 🆕 (2026-11-11, đợt 40) Trang đã mở trong phiên này (html.z-calm, gắn ở _HeadCommon) ⇒ BỎ các hiệu ứng VÀO TRANG (②③④⑤: khối
+    // trồi lên, hoạt cảnh, thanh mọc, số đếm) — nội dung hiện ngay. Các hiệu ứng TƯƠNG TÁC (⑥–⑩) vẫn chạy như cũ.
+    var emDiu = goc.classList.contains('z-calm');
 
     // ── tiện ích ──────────────────────────────────────────────────────────────────────────────────────────
     function kieu(el) { return window.getComputedStyle(el); }
@@ -74,8 +77,9 @@
     }
 
     var khoi = [];
-    var CHON_KHOI = '.page-container > *, .focus-main > *, .auth-card';
-    document.querySelectorAll(CHON_KHOI).forEach(function (s) {
+    // 🔧 (2026-11-11, đợt 40) Bỏ '.auth-card': thẻ đăng nhập phải hiện NGAY — đó là việc duy nhất người mở trang muốn làm.
+    var CHON_KHOI = '.page-container > *, .focus-main > *';
+    if (!emDiu) document.querySelectorAll(CHON_KHOI).forEach(function (s) {
         if (!hienDuoc(s)) return;
         s.classList.add('z-rv');
         // Màn ứng dụng chiếm trọn khung (đọc + hỏi, hỏi tài liệu): chỉ mờ dần, trượt cả màn trông như giật.
@@ -159,14 +163,27 @@
     });
     document.querySelectorAll('.wp-cases, .rc-steps').forEach(function (el) { choi.push(el); });
 
+    // 🔧 (2026-11-11, đợt 40) LỖI THẬT: nhiệt đồ "Nhịp học" ở Tổng quan KHÔNG BAO GIỜ hiện. Nó được giấu bằng clip-path: inset(0 100% 0 0)
+    // đặt TRÊN CHÍNH NÓ, mà Chrome tính phần giao của IntersectionObserver SAU khi cắt clip-path của đích ⇒ tỉ lệ giao luôn 0, ngưỡng 0.2
+    // không bao giờ tới, .is-play không bao giờ được gắn (đo trên bản Render 11/11: intersectionRect rộng 0 dù khối nằm giữa màn hình).
+    // Nay với nhiệt đồ, quan sát KHUNG BAO .heatmap-wrap (không bị cắt, cùng cỡ) rồi gắn .is-play cho chính nhiệt đồ. Các khối khác giấu
+    // bằng opacity/scale nên quan sát chính chúng như cũ — đổi sang phần tử cha cho tất cả là sai: cha cao gấp nhiều lần màn hình thì tỉ lệ
+    // giao không bao giờ chạm 0.2. Khối nào sau này giấu bằng clip-path thì thêm bộ chọn của nó vào GIAU_BANG_CAT.
+    var dichCua = new Map();
     var ioChoi = new IntersectionObserver(function (entries) {
         entries.forEach(function (en) {
             if (!en.isIntersecting) return;
             ioChoi.unobserve(en.target);
-            en.target.classList.add('is-play');
+            (dichCua.get(en.target) || [en.target]).forEach(function (el) { el.classList.add('is-play'); });
         });
     }, { threshold: 0.2 });
-    choi.forEach(function (el) { el.classList.add('z-play'); ioChoi.observe(el); });
+    var GIAU_BANG_CAT = '.heatmap';
+    if (!emDiu) choi.forEach(function (el) {
+        var quanSat = el.matches(GIAU_BANG_CAT) && el.parentElement ? el.parentElement : el;
+        el.classList.add('z-play');
+        if (!dichCua.has(quanSat)) { dichCua.set(quanSat, []); ioChoi.observe(quanSat); }
+        dichCua.get(quanSat).push(el);
+    });
 
     // ── ④ Thanh số liệu mọc từ 0 ──────────────────────────────────────────────────────────────────────────
     // 🔧 (2026-10-27, đợt 32) Không còn đổi WIDTH (mỗi khung hình phải tính lại bố cục): độ rộng thật giữ nguyên, CSS cho
@@ -180,7 +197,7 @@
             en.target.classList.add('is-in');
         });
     }, { threshold: 0.1 });
-    document.querySelectorAll(THANH).forEach(function (el, i) {
+    if (!emDiu) document.querySelectorAll(THANH).forEach(function (el, i) {
         if (!(parseFloat(el.style.width) > 0)) return;
         el.style.setProperty('--z-i', i % 6);
         el.classList.add('z-bar');
@@ -246,7 +263,7 @@
     var ioSo = new IntersectionObserver(function (entries) {
         entries.forEach(function (en) { if (en.isIntersecting) { ioSo.unobserve(en.target); demSo(en.target); } });
     }, { threshold: 0.5 });
-    document.querySelectorAll(SO).forEach(function (el) { ioSo.observe(el); });
+    if (!emDiu) document.querySelectorAll(SO).forEach(function (el) { ioSo.observe(el); });
 
     // ── ⑥ Viên nền trượt theo mục điều hướng đang rê ──────────────────────────────────────────────────────
     document.querySelectorAll('.td-nav').forEach(function (nav) {

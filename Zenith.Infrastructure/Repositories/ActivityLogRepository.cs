@@ -125,9 +125,12 @@ public class ActivityLogRepository : BaseRepository<UserActivityLog>, IActivityL
     /// Math.Max(1, …) chặn dưới: Take(0) hoặc Take(số âm) tạo ra truy vấn vô nghĩa.
     /// </summary>
     public async Task<IReadOnlyList<UserActivityLog>> GetRecentAsync(
-        Guid userId, int count, CancellationToken ct = default)
-        => await _set.AsNoTracking()
-            .Where(x => x.UserId == userId)
+        Guid userId, int count, IReadOnlyList<string>? actionPrefixes = null, CancellationToken ct = default)
+    {
+        var q = _set.AsNoTracking().Where(x => x.UserId == userId);
+        // 🆕 (2026-11-11, đợt 40) Lọc tiền tố dưới SQL — cùng biểu thức OR các LIKE mà GetDailyActivityAsync dùng.
+        if (actionPrefixes is { Count: > 0 }) q = q.Where(PredicateStartsWith(actionPrefixes));
+        return await q
             .OrderByDescending(x => x.Timestamp)
             // 🔧 (2026-09-07) count <= 0 ⇒ TRẢ VỀ RỖNG, không phải một dòng.
             //
@@ -136,6 +139,7 @@ public class ActivityLogRepository : BaseRepository<UserActivityLog>, IActivityL
             // ngờ tới, và Take(số âm) thì ném thẳng ArgumentException nên vẫn phải chặn.
             .Take(count <= 0 ? 0 : count)
             .ToListAsync(ct);
+    }
 
     /// <summary>
     /// Dựng biểu thức "Action bắt đầu bằng một trong các tiền tố" để EF dịch được thành

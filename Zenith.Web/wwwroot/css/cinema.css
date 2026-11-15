@@ -74,6 +74,8 @@
 
   --font-main:    'Barlow Condensed', 'Arial Narrow', 'Be Vietnam Pro', system-ui, sans-serif;
   --font-read:    'Be Vietnam Pro', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  /* 🆕 (2026-11-11, đợt 40) --fs-2xs: bậc nhỏ nhất (huy hiệu, nhãn mã, chip nguồn) — thay cho các cỡ lẻ 10,5 / 11,5px viết thẳng. */
+  --fs-2xs: 12px;
   --fs-xs: 13px; --fs-sm: 14.5px; --fs-md: 16.5px; --fs-lg: 18px; --fs-xl: 22px; --fs-2xl: 26px; --fs-3xl: 34px; --fs-4xl: 56px;
   --td-fs-1: 13px; --td-fs-2: 14.5px; --td-fs-3: 15px; --td-fs-4: 16.5px; --td-fs-5: 18px; --td-fs-6: 22px;
 
@@ -170,7 +172,7 @@ body.lp-c-body::before { content: none; }   /* trang chủ có lưới riêng (l
 a { color: var(--text-primary); text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 35%, transparent); text-underline-offset: 4px; }
 a:hover { text-decoration-color: currentColor; }
 /* Liên kết mang lớp giao diện (nút, thẻ, hàng, mục menu) không gạch chân — chỉ liên kết trong câu chữ. */
-:is(.btn, .card, .td-panel, .td-list-row, .nav-item, .td-more-item, .user-menu-item, .td-chip, .badge, .td-brand, .cz-menu a,
+:is(.btn, .card, .td-panel, .td-list-row, .nav-item, .user-menu-item, .td-chip, .badge, .td-brand, .cz-menu a,
     .td-quick a, .td-noti-item, .td-noti-plan, .cmdk-item, .td-seg > a, .lp-c a, .td-menu-pop a, .td-kpi, .stat-card, .td-bub,
     .close-link, a[class]) { text-decoration: none; }
 h1, h2, h3, h4, h5, h6 { letter-spacing: 0; line-height: 1.12; }
@@ -213,8 +215,7 @@ html.z-scrolled .td-top.td-top { box-shadow: none; }
 .td-nav.td-nav a:hover::after, .td-nav.td-nav a.active::after { transform: scaleX(1); transform-origin: left; }
 .td-nav.td-nav a.active { color: var(--text-primary); background: none; box-shadow: none; }
 .td-badge.td-badge { min-width: 20px; height: 20px; background: var(--text-primary); color: var(--bg-primary); font: 700 12px/1 var(--font-main); letter-spacing: 0; }
-/* Menu "Thêm" cũ: mọi mục của nó đã có trong trình đơn toàn màn hình. */
-.td-more.td-more { display: none; }
+/* 🔧 (2026-11-11, đợt 40) Bỏ ".td-more { display: none }": menu "Thêm" đã gỡ hẳn khỏi _Layout. */
 .td-right.td-right { gap: 8px; }
 .td-search.td-search { min-width: 0; width: 42px; height: 42px; padding: 0; justify-content: center; border-radius: 50%; background: none; }
 .td-search.td-search span, .td-search.td-search kbd { display: none; }
@@ -226,7 +227,7 @@ html.z-scrolled .td-top.td-top { box-shadow: none; }
 .td-ava.td-ava { width: 42px; height: 42px; background: none; color: var(--text-primary); border: 1px solid var(--border-strong); box-shadow: none; font: 700 15px/1 var(--font-main); letter-spacing: .04em; }
 .td-me-btn:hover .td-ava { border-color: var(--text-primary); }
 .td-bell-dot.td-bell-dot { top: 4px; right: 4px; box-shadow: 0 0 0 2px var(--bg-primary); font-family: var(--font-main); }
-.install-btn.install-btn { border-radius: 0; text-transform: uppercase; letter-spacing: .14em; font-size: 12.5px; font-weight: 600; }
+.install-btn.install-btn { border-radius: 0; text-transform: uppercase; letter-spacing: .14em; font-size: var(--fs-xs); font-weight: 600; }
 
 /* Nút MENU — cùng mẫu với trang chủ: chữ + ba vạch, vạch giữa co lại khi rê. */
 .cz-menu-btn {
@@ -240,13 +241,16 @@ html.z-scrolled .td-top.td-top { box-shadow: none; }
 html.cz-menu-open .cz-burger::before { transform: translateY(5px) rotate(45deg); }
 html.cz-menu-open .cz-burger::after { transform: translateY(-5px) rotate(-45deg); }
 html.cz-menu-open .cz-burger i { opacity: 0; }
+/* 🆕 (2026-11-11, đợt 40) Đang đứng ở một trang KHÔNG có trên thanh trên (Báo cáo tuần, Lịch học, Xếp hạng, Quản trị…) ⇒ chữ
+   MENU gạch chân như mục đang chọn của thanh trên (cinema.js gắn .has-active). Thiếu nó thì nhìn lên không thấy mục nào sáng. */
+.cz-menu-btn.has-active > span:first-child { text-decoration: underline 1px; text-underline-offset: 8px; }
 
 /* Menu thả xuống cũ (người dùng, thông báo): khung vuông, nền đặc, chữ in hoa ở tiêu đề. */
-.user-menu.user-menu, .td-noti.td-noti, .td-more-menu.td-more-menu { border-radius: 0; padding: 8px; }
-.user-menu-item.user-menu-item, .td-more-item.td-more-item { border-radius: 0; font-size: var(--fs-md); }
+.user-menu.user-menu, .td-noti.td-noti { border-radius: 0; padding: 8px; }
+.user-menu-item.user-menu-item { border-radius: 0; font-size: var(--fs-md); }
 .td-noti.td-noti header b { font-size: 14px; letter-spacing: .2em; text-transform: uppercase; }
 
-@media (max-width: 1240px) { .td-nav.td-nav { gap: 18px; } .td-nav.td-nav a { letter-spacing: .12em; font-size: 13.5px; } }
+@media (max-width: 1240px) { .td-nav.td-nav { gap: 18px; } .td-nav.td-nav a { letter-spacing: .12em; font-size: var(--fs-xs); } }
 /* Dưới 1100px điều hướng NẰM TRONG trình đơn toàn màn hình — thanh trên còn đúng một hàng (thay hàng cuộn ngang
    của đợt 30): cùng mẫu với trang chủ, và trang Hỏi tài liệu / Đọc + hỏi lấy lại 16px chiều cao. */
 @media (max-width: 1100px) {
@@ -300,19 +304,43 @@ html.cz-menu-open .cz-menu-list a { transform: none; }
 .cz-menu-actions { display: grid; gap: 10px; }
 .cz-menu-actions form { margin: 0; }
 .cz-menu-actions .btn { width: 100%; justify-content: flex-start; }
-@media (max-width: 900px) { .cz-menu-inner { grid-template-columns: 1fr; } }
+@media (max-width: 980px) { .cz-menu-inner { grid-template-columns: 1fr; } }
 @media (prefers-reduced-motion: reduce) { .cz-menu, .cz-menu-list a { transition: none; } }
 
 /* ═══ 5. KHUNG TRANG ══════════════════════════════════════════════════════════════════════════════════════ */
-.page-container.page-container { padding-top: clamp(40px, 7vh, 72px); padding-bottom: 96px; }
-/* Đầu trang: nhãn có gạch ngang → tiêu đề in hoa khổng lồ → đoạn dẫn → MỘT đường kẻ khép khối. */
-.td-page-head.td-page-head, .page-header.page-header { padding-bottom: 30px; margin-bottom: 44px; border-bottom: 1px solid var(--border); align-items: flex-end; }
+/* 🔧 (2026-11-11, đợt 40) Đệm trên nhỏ lại (40–72px → 28–48px): cùng với tiêu đề nhỏ hơn bên dưới, nội dung thật của trang làm việc
+   bắt đầu ở nửa trên màn hình thay vì giữa màn (trang Tài liệu: danh sách từng bắt đầu ở y = 454 / 900). */
+.page-container.page-container { padding-top: clamp(28px, 5vh, 48px); padding-bottom: 96px; }
+/* 🔧 (2026-11-11, đợt 40) LỖI THẬT: hai màn TOÀN KHUNG (Hỏi tài liệu, Đọc + hỏi) tự cao đúng 100dvh − thanh trên, và zenith-ui.css bỏ
+   đệm của khung cho chúng (.page-container:has(> .chat-layout)). Quy tắc ngay trên có độ ưu tiên NGANG HÀNG và nạp sau nên thắng — hai
+   màn bị đẩy xuống thêm 54–72px đệm trên + 96px đệm dưới, và ô gõ câu hỏi rơi xuống dưới mép màn hình (1366×768: chỉ ló 10px). Nhân
+   ba bộ chọn để thắng chắc, không dùng !important. */
+.page-container.page-container.page-container:has(> :is(.chat-layout, .td-study)) { padding: 0; }
+/* Đầu trang: nhãn có gạch ngang → tiêu đề in hoa → đoạn dẫn → MỘT đường kẻ khép khối. */
+.td-page-head.td-page-head, .page-header.page-header { padding-bottom: 24px; margin-bottom: 32px; border-bottom: 1px solid var(--border); align-items: flex-end; }
+/* 🆕 (2026-11-11, đợt 40) Đầu trang KHÔNG có .page-header-row (Hồ sơ, Xếp hạng, Tạo quiz…): h1 và đoạn dẫn là con trực tiếp của khối
+   flex hàng ngang, nên ở màn rộng đoạn dẫn bị đẩy sang tận mép phải, cách xa tiêu đề. Xếp dọc như mọi trang khác. */
+.page-header.page-header:not(:has(> .page-header-row)) { flex-direction: column; align-items: flex-start; gap: 0; }
 .td-eyebrow.td-eyebrow { gap: 14px; margin-bottom: 18px; font-size: 13px; font-weight: 600; letter-spacing: .22em; color: var(--text-muted); }
 .td-eyebrow.td-eyebrow::before { width: 34px; height: 1px; border-radius: 0; background: currentColor; box-shadow: none; opacity: .8; }
 .td-eyebrow.td-eyebrow a { text-decoration: none; }
+/* 🔧 (2026-11-11, đợt 40) Tiêu đề trang làm việc 44–104px → 36–64px: "TÀI LIỆU" cao 92px chiếm nửa màn hình trước khi tới danh sách.
+   Cỡ khổng lồ giữ cho đúng chỗ là lời chào (lời chào ở Tổng quan mang .is-hero) — một trang, một khoảnh khắc. */
 .td-h1.td-h1, .page-header.page-header h1 {
-  font-size: clamp(44px, 6.4vw, 104px); font-weight: 700; line-height: 1.02; letter-spacing: -.004em; text-transform: uppercase; gap: 16px;
+  font-size: clamp(36px, 4.2vw, 64px); font-weight: 700; line-height: 1.04; letter-spacing: -.004em; text-transform: uppercase; gap: 16px;
 }
+.td-h1.td-h1.is-hero { font-size: clamp(44px, 6.4vw, 104px); line-height: 1.02; }
+/* 🆕 (2026-11-11, đợt 40) Thanh tab Quản trị: từ viên thuốc bo tròn (zenith-ui.css, kiểu Aurora) thành THANH PHỤ chữ in hoa giãn rộng, gạch
+   chân mục đang mở — đúng như chú thích đợt 36 ở _AdminTabs muốn ("như thanh điều hướng chính"), và là thứ duy nhất còn bo tròn trong
+   khi cả giao diện góc vuông. Đường kẻ dưới kéo hết bề ngang để đọc ra là điều hướng của cả khu Quản trị, không phải nút của trang. */
+.td-admin-tabs.td-admin-tabs { gap: 0 26px; margin-bottom: 28px; border-bottom: 1px solid var(--border); }
+.td-admin-tabs.td-admin-tabs a {
+  padding: 12px 0; border: 0; border-radius: 0; background: none; box-shadow: none; margin-bottom: -1px;
+  font: 600 var(--fs-sm)/1 var(--font-main); letter-spacing: .16em; text-transform: uppercase; color: var(--text-muted);
+  border-bottom: 1px solid transparent;
+}
+.td-admin-tabs.td-admin-tabs a:hover { color: var(--text-primary); border-bottom-color: var(--border-strong); }
+.td-admin-tabs.td-admin-tabs a.is-on { color: var(--text-primary); background: none; border-bottom-color: var(--text-primary); }
 .td-h1.td-h1 .icon, .page-header.page-header h1 .icon { display: none; }
 .td-h2.td-h2, .section-title.section-title {
   font-size: clamp(24px, 2.4vw, 34px); font-weight: 700; line-height: 1.05; text-transform: uppercase; letter-spacing: .01em; margin-bottom: 20px;
@@ -331,6 +359,9 @@ html.cz-menu-open .cz-menu-list a { transform: none; }
 }
 @keyframes czTitleIn { from { clip-path: inset(0 0 100% 0); translate: 0 .5em; } to { clip-path: inset(-10% -2% -20% -2%); translate: 0 0; } }
 @keyframes czFadeUp { from { opacity: 0; translate: 0 12px; } to { opacity: 1; translate: 0 0; } }
+/* 🆕 (2026-11-11, đợt 40) Lần thứ hai trở đi mở CÙNG một trang trong phiên (html.z-calm, gắn ở _HeadCommon): tiêu đề hiện ngay. Hiệu ứng
+   1,1 giây đẹp ở lần đầu, nhưng người học mở Tổng quan, Tài liệu, Quiz hàng chục lần mỗi buổi — lần nào cũng chờ chữ trồi lên là chậm. */
+html.z-calm :is(.td-h1, .page-header h1, .td-eyebrow) { animation: none; }
 
 /* ═══ 6. THÀNH PHẦN ═══════════════════════════════════════════════════════════════════════════════════════ */
 /* Bề mặt: khung viền mảnh, nền đặc (che lưới kẻ), không bóng. */
@@ -362,7 +393,7 @@ a.card.card:hover, .card-hover-lift.card-hover-lift:hover { border-color: var(--
 .btn-danger.btn-danger, .td-btn-danger.td-btn-danger { border-color: color-mix(in srgb, var(--danger) 55%, transparent); color: var(--danger); background: transparent; }
 .btn-danger.btn-danger::before, .td-btn-danger.td-btn-danger::before { background: var(--danger); }
 .btn-danger.btn-danger:hover, .td-btn-danger.td-btn-danger:hover { color: var(--on-status); border-color: var(--danger); }
-.btn-sm.btn-sm { height: 36px; padding: 0 15px; font-size: 12.5px; letter-spacing: .16em; gap: 8px; }
+.btn-sm.btn-sm { height: 36px; padding: 0 15px; font-size: var(--fs-xs); letter-spacing: .16em; gap: 8px; }
 .btn-lg.btn-lg { height: 56px; padding: 0 32px; font-size: 15px; }
 .btn.btn .icon { width: 16px; height: 16px; transition: transform .45s var(--cz-ease); }
 .btn.btn:hover .icon:last-child:not(:first-child) { transform: translateX(4px); }
@@ -391,9 +422,11 @@ a.card.card:hover, .card-hover-lift.card-hover-lift:hover { border-color: var(--
   border-radius: 0; min-height: 46px; background-color: transparent; font-size: 17px; box-shadow: none;
 }
 .td-input.td-input:focus, .form-input.form-input:focus, .doc-search-input.doc-search-input:focus { border-color: var(--text-primary); box-shadow: none; }
-textarea.td-input.td-input, textarea.form-input.form-input { font-size: 15.5px; }
+textarea.td-input.td-input, textarea.form-input.form-input { font-size: var(--fs-md); }
 .td-field.td-field > span, .form-label.form-label, legend {
-  font-size: 12.5px; font-weight: 600; letter-spacing: .18em; text-transform: uppercase; color: var(--text-muted);
+  /* 🔧 (2026-11-11, đợt 40) 12,5px → var(--fs-sm) (14,5px) và chữ sáng hơn một bậc: nhãn ô nhập ở Đăng nhập/Đăng ký đọc không ra trên
+     máy chiếu. Phông Barlow là chữ HẸP nên 14,5px in hoa vẫn gọn như 12,5px của phông thường. */
+  font-size: var(--fs-sm); font-weight: 600; letter-spacing: .16em; text-transform: uppercase; color: var(--text-secondary);
 }
 .td-seg.td-seg { border-radius: 0; padding: 0; gap: 0; background: none; border: 1px solid var(--border-strong); }
 .td-seg.td-seg span, .td-seg.td-seg > a { border-radius: 0; height: 40px; padding: 0 16px; font-size: 13px; letter-spacing: .16em; text-transform: uppercase; }
@@ -420,7 +453,7 @@ a.td-list-row.td-list-row:hover::before { transform: scaleY(1); }
 .td-kpi.td-kpi, .stat-card.stat-card { background: none; border: 0; border-top: 1px solid var(--border-strong); border-radius: 0; box-shadow: none; padding: 16px 0 6px; gap: 6px; }
 .td-kpi.td-kpi::before, .stat-card.stat-card::before { content: none; }
 .td-kpi.td-kpi b, .stat-value.stat-value { order: 2; font-size: clamp(40px, 4.2vw, 64px); font-weight: 600; line-height: .95; letter-spacing: -.01em; }
-.td-kpi.td-kpi small, .stat-label.stat-label { order: 1; font-size: 12.5px; font-weight: 600; letter-spacing: .2em; text-transform: uppercase; color: var(--text-muted); }
+.td-kpi.td-kpi small, .stat-label.stat-label { order: 1; font-size: var(--fs-xs); font-weight: 600; letter-spacing: .2em; text-transform: uppercase; color: var(--text-muted); }
 .td-meter.td-meter, .td-bar.td-bar, .quiz-progress.quiz-progress { height: 3px; border-radius: 0; background: var(--border); }
 .td-meter.td-meter > i, .td-bar.td-bar > i, .quiz-progress-fill.quiz-progress-fill { border-radius: 0; background: var(--text-primary); box-shadow: none; }
 
@@ -428,7 +461,7 @@ a.td-list-row.td-list-row:hover::before { transform: scaleY(1); }
 .td-empty-art.td-empty-art { border-radius: 50%; background: none; border: 1px solid var(--border-strong); box-shadow: none; }
 .td-empty.td-empty b { font-size: clamp(26px, 2.6vw, 36px); text-transform: uppercase; line-height: 1.05; }
 .td-fold.is-panel.td-fold { border-radius: 0; box-shadow: none; background: var(--bg-secondary); }
-.td-fold.td-fold > summary { text-transform: uppercase; letter-spacing: .14em; font-size: 13.5px; }
+.td-fold.td-fold > summary { text-transform: uppercase; letter-spacing: .14em; font-size: var(--fs-xs); }
 
 /* Lớp nổi: hộp thoại, bảng lệnh, thông báo nhanh, bong bóng trợ lý, menu bật lên. */
 .td-dialog.td-dialog, .modal-panel.modal-panel, .cmdk-panel.cmdk-panel, .toast.toast, .td-mini.td-mini { border-radius: 0; }
@@ -491,7 +524,7 @@ a.td-list-row.td-list-row:hover::before { transform: scaleY(1); }
 .auth-subtitle.auth-subtitle { text-align: left; margin: 12px 0 30px; font-size: 18px; }
 .auth-card.auth-card .btn-primary { height: 54px; font-size: 15px; }
 .auth-link.auth-link { text-align: left; font-size: 16px; padding-top: 22px; border-top: 1px solid var(--border); margin-top: 28px; }
-@media (max-width: 760px) {
+@media (max-width: 768px) {
   .auth-layout.auth-layout { place-items: center; padding: 72px 16px 32px; }
   .auth-card.auth-card { padding: 32px 22px; }
 }
@@ -550,7 +583,7 @@ a.td-list-row.td-list-row:hover::before { transform: scaleY(1); }
 }
 .rc-item.rc-item > legend + * { clear: both; }
 .rc-no.rc-no { flex: none; width: auto; height: auto; display: inline; background: none; color: var(--text-muted); border-radius: 0; font: 600 18px/1.4 var(--font-main); letter-spacing: .08em; margin: 0; }
-.rc-level.rc-level { flex: none; margin-left: auto; font: 600 11.5px/1 var(--font-main); letter-spacing: .16em; text-transform: uppercase; color: var(--text-muted); border: 1px solid var(--border-strong); border-radius: 999px; padding: 6px 10px; }
+.rc-level.rc-level { flex: none; margin-left: auto; font: 600 var(--fs-2xs)/1 var(--font-main); letter-spacing: .16em; text-transform: uppercase; color: var(--text-muted); border: 1px solid var(--border-strong); border-radius: 999px; padding: 6px 10px; }
 .rc-opt.rc-opt { clear: both; align-items: center; gap: 12px; padding: 13px 16px; margin-top: -1px; border: 1px solid var(--border); background: var(--bg-secondary); font: 400 16px/1.5 var(--font-read); }
 .rc-opt.rc-opt:hover { border-color: var(--text-primary); position: relative; }
 .rc-opt.rc-opt:has(input:checked) { border-color: var(--text-primary); box-shadow: inset 2px 0 0 var(--text-primary); position: relative; }
@@ -638,7 +671,7 @@ input[type="range"].ac-accent { accent-color: var(--text-primary); background: t
 
 /* Ôn thẻ: thẻ cao, viền mảnh; mặt trước là thuật ngữ chữ hẹp cỡ lớn, mặt sau là định nghĩa chữ đọc. */
 .flashcard-inner.is-3d > .flashcard-face.flashcard-face { min-height: min(56vh, 460px); border-radius: 0; border-color: var(--border-strong); box-shadow: none; padding: 44px clamp(22px, 5vw, 64px); gap: 18px; }
-.flashcard-label.flashcard-label { font: 600 12.5px/1 var(--font-main); letter-spacing: .24em; color: var(--text-muted); display: flex; align-items: center; gap: 12px; }
+.flashcard-label.flashcard-label { font: 600 var(--fs-xs)/1 var(--font-main); letter-spacing: .24em; color: var(--text-muted); display: flex; align-items: center; gap: 12px; }
 .flashcard-label.flashcard-label::before, .flashcard-label.flashcard-label::after { content: ""; width: 28px; height: 1px; background: currentColor; opacity: .7; }
 .flashcard-face:not(.back) .flashcard-content.flashcard-content { font: 600 clamp(30px, 4.4vw, 64px)/1.16 var(--font-main); letter-spacing: 0; max-width: 20ch; text-wrap: balance; }
 .flashcard-face.back .flashcard-content.flashcard-content { font: 400 clamp(17px, 1.6vw, 21px)/1.7 var(--font-read); max-width: 52ch; text-align: left; }
@@ -681,7 +714,7 @@ input[type="range"].ac-accent { accent-color: var(--text-primary); background: t
 .td-study-head.td-study-head { border-radius: 0; border-bottom: 1px solid var(--border-strong); background: var(--bg-primary); }
 .td-study-title.td-study-title b, .td-study-title.td-study-title h1 { font: 700 20px/1.1 var(--font-main); text-transform: uppercase; letter-spacing: .02em; }
 .td-study-body.reader.td-study-body { border-radius: 0; box-shadow: none; border-color: var(--border); }
-.td-study-toc-head.td-study-toc-head { font: 600 12.5px/1 var(--font-main); letter-spacing: .22em; text-transform: uppercase; color: var(--text-muted); }
+.td-study-toc-head.td-study-toc-head { font: 600 var(--fs-xs)/1 var(--font-main); letter-spacing: .22em; text-transform: uppercase; color: var(--text-muted); }
 
 @media (max-width: 560px) {
   .cz-qno { font-size: 150px; top: -.3em; }
@@ -726,10 +759,13 @@ input[type="range"].ac-accent { accent-color: var(--text-primary); background: t
   .cz-auth-steps li { animation: czFadeUp .9s var(--cz-ease) both; }
   .cz-auth-steps li:nth-child(2) { animation-delay: .12s; } .cz-auth-steps li:nth-child(3) { animation-delay: .24s; }
 }
-@media (max-width: 900px) {
+@media (max-width: 980px) {
   .auth-layout.auth-layout { grid-template-columns: minmax(0, 1fr); place-items: center; padding: 64px 16px 32px; }
   .auth-layout.auth-layout > .auth-card { justify-self: center; max-width: 460px; }
   .cz-auth-aside { display: none; }
+  /* 🔧 (2026-11-11, đợt 40) Chữ "ZENITH" viền khổng lồ (::before ở mục 7) đè lên mép dưới thẻ đăng nhập khi thẻ chiếm gần trọn màn điện
+     thoại. Trên điện thoại thẻ biểu mẫu là thứ duy nhất cần thấy — bỏ chữ nền. */
+  .auth-layout.auth-layout::before { content: none; }
 }
 
 /* Thanh trên khi in: ẩn lưới (mục 8 của zenith-ui.css đã ẩn khung). */
