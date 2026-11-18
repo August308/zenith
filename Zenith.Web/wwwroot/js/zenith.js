@@ -1964,8 +1964,8 @@ function initSourceChips() {
 
    ━━ VÌ SAO TỰ VIẾT CHỨ KHÔNG NẠP THƯ VIỆN ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
    Nạp marked.js + DOMPurify từ CDN là thêm ~45KB và thêm hai nhà cung cấp bên
-   thứ ba vào đường đi của MỌI câu trả lời; CSP hiện đã phải nới cho jsdelivr
-   (Chart.js) rồi, không nên nới thêm. Phạm vi cần dùng cũng hẹp: đúng những gì
+   thứ ba vào đường đi của MỌI câu trả lời; (🔧 đợt 42: Chart.js và SignalR nay
+   cũng đã tự lưu, CSP chỉ còn 'self' — đừng mở lại.) Phạm vi cần dùng cũng hẹp: đúng những gì
    một câu trả lời học thuật cần. Tự viết thì kiểm soát được hoàn toàn thứ tự
    thoát ký tự — vốn là chỗ duy nhất có thể sinh lỗ hổng XSS.
 

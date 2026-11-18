@@ -1522,6 +1522,10 @@ ol.md-list { list-style: decimal; }
   .chat-sidebar:not(.is-open) .chat-sidebar-head { border-bottom: 0; }
   .td-scope { flex: 1 1 100%; }
   .td-scope-select.td-input { flex: 1; max-width: none; }
+  /* 🔧 (2026-11-16, đợt 41) Ở 390px ô "Phạm vi" tràn ngang 20px (cả trang cuộn ngang được). Phần tử flex mặc định không co
+     nhỏ hơn bề rộng tối thiểu của nội dung, mà bề rộng tối thiểu của một <select> là TÊN TÀI LIỆU DÀI NHẤT trong danh sách.
+     min-width: 0 cho phép cả nhãn lẫn ô chọn co theo màn hình; tên dài bị cắt "…" bên trong ô như mọi ô chọn khác. */
+  .td-scope, .td-scope-select.td-input { min-width: 0; }
 }
 
 /* Màn đã có ô hỏi AI ngay trên trang ⇒ ẩn bong bóng trợ lý nhanh (nó che nút gửi và lặp chức năng). */

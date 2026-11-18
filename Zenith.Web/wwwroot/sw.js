@@ -19,7 +19,9 @@
 // 🔧 (2026-09-11, đợt 9) Nâng phiên bản cache. Lớp giao diện Thiên đỉnh sửa token trong
 // zenith.css; giữ tên cũ thì service worker trả zenith.css BẢN CŨ từ cache trước (chiến
 // lược stale-while-revalidate ở dưới) và giao diện mới hiện ra lẫn màu cũ ở lần tải đầu.
-const CACHE_VERSION = 'zenith-v34-2026-11-11-dot40';   // 🔧 v34: đợt 40 — rà giao diện: zenith-ui/cinema/landing.css, zenith.js, zenith-motion.js, cinema.js
+const CACHE_VERSION = 'zenith-v36-2026-11-17-dot42';   // 🔧 v36: đợt 42 — SignalR + Chart.js tự lưu ở /lib/, zenith.js (chú thích)
+// v35: đợt 41 — zenith-ui.css (ô Phạm vi không tràn ở màn hẹp), landing.css (hành tinh hiện dần)
+// v34: đợt 40 — rà giao diện: zenith-ui/cinema/landing.css, zenith.js, zenith-motion.js, cinema.js
 // v33 (đợt 39): zenith-ui.css bỏ .icon-tile* và @keyframes spin (không ai dùng)
 // v32: đợt 38 — zenith-ui.css: tiêu đề màn học là h1 (.td-study-title :is(b, h1))
 // v31: đợt 37 — dọn CSS chết (zenith-ui/cinema/landing), trả lại màu sơ đồ tư duy + tổng quan âm thanh, zenith.js bỏ formatDate
@@ -98,7 +100,7 @@ self.addEventListener('fetch', event => {
 
   const url = new URL(req.url);
 
-  // Khác origin (CDN SignalR, Google Fonts…) ⇒ để trình duyệt tự lo
+  // Khác origin (ảnh Cloudinary — từ đợt 42 SignalR/Chart.js đã tự lưu, không còn CDN nào) ⇒ để trình duyệt tự lo
   if (url.origin !== self.location.origin) return;
 
   // (3) Luồng dài & realtime & API động ⇒ luôn đi thẳng ra mạng
@@ -114,7 +116,7 @@ self.addEventListener('fetch', event => {
     url.pathname.startsWith('/js/') ||
     url.pathname.startsWith('/icons/') ||
     url.pathname.startsWith('/fonts/') ||   // 🆕 (đợt 27) phông tự lưu
-    url.pathname.startsWith('/lib/') ||     // 🆕 (đợt 27) thư viện tự lưu (canvas-confetti)
+    url.pathname.startsWith('/lib/') ||     // 🆕 (đợt 27) thư viện tự lưu (canvas-confetti; đợt 34 three/lenis; đợt 42 signalr, chart.js)
     url.pathname === '/manifest.webmanifest' ||
     url.pathname === '/favicon.ico';
 

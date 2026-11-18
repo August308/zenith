@@ -122,9 +122,9 @@
 </section>
 
 @section Scripts {
-    @* KHÔNG nạp signalr.min.js ở đây: _Layout đã nạp từ cdnjs cho mọi trang (dòng ~251).
-       Nạp lần hai sẽ ghi đè biến toàn cục `signalR` giữa lúc duel.js/support.js có thể đang dùng,
-       và bản ở ~/lib/ thì KHÔNG tồn tại — BAN-GIAO mục 9 đang bảo August xoá cả thư mục đó. *@
+    @* KHÔNG nạp signalr.min.js ở đây: _Layout đã nạp cho mọi trang.
+       Nạp lần hai sẽ ghi đè biến toàn cục `signalR` giữa lúc duel.js/support.js có thể đang dùng.
+       🔧 (đợt 42) Từ đợt này _Layout nạp bản tự lưu ~/lib/signalr/signalr.min.js thay cho cdnjs — vẫn chỉ MỘT chỗ nạp. *@
     @* Bộ máy nạp TRƯỚC — xem chú thích cùng chỗ trong Play.cshtml. *@
     <script src="~/js/word-shooter-engine.js" nonce="@CspNonce.Of(Context)" asp-append-version="true"></script>
     <script src="~/js/word-shooter-duel.js" nonce="@CspNonce.Of(Context)" asp-append-version="true"></script>

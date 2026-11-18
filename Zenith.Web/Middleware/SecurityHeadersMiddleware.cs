@@ -18,7 +18,7 @@ namespace Zenith.Web.Middleware;
 ///   • <c>script-src-elem</c> — chi phối THẺ &lt;script&gt;
 ///   • <c>script-src-attr</c> — chi phối THUỘC TÍNH xử lý sự kiện (onclick…)
 /// Nhờ vậy siết được phần nguy hiểm mà không phải viết lại 44 chỗ:
-///   script-src-elem 'self' 'nonce-XXXX' https://cdnjs…   ⟶ thẻ script lạ bị CHẶN
+///   script-src-elem 'self' 'nonce-XXXX'                  ⟶ thẻ script lạ bị CHẶN
 ///   script-src-attr 'unsafe-inline'                      ⟶ onclick sẵn có vẫn chạy
 ///
 /// ━━ 🔧 (2026-09-20, đợt 17) ĐÃ ĐÓNG PHẦN CÒN HỞ ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -39,14 +39,23 @@ namespace Zenith.Web.Middleware;
 /// ━━ VÌ SAO VẪN GIỮ script-src (KHÔNG HẬU TỐ) ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 /// Trình duyệt CŨ không hiểu -elem/-attr sẽ bỏ qua hai dòng đó và dùng <c>script-src</c>.
 /// Bỏ dòng dự phòng ấy đi thì trên trình duyệt cũ chính sách rơi về <c>default-src 'self'</c>
-/// — CHẶT HƠN chứ không lỏng hơn, nhưng chặt tới mức HỎNG: không còn cdnjs/jsdelivr nên
-/// SignalR và Chart.js không tải được, và 44 thuộc tính onclick chết theo. Dòng dự phòng ở
-/// đây là để trình duyệt cũ vẫn DÙNG ĐƯỢC, không phải để an toàn hơn.
+/// — CHẶT HƠN chứ không lỏng hơn, nhưng chặt tới mức HỎNG: mọi khối script nội tuyến (có nonce,
+/// mà trình duyệt cũ không hiểu nonce) chết theo. Dòng dự phòng ở đây là để trình duyệt cũ vẫn
+/// DÙNG ĐƯỢC, không phải để an toàn hơn.
+/// (🔧 đợt 42: bản cũ của đoạn này còn nhắc "không còn cdnjs/jsdelivr nên SignalR và Chart.js không tải
+///  được" — nay hai thư viện đó đã tự lưu trong wwwroot/lib nên lý do ấy không còn, xem dưới.)
 ///
 /// Trình duyệt MỚI thì -elem/-attr THẮNG, nên 'unsafe-inline' trong dòng dự phòng hoàn toàn
 /// không làm yếu chính sách thực tế đang áp dụng.
 /// (Chú thích đầu tiên ở đây viết ngược — nó bảo bỏ dòng này đi thì chính sách "lỏng hơn".
 ///  Sai, và cái sai đó sẽ dẫn người sau tới kết luận rằng default-src mới là đường dễ dãi.)
+///
+/// ━━ 🔧 (2026-11-17, đợt 42) KHÔNG CÒN NGUỒN BÊN NGOÀI NÀO ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+/// SignalR (trước tải từ cdnjs) và Chart.js (trước tải từ jsdelivr) nay tự lưu trong wwwroot/lib; phông chữ đã tự lưu
+/// từ đợt 27. Rà toàn bộ Views + wwwroot: không còn thẻ nào trỏ tới cdnjs.cloudflare.com, cdn.jsdelivr.net,
+/// fonts.googleapis.com hay fonts.gstatic.com ⇒ bỏ cả bốn khỏi chính sách. Để lại một nguồn không dùng tới là để
+/// sẵn một chỗ cho mã lạ: ai chèn được thẻ script trỏ tới thư viện cũ có lỗ hổng trên CDN đó thì trình duyệt vẫn
+/// chạy. Ngoại lệ duy nhất còn lại: ảnh từ res.cloudinary.com (img-src — nơi lưu ảnh đại diện, tài liệu).
 ///
 /// ━━ VỀ style-src ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 /// Vẫn cần 'unsafe-inline'. Đợt 6 đã bỏ 296 trong 331 thuộc tính style="" (xem tầng nguyên
@@ -77,7 +86,7 @@ public class SecurityHeadersMiddleware
 
         // Dòng DỰ PHÒNG cho trình duyệt chưa hỗ trợ -elem/-attr. Trình duyệt mới bỏ qua nó
         // cho script vì đã có hai dòng cụ thể hơn ngay dưới.
-        "script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com https://cdn.jsdelivr.net",
+        "script-src 'self' 'unsafe-inline'",
 
         // Thuộc tính xử lý sự kiện nội tuyến (44 chỗ) — xem phần "PHẦN CÒN HỞ" ở chú thích lớp.
         // 🔧 (2026-09-20, đợt 17) 'none' — KHÔNG thuộc tính xử lý sự kiện nội tuyến nào được
@@ -86,8 +95,8 @@ public class SecurityHeadersMiddleware
         // quay lại đúng như cũ mà nhìn vào chính sách thì tưởng đã đóng.
         "script-src-attr 'none'",
 
-        "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com",
-        "font-src 'self' data: https://fonts.gstatic.com https://cdnjs.cloudflare.com",
+        "style-src 'self' 'unsafe-inline'",
+        "font-src 'self' data:",
         // Ảnh đại diện + tài liệu nằm trên Cloudinary; data:/blob: cho phần xem trước ảnh trước khi tải lên
         "img-src 'self' data: blob: https://res.cloudinary.com",
         // 'self' đã bao gồm cả WebSocket cùng nguồn (SignalR) theo chuẩn CSP hiện hành
@@ -128,8 +137,7 @@ public class SecurityHeadersMiddleware
         // Dùng phép gán có kiểm tra: nếu proxy/host đã đặt sẵn thì không ghi đè
         if (!headers.ContainsKey("Content-Security-Policy"))
             headers["Content-Security-Policy"] =
-                CspTinh + $"; script-src-elem 'self' 'nonce-{nonce}' " +
-                "https://cdnjs.cloudflare.com https://cdn.jsdelivr.net";
+                CspTinh + $"; script-src-elem 'self' 'nonce-{nonce}'";
 
         // Chặn trình duyệt "đoán" kiểu file — nguồn gốc của nhiều lỗ XSS qua file tải lên
         headers["X-Content-Type-Options"] = "nosniff";

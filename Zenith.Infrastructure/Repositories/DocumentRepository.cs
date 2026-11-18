@@ -1,3 +1,4 @@
+using Zenith.Application.Common;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Zenith.Domain.Entities;
@@ -11,14 +12,74 @@ public class DocumentRepository : BaseRepository<Document>, IDocumentRepository
 {
     private readonly ILogger<DocumentRepository> _logger;
 
-    public DocumentRepository(AppDbContext db, ILogger<DocumentRepository> logger) : base(db)
+    // 🆕 (2026-11-16, đợt 41) Bộ nhớ đệm đọc của request — xem RequestReadCache.
+    private readonly RequestReadCache? _cache;
+    private static readonly Type[] PhuThuocTaiLieu = { typeof(Document) };
+
+    public DocumentRepository(AppDbContext db, ILogger<DocumentRepository> logger, RequestReadCache? cache = null) : base(db)
     {
         _logger = logger;
+        _cache = cache;
     }
-    public async Task<IReadOnlyList<Document>> GetByUserIdAsync(Guid userId, CancellationToken ct = default)
-        => await _set.Where(d => d.UserId == userId).OrderByDescending(d => d.CreatedAt).ToListAsync(ct);
+    // 🔧 (2026-11-16, đợt 41) Nhớ trong request: Bảng điều khiển + huy hiệu, Hồ sơ + huy hiệu đều đọc danh sách này hai
+    // lần. Bản theo dõi (tracked) giữ nguyên — ReprocessDocumentCommand sửa thẳng các phần tử rồi lưu; lưu xong thì
+    // UnitOfWork xoá mục này (Document đổi), lần đọc sau ra bản mới.
+    public Task<IReadOnlyList<Document>> GetByUserIdAsync(Guid userId, CancellationToken ct = default)
+    {
+        async Task<IReadOnlyList<Document>> Nap()
+            => await _set.Where(d => d.UserId == userId).OrderByDescending(d => d.CreatedAt).ToListAsync(ct);
+        return _cache is null ? Nap() : _cache.GetOrLoadAsync("tai-lieu-cua:" + userId.ToString("N"), PhuThuocTaiLieu, Nap);
+    }
     public async Task<Document?> GetWithChunksAsync(Guid documentId, CancellationToken ct = default)
         => await _set.Include(d => d.Chunks).FirstOrDefaultAsync(d => d.Id == documentId, ct);
+
+    /// <summary>
+    /// 🆕 (2026-11-17, đợt 42) Xem IDocumentRepository.GetForReadingAsync.
+    ///
+    /// ━━ VÌ SAO KHÔNG DÙNG LẠI GetWithChunksAsync ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    /// Include(Chunks) dịch thành MỘT câu JOIN: mỗi đoạn văn là một dòng, và MỖI dòng mang lại TOÀN BỘ cột của tài
+    /// liệu. Tài liệu 86 đoạn (cỡ tài liệu thật của August) thì Summary, StudyBriefJson… bị gửi lặp 86 lần từ Somee về
+    /// Render; tạo thêm sơ đồ tư duy (MindMapJson, tối đa hơn 40 nghìn ký tự) và tổng quan âm thanh (AudioOverviewJson,
+    /// tối đa ~17 nghìn ký tự) thì mỗi lần mở trình đọc phải kéo thêm cỡ vài MB chỉ để bỏ đi — mà đó lại đúng là tài
+    /// liệu được mở nhiều nhất khi demo. SQL Server gửi nvarchar 2 byte/ký tự.
+    ///
+    /// ĐO bằng chính hai câu SQL trên tài liệu mẫu 86 đoạn (đoạn 1.500 ký tự + ngữ cảnh 250, tóm tắt 1.000, bản tóm
+    /// lược 4.000): bản cũ trả 1.207 KB, bản này 491 KB; khi tài liệu có thêm sơ đồ (15.000 ký tự) + âm thanh
+    /// (10.000 ký tự): bản cũ 5.406 KB, bản này vẫn 491 KB. Các trường màn đọc dùng giống hệt nhau.
+    ///
+    /// Bản này chọn ĐÚNG các cột ba màn đọc dùng (đối chiếu GetDocumentReaderQuery, GetDocumentOutlineQuery,
+    /// CourseRules.CanReadDocumentAsync) ⇒ vẫn MỘT lượt đi-về CSDL như cũ, nhưng phần lặp trên mỗi dòng chỉ còn vài
+    /// cột ngắn + Summary. Đổi sang AsSplitQuery cũng hết lặp nhưng tốn thêm một lượt đi-về (~0,19 s đo trên Render)
+    /// cho mọi lần mở — với tài liệu chưa có sơ đồ/âm thanh thì còn chậm hơn bản cũ.
+    ///
+    /// Không theo dõi (projection) ⇒ còn bớt được việc ChangeTracker dò 86 thực thể khi màn Đọc + hỏi gọi
+    /// SaveChangesAsync cho phiên chat ngay sau đó.
+    /// </summary>
+    public async Task<Document?> GetForReadingAsync(Guid documentId, CancellationToken ct = default)
+        => await _set
+            .Where(d => d.Id == documentId)
+            .Select(d => new Document
+            {
+                Id = d.Id,
+                UserId = d.UserId,
+                CourseId = d.CourseId,
+                Title = d.Title,
+                Summary = d.Summary,
+                Status = d.Status,
+                TextFormatVersion = d.TextFormatVersion,
+                Chunks = d.Chunks
+                    .OrderBy(c => c.ChunkIndex)
+                    .Select(c => new DocumentChunk
+                    {
+                        Id = c.Id,
+                        DocumentId = c.DocumentId,
+                        ChunkIndex = c.ChunkIndex,
+                        Content = c.Content,
+                        Context = c.Context
+                    })
+                    .ToList()
+            })
+            .FirstOrDefaultAsync(ct);
     public async Task AddChunkAsync(DocumentChunk chunk, CancellationToken ct = default)
         => await _db.DocumentChunks.AddAsync(chunk, ct);
     public async Task DeleteChunksAsync(Guid documentId, CancellationToken ct = default)

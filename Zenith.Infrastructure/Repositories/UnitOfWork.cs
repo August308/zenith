@@ -1,3 +1,4 @@
+using Zenith.Application.Common;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Zenith.Domain.Interfaces;
@@ -54,18 +55,32 @@ public class UnitOfWork : IUnitOfWork
     /// </summary>
     private readonly ILoggerFactory _loggerFactory;
 
+    /// <summary>
+    /// 🆕 (2026-11-16, đợt 41) Bộ nhớ đệm đọc của request — dùng chung cho các repository của UnitOfWork này.
+    /// Xem RequestReadCache để biết vì sao và vì sao an toàn.
+    /// </summary>
+    private readonly RequestReadCache _cache = new();
+
     public UnitOfWork(AppDbContext db, ILoggerFactory loggerFactory)
     {
         _db = db;
         _loggerFactory = loggerFactory;
+
+        // 🆕 (2026-11-16, đợt 41) Ngay TRƯỚC mỗi lần lưu: xoá mọi mục nhớ phụ thuộc vào bảng sắp đổi. Gắn vào sự kiện của
+        // CHÍNH DbContext (chứ không chỉ vào SaveChangesAsync bên dưới) để bắt cả những nơi gọi _db.SaveChangesAsync
+        // trực tiếp. Đọc ChangeTracker ở đây là an toàn: SaveChanges vốn tự chạy DetectChanges ngay sau đó.
+        _db.SavingChanges += (_, _) => _cache.Invalidate(_db.ChangeTracker.Entries()
+            .Where(e => e.State is EntityState.Added or EntityState.Modified or EntityState.Deleted)
+            .Select(e => e.Metadata.ClrType)
+            .ToHashSet());
     }
 
-    public IUserRepository Users => _users ??= new UserRepository(_db);
-    public IDocumentRepository Documents => _documents ??= new DocumentRepository(_db, _loggerFactory.CreateLogger<DocumentRepository>());
-    public IQuizRepository Quizzes => _quizzes ??= new QuizRepository(_db);
+    public IUserRepository Users => _users ??= new UserRepository(_db, _cache);
+    public IDocumentRepository Documents => _documents ??= new DocumentRepository(_db, _loggerFactory.CreateLogger<DocumentRepository>(), _cache);
+    public IQuizRepository Quizzes => _quizzes ??= new QuizRepository(_db, _cache);
     public IChatRepository Chats => _chats ??= new ChatRepository(_db);
-    public IFlashcardRepository Flashcards => _flashcards ??= new FlashcardRepository(_db);
-    public IActivityLogRepository ActivityLogs => _activityLogs ??= new ActivityLogRepository(_db);
+    public IFlashcardRepository Flashcards => _flashcards ??= new FlashcardRepository(_db, _cache);
+    public IActivityLogRepository ActivityLogs => _activityLogs ??= new ActivityLogRepository(_db, _cache);
     public IWeaknessSnapshotRepository WeaknessSnapshots => _weaknessSnapshots ??= new WeaknessSnapshotRepository(_db);
     public IDocumentNoteRepository DocumentNotes => _documentNotes ??= new DocumentNoteRepository(_db);
     public IStudyReminderRepository StudyReminders => _studyReminders ??= new StudyReminderRepository(_db);   // 🆕 (2026-09-11, đợt 9)
@@ -100,7 +115,8 @@ public class UnitOfWork : IUnitOfWork
     /// 🆕 (2026-09-03) Xem chú thích trong IUnitOfWork — dùng trong khối catch sau khi
     /// SaveChangesAsync ném, và giữa các vòng lặp của job chạy trên nhiều người dùng.
     /// </summary>
-    public void ClearTracking() => _db.ChangeTracker.Clear();
+    // 🔧 (2026-11-16, đợt 41) Bỏ theo dõi thì bỏ luôn bộ nhớ đọc: các vòng lặp việc nền gọi hàm này sau mỗi người dùng.
+    public void ClearTracking() { _db.ChangeTracker.Clear(); _cache.Clear(); }
 
     public async Task<int> SaveChangesAsync(CancellationToken ct = default)
         => await _db.SaveChangesAsync(ct);
@@ -131,8 +147,12 @@ public class UnitOfWork : IUnitOfWork
     public async Task CommitTransactionAsync(CancellationToken ct = default)
         => await _db.Database.CommitTransactionAsync(ct);
 
+    // 🔧 (2026-11-16, đợt 41) Huỷ giao dịch: những gì đã đọc trong giao dịch có thể đã khác cơ sở dữ liệu thật — bỏ hết.
     public async Task RollbackTransactionAsync(CancellationToken ct = default)
-        => await _db.Database.RollbackTransactionAsync(ct);
+    {
+        _cache.Clear();
+        await _db.Database.RollbackTransactionAsync(ct);
+    }
 
     public void Dispose() => _db.Dispose();
 }

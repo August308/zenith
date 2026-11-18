@@ -523,8 +523,10 @@ else
 @section Scripts {
     @* 🔧 (2026-09-15) GHIM PHIÊN BẢN. "npm/chart.js" không số hiệu luôn trỏ tới bản mới nhất,
        nên một bản Chart.js lớn phát hành là biểu đồ điểm yếu có thể vỡ mà không ai đụng vào mã.
-       Đây là script bên ngoài duy nhất trong ứng dụng chưa ghim — signalr đã ghim 8.0.0. *@
-    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+       🔧 (2026-11-17, đợt 42) TỰ LƯU luôn (Chart.js 4.4.1 y nguyên từ npm) thay vì tải từ jsdelivr: đo trên máy thật
+       khi chưa có bản lưu, riêng bước mở kết nối tới jsdelivr đã ~390 ms, cả lượt tải ~480 ms — ngay trên trang Điểm yếu,
+       một trong những trang demo chính. Nay đi chung kết nối với trang, nén brotli, cache immutable. *@
+    <script src="~/lib/chartjs/chart.umd.js" asp-append-version="true"></script>
     <script nonce="@CspNonce.Of(Context)">
         // 🆕 (2026-09-18, đợt 15) "Bạn đang hiểu nhầm điều gì?" — gọi khi bấm.
         //

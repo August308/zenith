@@ -4,6 +4,7 @@ using Zenith.Application.Common.Interfaces;
 using Zenith.Application.Features.Support;
 using Zenith.Domain.Interfaces;
 using Zenith.Infrastructure.Services.Notification.Hubs;
+using Zenith.Web.Helpers;
 
 namespace Zenith.Web.Controllers;
 
@@ -56,7 +57,7 @@ public class AdminSupportController : AdminControllerBase
         var t = await Uow.SupportThreads.GetByIdAsync(id, ct);
         if (t == null) return NotFound();
         var loi = SupportRules.Validate(null, body, false);
-        var laJson = Request.Headers["X-Requested-With"] == "fetch";
+        var laJson = Request.IsBackgroundFetch();
         if (loi.Count > 0) return laJson ? BadRequest(new { error = string.Join(" ", loi) }) : Redirect($"/admin/support/{id}");
         var msg = await SupportMessaging.AppendAsync(Uow, _hub, t, CurrentUser.UserId!.Value, fromAdmin: true, body!.Trim(), "Admin · " + (CurrentUserEntity?.FullName ?? ""), ct);
         return laJson ? Json(msg) : Redirect($"/admin/support/{id}");

@@ -75,7 +75,10 @@ public class GetDocumentOutlineQueryHandler
     public async Task<Result<DocumentOutlineDto>> HandleAsync(
         GetDocumentOutlineQuery query, CancellationToken ct = default)
     {
-        var doc = await _uow.Documents.GetWithChunksAsync(query.DocumentId, ct);
+        // 🔧 (2026-11-17, đợt 42) GetForReadingAsync thay GetWithChunksAsync: cùng một câu SQL nhưng không kéo lặp các cột
+        // nặng của tài liệu (bản tóm lược, sơ đồ tư duy, tổng quan âm thanh) theo từng đoạn văn — xem chú thích ở
+        // DocumentRepository. Màn này chỉ ĐỌC; mọi trường nó dùng đều có trong bản rút gọn.
+        var doc = await _uow.Documents.GetForReadingAsync(query.DocumentId, ct);
 
         // Cùng một thông báo cho "không tồn tại" và "không phải của bạn" — phân biệt hai
         // trường hợp là để lộ tài liệu nào có thật trên hệ thống. Giống GetDocumentReaderQuery.

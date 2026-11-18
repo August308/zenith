@@ -7,6 +7,17 @@ public interface IDocumentRepository : IRepository<Document>
 {
     Task<IReadOnlyList<Document>> GetByUserIdAsync(Guid userId, CancellationToken ct = default);
     Task<Document?> GetWithChunksAsync(Guid documentId, CancellationToken ct = default);
+
+    /// <summary>
+    /// 🆕 (2026-11-17, đợt 42) Tài liệu + đoạn văn CHỈ ĐỂ ĐỌC (trình đọc, dàn ý, màn Đọc + hỏi) — vẫn một câu SQL,
+    /// nhưng chỉ mang những cột các màn đó dùng.
+    ///
+    /// Trả về thực thể KHÔNG được theo dõi và THIẾU CỘT: chỉ có Id, UserId, CourseId, Title, Summary, Status,
+    /// TextFormatVersion và đoạn văn (Id, DocumentId, ChunkIndex, Content, Context). StudyBriefJson, MindMapJson,
+    /// AudioOverviewJson, FilePath… luôn rỗng ⇒ KHÔNG dùng để sửa rồi lưu, cũng không dùng cho màn cần các cột đó —
+    /// những chỗ ấy vẫn gọi <see cref="GetWithChunksAsync"/>.
+    /// </summary>
+    Task<Document?> GetForReadingAsync(Guid documentId, CancellationToken ct = default);
     Task AddChunkAsync(DocumentChunk chunk, CancellationToken ct = default);
     Task DeleteChunksAsync(Guid documentId, CancellationToken ct = default);
 

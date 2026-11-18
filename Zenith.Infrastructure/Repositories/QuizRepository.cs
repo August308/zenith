@@ -1,3 +1,4 @@
+using Zenith.Application.Common;
 using Microsoft.EntityFrameworkCore;
 using Zenith.Domain.Entities;
 using Zenith.Domain.Interfaces.Repositories;
@@ -7,7 +8,12 @@ namespace Zenith.Infrastructure.Repositories;
 
 public class QuizRepository : BaseRepository<Quiz>, IQuizRepository
 {
-    public QuizRepository(AppDbContext db) : base(db) { }
+    // 🆕 (2026-11-16, đợt 41) Bộ nhớ đệm đọc của request — xem RequestReadCache. null = không nhớ (vd. dựng tay trong test).
+    private readonly RequestReadCache? _cache;
+    private static readonly Type[] PhuThuocQuiz = { typeof(Quiz) };
+    private static readonly Type[] PhuThuocLuotLam = { typeof(QuizAttempt), typeof(Quiz), typeof(Question) };
+
+    public QuizRepository(AppDbContext db, RequestReadCache? cache = null) : base(db) { _cache = cache; }
     // 🔧 (2026-09-03) AsNoTracking: đã kiểm cả năm nơi gọi (GetQuizDetailQuery,
     // SubmitQuizCommand, GenerateDailyChallengeCommand, CreateRetryQuizCommand) — không nơi
     // nào SỬA quiz hay câu hỏi lấy về; hai lệnh tạo bài mới chỉ ĐỌC để sao chép nội dung
@@ -15,8 +21,10 @@ public class QuizRepository : BaseRepository<Quiz>, IQuizRepository
     // và mỗi lượt nộp bài là tiết kiệm thật, không đánh đổi gì.
     public async Task<Quiz?> GetWithQuestionsAsync(Guid quizId, CancellationToken ct = default)
         => await _set.AsNoTracking().Include(q => q.Questions).FirstOrDefaultAsync(q => q.Id == quizId, ct);
-    public async Task<IReadOnlyList<Quiz>> GetByUserIdAsync(Guid userId, CancellationToken ct = default)
-        => await _set.Where(q => q.UserId == userId && q.IsActive).OrderByDescending(q => q.CreatedAt).ToListAsync(ct);
+    // 🔧 (2026-11-16, đợt 41) Nhớ trong request: Hồ sơ, Nhắc lịch, Tìm kiếm… gọi hàm này hai lần mỗi trang.
+    public Task<IReadOnlyList<Quiz>> GetByUserIdAsync(Guid userId, CancellationToken ct = default)
+        => Nho("quiz-cua:" + userId.ToString("N"), PhuThuocQuiz,
+            async () => (IReadOnlyList<Quiz>)await _set.Where(q => q.UserId == userId && q.IsActive).OrderByDescending(q => q.CreatedAt).ToListAsync(ct));
     public async Task<IReadOnlyList<QuizAttempt>> GetAttemptsAsync(Guid userId, Guid quizId, CancellationToken ct = default)
         => await _db.QuizAttempts.Where(a => a.UserId == userId && a.QuizId == quizId).OrderByDescending(a => a.CompletedAt).ToListAsync(ct);
     /// <summary>
@@ -35,15 +43,23 @@ public class QuizRepository : BaseRepository<Quiz>, IQuizRepository
     ///   hơn nữa: SaveChanges cuối job sẽ ghi lại mọi thực thể đã bị sửa vô ý của mọi người.
     ///
     /// Bên gọi trong vòng lặp dài vẫn nên gọi thêm IUnitOfWork.ClearTracking() sau mỗi vòng.
+    ///
+    /// 🔧 (2026-11-16, đợt 41) Nhớ trong request (RequestReadCache). Trang Điểm yếu gọi hàm này ba lần — báo cáo, kế
+    /// hoạch ôn, hồ sơ 6 yếu tố — mỗi lần HAI câu SQL vì AsSplitQuery: sáu vòng mạng tới Somee cho cùng một dữ liệu.
+    /// Kết quả là AsNoTracking và không nơi gọi nào sửa nó (đã rà 22 nơi gọi), nên dùng chung một bản là an toàn.
     /// </summary>
-    public async Task<IReadOnlyList<QuizAttempt>> GetAllAttemptsByUserAsync(Guid userId, CancellationToken ct = default)
-        => await _db.QuizAttempts
-            .AsNoTracking()
-            .AsSplitQuery()
-            .Include(a => a.Quiz).ThenInclude(q => q.Questions)
-            .Where(a => a.UserId == userId)
-            .OrderByDescending(a => a.CompletedAt)
-            .ToListAsync(ct);
+    public Task<IReadOnlyList<QuizAttempt>> GetAllAttemptsByUserAsync(Guid userId, CancellationToken ct = default)
+        => Nho("luot-lam-cua:" + userId.ToString("N"), PhuThuocLuotLam,
+            async () => (IReadOnlyList<QuizAttempt>)await _db.QuizAttempts
+                .AsNoTracking()
+                .AsSplitQuery()
+                .Include(a => a.Quiz).ThenInclude(q => q.Questions)
+                .Where(a => a.UserId == userId)
+                .OrderByDescending(a => a.CompletedAt)
+                .ToListAsync(ct));
+
+    private Task<T> Nho<T>(string khoa, Type[] phuThuoc, Func<Task<T>> nap)
+        => _cache is null ? nap() : _cache.GetOrLoadAsync(khoa, phuThuoc, nap);
     // 🆕 (2026-09-12, đợt 10) Contains trên danh sách Id dịch thành IN (...) — danh sách quiz
     // của một khoá chỉ vài chục phần tử, không chạm giới hạn 2100 tham số của SQL Server.
     public async Task<IReadOnlyList<QuizAttempt>> GetAttemptsByUserForQuizzesAsync(Guid userId, IReadOnlyCollection<Guid> quizIds, CancellationToken ct = default)

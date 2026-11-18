@@ -1,7 +1,7 @@
 # 📋 BÀN GIAO — Dự án Zenith
 
 > **Dành cho phiên trò chuyện MỚI.** Đọc hết file này trước khi làm bất cứ việc gì.
-> Cập nhật: 11/11/2026 · Sau đợt 40 · Phiên bản service worker `zenith-v34-2026-11-11-dot40`
+> Cập nhật: 17/11/2026 · Sau đợt 42 (BẢN CHỐT) · Phiên bản service worker `zenith-v36-2026-11-17-dot42`
 
 ---
 
@@ -1944,7 +1944,201 @@ Rà thêm trước khi push: biến CSS dùng mà không khai báo (0), `asp-act
 id trùng thật (0 — các chỗ trùng đều nằm ở hai nhánh if/else), mọi đường dẫn trong danh sách tải sẵn của `sw.js` đều có tệp.
 Trên bản Render (đợt 38) ở khổ 390px: 32 trang người học + quản trị không tràn ngang, không ảnh hỏng, không nút thiếu tên,
 console 0 lỗi. Giữ nguyên nhãn thứ 10px của nhiệt đồ: cố ý khớp hàng ô 12px và đã `aria-hidden`.
-**CHƯA:** deploy Render rồi xem lại các màn trên.
+**CHƯA:** deploy Render rồi xem lại các màn trên. ✅ (16/11) Đã kiểm: bản Render chạy đúng đợt 40 (`sw.js` v34, 7 tệp giao
+diện trùng mã băm với máy August).
+
+## 6y. ĐỢT 41 (16/11) — TỐI ƯU HỆ THỐNG: MÁY CHỦ, MÃ, GIAO DIỆN
+
+August yêu cầu "tối ưu lại hệ thống về cả code và giao diện" và chốt phạm vi: **chỉ thay đổi an toàn** — không migration,
+không đổi cách các chức năng hoạt động, giữ phong cách điện ảnh; rà toàn bộ, ưu tiên Trang chủ, Hỏi tài liệu, Đọc + hỏi,
+Tổng quan, Điểm yếu (tuần này có buổi kiểm tra giữa kỳ, demo trực tiếp).
+
+### 6y.1 Đo trước khi sửa: thời gian một trang ≈ số câu SQL × độ trễ tới CSDL
+- Bản Render đợt 40 (đã thức, lần mở thứ hai): **Tổng quan ~3,2 s, Điểm yếu ~2,4 s, Hỏi tài liệu ~1,9 s**. Máy chỉ có 0,1 CPU
+  nhưng phần xử lý của mỗi trang rất nhỏ; thứ tốn thời gian là **mỗi câu SQL một vòng đi-về Render (Singapore) → Somee,
+  đo được ≈ 0,15–0,2 s**. Vậy cách duy nhất làm trang nhanh hơn mà không đổi hạ tầng là **bớt số câu SQL mỗi trang**.
+- Cách đếm (chỉ nằm trong phiên làm việc của Claude, không đưa vào dự án): dựng ứng dụng thật bằng `WebApplicationFactory`
+  + SQLite trong bộ nhớ + một `DbCommandInterceptor` đếm câu lệnh; mở 37 trang bằng tài khoản demo (sinh viên, quản trị,
+  khách), lưu HTML từng trang. Sau mỗi thay đổi so HTML với bản trước đợt 41 (bỏ qua GUID) ⇒ biết chắc **người dùng nhìn
+  thấy y hệt**, chỉ số câu SQL thay đổi.
+
+### 6y.2 Máy chủ: bớt câu SQL, HTML ra giống hệt
+- **Khung trang một câu.** `ZenithControllerBase` trước đây tốn 3 câu ở MỌI trang: người dùng, số thẻ đến hạn (chấm đỏ ở
+  menu), cảnh báo chưa đọc. Nay `IUserRepository.GetPageFrameAsync` gộp thành **1 câu** (hai truy vấn con vô hướng). Người
+  dùng vẫn được EF theo dõi như `GetByIdAsync` ⇒ mã phía sau dùng y như cũ (`FindAsync` sau đó lấy lại từ bản đồ định danh,
+  không thêm câu nào). Cảnh báo chỉ nạp đầy đủ khi thật sự có (hiếm). Lệnh gọi nền (`fetch`) giữ đúng 1 câu như trước.
+  Hàm đếm thẻ đến hạn dùng ĐÚNG điều kiện của `FlashcardRepository.CountDueAsync` (`NextReviewAt <= DateTime.UtcNow`).
+- **Bộ nhớ đệm đọc trong một request** — `Zenith.Application/Common/RequestReadCache.cs` (9 test). Trong cùng một request,
+  nhiều handler gọi lại cùng một truy vấn (vd. danh sách lượt làm quiz ở Điểm yếu bị gọi 4 lần; danh sách tài liệu; số thẻ
+  đến hạn). Nay lần đầu chạy SQL, các lần sau lấy lại kết quả. Vì sao không đọc phải dữ liệu cũ:
+  1. Mỗi mục ghi các **kiểu entity** nó phụ thuộc; `UnitOfWork` nghe `DbContext.SavingChanges` và loại mọi mục phụ thuộc
+     kiểu vừa thêm/sửa/xoá — TRƯỚC khi lưu, nên lần đọc sau luôn chạy SQL thật.
+  2. `ClearTracking()` và rollback giao dịch xoá sạch bộ đệm.
+  3. Sống cùng `UnitOfWork` (scoped) ⇒ không bao giờ lẫn giữa hai request hay hai người dùng. Tối đa 32 mục.
+  Áp cho: `QuizRepository.GetByUserIdAsync` + `GetAllAttemptsByUserAsync`, `FlashcardRepository.GetByUserIdAsync` +
+  `CountDueAsync`, `DocumentRepository.GetByUserIdAsync`, `ActivityLogRepository.GetDailyActivityAsync`. Câu truy vấn bên
+  trong mỗi hàm **giữ nguyên** (kể cả `AsNoTracking`/`AsSplitQuery`/tracked như cũ).
+- **Kết quả (đếm trên cùng dữ liệu demo):**
+
+| Trang | Câu SQL trước → sau | | Trang | Câu SQL trước → sau |
+|---|---|---|---|---|
+| Tổng quan `/dashboard` | 15 → 12 | | Hồ sơ `/profile` | 15 → 8 |
+| Điểm yếu `/analysis` | 16 → 10 | | Gia sư `/tutor` | 9 → 5 |
+| Hỏi tài liệu `/chat` | 9 → 7 | | Nhắc ôn `/reminder` | 10 → 7 |
+| Đọc + hỏi `/document/study/…` | 8 → 6 | | Ôn thẻ `/flashcard/review` | 5 → 2 |
+| Báo cáo `/report` | 9 → 7 | | Mọi trang còn lại | −2 mỗi trang |
+
+  **Tổng 30 trang có đăng nhập: 192 → 124 câu (−35%).** Ước tính trên Render (mỗi câu ≈ 0,15–0,2 s): Tổng quan nhanh hơn
+  ~0,5 s, Điểm yếu ~1 s, Hồ sơ ~1,2 s, trang khác ~0,35 s. **Là ước tính — phải đo lại trên web thật (6y.6).**
+
+### 6y.3 Mã
+- `Program.cs` 939 → 841 dòng: đăng ký 63 handler + 2 kho phòng đấu (`DuelRoomStore`, `WordShooterRoomStore`) chuyển sang
+  `Zenith.Web/Startup/FeatureHandlerRegistration.cs` (`AddZenithFeatureHandlers()`), nhóm theo tính năng. Kiểm bằng ứng dụng
+  thật: phân giải đủ 33 controller/hub, **0 thiếu đăng ký**.
+- `Zenith.Web/Helpers/RequestKind.cs`: `IsBackgroundFetch()` / `PrefersNonHtml()` thay 4 chỗ tự so `X-Requested-With` /
+  `Accept` (ZenithControllerBase, AdminSupportController, SupportController, `OnChallenge` trong Program.cs).
+  `GlobalExceptionMiddleware` và `UseStatusCodePages` **cố ý giữ luật riêng** — đổi theo là đổi hành vi trả lỗi.
+
+### 6y.4 Giao diện
+- **Hỏi tài liệu trên điện thoại (390px) tràn ngang 20px** — cả trang có thanh cuộn ngang. `.td-scope` là phần tử flex,
+  `min-width: auto` mặc định nên không co dưới bề rộng tên tài liệu dài trong ô chọn. Sửa: `min-width: 0` trong mốc 980px
+  (`zenith-ui.css`). Quét lại 32 trang ở 390px: **0 trang tràn**.
+- **Tổng quan, người mới:** dòng dẫn luôn là "Tải tài liệu đầu tiên lên" mỗi khi bầu trời chưa có sao — kể cả khi ĐÃ có tài
+  liệu sẵn sàng (sao chỉ có sau khi làm quiz), nói ngược với "1 tài liệu" và bước "XONG" ngay bên dưới. Nay theo đúng thứ tự
+  "Ba bước đầu tiên": chưa có tài liệu → như cũ · có nhưng chưa cái nào sẵn sàng → "Chưa có tài liệu nào sẵn sàng — mở mục
+  Tài liệu để xem tiến độ xử lý" (không nói "đang xử lý" vì có thể đã lỗi) · đã sẵn sàng → "Làm một bài quiz ngắn để bầu
+  trời tri thức bắt đầu sáng". Tài khoản demo (đã có sao) không đổi gì.
+- **Trang chủ mở nhanh hơn trên máy yếu.** Hai vòng lặp sinh ảnh bề mặt hành tinh (524.288 điểm ảnh × nhiễu 5 tầng, rồi
+  26.000 đèn) chạy liền ngay lúc trang tải. Đo bằng Chrome ở **CPU chậm 4×**: DOMContentLoaded **1,65 s → 0,6 s**, màn chờ
+  tắt **2,3 s → 1,2 s** (hẹn giờ 700 ms của màn chờ trước đây không chạy được khi luồng chính bận). Nay dựng **từng lát
+  ≤ 12 ms** rồi nhường luồng chính; xong thì vẽ khung đầu và canvas **hiện dần 0,9 s** (`landing.css`; giảm chuyển động:
+  hiện ngay). Cùng hạt giống, cùng thứ tự gọi số ngẫu nhiên ⇒ **cùng một hành tinh**: so ảnh chụp cũ/mới ở 1366 và 390px,
+  < 0,1% điểm ảnh khác (do góc quay lệch vài khung hình). Lỗi ở bước dựng sau (vd. mất ngữ cảnh WebGL) → `duPhong2D()` vẽ
+  bầu trời 2D như trước.
+- `sw.js` → **v35** (`zenith-v35-2026-11-16-dot41`) vì đổi `zenith-ui.css` và `landing.css`.
+- Đã rà và **không sửa** (đang đúng): Đọc + hỏi, Điểm yếu ở 1366 và 390px.
+
+### 6y.5 Tệp
+Mới: `Zenith.Application/Common/RequestReadCache.cs`, `Zenith.Application.Tests/RequestReadCacheTests.cs`,
+`Zenith.Web/Startup/FeatureHandlerRegistration.cs`, `Zenith.Web/Helpers/RequestKind.cs`.
+Sửa: `IUserRepository.cs` · `UnitOfWork.cs`, `UserRepository.cs`, `QuizRepository.cs`, `FlashcardRepository.cs`,
+`DocumentRepository.cs`, `ActivityLogRepository.cs` · `ZenithControllerBase.cs`, `AdminSupportController.cs`,
+`SupportController.cs`, `Program.cs` · views `Dashboard/Index`, `Home/Index` · `zenith-ui.css`, `landing.css`, `sw.js` ·
+`DAY-LEN-GITHUB.cmd` (lời commit), hai tệp bàn giao.
+
+### 6y.6 Đã kiểm / CHƯA kiểm
+**Đã:** `dotnet build Zenith.sln` 0 lỗi, 0 cảnh báo C# · `dotnet test` **1.890 / 1.890 đạt** (1.881 + 9 ca
+`RequestReadCacheTests`) · `check_all.sh` sạch, 14 mô phỏng xanh · HTML 37 trang so với trước đợt 41: **giống hệt**, trừ trang
+chủ (chỉ khác đoạn script) — Ôn thẻ chỉ khác thứ tự dòng, do dữ liệu demo có nhiều thẻ cùng mốc giờ (hai lần chạy bản cũ cũng
+khác nhau như vậy) · 390px không trang nào tràn · ảnh trang chủ 1366/390px, bật "giảm chuyển động", không lỗi console.
+Không đổi entity / DbContext / cấu hình ⇒ **không migration**.
+**CHƯA:** đo trên Render thật sau khi deploy — mở mỗi trang hai lần (lần đầu có thể đang đánh thức), xem thời gian dòng
+*Document* ở tab Network; so với 3,2 s (Tổng quan) · 2,4 s (Điểm yếu) · 1,9 s (Hỏi tài liệu).
+🔧 (17/11) Đợt 41 CHƯA được push — đi chung đợt 42 trong một lần push. Số "trước" đo lại chính xác hơn ở 6z.1.
+
+### 6y.7 Gợi ý hạ tầng (không làm — ngoài phạm vi "an toàn")
+Sau đợt này phần lớn thời gian mỗi trang vẫn là độ trễ CSDL (≈ 0,15–0,2 s × số câu). Muốn nhanh hơn hẳn thì đặt CSDL **cùng
+vùng** với web (mỗi câu còn vài mili giây). Đó là đổi hạ tầng và dữ liệu — chỉ nên làm sau buổi bảo vệ, nếu cần.
+
+
+## 6z. ĐỢT 42 (17/11) — TỐI ƯU LẦN CUỐI, ĐO CHÍNH XÁC, CHỐT BẢN
+
+August yêu cầu tối ưu thêm một lần "chính xác hơn" rồi **chốt luôn, không thêm hay bớt nữa**. Phạm vi giữ như đợt 41:
+chỉ thay đổi an toàn — không migration, không đổi cách chức năng hoạt động, không đổi giao diện. Khác đợt 41: lần này
+mọi quyết định dựa trên **số đo thật trên web đang chạy**, không ước tính.
+
+### 6z.1 Số đo thật trên Render (17/11, bản đang chạy = đợt 40, tài khoản của August)
+Đo bằng `fetch` từ chính trình duyệt trên máy August (Việt Nam → Cloudflare HKG → Render Singapore), cùng kiểu một lần
+mở trang thật (tải HTML, không lưu bộ đệm), các trang xen kẽ nhau, lấy **trung vị**:
+
+| Trang | Trung vị | | Trang | Trung vị |
+|---|---|---|---|---|
+| (nền mạng: `/sw.js`, không đụng CSDL) | 0,10 s | | Hồ sơ `/profile` | 3,06 s |
+| Tổng quan `/dashboard` | 3,66 s | | Nhắc ôn `/reminder` | 2,43 s |
+| Điểm yếu `/analysis` | 2,57 s | | Gia sư `/tutor` | 2,05 s |
+| Hỏi tài liệu `/chat` | 2,23 s | | Báo cáo `/report` | 2,00 s |
+| Đọc + hỏi `/document/study/…` (9 lần) | 2,04 s | | Bảng xếp hạng | 1,44 s |
+| Chi tiết tài liệu (10 lần) | 1,66 s | | Thẻ ghi nhớ `/flashcard` | 1,39 s |
+| Đọc tài liệu `/document/read/…` (10 lần) | 1,38 s | | Tài liệu `/document` | 1,18 s |
+| Dàn ý `/document/outline/…` (10 lần) | 1,28 s | | Quiz `/quiz` | 1,05 s |
+
+Chia theo số câu SQL của từng trang: **mỗi câu ≈ 0,18–0,25 s**, khớp mô hình của đợt 41. Phần xử lý của máy chủ
+(Razor + tính toán, đo nóng trên bộ đo, không tính SQL) chỉ 3–22 ms/trang ⇒ CPU 0,1 của Render không phải nút thắt.
+Bản này (đợt 41 + 42) bớt 2–7 câu SQL mỗi trang ⇒ đo lại bảng trên sau khi deploy (6z.7).
+
+### 6z.2 Tự lưu SignalR và Chart.js — không còn tải gì từ bên thứ ba
+- **Đo:** khi trình duyệt chưa có bản lưu (đúng cảnh demo trên máy phòng bảo vệ / trình duyệt mới), tải
+  `signalr.min.js` từ cdnjs mất **138 ms** (mở kết nối mới 65 ms) — và đây là script ĐỒNG BỘ đứng trước `zenith.js` trên
+  MỌI trang, nên mọi trang chờ nó. Chart.js từ jsdelivr trên trang Điểm yếu mất **481 ms** (riêng mở kết nối 394 ms).
+- **Sửa:** `wwwroot/lib/signalr/signalr.min.js` (@microsoft/signalr 8.0.0) và `wwwroot/lib/chartjs/chart.umd.js`
+  (chart.js 4.4.1), lấy bằng `npm pack`, giống hệt bản gốc trừ dòng cuối `//# sourceMappingURL=` (không kèm tệp .map).
+  `_Layout` và `Analysis/Index` nạp bằng `asp-append-version` ⇒ đi chung kết nối với trang, nén brotli, cache immutable.
+  Giấy phép: `lib/licenses/signalr-LICENSE.txt`, `chartjs-LICENSE.txt`; bảng `lib/THIRD-PARTY-NOTICES.md`.
+- **CSP chỉ còn `'self'`** cho script/style/phông (`SecurityHeadersMiddleware`): bỏ cdnjs, jsdelivr và hai tên miền Google
+  Fonts (phông đã tự lưu từ đợt 27). Rà toàn bộ Views + wwwroot + mã C#: không còn chỗ nào trỏ tới bốn tên miền đó.
+  Ngoại lệ duy nhất còn lại: ảnh `res.cloudinary.com`. Header thật in ra từ ứng dụng đã kiểm (6z.7).
+- Lợi phụ: buổi demo không còn phụ thuộc CDN ngoài (mạng trường chặn hay chậm cdnjs/jsdelivr thì thông báo thời gian
+  thực / biểu đồ vẫn chạy); bỏ hẳn được chuyện SRI mà bản 2026-08-25 phải gỡ.
+- Sửa chú thích đã cũ: `Duel.cshtml`, `_IconSprite.cshtml`, `zenith.js` (đổi chú thích ⇒ mã băm đổi, người dùng tải
+  lại zenith.js một lần), `sw.js`. `sw.js` → **v36**; khôi phục dòng lịch sử v34 bị ghi đè ở đợt 41.
+
+### 6z.3 Màn đọc tài liệu: một câu SQL nhẹ thay cho JOIN kéo lặp cột nặng
+- **Phát hiện:** trình đọc, Dàn ý và Đọc + hỏi dùng `GetWithChunksAsync` = `Include(Chunks)` ⇒ một câu JOIN, mỗi đoạn văn
+  một dòng, và **mỗi dòng mang lại toàn bộ cột của tài liệu** (Summary, StudyBriefJson, MindMapJson, AudioOverviewJson,
+  FilePath…). SQL Server gửi nvarchar 2 byte/ký tự.
+- **Đo khối dữ liệu** (chạy chính hai câu SQL trên tài liệu mẫu 86 đoạn — cỡ tài liệu thật của August):
+  | Tài liệu 86 đoạn | Câu cũ | Câu mới |
+  |---|---|---|
+  | có tóm tắt + bản tóm lược | 1.207 KB | 491 KB (−59%) |
+  | thêm sơ đồ tư duy + tổng quan âm thanh | 5.406 KB | 491 KB (−91%) |
+  Trên web hôm nay tài liệu của August chưa có sơ đồ/âm thanh nên chênh lệch đo được còn nhỏ (~0,1 s). Nhưng tạo hai
+  thứ đó lúc demo thì mỗi lần mở Đọc + hỏi phải kéo thêm khoảng 4–5 MB: đó là rủi ro đã thấy trước, sửa trước khi chốt.
+- **Sửa:** `IDocumentRepository.GetForReadingAsync` — vẫn MỘT câu SQL, chỉ chọn đúng các cột ba màn đọc dùng (Id, UserId,
+  CourseId, Title, Summary, Status, TextFormatVersion + đoạn văn Id/DocumentId/ChunkIndex/Content/Context), không theo
+  dõi. `GetDocumentReaderQuery` và `GetDocumentOutlineQuery` dùng nó; màn Đọc + hỏi đi qua trình đọc nên được luôn.
+  Câu dịch sang SQL Server đã kiểm (ToQueryString): một SELECT TOP(1) + LEFT JOIN, ORDER BY ChunkIndex.
+- **Vì sao không sửa thẳng GetWithChunksAsync:** các lệnh sinh sơ đồ / âm thanh / quiz / thẻ, xoá tài liệu và job xử lý
+  cần thực thể đầy đủ và được theo dõi để sửa rồi lưu. Còn `AsSplitQuery` thì hết lặp nhưng tốn thêm một lượt đi-về
+  (~0,19 s) cho MỌI lần mở — chậm hơn bản cũ với tài liệu chưa có sơ đồ/âm thanh.
+
+### 6z.4 Đã cân nhắc và CỐ Ý KHÔNG làm (để bản chốt an toàn)
+- **Gộp câu lượt làm bài** (`GetAllAttemptsByUserAsync` đang là split query = 2 lượt đi-về): gộp thành một câu thì bớt
+  0,19 s nhưng mỗi dòng câu hỏi mang lại cả bản ghi lượt làm (AnswersJson…) ⇒ người làm nhiều bài có thể CHẬM hơn. Lợi
+  hay hại tuỳ dữ liệu ⇒ không làm.
+- **Gộp thêm câu ở Tổng quan** (còn 12 câu): các câu còn lại độc lập nhau (thẻ, lịch nhắc, ghi danh, nhật ký, thử thách
+  ngày…). Gộp nữa phải viết lại cấu trúc handler ⇒ vượt phạm vi "an toàn".
+- **Danh sách tài liệu** (`GetByUserIdAsync`) cũng kéo cột nặng, nhưng là bản được theo dõi mà `ReprocessDocumentCommand`
+  sửa rồi lưu ⇒ không đụng.
+
+### 6z.5 Bộ đo (chỉ trong phiên của Claude, không thuộc dự án)
+Sửa 7 đường dẫn sai trong danh sách trang của bộ đo (trang quản trị dùng `/admin/bank`, `/admin/course`, `/admin/exams`,
+`/admin/eval`, `/admin/support`; ca chữa là `/tutor/due`; kết quả quiz là `/quiz/result?attemptId=`). Trước đây bộ đo
+gặp 404/302 ở các trang này **do gõ sai đường dẫn, không phải lỗi của ứng dụng**; nay đủ **37/37 trang 200**.
+
+### 6z.6 Tệp
+Mới: `Zenith.Web/wwwroot/lib/signalr/signalr.min.js`, `lib/chartjs/chart.umd.js`, `lib/licenses/signalr-LICENSE.txt`,
+`lib/licenses/chartjs-LICENSE.txt`.
+Sửa: `IDocumentRepository.cs`, `DocumentRepository.cs`, `GetDocumentReaderQuery.cs`, `GetDocumentOutlineQuery.cs`,
+`SecurityHeadersMiddleware.cs`, views `Shared/_Layout`, `Shared/_IconSprite`, `Analysis/Index`, `WordShooter/Duel`,
+`wwwroot/js/zenith.js` (chú thích), `wwwroot/sw.js`, `wwwroot/lib/THIRD-PARTY-NOTICES.md`, `DAY-LEN-GITHUB.cmd`, hai
+tệp bàn giao. (Cộng 23 tệp của đợt 41 — mục 6y.5 — vì đợt 41 chưa push.)
+
+### 6z.7 Đã kiểm / CHƯA kiểm
+**Đã:** bản sao sạch từ git → `dotnet build -c Release` 0 lỗi 0 cảnh báo · `dotnet test` **1.890 / 1.890** ·
+`dotnet publish` (như Dockerfile) có đủ hai thư viện · `check_all.sh` sạch · CSP thật in từ ứng dụng: chỉ `'self'` (+ ảnh
+Cloudinary) · câu SQL Server của truy vấn mới đã dịch thử · mô hình EF khớp snapshot (không migration) · HTML **37 trang**
+so với đợt 41: giống hệt, chỉ khác thẻ script đổi nguồn (hai trang Thẻ ghi nhớ và Làm quiz tự khác giữa hai lần chạy
+cùng mã: thứ tự thẻ trùng mốc giờ, đồng hồ) · số câu SQL từng trang không đổi so với đợt 41 · Chrome thật mở 37 trang ở
+1366 và 390 px: không lỗi JS, không tài nguyên hỏng, không id trùng, không tràn ngang · `signalR.HubConnectionBuilder` có
+mặt, Chart.js vẽ được biểu đồ Điểm yếu từ `/lib/`.
+**CHƯA:** deploy rồi đo lại bảng 6z.1 trên web thật (cùng cách: mỗi trang vài lần, lấy trung vị). Kiểm thêm khi demo:
+chuông thông báo vẫn nhận tin thời gian thực (SignalR), biểu đồ ở Điểm yếu hiện.
+
+### 6z.8 CHỐT BẢN
+Đây là bản chốt theo yêu cầu của August: **từ sau đợt 42 không thêm, không bớt tính năng hay giao diện**. Chỉ sửa khi
+phát hiện LỖI thật (kèm cách tái hiện), mỗi lần sửa phải qua đủ: build + test + `check_all.sh` + so HTML trước/sau.
+
+---
 
 ## 7. BỘ KIỂM TRA — `tools/kiem-tra/`
 
@@ -2118,6 +2312,7 @@ Còn lại:
 - Phát hiện mâu thuẫn giữa các tài liệu trong cùng khoá
 - Ghi âm bài giảng → Whisper → vào thẳng pipeline xử lý tài liệu
 - Xuất gói ôn thi ra PDF / `.apkg` (Anki)
+- 🆕 (đợt 41) Đặt CSDL cùng vùng với web: mỗi câu SQL hiện tốn ≈ 0,15–0,2 s đi-về Render ↔ Somee (xem 6y.7)
 
 ---
 
@@ -2332,6 +2527,8 @@ Sau khi đổi CSS/JS nhớ **Ctrl + Shift + R** một lần (service worker gi�
 | 38 | **Kiểm tra lần cuối trước báo cáo**: mã sạch (build, 1.858 test, 14 nhóm kiểm tĩnh + 14 mô phỏng, 6 ca hỏng cố ý đều bị bắt), trang công khai ở 1440/375px không lỗi bố cục / hiệu ứng / console · 4 trang xác thực + màn học thêm `h1` (giao diện đo giống hệt), `sw.js` v32 · Qdrant Cloud cũ bị xoá, tạo cluster mới GCP Sydney. Không migration |
 | 39 | **Rà lại mã chết** (chỉ xoá thứ không ai dùng, kể cả test — số test giữ 1.858): 3 hằng/mảng C#, `IUnitOfWork.WordPackItems`, `ViewBag.AdminCount`, 3 quy tắc CSS + `@keyframes spin`, gói FluentValidation · `sw.js` v33. Không đụng CSDL, không migration |
 | 40 | **Rà giao diện web và sửa toàn bộ** (mục 6x): 4 lỗi thật (ô chat dưới mép màn hình, nhiệt đồ không bao giờ hiện, `**` trong bản tóm tắt, chat điện thoại), tiêu đề trang nhỏ lại, đặt tên hội thoại theo câu hỏi đầu, "Gần đây" chỉ hoạt động học, mục lục lọc dòng rác, gỡ menu "Thêm", hiệu ứng chỉ lần đầu mỗi trang, thang cỡ chữ + 5 mốc co giãn, trang chủ 10.741 → 7.187px · +23 test · `sw.js` v34. Không migration |
+| 41 | **Tối ưu hệ thống, chỉ thay đổi an toàn** (mục 6y): mỗi trang bớt 2–7 câu SQL (30 trang 192 → 124) nhờ khung trang một câu + `RequestReadCache` tự xoá khi lưu — HTML ra giống hệt · tách đăng ký 63 handler khỏi `Program.cs`, `RequestKind` dùng chung · Hỏi tài liệu hết tràn ngang ở 390px, dòng dẫn Tổng quan đúng trạng thái người mới, trang chủ dựng hành tinh theo lát (màn chờ tắt sớm ~1 s trên máy yếu) · +9 test (1.890) · `sw.js` v35. Không migration |
+| 42 | **Tối ưu lần cuối theo số đo thật, CHỐT BẢN** (mục 6z): đo 15 trang trên Render (mỗi câu SQL ≈ 0,18–0,25 s) · tự lưu SignalR 8.0.0 + Chart.js 4.4.1 (cdnjs 138 ms / jsdelivr 481 ms khi chưa có bản lưu), CSP chỉ còn `'self'` · màn đọc tài liệu dùng câu SQL nhẹ: dữ liệu kéo về 1.207 → 491 KB (5.406 → 491 KB khi có sơ đồ + âm thanh) · HTML 37 trang giống hệt · `sw.js` v36. Không migration. Đợt 41 + 42 push cùng lúc |
 | 32 | **Giao diện Aurora + tối ưu hiệu năng**: nền quầng tĩnh, bề mặt hơi trong, một gradient thương hiệu cho điểm nhấn, thang chữ mới, thẻ nổi bật viền gradient · quầng sáng theo chuột, gợn sóng khi bấm · nền sao canvas → CSS (Tổng quan ~30 → ~40 khung/giây khi CPU chậm 4×), chỉ hoạt cảnh transform/opacity, luồng chính giảm 10–49% (Tổng quan ≈ ngang) · máy chủ nén CSS/JS + cache dài hạn (~460 → ~120 KB lần đầu). Không migration. Chưa có `dotnet build` thật |
 | 18 | **21 lỗi từ ba lượt soi độc lập** — không thêm tính năng. Kế hoạch ôn tập chưa bao giờ chạy đúng · hai màn hình nói hai con số · ô tìm kiếm tài liệu làm mất cả danh sách · mọi lỗi 500 nền báo thành "lỗi kết nối" · 5 nơi vi phạm luật cận trên · lỗi tương phản màu đo được · **4 lỗi do chính đợt 17 tạo ra**, 2 lỗi do chính đợt 18 tạo ra |
 

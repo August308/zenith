@@ -38,7 +38,13 @@
             else if (soSaoMo > 0) { <text><b class="td-em is-warn">@soSaoMo chủ đề</b> đang mờ — bấm một ngôi sao để xem nên ôn gì</text> }
             else if (Model.FlashcardsDueToday > 0) { <text><b class="td-em">@Model.FlashcardsDueToday thẻ</b> đến hạn ôn hôm nay</text> }
             else if (Model.Stars.Any()) { <text>Mọi chủ đề đang sáng — giữ nhịp bằng một bài quiz ngắn</text> }
-            else { <text>Tải tài liệu đầu tiên lên để bắt đầu</text> }
+            @* 🔧 (2026-11-16, đợt 41) Trước đây mọi trường hợp "chưa có sao" đều rơi vào "Tải tài liệu đầu tiên lên" — kể cả người
+               ĐÃ có tài liệu sẵn sàng (bầu trời chỉ có sao khi đã làm quiz). Dòng chữ nói ngược với "1 tài liệu" và bước
+               "XONG" ngay bên dưới. Nay tách ba trường hợp theo đúng thứ tự của "Ba bước đầu tiên". Trường hợp giữa không nói
+               "đang xử lý" vì tài liệu cũng có thể đã xử lý LỖI — chỉ trỏ tới nơi xem được trạng thái thật. *@
+            else if (Model.TotalDocuments == 0) { <text>Tải tài liệu đầu tiên lên để bắt đầu</text> }
+            else if (Model.ReadyDocuments == 0) { <text>Chưa có tài liệu nào sẵn sàng — mở mục Tài liệu để xem tiến độ xử lý</text> }
+            else { <text>Làm một bài quiz ngắn để bầu trời tri thức bắt đầu sáng</text> }
         </p>
     </div>
     <div class="td-mini-stats" aria-label="Tổng quan số liệu">

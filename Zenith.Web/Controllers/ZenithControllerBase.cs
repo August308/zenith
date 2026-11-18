@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc.Filters;
 using Zenith.Application.Common.Interfaces;
 using Zenith.Domain.Common;
 using Zenith.Domain.Interfaces;
+using Zenith.Web.Helpers;
 
 namespace Zenith.Web.Controllers;
 
@@ -44,7 +45,26 @@ public abstract class ZenithControllerBase : Controller
     {
         if (CurrentUser.UserId is Guid userId)
         {
-            var user = await Uow.Users.GetByIdAsync(userId);
+            // 🔧 (2026-10-04, đợt 22) Lời gọi nền — zenithFetch luôn gửi tiêu đề X-Requested-With: fetch — nhận về JSON,
+            // không dựng _Layout, nên không cần số thẻ đến hạn hay popup cảnh báo.
+            var laGoiNen = Request.IsBackgroundFetch();
+
+            // 🔧 (2026-11-16, đợt 41) Trang thường: người dùng + số thẻ đến hạn + mã cảnh báo chưa đọc trong MỘT câu SQL
+            // (UserRepository.GetPageFrameAsync). Trước đây là ba câu nối tiếp ở MỌI trang; trên Render mỗi câu là một
+            // vòng mạng tới Somee (~0,15–0,2 giây), nên mỗi trang mất hơn 0,3 giây chỉ để vẽ thanh trên.
+            // Lời gọi nền vẫn chỉ nạp người dùng như cũ.
+            Zenith.Domain.Entities.User? user;
+            var soTheDenHan = 0;
+            Guid? maCanhBao = null;
+            if (laGoiNen)
+                user = await Uow.Users.GetByIdAsync(userId);
+            else
+            {
+                var khung = await Uow.Users.GetPageFrameAsync(userId);
+                user = khung?.User;
+                soTheDenHan = khung?.FlashcardsDue ?? 0;
+                maCanhBao = khung?.PendingAlertId;
+            }
             CurrentUserEntity = user;
 
             // 🆕 (2026-09-11, đợt 10) Tài khoản bị Admin KHOÁ khi đang đăng nhập: JWT trong cookie
@@ -92,16 +112,8 @@ public abstract class ZenithControllerBase : Controller
                 }
             }
 
-            // 🔧 (2026-10-04, đợt 22) Hai truy vấn dưới đây CHỈ phục vụ _Layout (số thẻ đến hạn
-            // trên thanh trên, popup cảnh báo). Lời gọi nền — zenithFetch luôn gửi tiêu đề
-            // X-Requested-With: fetch — nhận về JSON, không dựng _Layout, nên trước đợt này mỗi
-            // lần chấm một thẻ ghi nhớ, mỗi lượt chuông hỏi thông báo, mỗi tin chat đều trả thêm
-            // hai lượt truy vấn cho dữ liệu không ai đọc. Trang Ôn thẻ là chỗ thấy rõ nhất: một
-            // phiên 30 thẻ là 60 truy vấn thừa.
-            //
-            // Truy vấn người dùng phía trên thì GIỮ cho mọi request: nó là thứ làm cho việc khoá
+            // Truy vấn người dùng phía trên thì GIỮ cho mọi request, kể cả lời gọi nền: nó là thứ làm cho việc khoá
             // tài khoản và thu quyền Admin có hiệu lực ngay.
-            var laGoiNen = Request.Headers["X-Requested-With"] == "fetch";
             if (laGoiNen)
             {
                 ViewBag.FlashcardDue = 0;
@@ -109,16 +121,18 @@ public abstract class ZenithControllerBase : Controller
                 return;
             }
 
-            ViewBag.FlashcardDue = await Uow.Flashcards.CountDueAsync(userId);
+            ViewBag.FlashcardDue = soTheDenHan;
 
             // 🆕 (2026-09-12, đợt 10) Cảnh báo Admin CHƯA ĐỌC cũ nhất ⇒ _Layout bật popup ngay khi
             // trang mở. Làm ở máy chủ (không gọi API sau khi tải trang) để popup hiện cùng lúc với
             // trang chứ không nháy lên sau một nhịp, và vẫn hiện được khi JS của chuông lỗi.
             // Chỉ lấy MỘT cái: năm cảnh báo cùng bật một lúc là không ai đọc cái nào; đọc xong
-            // cái này thì lần mở trang kế tiếp hiện cái tiếp theo. Chỉ mục (ToUserId, ReadAtUtc)
-            // phục vụ đúng truy vấn này nên mỗi request chỉ tốn một lần dò chỉ mục.
-            ViewBag.PendingAlert = (await Uow.StudentAlerts.FindAsync(a => a.ToUserId == userId && a.ReadAtUtc == null))
-                .OrderBy(a => a.CreatedAt).FirstOrDefault();
+            // cái này thì lần mở trang kế tiếp hiện cái tiếp theo.
+            // 🔧 (2026-11-16, đợt 41) Mã cảnh báo đã có từ truy vấn khung trang; chỉ khi CÓ cảnh báo thật mới hỏi thêm
+            // nội dung của nó — phần lớn các lần mở trang không có, nên không tốn thêm câu nào.
+            ViewBag.PendingAlert = maCanhBao is Guid maCb
+                ? await Uow.StudentAlerts.FirstOrDefaultAsync(a => a.Id == maCb)
+                : null;
         }
         else
         {
@@ -145,8 +159,7 @@ public abstract class ZenithControllerBase : Controller
     /// </summary>
     private IActionResult TuChoiVuotHanMuc(string thongBao)
     {
-        var laGoiNen = Request.Headers["X-Requested-With"] == "fetch"
-                       || !Request.Headers.Accept.ToString().Contains("text/html");
+        var laGoiNen = Request.PrefersNonHtml();
         if (laGoiNen)
             return new JsonResult(new { success = false, quota = true, message = thongBao })
             {

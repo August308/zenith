@@ -384,12 +384,14 @@
 }
 
 <!-- ── SCRIPTS ────────────────────────────────── -->
-<!-- 🔧 (2026-08-25) Đã bỏ "integrity" — hash SRI cũ không còn khớp với file signalr.min.js
-     hiện tại trên cdnjs (CDN đã cập nhật file), khiến trình duyệt CHẶN HẲN không tải script này,
-     làm initSignalR() không chạy được (thông báo real-time bị mất, dù không trực tiếp gây lỗi
-     chat gửi tin nhắn). -->
-<script src="https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/8.0.0/signalr.min.js"
-        referrerpolicy="no-referrer"></script>
+@* 🔧 (2026-11-17, đợt 42) TỰ LƯU signalr.min.js (bản 8.0.0 y nguyên từ npm) thay vì tải từ cdnjs.
+   Thẻ này là script ĐỒNG BỘ nằm ngay trước zenith.js, nên trên MỌI trang zenith.js phải đợi nó tải xong. Đo trên máy
+   thật khi trình duyệt chưa có bản lưu (đúng cảnh demo trên máy khác / trình duyệt mới): mở kết nối mới tới cdnjs rồi
+   tải mất ~140 ms. Từ cùng máy chủ Zenith thì đi chung kết nối đang mở, được nén brotli, và asp-append-version cho
+   Cache-Control immutable như mọi tệp tĩnh khác. Kèm theo: không còn phụ thuộc một CDN bên ngoài trong buổi demo, và
+   bỏ luôn được chuyện SRI (bản 2026-08-25 phải gỡ "integrity" vì mã băm không khớp bản trên cdnjs) — tệp nay là của dự
+   án. Nguồn gốc + giấy phép: wwwroot/lib/THIRD-PARTY-NOTICES.md. *@
+<script src="~/lib/signalr/signalr.min.js" asp-append-version="true"></script>
 @* 🔧 (2026-09-28, đợt 18) THÊM asp-append-version cho zenith.js — trước đây là tệp DUY NHẤT
    trong dự án thiếu nó (thien-dinh.js và support.js đã có từ trước).
    Từ đợt 17, zenith.js chứa TOÀN BỘ bộ định tuyến sự kiện, còn sw.js dùng

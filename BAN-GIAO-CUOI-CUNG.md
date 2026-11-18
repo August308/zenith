@@ -1,7 +1,7 @@
-# Zenith — Bàn giao cuối cùng (cập nhật 11/11/2026, đợt 40)
+# Zenith — Bàn giao cuối cùng (cập nhật 17/11/2026, đợt 42 — BẢN CHỐT)
 
 > Đây là bản **tóm tắt một trang** cho người tiếp quản: Zenith đang ở đâu, chạy thế nào, sửa rồi đưa lên ra sao, còn gì
-> phải làm. Chi tiết kỹ thuật từng đợt (vì sao chọn cách này, đã kiểm gì) nằm trong **`BAN-GIAO.md`**, các mục 6n–6x.
+> phải làm. Chi tiết kỹ thuật từng đợt (vì sao chọn cách này, đã kiểm gì) nằm trong **`BAN-GIAO.md`**, các mục 6n–6z.
 > Tệp này **không chứa khoá hay mật khẩu nào**. Mọi bí mật nằm ở `appsettings.json` / `appsettings.Admin.json` trên máy
 > August và trong trang *Environment* của Render.
 
@@ -11,9 +11,9 @@
 
 | Hạng mục | Tình trạng |
 |---|---|
-| Web công khai | **https://zenith-fnon.onrender.com**: Live từ 29/10/2026. Bản đang chạy `0312baa` (đợt 38, kiểm 15/11: `sw.js` v32). Đợt 39 + 40 lên web khi push (`sw.js` v34) |
-| Build | 0 lỗi, 0 cảnh báo C# (15/11, sau đợt 40) |
-| Test | **1.881 / 1.881 đạt** (15/11, sau đợt 40 = 1.858 + 23 ca `Dot40UiTests`). Build thật `dotnet build Zenith.sln`: 0 lỗi, 0 cảnh báo C# (chỉ NU1603 do chạy bằng nguồn gói cục bộ). Mô hình EF so với snapshot: 19 migration, **không còn thay đổi chờ** |
+| Web công khai | **https://zenith-fnon.onrender.com**: Live từ 29/10/2026. Bản đang chạy: **đợt 40** (kiểm 17/11: `sw.js` v34). Đợt 41 + 42 (bản chốt) lên web khi push (`sw.js` v36) |
+| Build | 0 lỗi, 0 cảnh báo C# (17/11, sau đợt 42 — build Release từ bản sao sạch, như CI) |
+| Test | **1.890 / 1.890 đạt** (17/11, sau đợt 42; đợt 41 thêm 9 ca `RequestReadCacheTests`). Build thật `dotnet build Zenith.sln`: 0 lỗi, 0 cảnh báo C# (chỉ NU1603 do chạy bằng nguồn gói cục bộ). Mô hình EF so với snapshot: 19 migration, **không còn thay đổi chờ** |
 | CI GitHub | Xanh cả `build` lẫn `docker` (job dựng image, chạy 19 migration trên SQL Server trống, mở thử ~30 trang) — bằng chứng: Render đã tự deploy đợt 37, mà Render chỉ deploy khi CI xanh |
 | Qdrant | **Cluster mới 06/11** (cluster cũ bị Qdrant xoá vì không dùng quá lâu): GCP `australia-southeast1`. Phải khai Host + ApiKey mới ở Render và máy, rồi xử lý lại tài liệu — xem mục 7 |
 | Migration | 19 migration, mới nhất `20261026134639_WeaknessRemediation`. Mô hình khớp, không còn migration chờ |
@@ -86,7 +86,7 @@ Khai trong `render.yaml`. Đổi giá trị: sửa trên Render → **Save**, Re
 
 ---
 
-## 5. Đợt 30–40 đã làm gì (một dòng mỗi đợt)
+## 5. Đợt 30–42 đã làm gì (một dòng mỗi đợt)
 
 | Đợt | Nội dung | Chi tiết |
 |---|---|---|
@@ -101,6 +101,8 @@ Khai trong `render.yaml`. Đổi giá trị: sửa trên Render → **Save**, Re
 | 38 | Kiểm tra lần cuối trước báo cáo: mã sạch, trang công khai không lỗi ở 1440/375px · 4 trang xác thực + màn học có `h1` (giao diện giữ nguyên) · `sw.js` v32 · đổi sang cluster Qdrant mới | 6v |
 | 39 | Rà lại mã chết, chỉ xoá thứ không ai dùng kể cả test: 3 hằng/mảng C#, `IUnitOfWork.WordPackItems`, `ViewBag.AdminCount`, `.icon-tile*` + `@keyframes spin`, gói FluentValidation · `sw.js` v33 · không đụng CSDL | 6w |
 | 40 | Rà giao diện web và sửa toàn bộ: ô chat/Đọc + hỏi không còn rơi dưới mép màn hình, nhiệt đồ "Nhịp học" hiện lại, bản tóm tắt dựng Markdown, chat điện thoại thu gọn danh sách, tiêu đề trang nhỏ lại, tên hội thoại theo câu hỏi đầu, "Gần đây" chỉ hoạt động học, mục lục lọc dòng rác, gỡ menu "Thêm", hiệu ứng chỉ lần đầu mỗi trang, thang cỡ chữ + 5 mốc co giãn, trang chủ ngắn hơn ~1/3 · `sw.js` v34 · không migration | 6x |
+| 41 | Tối ưu hệ thống, chỉ thay đổi an toàn: mỗi trang bớt 2–7 câu SQL (30 trang 192 → 124 câu; mỗi câu ≈ 0,15–0,2 s trên Render ⇒ Tổng quan ước nhanh ~0,5 s, Điểm yếu ~1 s, Hồ sơ ~1,2 s), HTML ra giống hệt · tách đăng ký handler khỏi `Program.cs` · Hỏi tài liệu hết tràn ngang trên điện thoại, dòng dẫn Tổng quan đúng cho người mới, trang chủ mở nhanh hơn trên máy yếu · `sw.js` v35 · không migration | 6y |
+| 42 | **Bản chốt** — tối ưu theo số đo thật trên Render: tự lưu SignalR + Chart.js (khi trình duyệt chưa có bản lưu, CDN tốn 138 ms / 481 ms), CSP chỉ còn `'self'` · màn đọc tài liệu dùng câu SQL nhẹ (dữ liệu kéo về 1.207 → 491 KB; 5.406 → 491 KB khi có sơ đồ + âm thanh) · HTML 37 trang giống hệt · `sw.js` v36 · không migration. Từ đây không thêm/bớt tính năng | 6z |
 
 Tám lỗi đợt 33 (đều đã sửa, có test hoặc CI chứng minh):
 1. Việc định kỳ Hangfire không đăng ký khi chạy Production.
@@ -150,10 +152,11 @@ không lên thì **chạy bản trên máy** (`https://localhost:7107`) — bả
 | **Gửi email thật** | Sau này (August chốt) | Ưu tiên **Brevo API** (chạy được trên Render Free); hoặc Render Starter + Gmail App Password. Xem BAN-GIAO **6q.5** |
 | **Đổi sang cluster Qdrant mới** | Ngay | Render → Environment: `Qdrant__Host` = `f4f874a2-08d7-4f0b-bad4-40763595727d.australia-southeast1-0.gcp.cloud.qdrant.io` (không `https://`, không cổng), `Qdrant__ApiKey` = khoá mới → Save. Máy: sửa mục `Qdrant` trong `appsettings.json` (Port 6334, Https true) |
 | **Xử lý lại từng tài liệu** | Sau khi `/health` báo Qdrant `Healthy` | Cả web lẫn máy. Từng cái một — khoá Cohere Trial chỉ 10 lượt/phút |
-| **Bấm đúp `DAY-LEN-GITHUB.cmd` → push đợt 39 + 40** | Ngay | Đợt 38 đã lên GitHub (`0312baa`). Build + 1.881 test đã xanh 15/11; tệp `.cmd` chạy lại build + test trên máy, dừng nếu đỏ, rồi commit + push. Đợt 39: `TopicCanonicalizer.cs`, `MockExamRules.cs`, `StudyStreak.cs`, `IUnitOfWork.cs`, `UnitOfWork.cs`, `AdminController.cs`, `Zenith.Application.csproj`, `zenith-ui.css`, `sw.js`. Đợt 40: danh sách tệp ở `BAN-GIAO.md` mục 6x (8 tệp C# gồm 2 tệp mới, 15 view, 3 CSS, 4 JS) — sau khi Render deploy xong, mở lại bản Render và đi qua Tổng quan, Hỏi tài liệu, Đọc + hỏi, Tài liệu, Quản trị, trang chủ |
+| **Bấm đúp `DAY-LEN-GITHUB.cmd` → push đợt 41 + 42 (bản chốt)** | Ngay | Web đang chạy đợt 40. Build Release + 1.890 test đã xanh 17/11; tệp `.cmd` chạy lại build + test trên máy, dừng nếu đỏ, rồi commit + push. Tệp: `BAN-GIAO.md` mục 6y.5 + 6z.6. Sau khi Render deploy: đo lại bảng 6z.1 (số trước đợt 41: Tổng quan 3,66 s · Đọc + hỏi 2,04 s · Điểm yếu 2,57 s · Hỏi tài liệu 2,23 s · Hồ sơ 3,06 s), và thử chuông thông báo + biểu đồ Điểm yếu |
 | Xem `/health` bằng tài khoản Admin | Sau khi đổi Qdrant | 06/11 trước khi đổi: `database` Healthy, `qdrant` Unhealthy (cluster cũ đã bị xoá) |
 | **Đổi toàn bộ khoá API** | Trước khi nộp bài | OpenRouter, Cohere, Cloudinary, Qdrant — cập nhật cả `appsettings.json` lẫn Render |
 | Cập nhật `HUONG-DAN-DEPLOY-RENDER.md` theo Somee | Khi rảnh | Hiện tại vẫn viết theo Azure SQL |
+| Đặt CSDL cùng vùng với web (tuỳ chọn) | Sau buổi bảo vệ, nếu cần nhanh hơn nữa | Mỗi câu SQL đi-về Render ↔ Somee đo được ≈ 0,18–0,25 s (BAN-GIAO 6z.1) — xem 6y.7 |
 
 ---
 

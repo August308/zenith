@@ -695,12 +695,15 @@
     function veHero(tinh) {
         var ok = false;
         try { ok = veQuaCau3D(tinh); } catch (loi) { ok = false; }
-        if (!ok) {
-            // Canvas đã xin ngữ cảnh WebGL thất bại có thể không cấp lại ngữ cảnh 2D ⇒ thay bằng một bản sao sạch.
-            var cu = document.getElementById('lpcSky');
-            if (cu) { var moi = cu.cloneNode(false); cu.parentNode.replaceChild(moi, cu); }
-            veBauTroi(tinh);
-        }
+        if (!ok) duPhong2D(tinh);
+    }
+    // 🔧 (2026-11-16, đợt 41) Tách thành hàm riêng: quả cầu 3D nay dựng không đồng bộ (theo từng lát), nên lỗi ở bước sau
+    // không còn rơi vào try/catch của veHero — bước đó gọi thẳng hàm này.
+    function duPhong2D(tinh) {
+        // Canvas đã xin ngữ cảnh WebGL thất bại có thể không cấp lại ngữ cảnh 2D ⇒ thay bằng một bản sao sạch.
+        var cu = document.getElementById('lpcSky');
+        if (cu) { var moi = cu.cloneNode(false); moi.style.opacity = ''; cu.parentNode.replaceChild(moi, cu); }
+        veBauTroi(tinh);
     }
 
     // ── ⑥a Hành tinh đêm bằng Three.js ──────────────────────────────────────────────────────────────────
@@ -741,12 +744,20 @@
         function fbm(x, y, z) { var s = 0, a = .5, f = 1; for (var o = 0; o < 5; o++) { s += a * nhieu(x * f, y * f, z * f); f *= 2.03; a *= .5; } return s; }
 
         // Ảnh bề mặt (lục địa xám đậm trên biển gần đen) + ảnh "đèn".
+        //
+        // 🔧 (2026-11-16, đợt 41) DỰNG THEO TỪNG LÁT thay vì một mạch. Hai vòng lặp dưới đây (524.288 điểm ảnh × nhiễu 5 tầng,
+        // rồi 26.000 đèn) là phần nặng nhất của trang chủ và trước đây chạy liền ngay lúc trang đang tải: đo bằng Chrome ở
+        // CPU chậm 4× (giả lập máy yếu / điện thoại tầm trung), DOMContentLoaded bị đẩy từ ~0,6 s lên ~1,65 s và màn chờ
+        // phải đợi tới ~2,3 s mới tắt (hẹn giờ 700 ms của nó không chạy được khi luồng chính đang bận).
+        // Nay mỗi lát chạy tối đa ~12 ms rồi nhường luồng chính (setTimeout 0) ⇒ màn chờ tắt ở ~1,2 s, chữ hero và nút
+        // bấm dùng được ngay, hành tinh vẽ xong thì mờ dần vào. KẾT QUẢ GIỐNG HỆT bản cũ: cùng thứ tự điểm, cùng chuỗi số
+        // ngẫu nhiên có hạt giống ⇒ cùng một hành tinh.
         var TW = 1024, TH = 512;
         var nen = document.createElement('canvas'); nen.width = TW; nen.height = TH;
         var den = document.createElement('canvas'); den.width = 2048; den.height = 1024;
         var cn = nen.getContext('2d'), cd = den.getContext('2d');
         var anh = cn.createImageData(TW, TH), d = anh.data, dat = new Float32Array(TW * TH);
-        for (var yy = 0; yy < TH; yy++) {
+        function motHangBeMat(yy) {
             var vi = (yy / TH) * Math.PI, sv = Math.sin(vi), cvv = Math.cos(vi);
             for (var xx = 0; xx < TW; xx++) {
                 var ki = (xx / TW) * Math.PI * 2;
@@ -758,22 +769,37 @@
                 d[k] = c * .82; d[k + 1] = c * .9; d[k + 2] = c * 1.18 + 6; d[k + 3] = 255;
             }
         }
-        cn.putImageData(anh, 0, 0);
-        cd.fillStyle = '#000'; cd.fillRect(0, 0, 2048, 1024);
         // Đèn: rải nhiều điểm, giữ điểm nằm trên đất; mật độ theo một lớp nhiễu thứ hai ⇒ thành "đô thị" chứ không đều.
-        for (var n = 0; n < 26000; n++) {
+        // (Bản cũ dùng `continue` trong vòng for; tách thành hàm thì `return` thay cho `continue` — cùng điều kiện, cùng
+        // số lần gọi ngau() theo đúng thứ tự cũ.)
+        function motDen() {
             var ux = ngau(), uy = ngau();
             var lat = Math.acos(1 - 2 * uy) / Math.PI;                 // phân bố đều trên mặt cầu, không dồn về hai cực
             var ix = Math.floor(ux * TW), iy = Math.min(TH - 1, Math.floor(lat * TH));
-            if (dat[iy * TW + ix] < .15) continue;
+            if (dat[iy * TW + ix] < .15) return;
             var vi2 = lat * Math.PI, ki2 = ux * Math.PI * 2;
             var mat = fbm(Math.sin(vi2) * Math.cos(ki2) * 5 + 9, Math.cos(vi2) * 5 + 9, Math.sin(vi2) * Math.sin(ki2) * 5 + 9);
-            if (ngau() > Math.pow(Math.max(0, mat - .38) * 2.6, 2.2)) continue;
+            if (ngau() > Math.pow(Math.max(0, mat - .38) * 2.6, 2.2)) return;
             var sang = .35 + ngau() * .65;
             cd.fillStyle = 'rgba(255,' + Math.round(222 + ngau() * 30) + ',' + Math.round(170 + ngau() * 60) + ',' + sang.toFixed(2) + ')';
             var r = ngau() < .06 ? 2 : 1;
             cd.fillRect(ux * 2048, lat * 1024, r, r);
         }
+        var hang = 0, soDen = 0, daPhuNen = false;
+        function dungTungLat() {
+            var hanLat = performance.now() + 12;
+            while (hang < TH) { motHangBeMat(hang++); if (performance.now() > hanLat) return setTimeout(dungTungLat, 0); }
+            if (!daPhuNen) { cn.putImageData(anh, 0, 0); cd.fillStyle = '#000'; cd.fillRect(0, 0, 2048, 1024); daPhuNen = true; }
+            while (soDen < 26000) { motDen(); soDen++; if (performance.now() > hanLat) return setTimeout(dungTungLat, 0); }
+            try { dungCanh(); }
+            catch (loi) { duPhong2D(tinh); }   // lỗi ở bước sau (vd. mất ngữ cảnh WebGL) ⇒ vẫn còn bầu trời 2D như trước
+        }
+        cv.style.opacity = '0';
+        dungTungLat();
+        return true;
+
+        // Phần còn lại chạy SAU khi hai ảnh đã xong (bản cũ chạy liền ngay sau hai vòng lặp trên).
+        function dungCanh() {
         // Chủ đề Zenith: vài cụm xanh trời (đang học) và một cụm đỏ (đang yếu) — điểm nhấn màu duy nhất của hero.
         [[.18, .38, '92,196,255'], [.47, .3, '92,196,255'], [.71, .55, '92,196,255'], [.6, .62, '251,113,133']].forEach(function (c) {
             for (var m = 0; m < 70; m++) {
@@ -854,7 +880,10 @@
             renderer.render(scene, cam);
         }
         nhom.rotation.y = 2.2;
-        if (tinh) { ve(0); window.addEventListener('resize', function () { doKichThuoc(); datViTri(); ve(0); }); return true; }
+        // 🔧 (2026-11-16, đợt 41) Ảnh đã xong ⇒ vẽ khung đầu rồi cho canvas hiện dần (CSS transition ở landing.css).
+        ve(0);
+        requestAnimationFrame(function () { cv.style.opacity = ''; });
+        if (tinh) { window.addEventListener('resize', function () { doKichThuoc(); datViTri(); ve(0); }); return true; }
 
         // Con trỏ (hoặc ngón tay) nghiêng hành tinh một chút — biên độ nhỏ để chữ hero không bị "say sóng".
         window.addEventListener('pointermove', function (e) {
@@ -877,6 +906,7 @@
         document.addEventListener('visibilitychange', function () { if (!document.hidden && dangHien && !id) { truoc = 0; id = requestAnimationFrame(vong); } });
         id = requestAnimationFrame(vong);
         return true;
+        }   // hết dungCanh
     }
 
     // ── ⑥ Bầu trời + quả cầu tri thức (Canvas 2D) ───────────────────────────────────────────────────────

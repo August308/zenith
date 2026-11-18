@@ -6,6 +6,7 @@ using Zenith.Application.Features.Support;
 using Zenith.Domain.Entities;
 using Zenith.Domain.Interfaces;
 using Zenith.Infrastructure.Services.Notification.Hubs;
+using Zenith.Web.Helpers;
 
 namespace Zenith.Web.Controllers;
 
@@ -76,7 +77,7 @@ public class SupportController : ZenithControllerBase
         return LaJson() ? Json(msg) : RedirectToAction(nameof(Thread), new { id });
     }
 
-    private bool LaJson() => Request.Headers["X-Requested-With"] == "fetch";
+    private bool LaJson() => Request.IsBackgroundFetch();
 }
 
 /// <summary>

@@ -9,22 +9,7 @@ using System.Text;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.RateLimiting;
 using Zenith.Application.Common.Interfaces;
-using Zenith.Application.Features.Analysis.Queries;
-using Zenith.Application.Features.Auth.Commands;
-using Zenith.Application.Features.Quizzes.Queries;
-using Zenith.Application.Features.Flashcards.Queries;
 using Zenith.Application.Features.Chat;          // 🆕 (2026-09-01) RagRetrievalService
-using Zenith.Application.Features.Chat.Queries;
-using Zenith.Application.Features.Chat.Commands;
-using Zenith.Application.Features.Profile.Queries;
-using Zenith.Application.Features.Profile.Commands;
-using Zenith.Application.Features.Dashboard.Queries;
-using Zenith.Application.Features.Documents.Commands;
-using Zenith.Application.Features.Documents.Queries;
-using Zenith.Application.Features.Leaderboard.Queries;
-using Zenith.Application.Features.Flashcards.Commands;
-using Zenith.Application.Features.Quizzes.Commands;
-using Zenith.Application.Features.Search.Queries;
 using Zenith.Domain.Interfaces;
 using Zenith.Infrastructure.Data;
 using Zenith.Infrastructure.Identity;
@@ -38,6 +23,7 @@ using Zenith.Infrastructure.Services.Notification;
 using Zenith.Infrastructure.Services.Notification.Hubs;
 using Zenith.Infrastructure.Services.Storage;
 using Zenith.Web.Middleware;
+using Zenith.Web.Startup;   // 🆕 (2026-11-16, đợt 41) AddZenithFeatureHandlers
 
 // ─────────────────────────────────────────────────────────────
 // SERILOG CONFIG ♻️ Copy từ EduRAG Program.cs
@@ -262,8 +248,7 @@ builder.Services.AddAuthentication(options =>
             // "Trình duyệt đang điều hướng trang" hay "JavaScript đang gọi nền"?
             // fetch() của dự án gửi X-Requested-With: fetch (xem zenith.js), còn điều
             // hướng thật luôn kèm Accept: text/html.
-            var laGoiNen = req.Headers["X-Requested-With"] == "fetch"
-                           || !req.Headers["Accept"].ToString().Contains("text/html");
+            var laGoiNen = Zenith.Web.Helpers.RequestKind.PrefersNonHtml(req);   // 🔧 (đợt 41) quy tắc dùng chung
 
             if (laGoiNen) return Task.CompletedTask;   // để nguyên 401 cho JavaScript
 
@@ -496,93 +481,10 @@ builder.Services.AddScoped<RagEvalJob>(); // 🆕 (2026-10-07, đợt 23) bộ �
 builder.Services.AddTransient<IEmailService, EmailService>();
 builder.Services.AddScoped<INotificationService, SignalRNotificationService>();
 
-// ── Feature Handlers ──────────────────────────────────────────
-// Auth
-builder.Services.AddScoped<RegisterCommandHandler>();
-builder.Services.AddScoped<LoginCommandHandler>();
-builder.Services.AddScoped<RefreshTokenCommandHandler>();
-builder.Services.AddScoped<ForgotPasswordCommandHandler>();
-// Documents
-builder.Services.AddScoped<UploadDocumentCommandHandler>();
-builder.Services.AddScoped<DeleteDocumentCommandHandler>();
-builder.Services.AddScoped<GetDocumentsQueryHandler>();
-builder.Services.AddScoped<GetDocumentReaderQueryHandler>();                    // 🆕 (2026-09-02, đợt 4) trình đọc tài liệu trong app
-builder.Services.AddScoped<GenerateStudyBriefCommandHandler>();                 // 🆕 (2026-10-07, đợt 23) bản tóm lược để học: ý chính + thuật ngữ + câu hỏi gợi ý
-builder.Services.AddScoped<ReprocessDocumentCommandHandler>();                  // 🆕 (2026-10-21, đợt 25) xử lý lại tài liệu lỗi / kẹt / khi đổi kho vector
-builder.Services.AddScoped<GenerateMindMapCommandHandler>();                     // 🆕 (2026-10-21, đợt 26) sơ đồ tư duy tự sinh
-builder.Services.AddScoped<GenerateAudioOverviewCommandHandler>();               // 🆕 (2026-10-22, đợt 27) tổng quan âm thanh
-builder.Services.AddScoped<Zenith.Application.Features.Reports.Queries.GetWeeklyReportQueryHandler>();   // 🆕 (đợt 26) báo cáo tiến bộ tuần
-builder.Services.AddScoped<Zenith.Application.Features.Tutor.Queries.GetTutorHomeQueryHandler>();        // 🆕 (đợt 26) gia sư AI: màn mở đầu
-builder.Services.AddScoped<Zenith.Application.Features.Tutor.Commands.TutorTeachCommandHandler>();       // 🆕 (đợt 26) gia sư AI: bài giảng
-builder.Services.AddScoped<Zenith.Application.Features.Analysis.Remediation.RemediationService>();      // 🆕 (2026-10-26, đợt 29) vòng chữa điểm yếu
-builder.Services.AddScoped<CreateFlashcardsFromSelectionCommandHandler>();      // 🆕 (2026-09-02, đợt 4) bôi đen → flashcard
-// 🆕 (2026-09-03, đợt 5) Ghi chú và tô sáng trong trình đọc
-builder.Services.AddScoped<SaveDocumentNoteCommandHandler>();
-builder.Services.AddScoped<DeleteDocumentNoteCommandHandler>();
-builder.Services.AddScoped<GetDocumentOutlineQueryHandler>();               // 🆕 (2026-09-04, đợt 6) lộ trình học theo mục lục tài liệu
-builder.Services.AddScoped<Zenith.Application.Features.Export.Queries.ExportStudyGuideQueryHandler>();  // 🆕 (2026-09-07, đợt 7) xuất đề cương ôn tập
-// Quizzes
-builder.Services.AddScoped<GenerateQuizCommandHandler>();
-builder.Services.AddScoped<SubmitQuizCommandHandler>();
-builder.Services.AddScoped<GenerateDailyChallengeCommandHandler>(); // 🆕 (2026-08-29) F-LH-13 thử thách hằng ngày
-builder.Services.AddScoped<GenerateMockExamCommandHandler>();       // 🆕 (2026-09-03, đợt 5) đề thi thử tổng hợp có đếm ngược
-// 🆕 (2026-09-03, đợt 5) Xuất tệp — bộ thẻ cho Anki, đề ôn để in
-builder.Services.AddScoped<Zenith.Application.Features.Export.Queries.ExportFlashcardsQueryHandler>();
-builder.Services.AddScoped<Zenith.Application.Features.Export.Queries.ExportQuizQueryHandler>();
-// Chat
-builder.Services.AddScoped<SendMessageCommandHandler>();
-builder.Services.AddScoped<SendMessageStreamCommandHandler>(); // 🆕 (2026-08-27) chat streaming SSE (/chat/stream)
-builder.Services.AddScoped<GetChatHistoryQueryHandler>();
-builder.Services.AddScoped<GetOrCreateChatSessionQueryHandler>();
-builder.Services.AddScoped<GetDocumentChunkQueryHandler>(); // 🆕 (2026-09-01, đợt 2) chip nguồn bấm xem được
-builder.Services.AddScoped<GetFollowUpQuestionsQueryHandler>(); // 🆕 (2026-09-02, đợt 4) 3 câu hỏi gợi ý sau mỗi câu trả lời
-// 🆕 (2026-09-03, đợt 5) Kiểm chứng câu trả lời có bám vào tài liệu không.
-// Scoped chứ không Singleton: nó phụ thuộc IRerankService (Scoped) — Singleton giữ một
-// thể hiện Scoped là captive dependency, đúng lỗi mà di_deep_check.py canh chừng.
-builder.Services.AddScoped<GroundednessChecker>();
-// Profile 🆕 (2026-08-29) F-AU-06 — hồ sơ cá nhân
-builder.Services.AddScoped<GetProfileQueryHandler>();
-builder.Services.AddScoped<UpdateProfileCommandHandler>();
-// Flashcards
-builder.Services.AddScoped<GenerateFlashcardsCommandHandler>();
-builder.Services.AddScoped<RateFlashcardCommandHandler>();
-// Analysis + Dashboard
-builder.Services.AddScoped<GetWeaknessReportQueryHandler>();
-builder.Services.AddScoped<GetWeaknessTrendQueryHandler>(); // 🆕 (2026-09-01) biểu đồ xu hướng điểm yếu theo thời gian
-builder.Services.AddScoped<GetStudyPlanQueryHandler>(); // 🆕 (2026-09-02, đợt 3) kế hoạch ôn tập từ báo cáo điểm yếu
-builder.Services.AddScoped<Zenith.Application.Features.Practice.Commands.GenerateTargetedPracticeCommandHandler>(); // 🆕 (2026-09-02, đợt 3) sinh quiz/flashcard nhắm đúng chủ đề yếu
-builder.Services.AddScoped<GetDashboardQueryHandler>();
-builder.Services.AddScoped<GetLeaderboardQueryHandler>(); // 🆕 (2026-08-25) Bảng xếp hạng — ý tưởng từ EduRAG
-// Quiz Queries (additional)
-builder.Services.AddScoped<GetQuizzesQueryHandler>();
-builder.Services.AddScoped<GetQuizDetailQueryHandler>();
-builder.Services.AddScoped<GetQuizAttemptQueryHandler>(); // 🆕 dựng lại kết quả cho trang Result
-builder.Services.AddScoped<DeleteQuizCommandHandler>(); // 🆕 (2026-08-25) fix nút 🗑 Xóa quiz 404
-builder.Services.AddScoped<Zenith.Application.Features.Export.Queries.ExportRevisionPackQueryHandler>();  // 🆕 (đợt 12) gói ôn thi
-builder.Services.AddScoped<Zenith.Application.Features.Analysis.Queries.ExplainMisconceptionsQueryHandler>();  // 🆕 (đợt 15) chẩn đoán hiểu nhầm
-builder.Services.AddScoped<Zenith.Application.Features.Analysis.Queries.FindRootCausesQueryHandler>();      // 🆕 (đợt 16) truy gốc rễ theo bản đồ tiên quyết
-// 🆕 (2026-09-13, đợt 12) Kho phòng thi đấu: SINGLETON — trạng thái trận đấu phải sống lâu hơn
-// một request. Đăng ký Scoped thì mỗi lời gọi hub thấy một kho rỗng khác nhau (xem DuelRoomStore).
-builder.Services.AddSingleton<Zenith.Infrastructure.Services.Notification.DuelRoomStore>();
-builder.Services.AddScoped<ExplainMistakeCommandHandler>();               // 🆕 (2026-09-13, đợt 12) AI giảng lại câu sai
-builder.Services.AddScoped<CreateRetryQuizCommandHandler>();              // 🆕 (2026-09-02, đợt 4) làm lại chỉ câu sai
-builder.Services.AddScoped<CreateFlashcardsFromMistakesCommandHandler>(); // 🆕 (2026-09-02, đợt 4) câu sai → flashcard
-
-// 🆕 (2026-09-29, đợt 20) Game Bắn Chữ. Tên đầy đủ vì namespace này chưa được `using` ở đầu tệp.
-builder.Services.AddScoped<Zenith.Application.Features.WordShooter.Commands.GenerateWordPackCommandHandler>();
-builder.Services.AddScoped<Zenith.Application.Features.WordShooter.Commands.SaveWordShooterRunCommandHandler>();
-builder.Services.AddScoped<Zenith.Application.Features.WordShooter.Commands.ReviewMissedCardsCommandHandler>();
-builder.Services.AddScoped<Zenith.Application.Features.WordShooter.Queries.GetWordPacksQueryHandler>();
-builder.Services.AddScoped<Zenith.Application.Features.WordShooter.Queries.GetWordPackForPlayQueryHandler>();
-// Singleton, cùng lý do với DuelRoomStore ngay trên: phòng đấu sống XUYÊN các request.
-builder.Services.AddSingleton<Zenith.Infrastructure.Services.Notification.WordShooterRoomStore>();
-// Flashcard Queries (additional)
-builder.Services.AddScoped<GetFlashcardsQueryHandler>();
-builder.Services.AddScoped<GetDueFlashcardQueryHandler>();
-// Chat Queries (additional)
-builder.Services.AddScoped<GetChatSessionsQueryHandler>();
-// Search 🆕 (2026-08-25) backend cho modal ⌘K
-builder.Services.AddScoped<GlobalSearchQueryHandler>();
+// ── Handler của từng tính năng ──────────────────────────────────
+// 🔧 (2026-11-16, đợt 41) Danh sách ~65 handler đã chuyển sang Startup/FeatureHandlerRegistration.cs, xếp theo tính năng.
+// Đứng ở đúng vị trí cũ trong chuỗi đăng ký nên thứ tự với các dịch vụ xung quanh không đổi.
+builder.Services.AddZenithFeatureHandlers();
 
 // Health checks 🆕 (2026-08-25) — phần "polish" còn thiếu trong Phase 1 SRS. Check DB (SQL Server)
 // + Qdrant. Không dùng gói NuGet health-check chuyên biệt nào (SqlServer/EF Core) — tự viết bằng

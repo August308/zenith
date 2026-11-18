@@ -1,3 +1,4 @@
+using Zenith.Application.Common;
 using Microsoft.EntityFrameworkCore;
 using Zenith.Domain.Entities;
 using Zenith.Domain.Interfaces.Repositories;
@@ -7,7 +8,11 @@ namespace Zenith.Infrastructure.Repositories;
 
 public class ActivityLogRepository : BaseRepository<UserActivityLog>, IActivityLogRepository
 {
-    public ActivityLogRepository(AppDbContext db) : base(db) { }
+    // 🆕 (2026-11-16, đợt 41) Bộ nhớ đệm đọc của request — xem RequestReadCache.
+    private readonly RequestReadCache? _cache;
+    private static readonly Type[] PhuThuocNhatKy = { typeof(UserActivityLog) };
+
+    public ActivityLogRepository(AppDbContext db, RequestReadCache? cache = null) : base(db) { _cache = cache; }
     public async Task<int> CountRecentAsync(Guid userId, int days, CancellationToken ct = default)
     {
         var since = DateTime.UtcNow.AddDays(-days);
@@ -82,9 +87,21 @@ public class ActivityLogRepository : BaseRepository<UserActivityLog>, IActivityL
     /// <c>.Date</c> dịch thành CONVERT(date, …) và <c>AddHours</c> thành DATEADD, nên toàn bộ
     /// phép gom chạy trên máy chủ và trả về tối đa 126 dòng.
     /// </summary>
-    public async Task<IReadOnlyList<(DateTime DateVn, int Count)>> GetDailyActivityAsync(
+    ///
+    /// 🔧 (2026-11-16, đợt 41) Nhớ trong request (RequestReadCache): Bảng điều khiển và phần huy hiệu dùng chung lời gọi
+    /// "toàn thời gian" này. Khoá gồm cả mốc thời gian lẫn danh sách tiền tố, nên hai lời gọi khác tham số không lẫn nhau.
+    public Task<IReadOnlyList<(DateTime DateVn, int Count)>> GetDailyActivityAsync(
         Guid userId, DateTime sinceUtc,
         IReadOnlyList<string>? actionPrefixes = null, CancellationToken ct = default)
+    {
+        if (_cache is null) return DemTheoNgayAsync(userId, sinceUtc, actionPrefixes, ct);
+        var khoa = "hoat-dong-theo-ngay:" + userId.ToString("N") + ":" + sinceUtc.Ticks + ":"
+                   + (actionPrefixes is null ? "*" : string.Join("|", actionPrefixes));
+        return _cache.GetOrLoadAsync(khoa, PhuThuocNhatKy, () => DemTheoNgayAsync(userId, sinceUtc, actionPrefixes, ct));
+    }
+
+    private async Task<IReadOnlyList<(DateTime DateVn, int Count)>> DemTheoNgayAsync(
+        Guid userId, DateTime sinceUtc, IReadOnlyList<string>? actionPrefixes, CancellationToken ct)
     {
         var q = _set.AsNoTracking()
             .Where(x => x.UserId == userId && x.Timestamp >= sinceUtc);

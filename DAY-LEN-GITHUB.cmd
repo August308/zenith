@@ -62,14 +62,16 @@ pause
 exit /b 0
 
 :viet_loi_commit
-> "%TEMP%\zenith-msg.txt" echo Dot 39 + 40: don ma chet va ra lai giao dien
+> "%TEMP%\zenith-msg.txt" echo Dot 41 + 42: toi uu he thong theo so do that - BAN CHOT, khong doi chuc nang
 >> "%TEMP%\zenith-msg.txt" echo.
->> "%TEMP%\zenith-msg.txt" echo Dot 39: bo ma khong con dung (TopicCanonicalizer, MockExamRules, StudyStreak, UnitOfWork,
->> "%TEMP%\zenith-msg.txt" echo AdminController) va goi FluentValidation khong ai dung.
->> "%TEMP%\zenith-msg.txt" echo Dot 40: ra soat giao dien - tieu de hoi thoai lay tu cau hoi dau, "hoat dong gan day" chi tinh
->> "%TEMP%\zenith-msg.txt" echo viec hoc, muc luc bo cac dong bang, thang co chu va diem gay chung, sw.js v34.
->> "%TEMP%\zenith-msg.txt" echo Build 0 loi, 1881/1881 test dat, khong migration.
+>> "%TEMP%\zenith-msg.txt" echo Dot 41: moi trang bot 2-7 cau SQL (30 trang tu 192 xuong 124): khung trang gop nguoi dung, the den han va
+>> "%TEMP%\zenith-msg.txt" echo canh bao vao mot cau; RequestReadCache nho ket qua doc trong mot request, tu xoa khi luu. Tach dang ky
+>> "%TEMP%\zenith-msg.txt" echo 63 handler khoi Program.cs, RequestKind dung chung. O Pham vi khong tran ngang, dong dan Tong quan dung,
+>> "%TEMP%\zenith-msg.txt" echo trang chu dung hanh tinh theo tung lat.
+>> "%TEMP%\zenith-msg.txt" echo Dot 42: tu luu SignalR 8.0.0 + Chart.js 4.4.1 (CDN ton 138 ms / 481 ms khi chua co ban luu), CSP chi con self.
+>> "%TEMP%\zenith-msg.txt" echo Man doc tai lieu dung cau SQL nhe: du lieu keo ve 1207 xuong 491 KB, 5406 xuong 491 KB khi co so do + am thanh.
+>> "%TEMP%\zenith-msg.txt" echo sw.js v36. Build Release 0 loi, 1890/1890 test dat, HTML 37 trang giong het, khong migration.
 >> "%TEMP%\zenith-msg.txt" echo.
 >> "%TEMP%\zenith-msg.txt" echo Co-Authored-By: Claude Opus 5.5 ^<noreply@anthropic.com^>
->> "%TEMP%\zenith-msg.txt" echo Claude-Session: https://claude.ai/code/session_01NTxmen1sqrZ8XbtT8kojJc
+>> "%TEMP%\zenith-msg.txt" echo Claude-Session: https://claude.ai/code/session_01NTxmejXr4w5W3F4cXBkG7u
 exit /b 0
