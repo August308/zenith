@@ -88,9 +88,15 @@
                (:checked ~), không cần JavaScript nên CSP không phải nới và trang chuyển tức thì, không tải lại.
                Thứ tự trang (August chốt): Chính → Hơi yếu → Yếu vừa → Cực yếu (rồi Vững, Chưa rõ nếu có). *@
             <div class="td-sky-pages">
-                @for (var pi = 0; pi < trangSao.Count; pi++)
+                @* 🔧 (2026-11-23, đợt 43) Chỉ dựng nút radio khi có TỪ HAI trang: một trang thì radio không có nhãn nào trỏ tới
+                   (nhãn chỉ dựng khi > 1) mà vẫn nhận Tab ⇒ người dùng bàn phím dừng ở một ô vô hình không tên. Trang duy nhất
+                   tự hiện nhờ quy tắc figure.td-sky-page:only-of-type trong zenith-ui.css. *@
+                @if (trangSao.Count > 1)
                 {
-                    <input type="radio" name="sky-page" id="@("sky-p-" + pi)" class="td-sky-radio u-sr-only" checked="@(pi == 0 ? "checked" : null)" />
+                    @for (var pi = 0; pi < trangSao.Count; pi++)
+                    {
+                        <input type="radio" name="sky-page" id="@("sky-p-" + pi)" class="td-sky-radio u-sr-only" checked="@(pi == 0 ? "checked" : null)" />
+                    }
                 }
                 @if (trangSao.Count > 1)
                 {
@@ -109,7 +115,14 @@
                     var tr = trangSao[pi];
                     var dat = SkyLayout.Place(tr.Items);
                     var soMoTrang = dat.Count(x => x.Star.IsDim);
-                    <svg viewBox="0 0 640 380" class="td-sky-svg td-sky-page" role="img"
+                    @* 🔧 (đợt 43) role="group" (không phải "img"): bên trong có các ngôi sao bấm được (role="button",
+                       tabindex="0"); role="img" khiến trình đọc màn hình coi cả khung là MỘT bức ảnh và bỏ qua chúng. *@
+                    @* 🔧 (2026-11-23, đợt 43) Mỗi trang là một <figure> bọc SVG + chú giải. Vì sao: ở màn hẹp SVG 640 đơn vị
+                       co còn ~290px ⇒ chữ trong SVG chỉ ~6px, không đọc nổi. Dưới 720px chữ trong SVG ẩn đi và chú giải
+                       HTML (chữ thật, cỡ chuẩn, tự xuống dòng) hiện thay; trên máy tính chú giải ẩn vì SVG đã đủ chữ.
+                       Dùng thẻ figure (không phải div) để :nth-of-type đếm đúng trang — anh em cùng cấp còn div.td-sky-tabs. *@
+                    <figure class="td-sky-page">
+                    <svg viewBox="0 0 640 380" class="td-sky-svg" role="group"
                          aria-label="@("Trang " + tr.Group + ": " + tr.Items.Count + " chòm, " + dat.Count + " chủ đề, " + soMoTrang + " đang mờ")">
                         @for (var ci = 0; ci < tr.Items.Count; ci++)
                         {
@@ -138,12 +151,28 @@
                                data-bright="@F(s.Brightness * 100)" data-doc="@s.DocumentId"
                                style="transform-origin:@F(d.X)px @F(d.Y)px"
                                aria-label="@(s.Topic + ": " + F(s.MasteryPercent) + "% đúng, " + s.DaysSince + " ngày chưa ôn, " + SkyLayout.Label(d.Band))">
+                                @* 🔧 (đợt 43) Vòng trong suốt bán kính 22: vùng chạm 44px quanh ngôi sao nhỏ (lõi chỉ 4–9px). *@
+                                <circle cx="@F(d.X)" cy="@F(d.Y)" r="22" class="td-star-hit" />
                                 <circle cx="@F(d.X)" cy="@F(d.Y)" r="@F(d.R * 3.2)" class="td-star-glow" />
                                 <circle cx="@F(d.X)" cy="@F(d.Y)" r="@F(d.R)" class="td-star-core" />
                                 <text x="@F(d.X)" y="@F(d.LabelY)" text-anchor="middle" class="td-star-name">@d.ShortLabel</text>
                             </g>
                         }
                     </svg>
+                    <figcaption class="td-sky-legend">
+                        <ul>
+                            @foreach (var c in tr.Items)
+                            {
+                                var tongSao = c.Stars.Count + c.Hidden;
+                                <li class="@SkyLayout.Css(c.Band)">
+                                    <i aria-hidden="true"></i>
+                                    <span><b>@c.Name</b><small>@(SkyLayout.Label(c.Band) + " · " + tongSao + " chủ đề" + (c.DimCount > 0 ? " · " + c.DimCount + " đang mờ" : ""))</small></span>
+                                </li>
+                            }
+                        </ul>
+                        <p>Chạm vào một ngôi sao để xem chi tiết chủ đề.</p>
+                    </figcaption>
+                    </figure>
                 }
             </div>
         }
@@ -235,7 +264,7 @@
                 <h2 class="td-h2" id="heat-title">Nhịp học · @StudyStreak.Weeks tuần</h2>
                 <span class="td-heat-legend">Ít <i class="heat-cell is-lv0"></i><i class="heat-cell is-lv1"></i><i class="heat-cell is-lv2"></i><i class="heat-cell is-lv3"></i><i class="heat-cell is-lv4"></i> Nhiều</span>
             </div>
-            <div class="heatmap-wrap">
+            <div class="heatmap-wrap" tabindex="0" role="region" aria-label="Lịch hoạt động">
                 <div class="heatmap-days" aria-hidden="true">
                     <span>T2</span><span></span><span>T4</span><span></span><span>T6</span><span></span><span>CN</span>
                 </div>

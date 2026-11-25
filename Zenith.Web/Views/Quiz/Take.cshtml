@@ -1,5 +1,5 @@
 @using Zenith.Application.Features.Quizzes
-@model Zenith.Web.Models.TakeQuizViewModel
+@model Zenith.Application.Features.Quizzes.TakeQuizPage
 @{
     ViewData["Title"] = "Làm bài Quiz";
     Layout = null;  // Full screen focus mode
@@ -146,7 +146,7 @@
             @* 🔧 (2026-09-04, đợt 6) Nói rõ hệ thống đang chọn câu theo cách nào.
                Người học có quyền biết vì sao bài đang dễ đi hay khó lên; một hộp đen tự đổi
                độ khó mà không giải thích thì rất dễ bị hiểu là hệ thống lỗi. Chỉ hiện con số
-               năng lực khi nó ĐƯỢC ĐO THẬT (UsesIrt) — xem TakeQuizViewModel.UsesIrt. *@
+               năng lực khi nó ĐƯỢC ĐO THẬT (UsesIrt) — xem TakeQuizPage.UsesIrt. *@
             <span class="u-sm u-muted">
                 @if (Model.UsesIrt)
                 {
@@ -173,7 +173,7 @@
                 @Html.AntiForgeryToken()
                 <input type="hidden" name="quizId" value="@Model.Quiz.Id" />
                 <input type="hidden" name="answersJson" id="adaptive-answers" value="@Model.AnswersJson" />
-                <button id="next-btn" type="button" class="btn btn-primary op-40 pe-none"
+                <button id="next-btn" type="button" class="btn btn-primary op-40 pe-none" aria-disabled="true"
                        
                         data-act="goNextAdaptive">
                     Câu tiếp →
@@ -184,7 +184,7 @@
         {
             <a id="next-btn"
                href="/quiz/take/@Model.Quiz.Id?q=@(Model.QuestionIndex + 1)"
-               class="btn btn-primary op-40 pe-none"
+               class="btn btn-primary op-40 pe-none" aria-disabled="true"
               
                @* data-pass-self ⇒ hàm nhận chính thẻ <a>; bộ định tuyến đã chặn cú nhảy
                   mặc định nên saveAnswer không cần preventDefault nữa. *@
@@ -195,7 +195,7 @@
         else
         {
             <button id="next-btn"
-                    class="btn btn-primary op-40 pe-none"
+                    class="btn btn-primary op-40 pe-none" aria-disabled="true"
                    
                     data-act="submitQuiz">
                 Nộp bài ✓
@@ -286,7 +286,7 @@
     // trang này gửi lên.
     //
     // Dựng mốc bằng "bây giờ − khoảng đã trôi" chứ không nhận thẳng thời điểm bắt đầu: xem
-    // TakeQuizViewModel.ElapsedMs (đồng hồ máy người dùng và máy chủ hiếm khi trùng nhau).
+    // TakeQuizPage.ElapsedMs (đồng hồ máy người dùng và máy chủ hiếm khi trùng nhau).
     const daTroiMs = @Model.ElapsedMs;
     const batDauMoi = @(Model.FreshStart ? "true" : "false");
     if (batDauMoi) xoaPhien("quiz-answers-@Model.Quiz.Id");
@@ -372,7 +372,26 @@
         window.location = link.href;
     }
 
+    // 🆕 (2026-11-23, đợt 43) CHỐNG NỘP HAI LẦN. form.submit() không chặn được cú bấm thứ hai trong lúc trang
+    // đang chuyển: bấm đúp (hoặc hết giờ đúng lúc người học bấm Nộp) gửi hai POST và trước đây tạo hai lượt làm.
+    // Máy chủ cũng tự gộp nộp trùng (SubmitQuizCommandHandler.CuaSoNopTrung) — đây là lớp chặn ở phía người dùng,
+    // kèm phản hồi "Đang nộp…" để không ai bấm lại vì tưởng nút chưa ăn.
+    let dangNopBai = false;
+    // 🔧 (2026-11-24, đợt 44) Nộp xong rồi bấm Back: trình duyệt khôi phục NGUYÊN trang này từ bộ nhớ đệm (bfcache),
+    // nút vẫn "Đang nộp…" và bị khoá ⇒ kẹt. Không mở khoá cho nộp lại được — đáp án trong sessionStorage đã bị xoá lúc
+    // nộp, nộp lại sẽ ra một lượt trắng 0 điểm. Tải lại để máy chủ dựng đúng trạng thái hiện tại.
+    window.addEventListener("pageshow", e => { if (e.persisted && dangNopBai) location.reload(); });
+
     function submitQuiz() {
+        if (dangNopBai) return;
+        dangNopBai = true;
+        const nutNop = document.getElementById('next-btn');
+        if (nutNop) {
+            nutNop.disabled = true;
+            nutNop.setAttribute('aria-busy', 'true');
+            nutNop.textContent = 'Đang nộp…';
+        }
+
         // 🔧 (2026-09-01) Lấy đáp án qua collectAnswers() để dùng CHUNG cho cả hai chế độ:
         // bài thường đọc từ sessionStorage, bài thích ứng đọc từ trạng thái máy chủ gửi kèm.
         const answers = collectAnswers();
@@ -452,12 +471,18 @@
         return nextBtn.classList.contains("pe-none");
     }
 
+    // 🔧 (2026-11-23, đợt 43) Ghi kèm aria-disabled ở CÙNG chỗ ghi lớp khoá (vẫn một nơi ghi duy nhất): trình đọc
+    // màn hình báo "không khả dụng", và bộ định tuyến data-act ở zenith.js bỏ qua cú bấm bằng phím khi nút còn khoá.
     function moKhoaNutTiepTheo() {
-        document.getElementById("next-btn")?.classList.remove(...LOP_KHOA);
+        const nut = document.getElementById("next-btn");
+        nut?.classList.remove(...LOP_KHOA);
+        nut?.removeAttribute("aria-disabled");
     }
 
     function khoaLaiNutTiepTheo() {
-        document.getElementById("next-btn")?.classList.add(...LOP_KHOA);
+        const nut = document.getElementById("next-btn");
+        nut?.classList.add(...LOP_KHOA);
+        nut?.setAttribute("aria-disabled", "true");
     }
 
     // Trắc nghiệm: mở khoá khi chọn một đáp án.

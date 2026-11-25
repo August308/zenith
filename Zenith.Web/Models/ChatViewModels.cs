@@ -55,11 +55,11 @@ public class ChatPageViewModel
 
     public ChatPanelViewModel Panel { get; set; } = new();
 
-    /// <summary>Một lựa chọn trong ô "Phạm vi".</summary>
-    /// <param name="Value">"all" · "doc:{id}" · "course:{id}" — zenith.js (chatDoiPhamVi) đổi thành URL.</param>
-    public sealed record ScopeOption(string Value, string Label, string Group);
-
-    public List<ScopeOption> Scopes { get; set; } = new();
+    /// <summary>
+    /// Các lựa chọn trong ô "Phạm vi". Value: "all" · "doc:{id}" · "course:{id}" — zenith.js (chatDoiPhamVi) đổi thành
+    /// URL. 🔧 (đợt 43) Kiểu dời xuống Application (GetChatPageQuery dựng danh sách này).
+    /// </summary>
+    public List<Zenith.Application.Features.Chat.Queries.ChatScopeOption> Scopes { get; set; } = new();
     public string CurrentScope { get; set; } = "all";
 
     /// <summary>Dòng mô tả dưới tiêu đề: đang hỏi trên cái gì.</summary>

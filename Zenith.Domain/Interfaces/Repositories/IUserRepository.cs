@@ -17,7 +17,19 @@ public interface IUserRepository : IRepository<User>
     /// gọi GetByIdAsync sau đó lấy ngay từ bộ nhớ của DbContext, không hỏi lại cơ sở dữ liệu.
     /// </summary>
     Task<UserPageFrame?> GetPageFrameAsync(Guid userId, CancellationToken ct = default);
+
+    /// <summary>
+    /// 🆕 (2026-11-23, đợt 43) Danh sách người dùng cho trang quản trị: LỌC + SẮP + PHÂN TRANG trên SQL, chỉ lấy đúng
+    /// các cột trang hiển thị. Trước đây trang /admin/users kéo CẢ BẢNG Users (kèm PasswordHash, RefreshToken…) về
+    /// bộ nhớ rồi mới lọc — mỗi lần mở trang tốn đúng bằng số người dùng của hệ thống.
+    /// </summary>
+    Task<UserSearchPage> SearchAsync(string? query, int skip, int take, CancellationToken ct = default);
 }
+
+/// <summary>Một dòng ở trang quản trị người dùng — không có cột bí mật nào.</summary>
+public sealed record UserListItem(Guid Id, string FullName, string Email, Enums.UserRole Role, bool IsActive, DateTime? LastLogin, int XpPoints);
+
+public sealed record UserSearchPage(IReadOnlyList<UserListItem> Rows, int Total);
 
 /// <summary>🆕 (2026-11-16, đợt 41) Kết quả của <see cref="IUserRepository.GetPageFrameAsync"/>.</summary>
 public sealed record UserPageFrame(User User, int FlashcardsDue, Guid? PendingAlertId);

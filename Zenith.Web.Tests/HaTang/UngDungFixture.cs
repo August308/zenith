@@ -1,0 +1,100 @@
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Zenith.Application.Common.Interfaces;
+using Zenith.Domain.Entities;
+using Zenith.Domain.Enums;
+using Zenith.Infrastructure.Data;
+
+namespace Zenith.Web.Tests.HaTang;
+
+/// <summary>
+/// 🆕 (2026-11-23, đợt 43) MỘT ứng dụng dùng chung cho mọi test (collection fixture).
+///
+/// Vì sao không dựng riêng cho từng lớp test: mỗi lần dựng tốn vài giây (DI, Razor, lược đồ ~60 bảng) và
+/// Program.cs gán Serilog vào Log.Logger tĩnh. Dùng chung thì các test chạy TUẦN TỰ trong một collection —
+/// đổi lại, mỗi test tự tạo người dùng mới cho mình (<see cref="NguoiMoiAsync"/>) để không giẫm dữ liệu nhau.
+/// </summary>
+public sealed class UngDungFixture : IAsyncLifetime
+{
+    public ZenithWebFactory Factory { get; } = new();
+    public HttpClient Client { get; private set; } = null!;
+    public DuLieuMau Mau { get; private set; } = null!;
+    private int _soNguoi;
+
+    public async Task InitializeAsync()
+    {
+        // Tắt tự chuyển hướng và tự giữ cookie: test cần THẤY mã 302 và tự quyết cookie của từng người.
+        Client = Factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false, HandleCookies = false });
+        Factory.TaoLuocDo();
+        Mau = await DuLieuMau.GieoAsync(Factory.Services);
+    }
+
+    public Task DisposeAsync()
+    {
+        Client.Dispose();
+        Factory.Dispose();
+        return Task.CompletedTask;
+    }
+
+    public PhienDangNhap DangNhap(User u)
+    {
+        using var scope = Factory.Services.CreateScope();
+        var jwt = scope.ServiceProvider.GetRequiredService<IJwtService>().GenerateAccessToken(u);
+        return new PhienDangNhap(Client, u.Id, jwt);
+    }
+
+    public PhienDangNhap DangNhapA() => DangNhap(Mau.A);
+    public PhienDangNhap DangNhapAdmin() => DangNhap(Mau.Admin);
+
+    /// <summary>Tạo một tài khoản trắng. Mỗi yêu cầu tấn công dùng một tài khoản riêng để không chạm hạn mức rate limit theo user.</summary>
+    public async Task<PhienDangNhap> NguoiMoiAsync(UserRole vaiTro = UserRole.Student)
+    {
+        using var scope = Factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var so = Interlocked.Increment(ref _soNguoi);
+        var u = new User
+        {
+            FullName = "Người thử " + so,
+            Email = $"nguoi{so}@test.local",
+            PasswordHash = "khong-dang-nhap-bang-mat-khau",
+            Role = vaiTro,
+            RowVersion = new byte[8]
+        };
+        db.Users.Add(u);
+        await db.SaveChangesAsync();
+        return DangNhap(u);
+    }
+
+    /// <summary>Tài khoản mới có sẵn bộ dữ liệu demo (tài liệu, quiz đã làm, thẻ…) — cho test cần dữ liệu riêng để ghi.</summary>
+    public async Task<(PhienDangNhap Phien, Guid TaiLieu, Guid Quiz)> NguoiCoDuLieuDemoAsync()
+    {
+        var p = await NguoiMoiAsync();
+        await GhiCsdlAsync(db => DemoSeeder.SeedAsync(db, p.UserId, DateTime.UtcNow));
+        var (taiLieu, quiz) = await DocCsdlAsync(async db => (
+            (await db.Documents.FirstAsync(x => x.UserId == p.UserId)).Id,
+            (await db.Quizzes.OrderBy(x => x.CreatedAt).FirstAsync(x => x.UserId == p.UserId)).Id));
+        return (p, taiLieu, quiz);
+    }
+
+    /// <summary>Chạy một thao tác trên DbContext riêng (scope mới) — đọc trạng thái CSDL sau request.</summary>
+    public async Task<T> DocCsdlAsync<T>(Func<AppDbContext, Task<T>> doc)
+    {
+        using var scope = Factory.Services.CreateScope();
+        return await doc(scope.ServiceProvider.GetRequiredService<AppDbContext>());
+    }
+
+    public async Task GhiCsdlAsync(Func<AppDbContext, Task> ghi)
+    {
+        using var scope = Factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        await ghi(db);
+        await db.SaveChangesAsync();
+    }
+}
+
+[CollectionDefinition(Ten)]
+public sealed class UngDungCollection : ICollectionFixture<UngDungFixture>
+{
+    public const string Ten = "Ứng dụng Zenith chạy trong bộ nhớ";
+}

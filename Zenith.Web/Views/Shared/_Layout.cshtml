@@ -176,7 +176,10 @@
                     </form>
                 </div>
             </div>
-            <button type="button" class="cz-menu-btn" id="cz-menu-btn" aria-expanded="false" aria-controls="cz-menu">
+            @* 🔧 (2026-11-23, đợt 43) aria-labelledby: ở màn ≤560px chữ "Menu" bị ẩn (display:none) để nhường chỗ, nút chỉ còn
+               hình ba gạch ⇒ trình đọc màn hình đọc "nút" trống. Phần tử bị ẩn VẪN đặt được tên qua aria-labelledby, và tên
+               tự đổi theo khi cinema.js đổi chữ Menu/Đóng. *@
+            <button type="button" class="cz-menu-btn" id="cz-menu-btn" aria-expanded="false" aria-controls="cz-menu" aria-labelledby="cz-menu-label">
                 <span id="cz-menu-label">Menu</span><span class="cz-burger" aria-hidden="true"><i></i></span>
             </button>
         </div>

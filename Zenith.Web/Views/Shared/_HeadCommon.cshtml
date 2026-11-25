@@ -86,7 +86,12 @@
 <link rel="stylesheet" href="~/css/fonts.css" asp-append-version="true" />
 <link rel="stylesheet" href="~/css/zenith-ui.css" asp-append-version="true" />
 @* 🆕 (2026-10-29, đợt 34) Lớp giao diện "điện ảnh" — nạp SAU zenith-ui.css vì nó đè token của tệp đó (xem đầu cinema.css).
-   Gỡ dòng này (và hai dòng preload Barlow) là về nguyên giao diện Aurora đợt 32. *@
+   Gỡ dòng này (và bốn dòng preload Barlow) là về nguyên giao diện Aurora đợt 32. *@
 <link rel="preload" href="~/fonts/barlow-condensed-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin />
 <link rel="preload" href="~/fonts/barlow-condensed-vietnamese-600-normal.woff2" as="font" type="font/woff2" crossorigin />
+@* 🔧 (2026-11-23, đợt 43) Preload cả độ đậm 700: tiêu đề lớn (lời chào ở Tổng quan, .td-h1.is-hero) dùng 700 mà trước đây
+   chỉ 600 được preload ⇒ trình duyệt vẽ chữ bằng phông dự phòng rộng hơn rồi mới đổi sang Barlow ⇒ cả trang giật xuống
+   (đo được CLS 0,245 ở 1366px và 0,282 ở 375px; chặn riêng tệp 700 thì còn 0,001). *@
+<link rel="preload" href="~/fonts/barlow-condensed-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin />
+<link rel="preload" href="~/fonts/barlow-condensed-vietnamese-700-normal.woff2" as="font" type="font/woff2" crossorigin />
 <link rel="stylesheet" href="~/css/cinema.css" asp-append-version="true" />

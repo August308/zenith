@@ -69,6 +69,15 @@ public static class FeatureHandlerRegistration
         services.AddScoped<GetChatHistoryQueryHandler>();
         services.AddScoped<GetChatSessionsQueryHandler>();
         services.AddScoped<GetOrCreateChatSessionQueryHandler>();
+        // 🆕 (2026-11-23, đợt 43) Logic trang chat dời khỏi ChatController.
+        services.AddScoped<GetChatPageQueryHandler>();
+        services.AddScoped<Zenith.Application.Features.Quizzes.TakeQuizService>();
+        services.AddScoped<Zenith.Application.Features.Documents.DocumentPagesService>();
+        services.AddScoped<Zenith.Application.Features.Exams.ExamBankScope>();
+        services.AddScoped<Zenith.Application.Features.Exams.ExamAdminService>();
+        services.AddScoped<Zenith.Application.Features.Admin.Queries.GetAdminUsersQueryHandler>();
+        services.AddScoped<GetChunkEvidenceQueryHandler>();
+        services.AddScoped<ToggleSocraticCommandHandler>();
         services.AddScoped<GetDocumentChunkQueryHandler>();           // đợt 2: chip nguồn bấm xem được
         services.AddScoped<GetFollowUpQuestionsQueryHandler>();       // đợt 4: 3 câu hỏi gợi ý sau mỗi câu trả lời
         // Kiểm câu trả lời có bám tài liệu không. Scoped chứ không Singleton: nó phụ thuộc IRerankService (Scoped) —

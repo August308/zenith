@@ -146,5 +146,7 @@ chk('bo dem ngu nghia dung khoa pham vi (tai lieu HOAC khoa hoc)', '_cache.TryGe
     and 'session.DocumentId ?? session.CourseId' in RAG)
 CR = doc('Zenith.Infrastructure', 'Repositories', 'ChatRepository.cs')
 chk('phien chat mac dinh loai phien khoa hoc ra (CourseId == null)', 's.DocumentId == documentId && s.CourseId == null && !s.IsSocratic' in CR)
-CC = doc('Zenith.Web', 'Controllers', 'ChatController.cs')
+# 🔧 (2026-11-23, đợt 43) ChatController mỏng đi: kiểm quyền khoá học nay nằm trong GetChatPageQuery (mở trang) và
+# ToggleSocraticCommand (bật/tắt Socratic) — hai cửa mở phiên khoá học, mỗi cửa phải có một lần kiểm.
+CC = doc('Zenith.Application', 'Features', 'Chat', 'Queries', 'GetChatPageQuery.cs') + doc('Zenith.Application', 'Features', 'Chat', 'Commands', 'ToggleSocraticCommand.cs')
 chk('mo phien khoa hoc phai qua kiem quyen', bo_chu_thich(CC).count('CanOpenCourseAsync(') >= 2)

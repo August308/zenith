@@ -1,3 +1,4 @@
+using Zenith.Application.Features.Admin.Queries;
 using Microsoft.AspNetCore.Mvc;
 using Zenith.Application.Common.Interfaces;
 using Zenith.Application.Features.Admin;
@@ -15,27 +16,29 @@ public class AdminController : AdminControllerBase
 {
     // 🆕 (2026-09-20, đợt 17) Thêm INotificationService để đẩy cảnh báo realtime — xem SendAlert.
     private readonly Zenith.Application.Common.Interfaces.INotificationService _notify;
+    private readonly GetAdminUsersQueryHandler _users;
 
     public AdminController(ICurrentUserService currentUser, IUnitOfWork uow,
-        Zenith.Application.Common.Interfaces.INotificationService notify) : base(currentUser, uow)
+        Zenith.Application.Common.Interfaces.INotificationService notify, GetAdminUsersQueryHandler users) : base(currentUser, uow)
     {
         _notify = notify;
+        _users = users;
     }
 
+    /// <summary>
+    /// 🔧 (2026-11-23, đợt 43) ĐẾM trên SQL (COUNT) thay vì tải cả bảng Users về rồi đếm trong bộ nhớ. Con số này
+    /// là đầu vào của AdminRules ("luôn còn ít nhất một Admin hoạt động") nên phải đếm lại NGAY lúc đổi quyền.
+    /// </summary>
+    private Task<int> DemAdminDangHoatDongAsync(CancellationToken ct)
+        => Uow.Users.CountAsync(u => u.Role == UserRole.Admin && u.IsActive, ct);
+
     [HttpGet("users")]
-    public async Task<IActionResult> Users(string? q = null, CancellationToken ct = default)
+    public async Task<IActionResult> Users(string? q = null, int page = 1, CancellationToken ct = default)
     {
-        var all = await Uow.Users.GetAllAsync(ct);
-        var tu = (q ?? "").Trim();
-        var ds = all
-            .Where(u => tu.Length == 0 || u.FullName.Contains(tu, StringComparison.OrdinalIgnoreCase) || u.Email.Contains(tu, StringComparison.OrdinalIgnoreCase))
-            .OrderByDescending(u => u.Role).ThenBy(u => u.FullName)
-            .ToList();
-        ViewBag.Query = tu;
-        // 🔧 (2026-11-11, đợt 39) Bỏ ViewBag.AdminCount: Users.cshtml không đọc nó. Luật "còn ít nhất một Admin" được
-        // kiểm ở SetRole/SetActive bằng AdminRules, đếm lại ngay lúc đổi quyền, nên trang danh sách không cần con số này.
+        // 🔧 (2026-11-23, đợt 43) Lọc + phân trang ở cơ sở dữ liệu, view nhận DTO — xem GetAdminUsersQuery.
+        var kq = await _users.HandleAsync(new GetAdminUsersQuery { Query = q, Page = page }, ct);
         ViewBag.MeId = CurrentUser.UserId;
-        return View(ds);
+        return View(kq.Data);
     }
 
     [HttpPost("users/{id:guid}/role")]
@@ -44,7 +47,7 @@ public class AdminController : AdminControllerBase
     {
         var target = await Uow.Users.GetByIdAsync(id, ct);
         if (target == null) return NotFound();
-        var soAdmin = (await Uow.Users.GetAllAsync(ct)).Count(u => u.Role == UserRole.Admin && u.IsActive);
+        var soAdmin = await DemAdminDangHoatDongAsync(ct);
 
         var loi = AdminRules.CheckRoleChange(CurrentUser.UserId!.Value, id, target.Role == UserRole.Admin, makeAdmin, target.IsActive, soAdmin);
         if (loi != null) { TempData["Error"] = loi; return RedirectToAction(nameof(Users)); }
@@ -63,7 +66,7 @@ public class AdminController : AdminControllerBase
     {
         var target = await Uow.Users.GetByIdAsync(id, ct);
         if (target == null) return NotFound();
-        var soAdmin = (await Uow.Users.GetAllAsync(ct)).Count(u => u.Role == UserRole.Admin && u.IsActive);
+        var soAdmin = await DemAdminDangHoatDongAsync(ct);
 
         var loi = AdminRules.CheckActiveChange(CurrentUser.UserId!.Value, id, target.Role == UserRole.Admin, makeActive, target.IsActive, soAdmin);
         if (loi != null) { TempData["Error"] = loi; return RedirectToAction(nameof(Users)); }
@@ -97,7 +100,8 @@ public class AdminController : AdminControllerBase
         var nowUtc = DateTime.UtcNow;
         var vm = new Zenith.Web.Models.AdminMonitorVm
         {
-            Courses = (await Uow.Courses.GetAllAsync(ct)).OrderByDescending(c => c.IsPublished).ThenBy(c => c.Title).ToList()
+            Courses = (await Uow.Courses.GetAllAsync(ct)).OrderByDescending(c => c.IsPublished).ThenBy(c => c.Title)
+                .Select(Zenith.Application.Features.Courses.CourseInfo.From).ToList()
         };
         vm.Selected = course is Guid cid ? vm.Courses.FirstOrDefault(c => c.Id == cid) : vm.Courses.FirstOrDefault();
 

@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging;
 using Zenith.Application.Common;
 using Zenith.Application.Common.DTOs.Profile;
 using Zenith.Application.Common.Interfaces;
@@ -35,9 +36,12 @@ public class UpdateProfileCommandHandler
     private readonly IUnitOfWork _uow;
     private readonly IStorageService _storage;
 
-    public UpdateProfileCommandHandler(IUnitOfWork uow, IStorageService storage)
+    // 🔧 (2026-11-23, đợt 43) Ghi lỗi tải ảnh vào nhật ký thay vì dán ex.Message lên màn hình (xem ThongBaoAi).
+    private readonly ILogger<UpdateProfileCommandHandler>? _logger;
+
+    public UpdateProfileCommandHandler(IUnitOfWork uow, IStorageService storage, ILogger<UpdateProfileCommandHandler>? logger = null)
     {
-        _uow = uow; _storage = storage;
+        _uow = uow; _storage = storage; _logger = logger;
     }
 
     public async Task<Result<ProfileDto>> HandleAsync(UpdateProfileCommand command, CancellationToken ct = default)
@@ -72,10 +76,11 @@ public class UpdateProfileCommandHandler
             }
             catch (Exception ex)
             {
+                _logger?.LogWarning(ex, "Tải ảnh đại diện thất bại");
                 // Tên vẫn nên được lưu dù ảnh hỏng — không bắt người dùng nhập lại từ đầu
                 await _uow.Users.UpdateAsync(user, ct);
                 await _uow.SaveChangesAsync(ct);
-                return Result<ProfileDto>.Failure("Đã lưu tên, nhưng tải ảnh lên thất bại: " + ex.Message);
+                return Result<ProfileDto>.Failure("Đã lưu tên, nhưng chưa tải được ảnh lên — thử lại sau ít phút.");
             }
         }
 

@@ -71,10 +71,11 @@
 
             <!-- Email: chỉ đọc -->
             <div class="form-group">
-                <label class="form-label">Email</label>
-                <input type="email" value="@Model.Email" class="form-input op-65 cur-no" disabled
+                @* 🔧 (2026-11-23, đợt 43) for/id + aria-describedby: ô khoá vẫn phải đọc được tên và lý do khoá. *@
+                <label class="form-label" for="profile-email">Email</label>
+                <input type="email" id="profile-email" value="@Model.Email" class="form-input op-65 cur-no" disabled aria-describedby="profile-email-hint"
                        />
-                <div class="form-hint">Email dùng để đăng nhập nên không đổi được.</div>
+                <div class="form-hint" id="profile-email-hint">Email dùng để đăng nhập nên không đổi được.</div>
             </div>
 
             <button type="submit" class="btn btn-primary w-full jc-center p-12">

@@ -2135,8 +2135,126 @@ mặt, Chart.js vẽ được biểu đồ Điểm yếu từ `/lib/`.
 chuông thông báo vẫn nhận tin thời gian thực (SignalR), biểu đồ ở Điểm yếu hiện.
 
 ### 6z.8 CHỐT BẢN
+> 🔧 (23/11, đợt 43) August yêu cầu sửa toàn bộ phát hiện của review để đạt 10/10 ⇒ lệnh đóng băng dưới đây được
+> thay bằng đợt 43 (mục 6za). Quy trình kiểm khi sửa vẫn giữ nguyên.
+
 Đây là bản chốt theo yêu cầu của August: **từ sau đợt 42 không thêm, không bớt tính năng hay giao diện**. Chỉ sửa khi
 phát hiện LỖI thật (kèm cách tái hiện), mỗi lần sửa phải qua đủ: build + test + `check_all.sh` + so HTML trước/sau.
+
+---
+
+## 6za. ĐỢT 43 (23/11) — SỬA TOÀN BỘ PHÁT HIỆN CỦA REVIEW, MỤC TIÊU 10/10
+
+> August gửi một prompt review (Senior Code Reviewer + QA Lead + UI/UX Reviewer). Review bản chốt đợt 42 chấm
+> **Backend 7/10 — UI 7/10, ⚠️ ĐẠT CÓ ĐIỀU KIỆN**: 0 lỗi 🔴, 6 🟠, 11 🟡. August yêu cầu "tất cả 10 trên 10" ⇒ yêu cầu
+> này **thay cho lệnh đóng băng ở 6z.8**. Hai quyết định August chốt qua câu hỏi: **bỏ JetBrains Mono**; **dời logic của
+> cả 4 controller béo sang tầng Application, có test giữ hành vi**.
+
+### 6za.1 Lỗi backend đã sửa (mỗi lỗi có test hồi quy trong `Zenith.Web.Tests/HoiQuy/HoiQuyDot43Tests.cs`)
+| Lỗi (review) | Gốc | Sửa |
+|---|---|---|
+| 🟠 Gia sư: bấm Nộp khi chưa chọn câu → **500** (`/tutor/case`, `/tutor/due`) | `Dictionary<Guid,string> a` không có khoá `a[...]` nào ⇒ model binder lùi về tiền tố rỗng, lấy cả `seconds`, token làm khoá Guid ⇒ `FormatException` | `[FromForm(Name = "a")]` + `RemediationService` trả lỗi 400 "Bạn chưa chọn đáp án nào…" và quay về đúng khối kiểm |
+| 🟠 Chat nhận `documentId` **không kiểm quyền** (B thấy tên tài liệu của A) và GUID lạ → 500 | Chỉ `courseId` được kiểm | `ChatRules.CoTheHoiTaiLieuAsync` (dùng `CourseRules.CanReadDocumentAsync`) ở mọi cửa: mở trang, Socratic, gửi, stream, nhánh tạo phiên dự phòng |
+| 🟠 `/quiz` N+1 (mỗi quiz một lượt đi-về CSDL ≈ 0,2 s trên Render) | `foreach` → `GetAttemptsAsync` | `IQuizRepository.GetAttemptSummariesAsync`: một câu `GroupBy`, `AsNoTracking`. Test đếm câu SQL không đổi khi số quiz tăng |
+| 🟡 Tin nhắn chat không giới hạn (60.000 ký tự vẫn được nhận) | | `ChatRules.MaxQuestionLength = 4000` ở cả hai command + `maxlength` trên ô nhập |
+| 🟡 Nộp quiz hai lần → hai lượt làm | | Máy chủ: cùng đáp án trong 15 giây ⇒ trả lượt cũ (`SubmitQuizCommand.CuaSoNopTrung`). Trình duyệt: khoá nút, "Đang nộp…", `aria-busy` |
+| 🟡 Lỗi tiếng Anh của OpenRouter/JsonException hiện thẳng cho học sinh | | `ThongBaoAi` (câu tiếng Việt cố định) ở 6 command; chi tiết chỉ vào log |
+| 🟡 Admin › Người dùng tải cả bảng, đưa entity (có `PasswordHash`) ra view | | `IUserRepository.SearchAsync` lọc + phân trang 50 trên SQL, chiếu sang `UserListItem`; đếm Admin bằng `CountAsync` |
+| 🟡 Entity `Question` (có `CorrectAnswer`) nằm trong model trang làm bài | | `TakeQuizService` + `TakeQuestionInfo` **không có** đáp án; xoá `TakeQuizViewModel.cs` |
+| 🟡 Không có integration test cho phân quyền | | Project mới **`Zenith.Web.Tests`** — mục 6za.3 |
+| 🟡 4 controller béo (Chat 36 KB, AdminExam 37 KB, Quiz 31 KB, Document 29 KB) | | Logic dời sang `GetChatPageQuery`, `ToggleSocraticCommand`, `GetChunkEvidenceQuery`, `ExamAdminService`, `ExamBankScope`, `TakeQuizService`, `DocumentPagesService`. Bốn controller **không còn gọi `IUnitOfWork`** |
+
+Thêm (không có trong review, làm vì cùng gốc "entity ra view"): **22 view** trước nhận entity domain nay nhận DTO đọc
+(`ExamReadModels`, `CourseReadModels`, `EvalReadModels`, `SupportReadModels`). Test kiến trúc `KienTrucTests` quét bằng
+reflection: **không view nào** được có `@model` là entity — ai lỡ thêm lại, test đỏ.
+
+### 6za.2 Giao diện đã sửa
+| Hạng mục | Trước | Sau |
+|---|---|---|
+| Nhảy bố cục lúc phông về (CLS) | Tổng quan 0,245–0,282; `/admin/bank` 375px 0,115 | **≤ 0,006 trên cả 37 trang × 2 khổ** (ngưỡng "tốt" của Core Web Vitals: 0,1). Preload Barlow 700 + **phông dự phòng chỉnh số đo** (`fonts.css`, `size-adjust` / `ascent-override` tính bằng fontTools từ chính tệp .woff2) |
+| Tương phản chế độ sáng | Màu yếu tố 2,5–4,27; chữ mờ bằng opacity 2,94 | Mọi chữ ≥ 4,5:1 (đo màu đã render, 37 trang × 2 khổ × 2 giao diện). Thêm 3 chỗ tìm được lúc kiểm lại: số đếm nút lọc đang chọn (2,6), đáp án đúng ở trang kết quả (4,41), nhãn ngày tới ở Báo cáo (opacity) |
+| Phông | 3 họ (JetBrains Mono chen vào nhãn) | **2 họ**: Be Vietnam Pro + Barlow Condensed. Số dùng phông chính + `tabular-nums`; khối mã dùng monospace của hệ điều hành |
+| Thang chữ | 79 cỡ, px viết thẳng song song `--fs-*` | Chữ giao diện ≤ 22px dồn về **6 bậc token** (12 · 13 · 14,5 · 16,5 · 18 · 22). Còn lại là cỡ co giãn có chủ ý: văn xuôi đọc (`max(15px, .94em)`), lời dẫn, số và tiêu đề lớn (`clamp`) |
+| Nhãn in hoa (chip, huy hiệu, tiêu đề bảng) | 11–12px giãn rộng, "khá khó đọc" | 13px, giãn chữ giảm để bề ngang gần như không đổi |
+| Màu viết thẳng ngoài token | ~80 dòng | **0** ở cả `zenith-ui.css`, `cinema.css`, `landing.css` |
+| Cỡ chạm | Nút Menu 26×32 / 36×42, `.td-tip` 22×22, nút 36px… | **Cảm ứng / ≤ 560px: mọi đích ≥ 44×44** (0 vi phạm trên 37 trang). **Chuột: mọi đích ≥ 24×24** (WCAG 2.5.8). Sao trên bản đồ có vòng chạm trong suốt |
+| Tên truy cập | Nút Menu không tên (34 trang), 5 chỗ thiếu tên/nhãn | `aria-labelledby`, nút hiện mật khẩu có `aria-label` + `aria-pressed` và Tab tới được, nhãn `for`, 19 vùng cuộn `tabindex` + `role="region"`, SVG bầu trời `role="group"` |
+| Vòng tiêu điểm | Ô nhập/ô chọn chỉ đổi màu viền 1px; mục đang chọn của nhóm `.td-seg` mất vòng | Tab qua **854 điểm dừng / 37 trang: 0 chỗ thiếu vòng** (kể cả nút lịch bên trong ô ngày-giờ, ô chọn ảnh ẩn) |
+| Nút "Câu tiếp" đang khoá | Chỉ `pointer-events: none` ⇒ **bàn phím Tab tới rồi Enter vẫn sang câu / nộp bài khi chưa chọn đáp án** (lỗi chức năng, tìm được lúc kiểm lại) | `aria-disabled="true"`, bộ định tuyến `data-act` trong `zenith.js` bỏ qua cú bấm vào nút đang khoá |
+| Bầu trời tri thức trên điện thoại | Chữ trong SVG co còn ~6px | ≤ 720px: chữ trong SVG ẩn, **chú giải HTML** (tên chòm, mức, số chủ đề) hiện bên dưới |
+| Tràn khung ở 375px | Nhóm nút đầu trang Ôn thẻ (+10px), cột nút trang kết quả quiz (+32px) | Cho xuống dòng — 0 phần tử thò khỏi hộp nội dung của cha |
+
+### 6za.3 `Zenith.Web.Tests` — chạy CẢ ỨNG DỤNG trong bộ nhớ
+`WebApplicationFactory<Program>` + SQLite in-memory (lược đồ sinh từ mô hình EF, đổi `nvarchar(max)`/`datetime2` → `TEXT`).
+AI, vector, rerank, lưu trữ, email, việc nền và cấu hình Hangfire đều thay bằng bản giả — **không cần SQL Server, không gọi
+mạng, không tốn khoá API**. Dịch vụ giả luôn ném lỗi mang chuỗi đánh dấu: trang nào để lộ lỗi kỹ thuật ra giao diện là test đỏ.
+- `BaoMat/PhanQuyenTests` — mọi action ngoài danh sách công khai (9 action) đều chặn khách; sinh viên không vào được action quản trị nào.
+- `BaoMat/ChongCsrfTests` — **mọi POST** thiếu token chống giả mạo trả 400.
+- `BaoMat/IdorTests` — với **mọi action**, một tài khoản lạ không đọc/sửa được dữ liệu của A (≈ 2,5 phút, mỗi request một tài khoản mới).
+- `TrangTests` — mọi trang GET của sinh viên và admin < 500 và không lộ lỗi dịch vụ.
+- `KienTruc/KienTrucTests` — không view nào nhận entity domain.
+- `HoiQuy/HoiQuyDot43Tests` — 11 ca hồi quy cho các lỗi ở 6za.1.
+Chạy: `dotnet test` (cùng `KIEM-TRA-THAT.cmd`). Lần đầu cần NuGet tải `Microsoft.AspNetCore.Mvc.Testing` 8.0.8 và
+`Microsoft.EntityFrameworkCore.Sqlite` 8.0.8.
+
+### 6za.4 Bộ kiểm tĩnh (`tools/kiem-tra/`)
+`dongho_sim.py`, `hoc_sim.py`, `de_sim.py` đọc mã ở controller cũ ⇒ sau khi dời logic báo 6 FAIL. Đã **kiểm từng luật ở
+nơi mã mới sống** (đồng hồ gắn ở 3 chỗ trong `TakeQuizService`; kiểm quyền khoá học ở `GetChatPageQuery` +
+`ToggleSocraticCommand`; đề đã khoá, mô hình in, mã vào thi bằng `RandomNumberGenerator`, kiểm phạm vi `/state` ở
+`ExamAdminService`) rồi trỏ bộ kiểm sang đó. `check_all.sh`: **sạch, 0 FAIL**.
+
+### 6za.5 Đã kiểm / CHƯA kiểm
+**Đã:** `dotnet build Zenith.sln` 0 lỗi, 0 cảnh báo C# · **1.890 + 18 test đạt** · `check_all.sh` sạch · so hành vi
+185 bước (mã trạng thái, chuyển hướng, HTML đã chuẩn hoá) trước/sau khi dời logic: chỉ khác đúng các chỗ sửa giao diện có
+chủ ý · axe-core 4.10.2: **0 vi phạm** trên 37 trang × {1366, 375} × {tối, sáng} · tương phản, bàn phím, cỡ chạm, CLS, tràn
+khung: số ở bảng 6za.2 · so bố cục CSS cũ/mới trên cùng HTML: 0 chỗ cắt chữ hoặc tràn mới.
+**CHƯA:** chỉ đo bằng Chromium (chưa Safari/Firefox) · chưa thử trình đọc màn hình thật (NVDA/VoiceOver) · chưa chạy trên
+SQL Server thật và web Render (test dùng SQLite) · máy điện thoại thật.
+Hai chỗ bộ đo tương phản báo nhưng **không phải lỗi**: số "01 02 03" viền rỗng ở trang chủ (chữ trang trí 136px, nét viền đo
+5,43:1, đạt 3:1 của chữ lớn) và nút "Câu tiếp" lúc đang khoá (`aria-disabled`, WCAG 1.4.3 miễn cho thành phần chưa dùng được).
+
+### 6za.6 Ghi chú cho người tiếp quản
+- 13 controller khác (AdminCourse, Reminder, Exam, Course, Admin, AdminEval…) vẫn gọi `IUnitOfWork` trực tiếp cho CRUD đơn
+  giản. `IUnitOfWork` là abstraction của tầng Application nên **không phạm chiều phụ thuộc**; review không xếp chúng là lỗi.
+  Nếu muốn mọi controller đều mỏng thì làm theo đúng mẫu đợt 43 (dời → test hồi quy → so hành vi).
+- Ba tệp `wwwroot/fonts/jetbrains-mono-*.woff2` không còn ai tham chiếu — **xoá được**.
+- `sw.js` **v37** ⇒ trình duyệt tự bỏ bản lưu cũ.
+
+### 6za.7 Tệp
+**Mới (Application):** `Common/ThongBaoAi.cs`; `Features/Admin/Queries/GetAdminUsersQuery.cs`; `Features/Chat/ChatRules.cs`,
+`Commands/ToggleSocraticCommand.cs`, `Queries/GetChatPageQuery.cs`, `Queries/GetChunkEvidenceQuery.cs`;
+`Features/Courses/CourseReadModels.cs`; `Features/Documents/DocumentPagesService.cs`; `Features/Evaluation/EvalReadModels.cs`;
+`Features/Exams/ExamAdminService.cs`, `ExamBankScope.cs`, `ExamReadModels.cs`; `Features/Quizzes/TakeQuizService.cs`;
+`Features/Support/SupportReadModels.cs`.
+**Mới (test):** cả thư mục `Zenith.Web.Tests/` (16 tệp) + dòng project trong `Zenith.sln`.
+**Xoá:** `Zenith.Web/Models/TakeQuizViewModel.cs`.
+**Sửa:** 12 tệp Application, 2 interface Domain, 2 repository, 14 controller, 4 model, `Program.cs` (thêm `public partial
+class Program` cho test), `FeatureHandlerRegistration.cs`, 29 view, 4 CSS, `zenith.js`, `sw.js`, 3 tệp mô phỏng, hai tệp bàn
+giao, `DAY-LEN-GITHUB.cmd`. **Không** migration, **không** đụng `appsettings*.json`.
+
+---
+
+## 6zb. ĐỢT 44 (24/11) — SOÁT LẠI LOGIC CHÍNH PHẦN SỬA CỦA ĐỢT 43
+
+> August yêu cầu "kiểm tra lại lỗi bug logic". Soát lại từng dòng phần đợt 43 viết mới hoặc dời chỗ (so với mã gốc
+> đợt 42 cho từng action đã dời: Chat, Quiz Take/Next, AdminExam 17 action, Document 5 trang, Remediation), rồi quét
+> thêm hai lớp lỗi trên toàn dự án (phân trang tràn số, `.First()` trên tập có thể rỗng). Tìm được **4 lỗi logic thật,
+> đều nằm trong phần đợt 43 tự viết**; phần dời chỗ khớp mã gốc từng nhánh.
+
+| Lỗi | Triệu chứng | Sửa | Test |
+|---|---|---|---|
+| 🟠 Gia sư: chặn nộp trắng chỉ đếm SỐ KHOÁ | Ô điền khuyết (`input type=text`) luôn được gửi kể cả khi trống (`a[id]=`) ⇒ lượt kiểm có câu điền khuyết thì nộp trắng vẫn lọt, bị chấm 0 điểm, ca bị đẩy lùi | `RemediationService.ChuaTraLoiGi`: xét GIÁ TRỊ của các câu thuộc lượt đang mở; trang kiểm trễ chặn khi cả trang trắng, một chủ đề bị bỏ trống giữa trang có trả lời vẫn chấm "bỏ trống = sai" như cũ | `HoiQuyDot44Tests` ×3, `Dot44LogicFixesTests` ×3 |
+| 🟡 Quiz: phản hồi của lần nộp TRÙNG thiếu dữ liệu | Bấm đúp thì trang người học thấy là phản hồi của POST thứ hai — bản đợt 43 trả kết quả không có nhận xét thi thử, nhận xét nhịp, cờ làm lại, cờ nhân đôi XP ⇒ đề thi thử mất hẳn lời nhận xét | Hàm `DungKetQua` dùng chung cho lượt mới và lượt trùng; lượt trùng dựng lại từ dữ liệu đã lưu (thời gian, hết giờ, nhịp từng câu, XP theo đúng giờ nộp gốc) | `HoiQuyDot44Tests` |
+| 🟡 Quiz: hai lần nộp CHẠY SONG SONG vẫn ra hai lượt | Phép kiểm trùng chạy trước khi lượt kia kịp lưu | Kiểm trùng lại trong vòng thử lại khi va chạm `RowVersion` — va chạm ở đó chính là ca song song | `Dot44LogicFixesTests` (hàm `LuotTrung`) |
+| 🟡 Admin › Người dùng: `?page=2147483647` | `(page-1)*50` tràn int ⇒ OFFSET âm ⇒ 500 trên SQL Server (SQLite chấp nhận nên test cũ không bắt được); trang vượt số trang hiện bảng trống | Kẹp trang về `[1, int.MaxValue/50]`, vượt số trang thật thì về trang cuối | `HoiQuyDot44Tests` (kiểm ở tầng xử lý vì SQLite không ném) |
+| 🟡 Quiz: nộp xong bấm Back | Trình duyệt khôi phục trang từ bfcache, nút "Đang nộp…" kẹt | `pageshow` có `persisted` mà đang nộp ⇒ tải lại trang | Thử bằng trình duyệt (Playwright): chưa nộp không tải lại, đã nộp tải lại, 0 lỗi JS |
+
+Bốn test web mới **đỏ trên mã đợt 43, xanh sau khi sửa** (test thứ năm là ca đối chứng: nộp có trả lời vẫn được chấm).
+Quét toàn dự án: mọi chỗ phân trang khác đã kẹp số trang (`AdminBank`, trình đọc tài liệu); mọi `.First()` trên tập tính
+toán đều có điều kiện chặn rỗng ngay trước. **Đã kiểm:** build Release 0 lỗi · **1.896 + 23 test** đạt · `check_all.sh`
+sạch. **Tệp:** `SubmitQuizCommand.cs`, `RemediationService.cs`, `GetAdminUsersQuery.cs`, `Views/Quiz/Take.cshtml`, mới
+`Zenith.Application.Tests/Dot44LogicFixesTests.cs`, `Zenith.Web.Tests/HoiQuy/HoiQuyDot44Tests.cs`. Không migration,
+không đổi CSS/JS tĩnh (`sw.js` giữ v37).
 
 ---
 
@@ -2529,6 +2647,8 @@ Sau khi đổi CSS/JS nhớ **Ctrl + Shift + R** một lần (service worker gi�
 | 40 | **Rà giao diện web và sửa toàn bộ** (mục 6x): 4 lỗi thật (ô chat dưới mép màn hình, nhiệt đồ không bao giờ hiện, `**` trong bản tóm tắt, chat điện thoại), tiêu đề trang nhỏ lại, đặt tên hội thoại theo câu hỏi đầu, "Gần đây" chỉ hoạt động học, mục lục lọc dòng rác, gỡ menu "Thêm", hiệu ứng chỉ lần đầu mỗi trang, thang cỡ chữ + 5 mốc co giãn, trang chủ 10.741 → 7.187px · +23 test · `sw.js` v34. Không migration |
 | 41 | **Tối ưu hệ thống, chỉ thay đổi an toàn** (mục 6y): mỗi trang bớt 2–7 câu SQL (30 trang 192 → 124) nhờ khung trang một câu + `RequestReadCache` tự xoá khi lưu — HTML ra giống hệt · tách đăng ký 63 handler khỏi `Program.cs`, `RequestKind` dùng chung · Hỏi tài liệu hết tràn ngang ở 390px, dòng dẫn Tổng quan đúng trạng thái người mới, trang chủ dựng hành tinh theo lát (màn chờ tắt sớm ~1 s trên máy yếu) · +9 test (1.890) · `sw.js` v35. Không migration |
 | 42 | **Tối ưu lần cuối theo số đo thật, CHỐT BẢN** (mục 6z): đo 15 trang trên Render (mỗi câu SQL ≈ 0,18–0,25 s) · tự lưu SignalR 8.0.0 + Chart.js 4.4.1 (cdnjs 138 ms / jsdelivr 481 ms khi chưa có bản lưu), CSP chỉ còn `'self'` · màn đọc tài liệu dùng câu SQL nhẹ: dữ liệu kéo về 1.207 → 491 KB (5.406 → 491 KB khi có sơ đồ + âm thanh) · HTML 37 trang giống hệt · `sw.js` v36. Không migration. Đợt 41 + 42 push cùng lúc |
+| 43 | **Sửa toàn bộ phát hiện của review, mục tiêu 10/10** (mục 6za): 3 lỗi 🟠 backend (Gia sư nộp trống → 500, chat `documentId` không kiểm quyền, N+1 ở /quiz) + 7 🟡 · logic 4 controller béo dời sang Application, 22 view hết nhận entity · project **`Zenith.Web.Tests`** (18 test: phân quyền, CSRF mọi POST, IDOR mọi action, mọi trang, kiến trúc, hồi quy) · giao diện: CLS ≤ 0,006 (phông dự phòng chỉnh số đo), mọi chữ ≥ 4,5:1, 2 họ phông, 6 bậc cỡ chữ, 0 màu viết thẳng, cỡ chạm 44px cảm ứng / 24px chuột, vòng tiêu điểm đủ 854 điểm dừng, nút khoá không còn bấm được bằng phím · axe 0 vi phạm × 37 trang × 4 chế độ · `sw.js` v37 |
+| 44 | **Soát lại logic phần đợt 43** (mục 6zb): chặn nộp trắng ở Gia sư xét giá trị chứ không đếm khoá (ô điền khuyết rỗng vẫn lọt) · phản hồi nộp quiz trùng đủ nhận xét như lần đầu, kiểm trùng cả ca song song · `/admin/users?page` khổng lồ không tràn số · Back sau khi nộp không kẹt nút · 6 + 5 test mới (đỏ trên mã cũ) |
 | 32 | **Giao diện Aurora + tối ưu hiệu năng**: nền quầng tĩnh, bề mặt hơi trong, một gradient thương hiệu cho điểm nhấn, thang chữ mới, thẻ nổi bật viền gradient · quầng sáng theo chuột, gợn sóng khi bấm · nền sao canvas → CSS (Tổng quan ~30 → ~40 khung/giây khi CPU chậm 4×), chỉ hoạt cảnh transform/opacity, luồng chính giảm 10–49% (Tổng quan ≈ ngang) · máy chủ nén CSS/JS + cache dài hạn (~460 → ~120 KB lần đầu). Không migration. Chưa có `dotnet build` thật |
 | 18 | **21 lỗi từ ba lượt soi độc lập** — không thêm tính năng. Kế hoạch ôn tập chưa bao giờ chạy đúng · hai màn hình nói hai con số · ô tìm kiếm tài liệu làm mất cả danh sách · mọi lỗi 500 nền báo thành "lỗi kết nối" · 5 nơi vi phạm luật cận trên · lỗi tương phản màu đo được · **4 lỗi do chính đợt 17 tạo ra**, 2 lỗi do chính đợt 18 tạo ra |
 

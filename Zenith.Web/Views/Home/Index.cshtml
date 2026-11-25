@@ -79,7 +79,8 @@
                xem demo — là người mở trang chủ nhiều nhất, và trước đây phải mở MENU hay kéo xuống tận cuối trang mới thấy. *@
             <div class="lp-c-top-right">
                 <a class="lp-c-top-link" href="@(daVao ? "/dashboard" : "/auth/login")">@(daVao ? "Vào học" : "Đăng nhập")</a>
-                <button type="button" class="lp-c-menu-btn" id="lpcMenuBtn" aria-expanded="false" aria-controls="lpcMenu">
+                @* 🔧 (đợt 43) aria-labelledby — cùng lý do với nút Menu ở _Layout: chữ bị ẩn ở màn hẹp. *@
+                <button type="button" class="lp-c-menu-btn" id="lpcMenuBtn" aria-expanded="false" aria-controls="lpcMenu" aria-labelledby="lpcMenuLabel">
                     <span id="lpcMenuLabel">Menu</span>
                     <span class="lp-c-burger" aria-hidden="true"><i></i></span>
                 </button>

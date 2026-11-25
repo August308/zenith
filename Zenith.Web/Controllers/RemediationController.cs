@@ -70,28 +70,25 @@ public class RemediationController : ZenithControllerBase
     public async Task<IActionResult> Case(Guid id, CancellationToken ct)
     {
         if (CurrentUser.UserId is not Guid toi) return RedirectToAction("Login", "Auth");
-        var ca = await _svc.GetCaseAsync(toi, id, ct);
-        if (ca is null) return NotFound();
+        // 🔧 (2026-11-23, đợt 43) Phần tính toán (giai đoạn, đến hạn, lượt kiểm đang mở…) chuyển vào RemediationService;
+        // controller chỉ ghép thêm thứ hiện-một-lần từ bộ nhớ đệm.
+        var trang = await _svc.GetCasePageAsync(toi, id, ct);
+        if (trang is null) return NotFound();
         var vm = new CaseViewModel
         {
-            Case = ca,
-            Stage = (RemediationPolicy.Stage)ca.Stage,
-            Factor = (WeaknessDiagnosis.Factor)ca.Factor,
-            Evidence = RemediationService.ReadEvidence(ca.EvidenceJson),
-            Grade = RemediationService.ReadGrade(ca.ExplanationFeedback),
-            NeedsExplanation = RemediationPolicy.NeedsExplanation((WeaknessDiagnosis.Factor)ca.Factor),
-            ExplanationBlocks = RemediationService.ExplanationBlocks(ca),
-            Due = RemediationPolicy.IsDue((RemediationPolicy.Stage)ca.Stage, ca.NextCheckAt, DateTime.UtcNow),
-            HasPool = ca.PoolQuizId.HasValue,
+            Case = trang.Case,
+            Stage = trang.Stage,
+            Factor = trang.Factor,
+            Evidence = trang.Evidence,
+            Grade = trang.Grade,
+            NeedsExplanation = trang.NeedsExplanation,
+            ExplanationBlocks = trang.ExplanationBlocks,
+            Due = trang.Due,
+            HasPool = trang.HasPool,
+            Check = trang.Check,
+            LastResult = LayMotLan<LastCheck>(KhoaKetQua(toi, id)),
+            Draft = LayMotLan<string>(KhoaNhap(toi, id)),
         };
-        // Lượt kiểm đang mở (chưa nộp) ⇒ hiện lại đúng các câu đó, không chọn câu mới.
-        if (RemediationService.DocDangCho(ca.PendingCheckJson).Count > 0)
-        {
-            var mo = await _svc.StartCheckAsync(ca, ct);
-            if (mo.IsSuccess) vm.Check = mo.Data;
-        }
-        vm.LastResult = LayMotLan<LastCheck>(KhoaKetQua(toi, id));
-        vm.Draft = LayMotLan<string>(KhoaNhap(toi, id));
         return View("~/Views/Tutor/Case.cshtml", vm);
     }
 
@@ -155,13 +152,17 @@ public class RemediationController : ZenithControllerBase
 
     [HttpPost("case/{id:guid}/submit")]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Submit(Guid id, [FromForm] Dictionary<Guid, string>? a, int seconds, CancellationToken ct)
+    // 🔧 (2026-11-23, đợt 43) [FromForm(Name = "a")] — KHÔNG được bỏ Name.
+    // Dictionary là tham số phức hợp: khi form không có khoá a[...] nào (người học bấm Nộp mà chưa chọn đáp án),
+    // model binder của MVC lùi về TIỀN TỐ RỖNG và cố đọc MỌI khoá của form ("seconds", "__RequestVerificationToken")
+    // làm khoá Guid ⇒ FormatException ⇒ trang 500. Đặt tên tường minh thì binder chỉ tìm "a[...]" và trả về rỗng.
+    public async Task<IActionResult> Submit(Guid id, [FromForm(Name = "a")] Dictionary<Guid, string>? a, int seconds, CancellationToken ct)
     {
         if (CurrentUser.UserId is not Guid toi) return RedirectToAction("Login", "Auth");
         var ca = await _svc.GetCaseAsync(toi, id, ct);
         if (ca is null) return NotFound();
         var kq = await _svc.SubmitCheckAsync(ca, a, seconds, ct);
-        if (!kq.IsSuccess) { TempData["Error"] = kq.Message; return Redirect($"/tutor/case/{id}"); }
+        if (!kq.IsSuccess) { TempData["Error"] = kq.Message; return Redirect($"/tutor/case/{id}#buoc-kiem"); }
         _cache.Set(KhoaKetQua(toi, id), LastCheck.From(kq.Data!), HanKetQua);
         return Redirect($"/tutor/case/{id}#ket-qua");
     }
@@ -172,44 +173,23 @@ public class RemediationController : ZenithControllerBase
     public async Task<IActionResult> Due(CancellationToken ct)
     {
         if (CurrentUser.UserId is not Guid toi) return RedirectToAction("Login", "Auth");
-        var vm = new DueViewModel();
-        foreach (var ca in await _svc.DueCasesAsync(toi, ct))
+        var trang = await _svc.GetDuePageAsync(toi, ct);
+        return View("~/Views/Tutor/Due.cshtml", new DueViewModel
         {
-            var kq = await _svc.StartCheckAsync(ca, ct);
-            if (kq.IsSuccess && kq.Data is { Count: > 0 } cau) vm.Groups.Add((ca, cau));
-        }
-        // XEN KẼ: câu 1 của chủ đề A, câu 1 của B, câu 2 của A… — buộc người học nhận ra "câu này thuộc chủ đề nào"
-        // trước khi trả lời (luyện xen kẽ), thay vì làm liền một mạch một chủ đề.
-        var maxLen = vm.Groups.Count == 0 ? 0 : vm.Groups.Max(g => g.Items.Count);
-        for (var i = 0; i < maxLen; i++)
-            foreach (var g in vm.Groups)
-                if (i < g.Items.Count) vm.Interleaved.Add((g.Case, g.Items[i]));
-        vm.Results = LayMotLan<List<DueResultLine>>(KhoaDue(toi)) ?? new();
-        return View("~/Views/Tutor/Due.cshtml", vm);
+            Groups = trang.Groups,
+            Interleaved = trang.Interleaved,
+            Results = LayMotLan<List<RemediationService.DueResult>>(KhoaDue(toi)) ?? new(),
+        });
     }
 
     [HttpPost("due")]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> DueSubmit([FromForm] Dictionary<Guid, string>? a, int seconds, CancellationToken ct)
+    public async Task<IActionResult> DueSubmit([FromForm(Name = "a")] Dictionary<Guid, string>? a, int seconds, CancellationToken ct)
     {
         if (CurrentUser.UserId is not Guid toi) return RedirectToAction("Login", "Auth");
-        var ketQua = new List<DueResultLine>();
-        var cacCa = await _svc.DueCasesAsync(toi, ct);
-        // Tính TRƯỚC vòng lặp: nộp xong một ca thì PendingCheckJson của ca đó bị xoá.
-        // Thời gian chia theo số câu của từng chủ đề — chỉ để ghi nhận, không ảnh hưởng chấm.
-        var tong = Math.Max(1, cacCa.Sum(c => RemediationService.DocDangCho(c.PendingCheckJson).Count));
-        foreach (var ca in cacCa)
-        {
-            var cau = RemediationService.DocDangCho(ca.PendingCheckJson);
-            if (cau.Count == 0) continue;
-            var phan = cau.ToDictionary(q => q, q => a is not null && a.TryGetValue(q, out var v) ? v : "");
-            var kq = await _svc.SubmitCheckAsync(ca, phan, Math.Max(1, seconds * cau.Count / tong), ct);
-            if (kq.IsSuccess && kq.Data is { } d)
-                ketQua.Add(new DueResultLine(ca.Id, ca.Topic, d.Outcome.Passed, d.Outcome.Title, d.Outcome.Message,
-                    d.Review.Count(r => r.Correct), d.Review.Count));
-        }
-        if (ketQua.Count == 0) TempData["Error"] = "Không có lượt kiểm nào đang chờ.";
-        _cache.Set(KhoaDue(toi), ketQua, HanKetQua);
+        var kq = await _svc.SubmitDueAsync(toi, a, seconds, ct);
+        if (!kq.IsSuccess) TempData["Error"] = kq.Message;
+        else _cache.Set(KhoaDue(toi), kq.Data!, HanKetQua);
         return Redirect("/tutor/due");
     }
 
@@ -217,7 +197,7 @@ public class RemediationController : ZenithControllerBase
 
     public sealed class CaseViewModel
     {
-        public Zenith.Domain.Entities.WeaknessCase Case { get; set; } = null!;
+        public RemediationService.CaseInfo Case { get; set; } = null!;
         public RemediationPolicy.Stage Stage { get; set; }
         public WeaknessDiagnosis.Factor Factor { get; set; }
         public RemediationService.CaseEvidence Evidence { get; set; } = null!;
@@ -241,10 +221,8 @@ public class RemediationController : ZenithControllerBase
 
     public sealed class DueViewModel
     {
-        public List<(Zenith.Domain.Entities.WeaknessCase Case, List<RemediationService.CheckItem> Items)> Groups { get; } = new();
-        public List<(Zenith.Domain.Entities.WeaknessCase Case, RemediationService.CheckItem Item)> Interleaved { get; } = new();
-        public List<DueResultLine> Results { get; set; } = new();
+        public List<RemediationService.DueGroup> Groups { get; init; } = new();
+        public List<RemediationService.DueItem> Interleaved { get; init; } = new();
+        public List<RemediationService.DueResult> Results { get; init; } = new();
     }
-
-    public sealed record DueResultLine(Guid CaseId, string Topic, bool Passed, string Title, string Message, int Correct, int Total);
 }

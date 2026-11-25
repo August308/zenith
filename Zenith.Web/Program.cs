@@ -839,3 +839,7 @@ finally
 {
     Log.CloseAndFlush(); // ♻️ EduRAG
 }
+
+// 🆕 (2026-11-23, đợt 43) Lớp Program sinh từ top-level statements mặc định là internal; khai báo partial
+// public để Zenith.Web.Tests dùng được WebApplicationFactory<Program> (chạy cả app trong bộ nhớ để test).
+public partial class Program { }

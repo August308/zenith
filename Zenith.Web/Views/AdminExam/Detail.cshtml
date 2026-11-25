@@ -1,4 +1,4 @@
-@model Zenith.Web.Models.ExamDetailViewModel
+@model Zenith.Application.Features.Exams.ExamDetailPage
 @using Zenith.Application.Common
 @using Zenith.Application.Features.Exams
 @using Zenith.Domain.Enums
@@ -73,7 +73,7 @@
     </div>
     <details class="td-bank-import">
         <summary>Xem từng ô của ma trận</summary>
-        <div class="td-table-wrap">
+        <div class="td-table-wrap" tabindex="0" role="region" aria-label="Ma trận đề">
             <table class="td-table">
                 <thead><tr><th>Chủ đề</th><th>Mức độ</th><th class="td-num">Số câu</th><th class="td-num">Điểm mỗi câu (thang 10)</th></tr></thead>
                 <tbody>
@@ -98,7 +98,7 @@
 
     @if (Model.Sessions.Count > 0)
     {
-        <div class="td-table-wrap td-mb">
+        <div class="td-table-wrap td-mb" tabindex="0" role="region" aria-label="Các ca thi">
             <table class="td-table">
                 <thead><tr><th>Ca thi</th><th>Trạng thái</th><th>Mở</th><th>Đóng</th><th class="td-num">Mã vào thi</th><th class="td-num">Đã vào</th><th class="td-num">Đã nộp</th><th class="td-right-col"></th></tr></thead>
                 <tbody>

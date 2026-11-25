@@ -780,6 +780,9 @@ function togglePasswordVisibility(btn) {
     // 🔧 (2026-11-04, đợt 36) mắt mở / mắt gạch (SVG) thay 👁 🙈. Gán textContent sẽ xoá thẻ <svg> nên thay cả nút con.
     btn.replaceChildren(zIcon(input.type === 'password' ? 'eye' : 'eye-off'));
     btn.setAttribute('aria-label', input.type === 'password' ? 'Hiện mật khẩu' : 'Ẩn mật khẩu');
+    // 🔧 (2026-11-23, đợt 43) Nút bật/tắt ⇒ báo trạng thái cho trình đọc màn hình. Nút nay nhận được Tab (bỏ tabindex="-1"):
+    // người chỉ dùng bàn phím trước đây không có cách nào xem lại mật khẩu mình vừa gõ.
+    btn.setAttribute('aria-pressed', input.type === 'password' ? 'false' : 'true');
 }
 
 // 🆕 (2026-08-25) Confetti nhẹ (canvas thuần, không thư viện ngoài) — ăn mừng khi đạt điểm
@@ -2622,6 +2625,12 @@ document.addEventListener('click', function (e) {
     // bấm thật rơi vào phần tử con đó chứ không vào nút.
     const el = e.target.closest('[data-act]');
     if (!el) return;
+
+    // 🆕 (2026-11-23, đợt 43) Nút đang KHOÁ (aria-disabled="true") thì không chạy hành động. Lớp pe-none chỉ chặn
+    // CHUỘT: người dùng bàn phím vẫn Tab tới được rồi Enter/Space ⇒ trước đây sang câu tiếp / nộp bài khi chưa chọn
+    // đáp án. aria-disabled (không dùng thuộc tính disabled) để nút vẫn nhận tiêu điểm và trình đọc màn hình đọc
+    // được là "không khả dụng" — người dùng biết nút có đó và vì sao chưa bấm được.
+    if (el.getAttribute('aria-disabled') === 'true') { if (el.tagName === 'A') e.preventDefault(); return; }
 
     const act = el.dataset.act;
     const arg = el.dataset.arg;

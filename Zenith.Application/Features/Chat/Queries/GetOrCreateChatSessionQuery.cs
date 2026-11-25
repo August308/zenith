@@ -23,6 +23,10 @@ public class GetOrCreateChatSessionQueryHandler
 
     public async Task<Result<ChatSessionDto>> HandleAsync(GetOrCreateChatSessionQuery query, CancellationToken ct = default)
     {
+        // 🔧 (2026-11-23, đợt 43) Kiểm tài liệu TRƯỚC khi tạo phiên — xem ChatRules.CoTheHoiTaiLieuAsync.
+        if (!await ChatRules.CoTheHoiTaiLieuAsync(_uow, query.UserId, query.DocumentId, ct))
+            return Result<ChatSessionDto>.NotFound(ChatRules.TaiLieuKhongHopLe);
+
         var session = await _uow.Chats.GetOrCreateSessionAsync(query.UserId, query.DocumentId, ct);
         await _uow.SaveChangesAsync(ct);
 

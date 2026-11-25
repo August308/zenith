@@ -1,4 +1,4 @@
-@model List<Zenith.Domain.Entities.User>
+@model Zenith.Application.Features.Admin.Queries.AdminUsersPageDto
 @using Zenith.Domain.Enums
 @{
     ViewData["Title"] = "Người dùng";
@@ -15,20 +15,22 @@
         <p class="td-lead is-short">Cấp/thu quyền Admin, khoá tài khoản vi phạm @Hint.Tip("Hệ thống luôn giữ ít nhất một Admin đang hoạt động — bạn không thể tự hạ quyền hay tự khoá mình.", "quản lý người dùng")</p>
     </div>
     <form method="get" class="td-search-inline" role="search">
-        <input name="q" value="@ViewBag.Query" class="td-input" placeholder="Tìm theo tên hoặc email…" aria-label="Tìm người dùng" />
+        <input name="q" value="@Model.Query" class="td-input" placeholder="Tìm theo tên hoặc email…" aria-label="Tìm người dùng" />
     </form>
 </div>
 
 @if (TempData["Success"] != null) { <div class="td-alert is-ok" role="status">@Icon.Show("check") @TempData["Success"]</div> }
 @if (TempData["Error"] != null) { <div class="td-alert is-err" role="alert">@Icon.Show("alert") @TempData["Error"]</div> }
 
-<section class="td-panel td-table-wrap">
+@* 🔧 (2026-11-23, đợt 43) tabindex + nhãn: bảng rộng cuộn ngang ở màn hẹp, không focus được thì người dùng bàn
+   phím không cuộn tới các nút Thao tác (axe: scrollable-region-focusable). *@
+<section class="td-panel td-table-wrap" tabindex="0" role="region" aria-label="Danh sách người dùng">
     <table class="td-table">
         <thead>
             <tr><th>Người dùng</th><th>Vai trò</th><th class="td-num">Cấp · XP</th><th>Đăng nhập gần nhất</th><th>Trạng thái</th><th class="td-right-col">Thao tác</th></tr>
         </thead>
         <tbody>
-        @foreach (var u in Model)
+        @foreach (var u in Model.Rows)
         {
             var laAdmin = u.Role == UserRole.Admin;
             var laToi = me == u.Id;
@@ -74,3 +76,20 @@
         </tbody>
     </table>
 </section>
+
+@* 🆕 (2026-11-23, đợt 43) Phân trang — 50 người/trang (AdminUsersPageDto.PageSize). Giữ từ khoá tìm khi lật trang. *@
+@if (Model.TotalPages > 1)
+{
+    var q = string.IsNullOrEmpty(Model.Query) ? "" : "&q=" + Uri.EscapeDataString(Model.Query);
+    <nav class="td-pager" aria-label="Phân trang người dùng">
+        @if (Model.Page > 1)
+        {
+            <a class="btn btn-ghost btn-sm" href="/admin/users?page=@(Model.Page - 1)@q" rel="prev">@Icon.Show("arrow-left", "icon-sm") Trang trước</a>
+        }
+        <span class="td-pager-info">Trang @Model.Page / @Model.TotalPages · @Model.Total người dùng</span>
+        @if (Model.Page < Model.TotalPages)
+        {
+            <a class="btn btn-ghost btn-sm" href="/admin/users?page=@(Model.Page + 1)@q" rel="next">Trang sau @Icon.Show("arrow-right", "icon-sm")</a>
+        }
+    </nav>
+}

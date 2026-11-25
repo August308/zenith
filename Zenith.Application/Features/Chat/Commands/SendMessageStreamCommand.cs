@@ -57,12 +57,19 @@ public class SendMessageStreamCommandHandler
     public async Task<Result<ChatStreamPreparation>> PrepareAsync(SendMessageStreamCommand command, CancellationToken ct = default)
     {
         var dto = command.Dto;
-        if (string.IsNullOrWhiteSpace(dto.Content))
-            return Result<ChatStreamPreparation>.ValidationError(new List<string> { "Nội dung câu hỏi không được để trống" });
+        // 🔧 (2026-11-23, đợt 43) Kiểm cả ĐỘ DÀI (ChatRules.MaxQuestionLength), không chỉ rỗng.
+        if (ChatRules.KiemCauHoi(dto.Content) is string loiCauHoi)
+            return Result<ChatStreamPreparation>.Failure(loiCauHoi, 400);
 
         var session = await _uow.Chats.GetByIdAsync(dto.SessionId, ct);
         if (session == null || session.UserId != command.UserId)
+        {
+            // 🔧 (2026-11-23, đợt 43) Nhánh dự phòng tạo phiên mới theo dto.DocumentId — trường đến từ trình duyệt,
+            // nên phải qua đúng cửa kiểm như trang /chat (ChatRules), không được tạo phiên trỏ vào tài liệu của người khác.
+            if (!await ChatRules.CoTheHoiTaiLieuAsync(_uow, command.UserId, dto.DocumentId, ct))
+                return Result<ChatStreamPreparation>.NotFound(ChatRules.TaiLieuKhongHopLe);
             session = await _uow.Chats.GetOrCreateSessionAsync(command.UserId, dto.DocumentId, ct);
+        }
 
         // ⚠️ CỐ TÌNH KHÔNG lưu câu hỏi ở đây — xem giải thích dài trong
         // ChatStreamPreparation.UserMessageContent. Tóm tắt: lưu ngay ở bước này sẽ khiến câu
@@ -193,5 +200,145 @@ public class SendMessageStreamCommandHandler
             TokensUsed = assistantMessage.TokensUsed,
             CreatedAt = assistantMessage.CreatedAt
         });
+    }
+
+    /// <summary>
+    /// 🆕 (2026-11-23, đợt 43) TOÀN BỘ một lượt chat streaming dưới dạng dãy sự kiện — trước đây ghép trong
+    /// ChatController.Stream. Controller chỉ còn tuần tự hoá từng sự kiện thành một khung SSE; mọi quyết định
+    /// (lỗi nào báo ra sao, khi nào lưu, khi nào đo thời gian, hỏng giữa chừng thì giữ phần nào) nằm ở đây.
+    ///
+    /// Các loại sự kiện (trường "type"): sources → delta… → done, hoặc error ở bất kỳ đâu.
+    /// Client (sendMessageStreaming trong zenith.js) tự lùi về /chat/send nếu hỏng TRƯỚC khi chữ đầu tiên hiện ra.
+    ///
+    /// Vì sao không bọc "yield return" trong try/catch: C# không cho yield bên trong khối try có catch. Nên mỗi
+    /// bước có thể ném lỗi chạy trong try riêng, ghi kết quả ra biến, rồi mới yield ở ngoài.
+    /// </summary>
+    public async IAsyncEnumerable<object> StreamEventsAsync(SendMessageStreamCommand command,
+        [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken ct = default)
+    {
+        // ĐO đường streaming — đường gần như mọi lượt chat thật đi qua (đợt 23). Hai con số khác nghĩa nhau:
+        //   • "tới chữ đầu tiên" — khoảng người dùng nhìn màn hình trống (mốc 4 giây);
+        //   • "trọn câu trả lời" — đúng định nghĩa NF-P-02 (mốc 8 giây).
+        var dongHo = System.Diagnostics.Stopwatch.StartNew();
+        var daGhiChuDau = false;
+
+        // ── BƯỚC 1: chuẩn bị (embed, tìm đoạn, dựng prompt). Chưa gửi chữ nào nên lỗi ở đây vẫn báo sạch được.
+        ChatStreamPreparation? prep = null;
+        string? loiChuanBi = null;
+        try
+        {
+            var r = await PrepareAsync(command, ct);
+            if (!r.IsSuccess || r.Data == null) loiChuanBi = r.Message;
+            else prep = r.Data;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _logger.LogError(ex, "Chat stream: lỗi ở bước chuẩn bị");
+            loiChuanBi = "Không chuẩn bị được ngữ cảnh trả lời";
+        }
+        if (prep == null)
+        {
+            yield return new { type = "error", message = loiChuanBi };
+            yield break;
+        }
+
+        // Gửi nguồn TRƯỚC khi đẩy chữ — client hiện chip "Đoạn #n" ngay, không đợi hết câu trả lời.
+        yield return new { type = "sources", chunks = prep.SourceChunks };
+
+        // ── BƯỚC 2: đẩy nội dung.
+        var answer = new System.Text.StringBuilder();
+        if (!prep.RequiresAi)
+        {
+            // Không đủ ngữ cảnh ⇒ câu dự phòng, gửi một lần (cố tình KHÔNG gọi AI để mô hình không bịa ngoài tài liệu).
+            answer.Append(prep.DirectAnswer);
+            yield return new { type = "delta", text = prep.DirectAnswer };
+        }
+        else
+        {
+            var hong = false;
+            await using (var dong = StreamAnswerAsync(prep, ct).GetAsyncEnumerator(ct))
+            {
+                while (true)
+                {
+                    string manh;
+                    try
+                    {
+                        if (!await dong.MoveNextAsync()) break;
+                        manh = dong.Current;
+                    }
+                    catch (OperationCanceledException)
+                    {
+                        // Người dùng đóng tab / rời trang — không phải lỗi, và cũng không còn ai để gửi.
+                        yield break;
+                    }
+                    catch (Exception ex)
+                    {
+                        _logger.LogError(ex, "Chat stream: lỗi khi đang nhận dữ liệu từ AI");
+                        hong = true;
+                        break;
+                    }
+                    if (!daGhiChuDau)
+                    {
+                        daGhiChuDau = true;
+                        PerfStats.Record("NF-P-02a ChatStream — tới chữ đầu tiên", (int)dongHo.ElapsedMilliseconds, 4000);
+                    }
+                    answer.Append(manh);
+                    yield return new { type = "delta", text = manh };
+                }
+            }
+
+            if (hong)
+            {
+                yield return new { type = "error", message = "Mất kết nối tới AI khi đang trả lời" };
+                // Hỏng mà chưa có chữ nào ⇒ không lưu gì, để client lùi về đường không streaming.
+                if (answer.Length == 0) yield break;
+            }
+            // Hỏng khi ĐÃ có một phần chữ ⇒ vẫn lưu phần đó (đợt 25), nhưng đánh dấu dở dang để FinalizeAsync không
+            // đưa nó vào bộ nhớ đệm ngữ nghĩa.
+            prep.AnswerIncomplete = hong;
+            // Chỉ ghi lượt CÓ gọi mô hình và chạy trọn: câu từ bộ nhớ đệm / câu dự phòng xong trong vài mili-giây,
+            // trộn vào sẽ kéo trung vị xuống một con số không ai trải nghiệm.
+            if (!hong) PerfStats.Record("NF-P-02 ChatStream — trọn câu trả lời", (int)dongHo.ElapsedMilliseconds, 8000);
+        }
+
+        // ── BƯỚC 3: lưu tin nhắn AI + activity log.
+        // LƯU bằng CancellationToken.None (2026-09-03): mô hình đã sinh xong — tiền đã tiêu; người dùng đóng tab đúng
+        // lúc này không được làm mất cặp hỏi–đáp. Huỷ request được dừng việc SINH nội dung, không được dừng việc GHI.
+        object xong;
+        try
+        {
+            var luu = await FinalizeAsync(command.UserId, prep, answer.ToString(), CancellationToken.None);
+            xong = new
+            {
+                type = "done",
+                id = luu.Data?.Id,
+                createdAt = luu.Data?.CreatedAt,
+                sourceChunks = prep.SourceChunks,
+                saved = true,
+                // Kết quả kiểm chứng bám nguồn gửi KÈM — thiếu nó thì bảng kết quả chỉ hiện sau khi tải lại trang.
+                groundedness = luu.Data?.Groundedness is { } bn
+                    ? new
+                    {
+                        percent = bn.GroundedPercent,
+                        summary = bn.Summary,
+                        claims = bn.Claims.Select(c => new
+                        {
+                            text = c.Text,
+                            label = GroundednessAnalyzer.SupportLabel(c.Support),
+                            css = GroundednessAnalyzer.SupportCssClass(c.Support)
+                        })
+                    }
+                    : null,
+                // Bảng "VÌ SAO AI TRẢ LỜI VẬY" (đợt 14): số liệu đã tính trong lượt truy hồi, gửi kèm cho khỏi vứt đi.
+                explain = prep.Explain
+            };
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Chat stream: lỗi khi lưu câu trả lời");
+            // Chữ đã hiện đủ trên màn hình — chỉ cần báo để client biết lịch sử có thể chưa lưu.
+            xong = new { type = "done", saved = false };
+        }
+        yield return xong;
     }
 }

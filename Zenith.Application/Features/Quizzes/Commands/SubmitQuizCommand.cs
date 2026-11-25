@@ -24,6 +24,9 @@ public class SubmitQuizCommandHandler
         _logger = logger;
     }
 
+    /// <summary>Hai lần nộp giống hệt nhau trong khoảng này được coi là MỘT (bấm đúp, bấm lại khi mạng chậm).</summary>
+    public static readonly TimeSpan CuaSoNopTrung = TimeSpan.FromSeconds(15);
+
     public async Task<Result<QuizResultDto>> HandleAsync(SubmitQuizCommand command, CancellationToken ct = default)
     {
         var dto  = command.Dto;
@@ -112,6 +115,59 @@ public class SubmitQuizCommandHandler
         // Có thể bị TÍNH LẠI trong vòng thử lại bên dưới khi va chạm phiên bản, nên không để
         // readonly: trang Kết quả phải hiện đúng thứ THẬT SỰ đã xảy ra, không phải dự đoán ban đầu.
         var laLuotDau = cacLuotTruoc.Count == 0;
+        var dapAnDaLam = JsonSerializer.Serialize(LamSachDapAn(dto.Answers, quiz));
+
+        // 🆕 (2026-11-23, đợt 43) NỘP TRÙNG ⇒ trả lại lượt vừa lưu, không tạo lượt thứ hai.
+        //
+        // Bấm đúp "Nộp bài" (hay mạng chậm, bấm lại vì tưởng chưa ăn) gửi hai POST giống hệt nhau. Mỗi POST trước đây
+        // tạo một QuizAttempt ⇒ lịch sử có hai lượt y nhau, mà phân tích điểm yếu đếm theo MỌI lượt nên mỗi câu sai
+        // bị tính hai lần. Nhận diện: cùng người, cùng bài, đáp án giống hệt lượt gần nhất, cách nhau dưới
+        // CuaSoNopTrung. Làm lại thật thì phải mở lại bài và chọn lại từng câu — không thể rơi vào cửa sổ này.
+        // Nút "Nộp bài" ở Take.cshtml cũng tự khoá sau lần bấm đầu; đây là lớp chặn thứ hai cho mọi đường khác.
+        //
+        // 🔧 (2026-11-24, đợt 44) Bản đợt 43 trả về một kết quả THIẾU: không có nhận xét thi thử, nhận xét nhịp làm
+        // bài, cờ "lượt làm lại", cờ thử thách/nhân đôi XP. Mà khi bấm đúp, trang người học THẤY chính là phản hồi của
+        // POST thứ hai (trình duyệt bỏ phản hồi đầu) ⇒ đề thi thử mất hẳn lời nhận xét. Nay dựng lại đủ từ lượt đã lưu.
+        if (LuotTrung(cacLuotTruoc, dapAnDaLam, lucNop) is { } ganNhat)
+            return Result<QuizResultDto>.Success(await KetQuaLuotDaLuuAsync(ganNhat, cacLuotTruoc));
+
+        // Dựng kết quả trả về — dùng chung cho lượt vừa lưu và cho lượt trùng đã lưu từ trước (đợt 44), để hai đường
+        // không bao giờ lệch nhau về những gì trang Kết quả được biết.
+        QuizResultDto DungKetQua(Guid maLuot, int thoiGianLam, bool hetGio, string? thoiGianTungCau,
+            bool luotDau, bool thuThach, bool nhanDoiXp)
+        {
+            // 🆕 (2026-09-03, đợt 5) Nhận xét riêng cho đề thi thử.
+            //
+            // Đếm số câu ĐÃ TRẢ LỜI (có mặt trong dto.Answers và không rỗng) chứ không dùng
+            // correct: người bỏ trống 10 câu vì hết giờ khác hẳn người trả lời hết nhưng sai 10
+            // câu, dù cả hai cùng ra một điểm số.
+            var soCauDaLam = quiz.Questions.Count(q =>
+                dto.Answers.TryGetValue(q.Id, out var a) && !string.IsNullOrWhiteSpace(a));
+            var nhanXetThiThu = quiz.IsMockExam
+                ? MockExamRules.BuildVerdict(score, soCauDaLam, total, hetGio)
+                : null;
+
+            // 🆕 (2026-09-18, đợt 15) CHẨN ĐOÁN THEO NHỊP LÀM BÀI.
+            //
+            // Dùng chính chuỗi thời gian đã làm sạch. Không có số liệu (trình duyệt cũ, JS tắt) thì
+            // ResponseDiagnosis tự trả về chuỗi rỗng và trang Kết quả không hiện gì — không có nhánh riêng nào phải
+            // bảo trì.
+            var nhanXetNhip = ResponseDiagnosis.Verdict(ResponseDiagnosis.Summarize(
+                ResponseDiagnosis.Classify(DungCauDeChanDoan(quiz, dto, thoiGianTungCau), hetGio)));
+
+            return new QuizResultDto { AttemptId = maLuot, QuizId = dto.QuizId, Score = score, CorrectCount = correct, TotalCount = total, TimeTakenSeconds = thoiGianLam, Questions = qResults, IsDailyChallenge = thuThach, DoubleXpAwarded = nhanDoiXp, IsRepeatAttempt = !luotDau, IsMockExam = quiz.IsMockExam, MockExamVerdict = nhanXetThiThu, PaceVerdict = nhanXetNhip };
+        }
+
+        // Kết quả của một lượt TRÙNG đã lưu: điểm và câu đúng tính lại từ đáp án (giống hệt lượt kia), còn thời gian,
+        // cờ hết giờ, nhịp từng câu và XP lấy đúng như lượt đã lưu — trang Kết quả phải kể lại thứ ĐÃ xảy ra.
+        async Task<QuizResultDto> KetQuaLuotDaLuuAsync(QuizAttempt luot, IReadOnlyList<QuizAttempt> moiLuot)
+        {
+            // Lượt kia là lượt đầu ⇔ trước nó không có lượt nào (moiLuot xếp mới → cũ, đã gồm chính nó).
+            var luotDau = moiLuot.Count(x => x.CompletedAt <= luot.CompletedAt) == 1;
+            var thuThach = await GenerateDailyChallengeCommandHandler.FindActiveChallengeQuizIdAsync(_uow, command.UserId, ct) == dto.QuizId;
+            var nhanDoi = luotDau && DailyChallengeRules.QualifiesForDoubleXp(thuThach, VietnamTime.FromUtc(luot.CompletedAt));
+            return DungKetQua(luot.Id, luot.TimeTakenSeconds, luot.RanOutOfTime, luot.QuestionTimingsJson, luotDau, thuThach, nhanDoi);
+        }
 
         var attempt = new QuizAttempt
         {
@@ -121,7 +177,7 @@ public class SubmitQuizCommandHandler
             CorrectCount = correct,
             TotalCount = total,
             TimeTakenSeconds = dongHo.TimeTakenSeconds,
-            AnswersJson = JsonSerializer.Serialize(LamSachDapAn(dto.Answers, quiz)),
+            AnswersJson = dapAnDaLam,
             CompletedAt = lucNop,
 
             // 🆕 (2026-09-18, đợt 15) LƯU LẠI hai thứ trước đây bị vứt đi ngay sau khi dùng:
@@ -217,6 +273,13 @@ public class SubmitQuizCommandHandler
             _uow.ClearTracking();
 
             var luotTruocLai = await _uow.Quizzes.GetAttemptsAsync(command.UserId, dto.QuizId, ct);
+
+            // 🆕 (2026-11-24, đợt 44) Va chạm phiên bản ở đây CHÍNH LÀ ca hai lần nộp chạy song song (bấm đúp trên mạng
+            // chậm): yêu cầu kia vừa lưu xong lượt của nó. Phép kiểm trùng ở trên không thấy được lượt đó (lúc ấy nó
+            // chưa có trong CSDL), nên phải kiểm LẠI ở đây — không thì vẫn ra hai lượt y nhau.
+            if (LuotTrung(luotTruocLai, dapAnDaLam, lucNop) is { } trungLai)
+                return Result<QuizResultDto>.Success(await KetQuaLuotDaLuuAsync(trungLai, luotTruocLai));
+
             var laLuotDauLai = luotTruocLai.Count == 0;
             var doubleXpLai = laLuotDauLai
                 && DailyChallengeRules.QualifiesForDoubleXp(isDailyChallenge, VietnamTime.Now);
@@ -263,28 +326,21 @@ public class SubmitQuizCommandHandler
         }
 
 
-        // 🆕 (2026-09-03, đợt 5) Nhận xét riêng cho đề thi thử.
-        //
-        // Đếm số câu ĐÃ TRẢ LỜI (có mặt trong dto.Answers và không rỗng) chứ không dùng
-        // correct: người bỏ trống 10 câu vì hết giờ khác hẳn người trả lời hết nhưng sai 10
-        // câu, dù cả hai cùng ra một điểm số.
-        var soCauDaLam = quiz.Questions.Count(q =>
-            dto.Answers.TryGetValue(q.Id, out var a) && !string.IsNullOrWhiteSpace(a));
-
-        var nhanXetThiThu = quiz.IsMockExam
-            ? MockExamRules.BuildVerdict(score, soCauDaLam, total, heGio)
-            : null;
-
-        // 🆕 (2026-09-18, đợt 15) CHẨN ĐOÁN THEO NHỊP LÀM BÀI.
-        //
-        // Dùng chính chuỗi thời gian vừa làm sạch ở trên. Không có số liệu (trình duyệt cũ,
-        // JS tắt) thì ResponseDiagnosis tự trả về chuỗi rỗng và trang Kết quả không hiện gì —
-        // không có nhánh riêng nào phải bảo trì.
-        var nhanXetNhip = ResponseDiagnosis.Verdict(ResponseDiagnosis.Summarize(
-            ResponseDiagnosis.Classify(DungCauDeChanDoan(quiz, dto, attempt.QuestionTimingsJson), heGio)));
-
-        return Result<QuizResultDto>.Success(new QuizResultDto { AttemptId = attempt.Id, QuizId = dto.QuizId, Score = score, CorrectCount = correct, TotalCount = total, TimeTakenSeconds = dongHo.TimeTakenSeconds, Questions = qResults, IsDailyChallenge = isDailyChallenge, DoubleXpAwarded = doubleXp, IsRepeatAttempt = !laLuotDau, IsMockExam = quiz.IsMockExam, MockExamVerdict = nhanXetThiThu, PaceVerdict = nhanXetNhip });
+        return Result<QuizResultDto>.Success(DungKetQua(attempt.Id, dongHo.TimeTakenSeconds, heGio,
+            attempt.QuestionTimingsJson, laLuotDau, isDailyChallenge, doubleXp));
     }
+
+    /// <summary>
+    /// Lượt gần nhất là bản TRÙNG của lần nộp này: đáp án giống hệt và cách nhau dưới <see cref="CuaSoNopTrung"/>.
+    /// So theo giá trị tuyệt đối: ở ca hai POST song song, lượt của yêu cầu kia có thể mang mốc nộp muộn hơn mốc
+    /// của yêu cầu này vài mili-giây.
+    /// </summary>
+    public static QuizAttempt? LuotTrung(IReadOnlyList<QuizAttempt> cacLuot, string dapAnDaLam, DateTime lucNop)
+        => cacLuot.FirstOrDefault() is { } ganNhat
+           && (lucNop - ganNhat.CompletedAt).Duration() < CuaSoNopTrung
+           && ganNhat.AnswersJson == dapAnDaLam
+            ? ganNhat
+            : null;
 
     /// <summary>
     /// Ghép ba nguồn thành danh sách câu cho bộ chẩn đoán: kết quả chấm, có trả lời hay không,

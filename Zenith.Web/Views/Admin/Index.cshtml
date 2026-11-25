@@ -61,7 +61,7 @@ else
         <div class="td-kpi"><b>@(Model.CourseAverage?.ToString("0.#") ?? "—")</b><small>điểm TB (cao nhất mỗi người)</small></div>
     </div>
 
-    <section class="td-panel td-table-wrap td-mb">
+    <section class="td-panel td-table-wrap td-mb" tabindex="0" role="region" aria-label="Điểm theo bài kiểm tra">
         <table class="td-table">
             <thead><tr><th>Quiz</th><th>Trạng thái</th><th class="td-num">Lượt làm</th><th class="td-num">Số người</th><th>Điểm TB</th></tr></thead>
             <tbody>
@@ -87,7 +87,7 @@ else
         </table>
     </section>
 
-    <section class="td-panel td-table-wrap td-mb">
+    <section class="td-panel td-table-wrap td-mb" tabindex="0" role="region" aria-label="Học viên và điểm yếu">
         <table class="td-table">
             <thead><tr><th>Sinh viên</th><th>Chuyên cần</th><th class="td-num">Ngày học / 7</th><th class="td-num">Quiz đã làm</th><th class="td-num">Điểm TB</th><th>Chủ đề yếu</th><th class="td-right-col">Thao tác</th></tr></thead>
             <tbody>
@@ -149,7 +149,7 @@ else
     </dialog>
 }
 
-<section class="td-panel td-table-wrap">
+<section class="td-panel td-table-wrap" tabindex="0" role="region" aria-label="Hoạt động gần đây">
     <table class="td-table">
         <thead><tr><th>Cảnh báo gần đây</th><th>Gửi tới</th><th>Lúc</th><th>Sinh viên đã xem?</th></tr></thead>
         <tbody>

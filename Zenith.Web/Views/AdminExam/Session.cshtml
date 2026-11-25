@@ -1,4 +1,4 @@
-@model Zenith.Web.Models.ExamSessionViewModel
+@model Zenith.Application.Features.Exams.ExamMonitorPage
 @using Zenith.Application.Common
 @using Zenith.Application.Features.Exams
 @{
@@ -93,7 +93,7 @@
     }
     else
     {
-        <div class="td-table-wrap">
+        <div class="td-table-wrap" tabindex="0" role="region" aria-label="Bài làm của ca thi">
             <table class="td-table">
                 <thead><tr><th>Họ tên</th><th>Email</th><th class="td-num">Mã đề</th><th>Bắt đầu</th><th>Nộp lúc</th><th class="td-num">Đúng</th><th class="td-num">Điểm</th></tr></thead>
                 <tbody>

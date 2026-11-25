@@ -358,11 +358,37 @@ public class RemediationService
         catch (JsonException) { return new(); }
     }
 
+    public const string ChuaTraLoiCauNao = "Bạn chưa chọn đáp án nào — chọn đáp án rồi bấm Nộp bài.";
+
+    /// <summary>
+    /// Lần nộp không trả lời được câu nào của lượt: không có khoá nào, hoặc mọi ô đều trống.
+    /// 🔧 (2026-11-24, đợt 44) Bản đợt 43 chỉ đếm SỐ KHOÁ — mà ô điền khuyết (input type=text) LUÔN được gửi kể cả khi
+    /// để trống ("a[id]="), nên lượt kiểm có một câu điền khuyết thì nộp trắng vẫn lọt qua và bị chấm 0 điểm.
+    /// Chỉ tính câu THUỘC lượt đang mở: khoá lạ do sửa form không làm lần nộp trắng thành "có trả lời".
+    /// </summary>
+    public static bool ChuaTraLoiGi(IReadOnlyDictionary<Guid, string>? answers, IEnumerable<Guid> cauCuaLuot)
+        => answers is null || !cauCuaLuot.Any(q => answers.TryGetValue(q, out var v) && !string.IsNullOrWhiteSpace(v));
+
     /// <summary>Nộp lượt kiểm: chấm như quiz thật, rồi Policy quyết định giai đoạn tiếp theo.</summary>
-    public async Task<Result<CheckResult>> SubmitCheckAsync(WeaknessCase ca, IReadOnlyDictionary<Guid, string>? answers, int seconds, CancellationToken ct)
+    public Task<Result<CheckResult>> SubmitCheckAsync(WeaknessCase ca, IReadOnlyDictionary<Guid, string>? answers, int seconds, CancellationToken ct)
+        => ChamLuotKiemAsync(ca, answers, seconds, chanNopTrang: true, ct);
+
+    /// <param name="chanNopTrang">
+    /// true (trang Ca chữa): nộp trắng cả lượt thì nhắc lại, không chấm. false (trang kiểm trễ trộn nhiều chủ đề): đã
+    /// chặn nộp trắng CẢ TRANG ở SubmitDueAsync; một chủ đề bị bỏ trống giữa một trang có trả lời thì chấm như cũ
+    /// ("bỏ trống = sai") — cùng luật với câu bỏ trống trong một lượt.
+    /// </param>
+    private async Task<Result<CheckResult>> ChamLuotKiemAsync(WeaknessCase ca, IReadOnlyDictionary<Guid, string>? answers, int seconds,
+        bool chanNopTrang, CancellationToken ct)
     {
         var dangCho = DocDangCho(ca.PendingCheckJson);
         if (dangCho.Count == 0 || ca.PoolQuizId is null) return Result<CheckResult>.Failure("Không có lượt kiểm nào đang mở — mở lại trang ca.", 400);
+        // 🔧 (2026-11-23, đợt 43) Nộp mà chưa chọn đáp án nào gần như luôn là bấm nhầm: chấm thì cả lượt thành 0 điểm
+        // và ca bị đẩy lùi giai đoạn vì một cú bấm. Trả về lời nhắc, giữ nguyên lượt đang mở.
+        // (Bỏ trống MỘT VÀI câu vẫn được chấm như cũ — "bỏ trống = sai", xem bên dưới.)
+        if (chanNopTrang && ChuaTraLoiGi(answers, dangCho))
+            return Result<CheckResult>.Failure(ChuaTraLoiCauNao, 400);
+        answers ??= new Dictionary<Guid, string>();
         var kho = await _uow.Quizzes.GetWithQuestionsAsync(ca.PoolQuizId.Value, ct);
         if (kho is null) return Result<CheckResult>.Failure("Không mở được kho câu.");
 
@@ -413,7 +439,19 @@ public class RemediationService
         => await _uow.WeaknessCases.FirstOrDefaultAsync(c => c.Id == id && c.UserId == userId, ct);
     // ── Hồ sơ điểm yếu (trang Phân tích + trang chủ Gia sư) ────────────────────────────────────
 
-    public sealed record CaseView(WeaknessCase Case, RemediationPolicy.Stage Stage, WeaknessDiagnosis.Factor Factor, bool Due);
+    /// <summary>
+    /// 🆕 (2026-11-23, đợt 43) Ca chữa dạng ĐỌC cho view. View trước đây nhận thẳng entity WeaknessCase — kéo theo cả
+    /// EvidenceJson, PendingCheckJson (câu đang hỏi + đáp án đúng nằm trong kho)… Bản này chỉ giữ đúng các trường
+    /// trang Ca chữa, trang Phân tích và trang Gia sư hiển thị; tên giữ nguyên như entity để view không phải đổi.
+    /// </summary>
+    public sealed record CaseInfo(Guid Id, string Topic, bool RoteFlag, string? LessonText, int LessonAttempt,
+        string? ExplanationText, DateTime? NextCheckAt, DateTime? MasteredAt, int CheckRound, int RelapseCount)
+    {
+        public static CaseInfo From(WeaknessCase c) => new(c.Id, c.Topic, c.RoteFlag, c.LessonText, c.LessonAttempt,
+            c.ExplanationText, c.NextCheckAt, c.MasteredAt, c.CheckRound, c.RelapseCount);
+    }
+
+    public sealed record CaseView(CaseInfo Case, RemediationPolicy.Stage Stage, WeaknessDiagnosis.Factor Factor, bool Due);
 
     public sealed record Profile(
         IReadOnlyList<WeaknessDiagnosis.TopicDiagnosis> Diagnoses,
@@ -453,7 +491,7 @@ public class RemediationService
         }
         if (taiPhat > 0) await _uow.SaveChangesAsync(ct);
 
-        CaseView V(WeaknessCase c) => new(c, (RemediationPolicy.Stage)c.Stage, (WeaknessDiagnosis.Factor)c.Factor,
+        CaseView V(WeaknessCase c) => new(CaseInfo.From(c), (RemediationPolicy.Stage)c.Stage, (WeaknessDiagnosis.Factor)c.Factor,
             RemediationPolicy.IsDue((RemediationPolicy.Stage)c.Stage, c.NextCheckAt, bay));
         var mo = ca.Where(c => RemediationPolicy.IsOpen((RemediationPolicy.Stage)c.Stage)).Select(V).ToList();
         var vung = ca.Where(c => c.Stage == (int)RemediationPolicy.Stage.DaVung).Select(V).ToList();
@@ -461,6 +499,84 @@ public class RemediationService
         var truot = ca.Count(c => c.Stage != (int)RemediationPolicy.Stage.DaVung && c.RelapseCount > 0);
         return new Profile(chanDoan, WeaknessDiagnosis.Verdict(chanDoan), mo, mo.Where(v => v.Due).ToList(), vung,
             chanDoan.Count(d => d.IsWeak), traLoi.Count, RemediationPolicy.DurableRate(vung.Count, truot), taiPhat);
+    }
+
+    // ── Dữ liệu trang (🆕 đợt 43: trước nằm trong RemediationController) ─────────────────────────────
+
+    /// <summary>Mọi thứ trang Ca chữa cần, đã tính sẵn. Controller chỉ còn ghép thêm phần hiện-một-lần từ bộ nhớ đệm.</summary>
+    public sealed record CasePage(CaseInfo Case, RemediationPolicy.Stage Stage, WeaknessDiagnosis.Factor Factor,
+        CaseEvidence Evidence, RemediationPrompts.Grade? Grade, bool NeedsExplanation, bool ExplanationBlocks,
+        bool Due, bool HasPool, List<CheckItem>? Check);
+
+    public async Task<CasePage?> GetCasePageAsync(Guid userId, Guid caseId, CancellationToken ct)
+    {
+        var ca = await GetCaseAsync(userId, caseId, ct);
+        if (ca is null) return null;
+        var giaiDoan = (RemediationPolicy.Stage)ca.Stage;
+        var yeuTo = (WeaknessDiagnosis.Factor)ca.Factor;
+        // Lượt kiểm đang mở (chưa nộp) ⇒ hiện lại đúng các câu đó, không chọn câu mới.
+        List<CheckItem>? dangMo = null;
+        if (DocDangCho(ca.PendingCheckJson).Count > 0)
+        {
+            var mo = await StartCheckAsync(ca, ct);
+            if (mo.IsSuccess) dangMo = mo.Data;
+        }
+        return new CasePage(CaseInfo.From(ca), giaiDoan, yeuTo, ReadEvidence(ca.EvidenceJson), ReadGrade(ca.ExplanationFeedback),
+            RemediationPolicy.NeedsExplanation(yeuTo), ExplanationBlocks(ca),
+            RemediationPolicy.IsDue(giaiDoan, ca.NextCheckAt, DateTime.UtcNow), ca.PoolQuizId.HasValue, dangMo);
+    }
+
+    public sealed record DueGroup(CaseInfo Case, List<CheckItem> Items);
+    public sealed record DueItem(CaseInfo Case, CheckItem Item);
+    public sealed record DuePage(List<DueGroup> Groups, List<DueItem> Interleaved);
+
+    /// <summary>Trang kiểm trễ: mở lượt kiểm của mọi ca đến hạn rồi XEN KẼ câu giữa các chủ đề.</summary>
+    public async Task<DuePage> GetDuePageAsync(Guid userId, CancellationToken ct)
+    {
+        var nhom = new List<DueGroup>();
+        foreach (var ca in await DueCasesAsync(userId, ct))
+        {
+            var kq = await StartCheckAsync(ca, ct);
+            if (kq.IsSuccess && kq.Data is { Count: > 0 } cau) nhom.Add(new DueGroup(CaseInfo.From(ca), cau));
+        }
+        // XEN KẼ: câu 1 của chủ đề A, câu 1 của B, câu 2 của A… — buộc người học nhận ra "câu này thuộc chủ đề nào"
+        // trước khi trả lời (luyện xen kẽ), thay vì làm liền một mạch một chủ đề.
+        var xen = new List<DueItem>();
+        var dai = nhom.Count == 0 ? 0 : nhom.Max(g => g.Items.Count);
+        for (var i = 0; i < dai; i++)
+            foreach (var g in nhom)
+                if (i < g.Items.Count) xen.Add(new DueItem(g.Case, g.Items[i]));
+        return new DuePage(nhom, xen);
+    }
+
+    public sealed record DueResult(Guid CaseId, string Topic, bool Passed, string Title, string Message, int Correct, int Total);
+
+    /// <summary>Nộp lượt kiểm trễ trộn nhiều chủ đề: tách câu trả lời theo từng ca rồi chấm từng ca.</summary>
+    public async Task<Result<List<DueResult>>> SubmitDueAsync(Guid userId, IReadOnlyDictionary<Guid, string>? answers, int seconds, CancellationToken ct)
+    {
+        var ketQua = new List<DueResult>();
+        var cacCa = await DueCasesAsync(userId, ct);
+        // Cùng lý do với SubmitCheckAsync: nộp trắng cả trang là bấm nhầm, chấm thì MỌI chủ đề cùng trượt kiểm trễ.
+        // (🔧 đợt 44: xét theo GIÁ TRỊ của các câu đang chờ, không theo số khoá — xem ChuaTraLoiGi.)
+        var moiCauDangCho = cacCa.SelectMany(c => DocDangCho(c.PendingCheckJson)).ToList();
+        if (moiCauDangCho.Count > 0 && ChuaTraLoiGi(answers, moiCauDangCho))
+            return Result<List<DueResult>>.Failure(ChuaTraLoiCauNao, 400);
+        // Tính TRƯỚC vòng lặp: nộp xong một ca thì PendingCheckJson của ca đó bị xoá.
+        // Thời gian chia theo số câu của từng chủ đề — chỉ để ghi nhận, không ảnh hưởng chấm.
+        var tong = Math.Max(1, cacCa.Sum(c => DocDangCho(c.PendingCheckJson).Count));
+        foreach (var ca in cacCa)
+        {
+            var cau = DocDangCho(ca.PendingCheckJson);
+            if (cau.Count == 0) continue;
+            var phan = cau.ToDictionary(q => q, q => answers != null && answers.TryGetValue(q, out var v) ? v : "");
+            var kq = await ChamLuotKiemAsync(ca, phan, Math.Max(1, seconds * cau.Count / tong), chanNopTrang: false, ct);
+            if (kq.IsSuccess && kq.Data is { } d)
+                ketQua.Add(new DueResult(ca.Id, ca.Topic, d.Outcome.Passed, d.Outcome.Title, d.Outcome.Message,
+                    d.Review.Count(r => r.Correct), d.Review.Count));
+        }
+        return ketQua.Count == 0
+            ? Result<List<DueResult>>.Failure("Không có lượt kiểm nào đang chờ.", 400)
+            : Result<List<DueResult>>.Success(ketQua);
     }
 
     /// <summary>Các câu kiểm trễ ĐẾN HẠN của mọi ca, XEN KẼ giữa các chủ đề (luyện xen kẽ — Rohrer & Taylor 2007).</summary>

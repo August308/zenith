@@ -27,6 +27,20 @@ public class QuizRepository : BaseRepository<Quiz>, IQuizRepository
             async () => (IReadOnlyList<Quiz>)await _set.Where(q => q.UserId == userId && q.IsActive).OrderByDescending(q => q.CreatedAt).ToListAsync(ct));
     public async Task<IReadOnlyList<QuizAttempt>> GetAttemptsAsync(Guid userId, Guid quizId, CancellationToken ct = default)
         => await _db.QuizAttempts.Where(a => a.UserId == userId && a.QuizId == quizId).OrderByDescending(a => a.CompletedAt).ToListAsync(ct);
+    public async Task<IReadOnlyDictionary<Guid, QuizAttemptSummary>> GetAttemptSummariesAsync(Guid userId, CancellationToken ct = default)
+        // Gom nhóm ngay trên SQL: chỉ trả về một dòng (mã quiz, số lượt, điểm gần nhất) cho mỗi quiz — không kéo
+        // AnswersJson. "Điểm gần nhất" = điểm của lượt có CompletedAt lớn nhất, đúng thứ tự GetAttemptsAsync dùng.
+        => (await _db.QuizAttempts.AsNoTracking()
+                .Where(a => a.UserId == userId)
+                .GroupBy(a => a.QuizId)
+                .Select(g => new
+                {
+                    QuizId = g.Key,
+                    Count = g.Count(),
+                    LastScore = g.OrderByDescending(a => a.CompletedAt).Select(a => (int?)a.Score).FirstOrDefault()
+                })
+                .ToListAsync(ct))
+            .ToDictionary(x => x.QuizId, x => new QuizAttemptSummary(x.QuizId, x.Count, x.LastScore));
     /// <summary>
     /// 🔧 (2026-09-03) Thêm AsNoTracking + AsSplitQuery. Đây là truy vấn nặng nhất của dự án:
     /// nó chạy cho MỌI người dùng trong WeaknessSnapshotJob, và ba vấn đề cộng dồn lên nhau.

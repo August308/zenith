@@ -54,7 +54,7 @@
                    chèn nội dung động vào onclick nên an toàn, không lặp lỗi escape cũ. *@
                 <div class="password-field-wrap">
                     <input asp-for="Password" type="password" class="form-input" placeholder="••••••••" required autocomplete="current-password" />
-                    <button type="button" class="password-toggle-btn" data-act="togglePasswordVisibility" data-pass-self="true" tabindex="-1">@Icon.Show("eye")</button>
+                    <button type="button" class="password-toggle-btn" data-act="togglePasswordVisibility" data-pass-self="true" aria-label="Hiện mật khẩu" aria-pressed="false">@Icon.Show("eye")</button>
                 </div>
             </div>
             <div class="d-flex ai-center jc-between mb-20">

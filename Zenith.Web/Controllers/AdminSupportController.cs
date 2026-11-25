@@ -33,7 +33,7 @@ public class AdminSupportController : AdminControllerBase
             : (await Uow.Users.FindAsync(u => ids.Contains(u.Id), ct)).ToDictionary(u => u.Id, u => u.FullName);
         ViewBag.Kind = kind;
         ViewBag.Status = status;
-        return View("~/Views/AdminSupport/Index.cshtml", ds);
+        return View("~/Views/AdminSupport/Index.cshtml", ds.Select(SupportThreadInfo.From).ToList());
     }
 
     [HttpGet("{id:guid}")]
@@ -44,10 +44,10 @@ public class AdminSupportController : AdminControllerBase
         if (t.AdminUnread) { t.AdminUnread = false; await Uow.SaveChangesAsync(ct); }
         var u = await Uow.Users.GetByIdAsync(t.UserId, ct);
         ViewBag.IsAdminView = true;
-        ViewBag.Messages = (await Uow.SupportMessages.FindAsync(m => m.ThreadId == id, ct)).OrderBy(m => m.CreatedAt).ToList();
+        ViewBag.Messages = (await Uow.SupportMessages.FindAsync(m => m.ThreadId == id, ct)).OrderBy(m => m.CreatedAt).Select(SupportMessageInfo.From).ToList();
         ViewBag.PeerName = u?.FullName ?? "(tài khoản đã xoá)";
         ViewBag.PeerEmail = u?.Email;
-        return View("~/Views/Support/Thread.cshtml", t);
+        return View("~/Views/Support/Thread.cshtml", SupportThreadInfo.From(t));
     }
 
     [HttpPost("{id:guid}/send")]

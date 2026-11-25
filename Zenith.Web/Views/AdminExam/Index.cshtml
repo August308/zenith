@@ -1,4 +1,4 @@
-@model Zenith.Web.Models.ExamIndexViewModel
+@model Zenith.Application.Features.Exams.ExamIndexPage
 @using Zenith.Application.Common
 @{
     ViewData["Title"] = "Đề thi";
@@ -43,7 +43,7 @@
 else
 {
     <section class="td-panel">
-        <div class="td-table-wrap">
+        <div class="td-table-wrap" tabindex="0" role="region" aria-label="Danh sách đề thi">
             <table class="td-table">
                 <thead><tr><th>Đề</th><th>Ngân hàng</th><th class="td-num">Số câu</th><th class="td-num">Thời gian</th><th class="td-num">Mã đề</th><th class="td-num">Ca thi</th><th>Tạo lúc</th></tr></thead>
                 <tbody>

@@ -170,7 +170,8 @@ public class GenerateTargetedPracticeCommandHandler
             }
             catch (Exception ex)
             {
-                return Result<TargetedPracticeResultDto>.Failure("Không gọi được AI để tạo bài luyện: " + ex.Message);
+                _logger?.LogWarning(ex, "GenerateTargetedPracticeCommandHandler: lỗi dịch vụ ngoài/đọc dữ liệu");
+                return Result<TargetedPracticeResultDto>.Failure(ThongBaoAi.KhongGoiDuoc("tạo bài luyện"));
             }
         }
 
@@ -206,7 +207,8 @@ public class GenerateTargetedPracticeCommandHandler
         }
         catch (Exception ex)
         {
-            return Result<TargetedPracticeResultDto>.Failure("Không đọc được câu hỏi AI trả về: " + ex.Message);
+            _logger?.LogWarning(ex, "GenerateTargetedPracticeCommandHandler: lỗi dịch vụ ngoài/đọc dữ liệu");
+            return Result<TargetedPracticeResultDto>.Failure(ThongBaoAi.KhongDocDuoc("câu hỏi"));
         }
 
         // Cùng bộ kiểm định với đường sinh quiz thường — đặc biệt quan trọng ở đây, vì bài ôn
@@ -261,7 +263,8 @@ public class GenerateTargetedPracticeCommandHandler
         }
         catch (Exception ex)
         {
-            return Result<TargetedPracticeResultDto>.Failure("Không gọi được AI để tạo thẻ: " + ex.Message);
+            _logger?.LogWarning(ex, "GenerateTargetedPracticeCommandHandler: lỗi dịch vụ ngoài/đọc dữ liệu");
+            return Result<TargetedPracticeResultDto>.Failure(ThongBaoAi.KhongGoiDuoc("tạo thẻ"));
         }
 
         var cards = new List<Flashcard>();
@@ -292,7 +295,8 @@ public class GenerateTargetedPracticeCommandHandler
         }
         catch (Exception ex)
         {
-            return Result<TargetedPracticeResultDto>.Failure("Không đọc được flashcard AI trả về: " + ex.Message);
+            _logger?.LogWarning(ex, "GenerateTargetedPracticeCommandHandler: lỗi dịch vụ ngoài/đọc dữ liệu");
+            return Result<TargetedPracticeResultDto>.Failure(ThongBaoAi.KhongDocDuoc("thẻ"));
         }
 
         if (cards.Count == 0)

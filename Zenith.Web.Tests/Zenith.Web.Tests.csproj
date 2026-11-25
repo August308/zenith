@@ -1,0 +1,35 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+    <!-- NU1603/NU1608: EF Sqlite 8.0.8 kéo EF Relational 8.0.8, còn Infrastructure dùng 8.0.10 — NuGet chọn
+         bản cao hơn, cùng dòng 8.0.x nên tương thích; chỉ tắt cảnh báo cho gọn log, không đổi hành vi. -->
+    <NoWarn>$(NoWarn);NU1603;NU1608</NoWarn>
+  </PropertyGroup>
+
+  <!--
+    🆕 (2026-11-23, đợt 43) Integration test cho tầng Web.
+
+    Zenith.Application.Tests chỉ test HÀM THUẦN nên không bắt được lỗi nằm ở chỗ ghép nối: thiếu [Authorize],
+    quên kiểm quyền một tham số, model binder ném 500, truy vấn N+1… Review đợt 42 tìm ra đúng những lỗi loại
+    này, và chúng đã đi qua 42 đợt mà không test nào báo. Project này chạy CẢ ỨNG DỤNG THẬT trong bộ nhớ
+    (WebApplicationFactory) trên SQLite in-memory, thay các dịch vụ ngoài (AI, vector, lưu trữ, email,
+    Hangfire) bằng bản giả — không cần SQL Server, không gọi mạng, không tốn API key.
+  -->
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.11.1" />
+    <PackageReference Include="xunit" Version="2.9.2" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" />
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" Version="8.0.8" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="8.0.8" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../Zenith.Web/Zenith.Web.csproj" />
+  </ItemGroup>
+
+</Project>

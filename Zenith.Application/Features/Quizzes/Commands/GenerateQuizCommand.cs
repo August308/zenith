@@ -80,7 +80,8 @@ public class GenerateQuizCommandHandler
             }
             catch (Exception ex)
             {
-                return Result<QuizDto>.Failure("Không gọi được AI để tạo quiz: " + ex.Message);
+                _logger?.LogWarning(ex, "GenerateQuizCommandHandler: lỗi dịch vụ ngoài/đọc dữ liệu");
+                return Result<QuizDto>.Failure(ThongBaoAi.KhongGoiDuoc("tạo quiz"));
             }
         }
 

@@ -1,8 +1,8 @@
-@model Zenith.Domain.Entities.SupportThread
+@model Zenith.Application.Features.Support.SupportThreadInfo
 @using Zenith.Application.Features.Support
 @{
     var laAdmin = (bool?)ViewBag.IsAdminView == true;
-    var msgs = (List<Zenith.Domain.Entities.SupportMessage>)ViewBag.Messages;
+    var msgs = (List<Zenith.Application.Features.Support.SupportMessageInfo>)ViewBag.Messages;
     ViewData["Title"] = Model.Subject;
     var guiDen = laAdmin ? $"/admin/support/{Model.Id}/send" : $"/support/send/{Model.Id}";
 }

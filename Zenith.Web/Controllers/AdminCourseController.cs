@@ -71,12 +71,12 @@ public class AdminCourseController : AdminControllerBase
 
         return View("~/Views/AdminCourse/Manage.cshtml", new CourseManageVm
         {
-            Course = c,
-            Documents = docsTrongKhoa,
-            Quizzes = quizTrongKhoa,
-            MyFreeDocuments = docsCuaToi,
-            MyFreeQuizzes = quizCuaToi,
-            Students = hocVien
+            Course = CourseInfo.From(c),
+            Documents = docsTrongKhoa.Select(CourseDocumentInfo.From).ToList(),
+            Quizzes = quizTrongKhoa.Select(CourseQuizInfo.From).ToList(),
+            MyFreeDocuments = docsCuaToi.Select(CourseDocumentInfo.From).ToList(),
+            MyFreeQuizzes = quizCuaToi.Select(CourseQuizInfo.From).ToList(),
+            Students = hocVien.Select(CourseStudentInfo.From).ToList()
         });
     }
 
@@ -260,8 +260,7 @@ public class AdminCourseController : AdminControllerBase
         if (q == null || q.CourseId is not Guid cid) return NotFound();
         var c = await Uow.Courses.GetByIdAsync(cid, ct);
         if (c == null) return NotFound();
-        ViewBag.Course = c;
-        return View("~/Views/AdminCourse/Review.cshtml", q);
+        return View("~/Views/AdminCourse/Review.cshtml", QuizReviewPage.From(q, c));
     }
 
     [HttpPost("quiz/{quizId:guid}/question/{questionId:guid}")]

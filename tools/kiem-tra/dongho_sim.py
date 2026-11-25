@@ -20,7 +20,9 @@ E = doc('Zenith.Application', 'Features', 'Quizzes', 'ExamClock.cs')
 Q = doc('Zenith.Application', 'Common', 'AiQuota.cs')
 L = doc('Zenith.Application', 'Common', 'GenerationLimits.cs')
 S = doc('Zenith.Application', 'Features', 'Quizzes', 'Commands', 'SubmitQuizCommand.cs')
-C = doc('Zenith.Web', 'Controllers', 'QuizController.cs')
+# 🔧 (2026-11-23, đợt 43) Logic trang làm bài (Take/Next, gắn đồng hồ) đã dời từ QuizController sang tầng Application
+# (TakeQuizService) — kiểm ở nơi mã đang sống, không phải nơi cũ.
+C = doc('Zenith.Application', 'Features', 'Quizzes', 'TakeQuizService.cs')
 B = doc('Zenith.Web', 'Controllers', 'ZenithControllerBase.cs')
 PR = doc('Zenith.Web', 'Program.cs')
 

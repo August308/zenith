@@ -5,8 +5,9 @@ namespace Zenith.Web.Models;
 
 // 🆕 (2026-10-08, đợt 24) Mô hình cho các màn của hệ thống ra đề: ngân hàng câu hỏi, đề thi, ca thi.
 
-/// <summary>Một "phạm vi" ngân hàng: ngân hàng riêng của người soạn (Id rỗng) hoặc ngân hàng của một khoá học.</summary>
-public sealed record BankScopeOption(Guid? CourseId, string Label);
+// BankScopeOption: 🔧 (đợt 43) dời xuống Zenith.Application.Features.Exams (ExamBankScope.cs).
+// Trang Danh sách đề / Chi tiết đề / Theo dõi ca / Phân tích nhận thẳng DTO của ExamAdminService (ExamIndexPage,
+// ExamDetailPage, ExamMonitorPage, ExamAnalysisPage) — bốn ViewModel trùng lặp trước đây đã bỏ.
 
 public class BankIndexViewModel
 {
@@ -14,7 +15,7 @@ public class BankIndexViewModel
     public Guid? CourseId { get; set; }
     public string ScopeLabel { get; set; } = string.Empty;
 
-    public List<BankQuestion> Questions { get; set; } = new();
+    public List<BankQuestionInfo> Questions { get; set; } = new();   // 🔧 (đợt 43) bản đọc thay entity
     public int TotalMatching { get; set; }
     public int Page { get; set; } = 1;
     public int TotalPages { get; set; } = 1;
@@ -70,12 +71,6 @@ public class BankEditViewModel
     public List<string> Errors { get; set; } = new();
 }
 
-public class ExamIndexViewModel
-{
-    public sealed record PaperRow(ExamPaper Paper, int QuestionCount, int SessionCount, string ScopeLabel);
-    public List<PaperRow> Papers { get; set; } = new();
-    public List<BankScopeOption> Scopes { get; set; } = new();
-}
 
 public class ExamNewViewModel
 {
@@ -104,23 +99,6 @@ public class ExamNewViewModel
     public string? Error { get; set; }
 }
 
-public class ExamDetailViewModel
-{
-    public ExamPaper Paper { get; set; } = null!;
-    public string ScopeLabel { get; set; } = string.Empty;
-    public List<ExamPaperItem> Items { get; set; } = new();
-    public List<ExamBlueprint.Row> Blueprint { get; set; } = new();
-    public Dictionary<int, double> LevelShare { get; set; } = new();
-    public List<string> VersionCodes { get; set; } = new();
-
-    public sealed record SessionRow(ExamSession Session, ExamSessionRules.SessionState State, int Started, int Submitted);
-    public List<SessionRow> Sessions { get; set; } = new();
-
-    /// <summary>Đã có người làm bài ⇒ không được đổi câu hỏi, cách trộn, hay giảm số mã đề.</summary>
-    public bool IsLocked { get; set; }
-    public List<BankScopeOption> Scopes { get; set; } = new();
-    public DateTime NowLocal { get; set; }
-}
 
 public class ExamPrintViewModel
 {
@@ -130,50 +108,29 @@ public class ExamPrintViewModel
     public Guid PaperId { get; set; }
 }
 
-public class ExamSessionViewModel
-{
-    public ExamSession Session { get; set; } = null!;
-    public ExamPaper Paper { get; set; } = null!;
-    public ExamSessionRules.SessionState State { get; set; }
-    public string? CourseTitle { get; set; }
 
-    public sealed record SubmissionRow(ExamSubmission Submission, string FullName, string Email, string Code);
-    public List<SubmissionRow> Rows { get; set; } = new();
-    public int QuestionCount { get; set; }
-}
-
-public class ExamAnalysisViewModel
-{
-    public ExamSession Session { get; set; } = null!;
-    public ExamPaper Paper { get; set; } = null!;
-    public ItemAnalysis.Report Report { get; set; } = null!;
-    public List<ExamPaperItem> Items { get; set; } = new();
-
-    /// <summary>Câu ngân hàng nào (theo mã) đã bị ngừng dùng — để nút "Ngừng dùng" không hiện lại.</summary>
-    public HashSet<Guid> RetiredBankIds { get; set; } = new();
-}
 
 // ── phía sinh viên ──────────────────────────────────────────────────────────────────────────────
 
 public class ExamStudentIndexViewModel
 {
-    public sealed record Row(ExamSession Session, ExamSessionRules.SessionState State, string? CourseTitle, ExamSubmission? Mine);
+    public sealed record Row(ExamSessionInfo Session, ExamSessionRules.SessionState State, string? CourseTitle, ExamSubmissionInfo? Mine);
     public List<Row> Sessions { get; set; } = new();
 }
 
 public class ExamLobbyViewModel
 {
-    public ExamSession Session { get; set; } = null!;
+    public ExamSessionInfo Session { get; set; } = null!;
     public ExamSessionRules.SessionState State { get; set; }
     public string? CourseTitle { get; set; }
     public int QuestionCount { get; set; }
-    public ExamSubmission? Mine { get; set; }
+    public ExamSubmissionInfo? Mine { get; set; }
 }
 
 public class ExamTakeViewModel
 {
-    public ExamSubmission Submission { get; set; } = null!;
-    public ExamSession Session { get; set; } = null!;
+    public ExamSubmissionInfo Submission { get; set; } = null!;
+    public ExamSessionInfo Session { get; set; } = null!;
     public ExamPrintModel.PrintPaper Paper { get; set; } = null!;
     public Dictionary<Guid, string> Answers { get; set; } = new();
     public int RemainingSeconds { get; set; }
@@ -181,8 +138,8 @@ public class ExamTakeViewModel
 
 public class ExamResultViewModel
 {
-    public ExamSubmission Submission { get; set; } = null!;
-    public ExamSession Session { get; set; } = null!;
+    public ExamSubmissionInfo Submission { get; set; } = null!;
+    public ExamSessionInfo Session { get; set; } = null!;
     public bool CanSeeResult { get; set; }
     public ExamPrintModel.PrintPaper? Paper { get; set; }
     public Dictionary<Guid, ExamGrading.ItemResult> ByItem { get; set; } = new();

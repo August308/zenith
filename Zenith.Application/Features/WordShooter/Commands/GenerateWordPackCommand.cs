@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging;
 using System.Text.Json;
 using Zenith.Application.Common;
 using Zenith.Application.Common.DTOs.WordShooter;
@@ -25,9 +26,14 @@ public class GenerateWordPackCommandHandler
     private readonly IStorageService _storage;
     private readonly IDocumentTextExtractor _extractor;
 
+    // 🔧 (2026-11-23, đợt 43) Ghi lỗi dịch vụ ngoài vào nhật ký thay vì dán ex.Message lên màn hình (xem ThongBaoAi).
+    // Tuỳ chọn để các test dựng handler bằng tay không phải đổi.
+    private readonly ILogger<GenerateWordPackCommandHandler>? _logger;
+
     public GenerateWordPackCommandHandler(
-        IUnitOfWork uow, IAiService ai, IStorageService storage, IDocumentTextExtractor extractor)
-    { _uow = uow; _ai = ai; _storage = storage; _extractor = extractor; }
+        IUnitOfWork uow, IAiService ai, IStorageService storage, IDocumentTextExtractor extractor,
+        ILogger<GenerateWordPackCommandHandler>? logger = null)
+    { _uow = uow; _ai = ai; _storage = storage; _extractor = extractor; _logger = logger; }
 
     /// <summary>Khớp cột nvarchar(200) của WordPacks.Name.</summary>
     public const int MaxNameChars = 200;
@@ -85,7 +91,8 @@ public class GenerateWordPackCommandHandler
         }
         catch (Exception ex)
         {
-            return Result<WordPackDto>.Failure("Không gọi được AI để tạo bộ thẻ: " + ex.Message);
+            _logger?.LogWarning(ex, "GenerateWordPackCommandHandler: lỗi dịch vụ ngoài/đọc dữ liệu");
+            return Result<WordPackDto>.Failure(ThongBaoAi.KhongGoiDuoc("tạo bộ thẻ"));
         }
 
         // ── Đọc JSON: mọi trường đều phải chịu được chuyện THIẾU ────────────────────────────
@@ -115,7 +122,8 @@ public class GenerateWordPackCommandHandler
         }
         catch (Exception ex)
         {
-            return Result<WordPackDto>.Failure("Lỗi đọc dữ liệu AI trả về: " + ex.Message);
+            _logger?.LogWarning(ex, "GenerateWordPackCommandHandler: lỗi dịch vụ ngoài/đọc dữ liệu");
+            return Result<WordPackDto>.Failure(ThongBaoAi.KhongDocDuoc("bộ thẻ"));
         }
 
         // 🔧 (2026-09-29, đợt 20 — lượt soi thứ tư) TRUYỀN soThe làm trần.
@@ -179,7 +187,8 @@ public class GenerateWordPackCommandHandler
             // trước. Để ném ra thì người dùng nhận trang 500 và mất luôn lượt gọi AI vừa trả tiền —
             // báo lỗi có chữ thì họ còn biết là thử lại được.
             _uow.ClearTracking();
-            return Result<WordPackDto>.Failure("Không lưu được bộ thẻ: " + ex.Message);
+            _logger?.LogWarning(ex, "GenerateWordPackCommandHandler: không lưu được bộ thẻ");
+            return Result<WordPackDto>.Failure("Chưa lưu được bộ thẻ — thử lại sau ít phút.");
         }
 
         await _uow.ActivityLogs.LogAsync(command.UserId, "GenerateWordPack:" + pack.Id,

@@ -12,18 +12,18 @@ public class EvalPageViewModel
     public List<DocOption> Documents { get; set; } = new();
     public DocOption? Selected { get; set; }
 
-    public List<EvalQuestion> Questions { get; set; } = new();
+    public List<EvalQuestionInfo> Questions { get; set; } = new();
     public int SyntheticCount => Questions.Count(q => q.IsSynthetic);
     public int ManualCount => Questions.Count - SyntheticCount;
 
     /// <summary>Các lượt chạy của tài liệu đang chọn, mới nhất trước.</summary>
-    public List<EvalRun> Runs { get; set; } = new();
+    public List<EvalRunInfo> Runs { get; set; } = new();
 
     /// <summary>Lượt đang chờ hoặc đang chạy (nếu có) — trang hỏi tiến độ định kỳ khi khác null.</summary>
-    public EvalRun? ActiveRun => Runs.FirstOrDefault(r => EvalRunStatus.IsActive(r.Status));
+    public EvalRunInfo? ActiveRun => Runs.FirstOrDefault(r => EvalRunStatus.IsActive(r.Status));
 
     /// <summary>Lượt ĐÃ XONG mới nhất và báo cáo của nó.</summary>
-    public EvalRun? LatestDone { get; set; }
+    public EvalRunInfo? LatestDone { get; set; }
     public RagEvalReport.Report? Report { get; set; }
 
     public bool RerankEnabled { get; set; }

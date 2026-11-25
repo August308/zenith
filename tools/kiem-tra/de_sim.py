@@ -322,6 +322,9 @@ chk('H4 C#: phuong an trung, chu de va cau nhap trung deu dung DistinctKey; khon
 # ── G. Dây nối ──────────────────────────────────────────────────────────────────────────────────
 V = lambda *p: doc('Zenith.Web', 'Views', *p)
 CB, CE, CS = doc('Zenith.Web', 'Controllers', 'AdminBankController.cs'), doc('Zenith.Web', 'Controllers', 'AdminExamController.cs'), doc('Zenith.Web', 'Controllers', 'ExamController.cs')
+# 🔧 (2026-11-23, đợt 43) Toàn bộ logic quản trị đề thi đã dời từ AdminExamController sang ExamAdminService (tầng
+# Application); controller chỉ còn nhận/trả HTTP. Ghép cả hai để các luật dưới kiểm ở nơi mã đang sống.
+CE = CE + doc('Zenith.Application', 'Features', 'Exams', 'ExamAdminService.cs')
 new, edit, take, res, det = V('AdminExam', 'New.cshtml'), V('AdminBank', 'Edit.cshtml'), V('Exam', 'Take.cshtml'), V('Exam', 'Result.cshtml'), V('AdminExam', 'Detail.cshtml')
 JS = doc('Zenith.Web', 'wwwroot', 'js', 'exam.js')
 chk('G1 ma tran: moi HANG mot truong topics, moi O mot truong c_{hang}_{muc} — view va Create dung cung ten', 'name="topics"' in new and 'name="c_@(hang)_@(muc)"' in new and 'Request.Form[$"c_{i}_{muc}"]' in CE and 'hang++;' in new)
@@ -355,7 +358,7 @@ chk('G24 chong do ma vao thi: chinh sach "examcode" co trong Program.cs va gan c
 chk('G25 ma vao thi sinh tu bo sinh so MAT MA, khong tu Random.Shared', 'RandomNumberGenerator.GetBytes(8)' in CE and 'new SeededRandom((ulong)Random.Shared' not in CE)
 chk('G26 diem moi cau doc bang van hoa bat bien (khong nhan double tu bieu mau)', 'string? pointsLevel1 = null' in CE and 'CultureInfo.InvariantCulture, out var d)' in CE and 'double pointsLevel1' not in CE)
 chk('G27 soan cau: nut gui DAU TIEN trong ma nguon la "Luu" (Enter khong duoc duyet cau hoi)', 0 <= edit.find('name="approve" value="false"') < edit.find('name="approve" value="true"'))
-chk('G28 theo doi ca: /state co kiem pham vi nhu moi action khac', 'if (de == null || !(de.CourseId.HasValue || de.OwnerId == Me)) return NotFound();' in CE)
+chk('G28 theo doi ca: /state co kiem pham vi nhu moi action khac', 'if (de == null || !(de.CourseId.HasValue || de.OwnerId == me)) return Result<ExamSessionStateDto>.NotFound();' in CE)
 chk('G18 khoa thu tu: Dung/Sai va dien khuyet khong bao gio bi dao phuong an', 'i.Type == QuestionType.MultipleChoice && !i.FixedOptionOrder && soPhuongAn > 1' in EX('ExamPaperMap.cs'))
 
 if '--vecto' in sys.argv:

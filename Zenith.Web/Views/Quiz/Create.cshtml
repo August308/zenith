@@ -19,7 +19,8 @@
 
             <!-- Document select -->
             <div class="form-group">
-                <label class="form-label">Tài liệu nguồn</label>
+                @* 🔧 (2026-11-23, đợt 43) for/id: nhãn chưa gắn với ô chọn ⇒ trình đọc màn hình đọc "hộp chọn" không tên. *@
+                <label class="form-label" for="quiz-document">Tài liệu nguồn</label>
                 @if (!documents.Any())
                 {
                     <div class="p-12 bg-warning-light bd-warning r-md fs-13 u-warning">
@@ -28,7 +29,7 @@
                 }
                 else
                 {
-                    <select name="DocumentId" class="form-input" required>
+                    <select name="DocumentId" id="quiz-document" class="form-input" required>
                         <option value="">-- Chọn tài liệu --</option>
                         @foreach (var doc in documents.Where(d => d.Status == Zenith.Domain.Enums.DocumentStatus.Ready))
                         {

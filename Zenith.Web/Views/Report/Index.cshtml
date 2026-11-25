@@ -268,7 +268,7 @@ else
     @* ── 5. CÁC BÀI QUIZ TRONG TUẦN ── *@
     @if (r.AttemptsThisWeek.Count > 0)
     {
-        <section class="td-panel td-mb td-table-wrap rp-attempts" aria-labelledby="rp-att-title">
+        <section class="td-panel td-mb td-table-wrap rp-attempts" tabindex="0" aria-labelledby="rp-att-title">
             <h2 class="td-h2 rp-pad" id="rp-att-title">@Icon.Show("quiz") Bài quiz trong tuần</h2>
             <table class="td-table">
                 <thead><tr><th>Bài</th><th>Lúc</th><th class="td-num">Đúng</th><th class="td-num">Điểm</th><th class="td-num">Thời gian</th></tr></thead>

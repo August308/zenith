@@ -23,7 +23,8 @@ public class SupportController : ZenithControllerBase
     public async Task<IActionResult> Index(CancellationToken ct)
     {
         if (CurrentUser.UserId is not Guid userId) return RedirectToAction("Login", "Auth");
-        var ds = (await Uow.SupportThreads.FindAsync(t => t.UserId == userId, ct)).OrderByDescending(t => t.LastMessageAtUtc).ToList();
+        var ds = (await Uow.SupportThreads.FindAsync(t => t.UserId == userId, ct)).OrderByDescending(t => t.LastMessageAtUtc)
+            .Select(SupportThreadInfo.From).ToList();
         return View(ds);
     }
 
@@ -55,11 +56,11 @@ public class SupportController : ZenithControllerBase
         var t = await Uow.SupportThreads.GetByIdAsync(id, ct);
         if (t == null || t.UserId != userId) return NotFound();
         if (t.UserUnread) { t.UserUnread = false; await Uow.SaveChangesAsync(ct); }
-        var msgs = (await Uow.SupportMessages.FindAsync(m => m.ThreadId == id, ct)).OrderBy(m => m.CreatedAt).ToList();
+        var msgs = (await Uow.SupportMessages.FindAsync(m => m.ThreadId == id, ct)).OrderBy(m => m.CreatedAt).Select(SupportMessageInfo.From).ToList();
         ViewBag.IsAdminView = false;
         ViewBag.Messages = msgs;
         ViewBag.PeerName = "Admin Zenith";
-        return View("Thread", t);
+        return View("Thread", SupportThreadInfo.From(t));
     }
 
     /// <summary>Nhắn tiếp. Trả JSON cho JS (không tải lại trang); không có JS thì chuyển hướng như form thường.</summary>

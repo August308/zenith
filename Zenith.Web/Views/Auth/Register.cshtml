@@ -66,7 +66,7 @@
                 <label class="form-label">Mật khẩu</label>
                 <div class="password-field-wrap">
                     <input asp-for="Password" type="password" id="reg-password" class="form-input" placeholder="Tối thiểu 8 ký tự" required minlength="8" autocomplete="new-password" />
-                    <button type="button" class="password-toggle-btn" data-act="togglePasswordVisibility" data-pass-self="true" tabindex="-1">@Icon.Show("eye")</button>
+                    <button type="button" class="password-toggle-btn" data-act="togglePasswordVisibility" data-pass-self="true" aria-label="Hiện mật khẩu" aria-pressed="false">@Icon.Show("eye")</button>
                 </div>
                 @* 🆕 (2026-08-25) Thước đo độ mạnh mật khẩu — ♻️ port từ ResetPassword.cshtml
                    (đã có sẵn), Register trước đây không có gì tương tự dù cùng thu thập mật khẩu. *@
@@ -81,7 +81,7 @@
                 <label class="form-label">Xác nhận mật khẩu</label>
                 <div class="password-field-wrap">
                     <input asp-for="ConfirmPassword" type="password" class="form-input" placeholder="Nhập lại mật khẩu" required minlength="8" autocomplete="new-password" />
-                    <button type="button" class="password-toggle-btn" data-act="togglePasswordVisibility" data-pass-self="true" tabindex="-1">@Icon.Show("eye")</button>
+                    <button type="button" class="password-toggle-btn" data-act="togglePasswordVisibility" data-pass-self="true" aria-label="Hiện mật khẩu" aria-pressed="false">@Icon.Show("eye")</button>
                 </div>
             </div>
             <button type="submit" class="btn btn-primary w-full jc-center p-12 mt-4" disabled="@(ViewBag.RegistrationClosed == true)">

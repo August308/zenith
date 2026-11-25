@@ -7,6 +7,12 @@ public interface IQuizRepository : IRepository<Quiz>
     Task<Quiz?> GetWithQuestionsAsync(Guid quizId, CancellationToken ct = default);
     Task<IReadOnlyList<Quiz>> GetByUserIdAsync(Guid userId, CancellationToken ct = default);
     Task<IReadOnlyList<QuizAttempt>> GetAttemptsAsync(Guid userId, Guid quizId, CancellationToken ct = default);
+    /// <summary>
+    /// 🆕 (2026-11-23, đợt 43) Số lượt làm + điểm lượt gần nhất của MỖI quiz của một người — MỘT truy vấn.
+    /// Trang /quiz trước đây gọi GetAttemptsAsync cho từng quiz (N+1): thêm một quiz là thêm một lượt khứ hồi
+    /// (~0,2 s tới Somee), và mỗi lượt còn kéo nguyên dòng QuizAttempt kèm AnswersJson chỉ để đếm.
+    /// </summary>
+    Task<IReadOnlyDictionary<Guid, QuizAttemptSummary>> GetAttemptSummariesAsync(Guid userId, CancellationToken ct = default);
     Task<IReadOnlyList<QuizAttempt>> GetAllAttemptsByUserAsync(Guid userId, CancellationToken ct = default);
     /// <summary>🆕 (2026-09-12, đợt 10) Lượt làm của MỘT người trên một nhóm quiz (trang khoá học).</summary>
     Task<IReadOnlyList<QuizAttempt>> GetAttemptsByUserForQuizzesAsync(Guid userId, IReadOnlyCollection<Guid> quizIds, CancellationToken ct = default);
@@ -53,3 +59,6 @@ public interface IQuizRepository : IRepository<Quiz>
 
 /// <summary>Một dòng đã gộp sẵn của bảng xếp hạng. Không phải thực thể — chỉ là kết quả phép gộp.</summary>
 public sealed record LeaderboardRow(Guid UserId, int AttemptCount, double AverageScore, int BestScore);
+
+/// <summary>Tóm tắt lượt làm của một quiz cho một người (trang danh sách quiz).</summary>
+public sealed record QuizAttemptSummary(Guid QuizId, int Count, int? LastScore);

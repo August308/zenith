@@ -30,10 +30,10 @@ public class DocumentController : ZenithControllerBase
     private readonly Zenith.Application.Features.Export.Queries.ExportStudyGuideQueryHandler _studyGuide;
     // 🆕 (2026-10-07, đợt 23) Bản tóm lược để học + lịch sử hội thoại cho màn chia đôi "đọc + hỏi".
     private readonly GenerateStudyBriefCommandHandler _brief;
-    private readonly Zenith.Application.Features.Chat.Queries.GetChatHistoryQueryHandler _chatHistory;
     private readonly ReprocessDocumentCommandHandler _reprocess;   // 🆕 (2026-10-21, đợt 25) xử lý lại tài liệu
     private readonly GenerateMindMapCommandHandler _mindMap;        // 🆕 (2026-10-21, đợt 26) sơ đồ tư duy
     private readonly GenerateAudioOverviewCommandHandler _audio;    // 🆕 (2026-10-22, đợt 27) tổng quan âm thanh
+    private readonly Zenith.Application.Features.Documents.DocumentPagesService _pages;   // 🆕 (đợt 43) dữ liệu các trang con
 
     public DocumentController(
         UploadDocumentCommandHandler upload,
@@ -46,10 +46,10 @@ public class DocumentController : ZenithControllerBase
         GetDocumentOutlineQueryHandler outline,
         Zenith.Application.Features.Export.Queries.ExportStudyGuideQueryHandler studyGuide,
         GenerateStudyBriefCommandHandler brief,
-        Zenith.Application.Features.Chat.Queries.GetChatHistoryQueryHandler chatHistory,
         ReprocessDocumentCommandHandler reprocess,
         GenerateMindMapCommandHandler mindMap,
         GenerateAudioOverviewCommandHandler audio,
+        Zenith.Application.Features.Documents.DocumentPagesService pages,
         ICurrentUserService currentUser,
         IUnitOfWork uow) : base(currentUser, uow)
     {
@@ -57,10 +57,11 @@ public class DocumentController : ZenithControllerBase
         _reader = reader; _selectionCards = selectionCards;
         _saveNote = saveNote; _deleteNote = deleteNote;
         _outline = outline; _studyGuide = studyGuide;
-        _brief = brief; _chatHistory = chatHistory;
+        _brief = brief;
         _reprocess = reprocess;
         _mindMap = mindMap;
         _audio = audio;
+        _pages = pages;
     }
 
     /// <summary>
@@ -251,37 +252,15 @@ public class DocumentController : ZenithControllerBase
     /// </summary>
     public async Task<IActionResult> Detail(Guid id, CancellationToken ct)
     {
-        var userId = CurrentUser.UserId;
-        if (userId == null) return RedirectToAction("Login", "Auth");
-
-        var doc = await Uow.Documents.GetByIdAsync(id, ct);
-        if (doc == null || !await Zenith.Application.Features.Courses.CourseRules.CanReadDocumentAsync(Uow, doc, userId.Value, ct))
-            return NotFound();
-
-        var dto = new Zenith.Application.Common.DTOs.Document.DocumentDto
-        {
-            Id = doc.Id,
-            Title = doc.Title,
-            FileType = doc.FileType,
-            FileSizeBytes = doc.FileSizeBytes,
-            Status = doc.Status,
-            Summary = doc.Summary,
-            TotalChunks = doc.TotalChunks,
-            ErrorMessage = doc.ErrorMessage,
-            CreatedAt = doc.CreatedAt
-        };
-
-        // 🔧 (2026-10-07, đợt 23) Trang chi tiết nay là "trang chủ" của tài liệu: kèm bản tóm lược
-        // để học (nếu đã soạn) và ba con số cho biết người học đã làm gì với tài liệu này.
-        var maNguoi = userId.Value;
+        if (CurrentUser.UserId is not Guid userId) return RedirectToAction("Login", "Auth");
+        // 🔧 (2026-11-23, đợt 43) Kiểm quyền + đếm + đọc bản tóm lược dời vào DocumentPagesService.
+        var kq = await _pages.GetDetailAsync(userId, id, ct);
+        if (!kq.IsSuccess || kq.Data == null) return NotFound();
+        var d = kq.Data;
         return View(new Zenith.Web.Models.DocumentDetailViewModel
         {
-            Doc = dto,
-            BriefData = Zenith.Application.Features.Documents.StudyBrief.Deserialize(doc.StudyBriefJson),
-            IsOwner = doc.UserId == maNguoi,
-            NoteCount = (await Uow.DocumentNotes.GetByDocumentAsync(maNguoi, id, ct)).Count,
-            QuizCount = await Uow.Quizzes.CountAsync(q => q.DocumentId == id && q.UserId == maNguoi && q.IsActive, ct),
-            FlashcardCount = await Uow.Flashcards.CountAsync(f => f.DocumentId == id && f.UserId == maNguoi, ct)
+            Doc = d.Doc, BriefData = d.BriefData, IsOwner = d.IsOwner,
+            NoteCount = d.NoteCount, QuizCount = d.QuizCount, FlashcardCount = d.FlashcardCount
         });
     }
 
@@ -328,39 +307,27 @@ public class DocumentController : ZenithControllerBase
     /// </summary>
     public async Task<IActionResult> Study(Guid id, int? chunk = null, CancellationToken ct = default)
     {
-        var userId = CurrentUser.UserId;
-        if (userId == null) return RedirectToAction("Login", "Auth");
-
-        // Dùng lại truy vấn của trình đọc cho trang 0: nó kiểm quyền đọc và báo lỗi "chưa xử lý
-        // xong" bằng đúng lời đã có, khỏi viết lại hai phép kiểm đó ở đây.
-        var result = await _reader.HandleAsync(new GetDocumentReaderQuery { UserId = userId.Value, DocumentId = id, Page = 0 }, ct);
-        if (!result.IsSuccess || result.Data == null)
+        if (CurrentUser.UserId is not Guid userId) return RedirectToAction("Login", "Auth");
+        var kq = await _pages.GetStudyAsync(userId, id, chunk, ct);
+        if (!kq.IsSuccess || kq.Data == null)
         {
-            TempData["Error"] = result.Message;
+            TempData["Error"] = kq.Message;
             return RedirectToAction("Detail", new { id });
         }
-
-        // Phiên hỏi đáp của (người này, tài liệu này) — cùng phiên với trang Hỏi tài liệu, nên
-        // hỏi ở đâu thì lịch sử cũng hiện ở cả hai nơi.
-        var phien = await Uow.Chats.GetOrCreateSessionAsync(userId.Value, id, ct);
-        await Uow.SaveChangesAsync(ct);
-        var lichSu = await _chatHistory.HandleAsync(
-            new Zenith.Application.Features.Chat.Queries.GetChatHistoryQuery { SessionId = phien.Id, UserId = userId.Value }, ct);
-
-        var tong = result.Data.TotalChunks;
+        var d = kq.Data;
         return View(new Zenith.Web.Models.DocumentStudyViewModel
         {
-            DocumentId = id,
-            Title = result.Data.Title,
-            TotalChunks = tong,
-            TotalPages = result.Data.TotalPages,
-            ChunksPerPage = GetDocumentReaderQueryHandler.ChunksPerPage,
-            FocusChunk = chunk is int c && c >= 0 && c < tong ? c : null,
-            SessionId = phien.Id,
-            Toc = result.Data.Toc,   // 🆕 (đợt 30) cột mục lục bên trái
+            DocumentId = d.DocumentId,
+            Title = d.Title,
+            TotalChunks = d.TotalChunks,
+            TotalPages = d.TotalPages,
+            ChunksPerPage = d.ChunksPerPage,
+            FocusChunk = d.FocusChunk,
+            SessionId = d.SessionId,
+            Toc = d.Toc,   // 🆕 (đợt 30) cột mục lục bên trái
             Panel = new Zenith.Web.Models.ChatPanelViewModel
             {
-                Messages = lichSu.Data ?? new List<Zenith.Application.Common.DTOs.Chat.ChatMessageDto>(),
+                Messages = d.Messages,
                 ShowDocumentNames = false,
                 Greeting = "Đọc tới đâu thắc mắc tới đó cứ hỏi. Mỗi câu trả lời kèm số đoạn nguồn — bấm vào là tài liệu bên trái cuộn tới đúng đoạn đó.",
                 InputPlaceholder = "Hỏi về tài liệu đang đọc..."
@@ -469,26 +436,13 @@ public class DocumentController : ZenithControllerBase
     [HttpGet]
     public async Task<IActionResult> MindMap(Guid id, CancellationToken ct)
     {
-        var userId = CurrentUser.UserId;
-        if (userId == null) return RedirectToAction("Login", "Auth");
-
-        var doc = await Uow.Documents.GetByIdAsync(id, ct);
-        if (doc == null || !await Zenith.Application.Features.Courses.CourseRules.CanReadDocumentAsync(Uow, doc, userId.Value, ct))
-            return NotFound();
-
-        var soDo = Zenith.Application.Features.Documents.MindMap.Deserialize(doc.MindMapJson);
+        if (CurrentUser.UserId is not Guid userId) return RedirectToAction("Login", "Auth");
+        var kq = await _pages.GetMindMapAsync(userId, id, ct);
+        if (!kq.IsSuccess || kq.Data == null) return NotFound();
+        var d = kq.Data;
         return View(new Zenith.Web.Models.MindMapViewModel
         {
-            DocumentId = doc.Id,
-            Title = doc.Title,
-            IsReady = doc.Status == Zenith.Domain.Enums.DocumentStatus.Ready,
-            Map = soDo,
-            // Bố cục tính ở máy chủ (MindMap.Layout, thuần, có test) — view chỉ việc in toạ độ ra SVG.
-            Drawing = soDo == null ? Zenith.Application.Features.Documents.MindMap.Drawing.Empty : Zenith.Application.Features.Documents.MindMap.Layout(soDo),
-            // Nút "Ôn nhánh này" tạo quiz/thẻ nhắm chủ đề từ TÀI LIỆU CỦA CHÍNH NGƯỜI DÙNG
-            // (GenerateTargetedPracticeCommand chỉ tìm trong tài liệu họ sở hữu) — với tài liệu khoá học
-            // của người khác thì nút đó không có nội dung để bám, nên chỉ hiện cho chủ tài liệu.
-            IsOwner = doc.UserId == userId.Value
+            DocumentId = d.DocumentId, Title = d.Title, IsReady = d.IsReady, IsOwner = d.IsOwner, Map = d.Map, Drawing = d.Drawing
         });
     }
 
@@ -518,20 +472,13 @@ public class DocumentController : ZenithControllerBase
     [HttpGet]
     public async Task<IActionResult> Audio(Guid id, CancellationToken ct)
     {
-        var userId = CurrentUser.UserId;
-        if (userId == null) return RedirectToAction("Login", "Auth");
-
-        var doc = await Uow.Documents.GetByIdAsync(id, ct);
-        if (doc == null || !await Zenith.Application.Features.Courses.CourseRules.CanReadDocumentAsync(Uow, doc, userId.Value, ct))
-            return NotFound();
-
+        if (CurrentUser.UserId is not Guid userId) return RedirectToAction("Login", "Auth");
+        var kq = await _pages.GetAudioAsync(userId, id, ct);
+        if (!kq.IsSuccess || kq.Data == null) return NotFound();
+        var d = kq.Data;
         return View("AudioOverview", new Zenith.Web.Models.AudioOverviewViewModel
         {
-            DocumentId = doc.Id,
-            Title = doc.Title,
-            IsReady = doc.Status == Zenith.Domain.Enums.DocumentStatus.Ready,
-            Script = Zenith.Application.Features.Documents.AudioOverview.Deserialize(doc.AudioOverviewJson),
-            ChunksPerPage = GetDocumentReaderQueryHandler.ChunksPerPage
+            DocumentId = d.DocumentId, Title = d.Title, IsReady = d.IsReady, Script = d.Script, ChunksPerPage = d.ChunksPerPage
         });
     }
 
@@ -559,18 +506,11 @@ public class DocumentController : ZenithControllerBase
     [HttpGet]
     public async Task<IActionResult> AudioTranscript(Guid id, CancellationToken ct)
     {
-        var userId = CurrentUser.UserId;
-        if (userId == null) return RedirectToAction("Login", "Auth");
-
-        var doc = await Uow.Documents.GetByIdAsync(id, ct);
-        if (doc == null || !await Zenith.Application.Features.Courses.CourseRules.CanReadDocumentAsync(Uow, doc, userId.Value, ct))
-            return NotFound();
-        var kichBan = Zenith.Application.Features.Documents.AudioOverview.Deserialize(doc.AudioOverviewJson);
-        if (kichBan == null) return NotFound();
-
-        var chu = Zenith.Application.Features.Documents.AudioOverview.ToTranscript(kichBan, doc.Title);
-        var bytes = System.Text.Encoding.UTF8.GetPreamble()
-            .Concat(System.Text.Encoding.UTF8.GetBytes(chu)).ToArray();
-        return File(bytes, "text/plain; charset=utf-8", "tong-quan-am-thanh.txt");
+        if (CurrentUser.UserId is not Guid userId) return RedirectToAction("Login", "Auth");
+        var kq = await _pages.GetAudioTranscriptAsync(userId, id, ct);
+        if (!kq.IsSuccess || kq.Data == null) return NotFound();
+        // BOM UTF-8 đầu tệp: Notepad trên Windows cũ đọc tệp không BOM thành mã ANSI ⇒ chữ có dấu vỡ hết.
+        var bytes = System.Text.Encoding.UTF8.GetPreamble().Concat(System.Text.Encoding.UTF8.GetBytes(kq.Data.Content)).ToArray();
+        return File(bytes, "text/plain; charset=utf-8", kq.Data.FileName);
     }
 }

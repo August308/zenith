@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging;
 using Zenith.Application.Features.Courses;
 using System.Text.Json;
 using Zenith.Application.Common;
@@ -17,8 +18,12 @@ public class GenerateFlashcardsCommandHandler
     private readonly IStorageService _storage;
     private readonly IDocumentTextExtractor _extractor;
 
-    public GenerateFlashcardsCommandHandler(IUnitOfWork uow, IAiService ai, IStorageService storage, IDocumentTextExtractor extractor)
-    { _uow = uow; _ai = ai; _storage = storage; _extractor = extractor; }
+    // 🔧 (2026-11-23, đợt 43) Ghi lỗi dịch vụ ngoài vào nhật ký thay vì dán ex.Message lên màn hình (xem ThongBaoAi).
+    // Tuỳ chọn để các test dựng handler bằng tay không phải đổi.
+    private readonly ILogger<GenerateFlashcardsCommandHandler>? _logger;
+
+    public GenerateFlashcardsCommandHandler(IUnitOfWork uow, IAiService ai, IStorageService storage, IDocumentTextExtractor extractor, ILogger<GenerateFlashcardsCommandHandler>? logger = null)
+    { _uow = uow; _ai = ai; _storage = storage; _extractor = extractor; _logger = logger; }
 
     public async Task<Result<List<FlashcardDto>>> HandleAsync(GenerateFlashcardsCommand command, CancellationToken ct = default)
     {
@@ -57,7 +62,8 @@ public class GenerateFlashcardsCommandHandler
         }
         catch (Exception ex)
         {
-            return Result<List<FlashcardDto>>.Failure("Không gọi được AI để tạo thẻ: " + ex.Message);
+            _logger?.LogWarning(ex, "GenerateFlashcardsCommandHandler: lỗi dịch vụ ngoài/đọc dữ liệu");
+            return Result<List<FlashcardDto>>.Failure(ThongBaoAi.KhongGoiDuoc("tạo thẻ"));
         }
         var cards = new List<Flashcard>();
         try

@@ -19,7 +19,7 @@
 // 🔧 (2026-09-11, đợt 9) Nâng phiên bản cache. Lớp giao diện Thiên đỉnh sửa token trong
 // zenith.css; giữ tên cũ thì service worker trả zenith.css BẢN CŨ từ cache trước (chiến
 // lược stale-while-revalidate ở dưới) và giao diện mới hiện ra lẫn màu cũ ở lần tải đầu.
-const CACHE_VERSION = 'zenith-v36-2026-11-17-dot42';   // 🔧 v36: đợt 42 — SignalR + Chart.js tự lưu ở /lib/, zenith.js (chú thích)
+const CACHE_VERSION = 'zenith-v37-2026-11-23-dot43';   // 🔧 v37: đợt 43 — CSS (cỡ chạm, thang chữ, phông dự phòng, vòng tiêu điểm), fonts.css, zenith.js (nút khoá aria-disabled)
 // v35: đợt 41 — zenith-ui.css (ô Phạm vi không tràn ở màn hẹp), landing.css (hành tinh hiện dần)
 // v34: đợt 40 — rà giao diện: zenith-ui/cinema/landing.css, zenith.js, zenith-motion.js, cinema.js
 // v33 (đợt 39): zenith-ui.css bỏ .icon-tile* và @keyframes spin (không ai dùng)
@@ -41,8 +41,10 @@ const PRECACHE_URLS = [
   '/js/zenith-motion.js',        // 🆕 (2026-10-27, đợt 31) hệ chuyển động
   '/css/cinema.css',             // 🆕 (2026-10-29, đợt 34) lớp giao diện điện ảnh — mọi trang nạp
   '/js/cinema.js',
-  '/fonts/barlow-condensed-latin-600-normal.woff2',       // hai tệp được preload trong _HeadCommon
+  '/fonts/barlow-condensed-latin-600-normal.woff2',       // bốn tệp được preload trong _HeadCommon
   '/fonts/barlow-condensed-vietnamese-600-normal.woff2',
+  '/fonts/barlow-condensed-latin-700-normal.woff2',       // 🆕 (đợt 43) độ đậm 700 của tiêu đề lớn
+  '/fonts/barlow-condensed-vietnamese-700-normal.woff2',
   '/js/support.js',
   '/js/duel.js',
   '/js/word-shooter-engine.js', // 🆕 (2026-09-30, đợt 21) bộ máy vẽ dùng chung — phải nạp TRƯỚC hai tệp dưới

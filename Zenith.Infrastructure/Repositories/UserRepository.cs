@@ -59,4 +59,19 @@ public class UserRepository : BaseRepository<User>, IUserRepository
         _cache?.Set(RequestReadCache.KhoaTheDenHan(userId), PhuThuocThe, dong.Due);
         return new UserPageFrame(dong.User, dong.Due, dong.AlertId);
     }
+
+    public async Task<UserSearchPage> SearchAsync(string? query, int skip, int take, CancellationToken ct = default)
+    {
+        var tu = (query ?? string.Empty).Trim();
+        var q = _set.AsNoTracking();
+        // Contains ⇒ LIKE/CHARINDEX trên SQL Server: collation mặc định …_CI_… nên không phân biệt hoa thường, đúng
+        // như bản lọc trong bộ nhớ trước đây (OrdinalIgnoreCase).
+        if (tu.Length > 0) q = q.Where(u => u.FullName.Contains(tu) || u.Email.Contains(tu));
+        var tong = await q.CountAsync(ct);
+        var dong = await q.OrderByDescending(u => u.Role).ThenBy(u => u.FullName).ThenBy(u => u.Id)
+            .Skip(skip).Take(take)
+            .Select(u => new UserListItem(u.Id, u.FullName, u.Email, u.Role, u.IsActive, u.LastLogin, u.XpPoints))
+            .ToListAsync(ct);
+        return new UserSearchPage(dong, tong);
+    }
 }

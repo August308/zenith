@@ -133,7 +133,7 @@ else
         {
             <details class="td-eval-list">
                 <summary>Xem @Model.Questions.Count câu hỏi</summary>
-                <div class="td-table-wrap">
+                <div class="td-table-wrap" tabindex="0" role="region" aria-label="Bộ câu hỏi đánh giá">
                     <table class="td-table">
                         <thead><tr><th class="td-num">Đoạn</th><th>Câu hỏi</th><th>Câu trả lời mẫu</th><th>Nguồn</th><th class="td-right-col"></th></tr></thead>
                         <tbody>
@@ -211,7 +211,7 @@ else
                 · <a href="/admin/eval/csv/@Model.LatestDone.Id">Tải CSV</a>
             </p>
 
-            <div class="td-table-wrap td-eval-result">
+            <div class="td-table-wrap td-eval-result" tabindex="0" role="region" aria-label="Kết quả lượt đánh giá">
                 <table class="td-table">
                     <thead>
                         <tr>
@@ -263,7 +263,7 @@ else
 
             <details class="td-eval-list">
                 <summary>Từng câu hỏi</summary>
-                <div class="td-table-wrap">
+                <div class="td-table-wrap" tabindex="0" role="region" aria-label="Kết quả theo từng câu">
                     <table class="td-table">
                         <thead><tr><th>Câu hỏi</th><th class="td-num">Đoạn đúng</th><th>Chỉ vector</th><th>Lai</th><th>Lai + xếp hạng lại</th></tr></thead>
                         <tbody>
@@ -319,7 +319,7 @@ else
     }
     else
     {
-        <div class="td-table-wrap">
+        <div class="td-table-wrap" tabindex="0" role="region" aria-label="Thời gian xử lý theo thao tác">
             <table class="td-table">
                 <thead><tr><th>Thao tác</th><th class="td-num">Mốc</th><th class="td-num">Số lần</th><th class="td-num">p50</th><th class="td-num">p95</th><th class="td-num">Lớn nhất</th><th class="td-num">Vượt mốc</th><th>Đánh giá</th></tr></thead>
                 <tbody>

@@ -70,11 +70,14 @@ public class AdminEvalController : AdminControllerBase
         {
             var ma = vm.Selected.Id;
             vm.Questions = (await Uow.EvalQuestions.FindAsync(q => q.DocumentId == ma, ct))
-                .OrderBy(q => q.ExpectedChunkIndex).ThenBy(q => q.CreatedAt).ToList();
-            vm.Runs = (await Uow.EvalRuns.FindAsync(r => r.DocumentId == ma, ct))
+                .OrderBy(q => q.ExpectedChunkIndex).ThenBy(q => q.CreatedAt).Select(EvalQuestionInfo.From).ToList();
+            var cacLuot = (await Uow.EvalRuns.FindAsync(r => r.DocumentId == ma, ct))
                 .OrderByDescending(r => r.CreatedAt).Take(10).ToList();
-            vm.LatestDone = vm.Runs.FirstOrDefault(r => r.Status == EvalRunStatus.Done);
-            vm.Report = RagEvalReport.Parse(vm.LatestDone?.ResultJson);
+            // Báo cáo đọc từ ResultJson của entity TRƯỚC khi chuyển sang bản đọc (bản đọc không mang JSON thô).
+            var xongGanNhat = cacLuot.FirstOrDefault(r => r.Status == EvalRunStatus.Done);
+            vm.Report = RagEvalReport.Parse(xongGanNhat?.ResultJson);
+            vm.Runs = cacLuot.Select(EvalRunInfo.From).ToList();
+            vm.LatestDone = xongGanNhat == null ? null : EvalRunInfo.From(xongGanNhat);
         }
 
         var tu = DateTime.UtcNow.AddDays(-SoNgayBamNguon);

@@ -23,7 +23,7 @@ public class AdminBankController : ExamAdminControllerBase
 {
     private const int PageSize = 30;
 
-    public AdminBankController(ICurrentUserService currentUser, IUnitOfWork uow) : base(currentUser, uow) { }
+    public AdminBankController(ICurrentUserService currentUser, IUnitOfWork uow, ExamBankScope bankScope) : base(currentUser, uow, bankScope) { }
 
     [HttpGet("")]
     public async Task<IActionResult> Index(Guid? courseId = null, string? topic = null, int? level = null,
@@ -67,7 +67,7 @@ public class AdminBankController : ExamAdminControllerBase
             Scopes = await ScopesAsync(ct),
             CourseId = courseId,
             ScopeLabel = nhan,
-            Questions = ketQua.Skip((trang - 1) * PageSize).Take(PageSize).ToList(),
+            Questions = ketQua.Skip((trang - 1) * PageSize).Take(PageSize).Select(BankQuestionInfo.From).ToList(),
             TotalMatching = ketQua.Count,
             Page = trang,
             TotalPages = tongTrang,

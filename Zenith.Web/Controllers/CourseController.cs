@@ -1,3 +1,4 @@
+using Zenith.Application.Features.Courses;
 using Microsoft.AspNetCore.Mvc;
 using Zenith.Application.Common.Interfaces;
 using Zenith.Domain.Entities;
@@ -82,17 +83,17 @@ public class CourseController : ZenithControllerBase
 
         return View(new CourseDetailVm
         {
-            FinalExam = deCuoiKhoa,
+            FinalExam = deCuoiKhoa == null ? null : CourseQuizInfo.From(deCuoiKhoa),
             Leaderboard = bangXep,
             MyRank = thuHang,
-            Course = c,
+            Course = CourseInfo.From(c),
             IsEnrolled = daGhiDanh,
             IsAdmin = IsAdmin,
-            Documents = docs,
+            Documents = docs.Select(CourseDocumentInfo.From).ToList(),
             Quizzes = quizThuong.Select(q =>
             {
                 var cua = luot.Where(a => a.QuizId == q.Id).ToList();
-                return (q, cua.Count == 0 ? (int?)null : cua.Max(a => a.Score), cua.Count);
+                return (CourseQuizInfo.From(q), cua.Count == 0 ? (int?)null : cua.Max(a => a.Score), cua.Count);
             }).ToList(),
             StudentCount = await Uow.Enrollments.CountAsync(e => e.CourseId == id, ct)
         });

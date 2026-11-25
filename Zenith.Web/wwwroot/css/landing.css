@@ -26,8 +26,16 @@
   --lpc-on-paper-dim:#55585E;
   --lpc-line-dark:  rgba(255, 255, 255, .09);
   --lpc-line-paper: rgba(17, 18, 20, .16);
-  --lpc-accent:     #5CC4FF;   /* xanh trời của Zenith — chỉ dùng cho DẤU SAO và điểm nhấn rất nhỏ */
-  --lpc-font:       'Barlow Condensed', 'Arial Narrow', 'Be Vietnam Pro', sans-serif;
+  --lpc-accent:     #5CC4FF;
+  /* 🆕 (2026-11-23, đợt 43) Các màu trước đây viết thẳng trong quy tắc — gom về token để trang chủ chỉ có MỘT bảng màu. */
+  --lpc-white:      #FFFFFF;   /* gốc của các vệt sáng / đường kẻ trong suốt (pha bằng color-mix) */
+  --lpc-on-accent:  #03131F;   /* chữ trên nền xanh nhấn */
+  --lpc-fg-mid:     #A7A9AE;   /* chữ phụ khi rê chuột qua dịch vụ */
+  --lpc-weak:       #FB7185;   /* thanh "yếu" trong ảnh dựng giao diện */
+  --lpc-glow-1:     #121722;  --lpc-glow-2: #090B0F;   /* quầng sáng nền khối ảnh dựng */
+  --lpc-sky-1:      #121A2A;  --lpc-sky-2:  #0A0D13;   /* bầu trời trong ảnh dựng */
+  --lpc-mock-bg:    rgba(13, 16, 22, .9);   /* xanh trời của Zenith — chỉ dùng cho DẤU SAO và điểm nhấn rất nhỏ */
+  --lpc-font:       'Barlow Condensed', 'Zenith Main Fallback', 'Arial Narrow', 'Be Vietnam Pro', sans-serif;   /* 🔧 (đợt 43) dự phòng chỉnh số đo (fonts.css) */
   /* 🆕 (2026-11-11, đợt 40) Phông ĐỌC cho đoạn văn: Barlow Condensed là chữ HẸP — hợp tiêu đề in hoa, nhưng một đoạn tiếng Việt
      có dấu dài ba dòng bằng chữ hẹp màu xám thì mỏi mắt. Cùng phông đọc với phần ứng dụng (--font-read ở cinema.css). */
   --lpc-read:       'Be Vietnam Pro', system-ui, -apple-system, 'Segoe UI', sans-serif;
@@ -45,7 +53,7 @@
   overflow-x: clip;
 }
 /* zenith-ui.css đặt nền + phông cho body; trang này phủ kín bằng .lp-c nhưng body vẫn lộ ra khi kéo quá đà (iOS). */
-body.lp-c-body.lp-c-body { background: #07080B; margin: 0; }
+body.lp-c-body.lp-c-body { background: var(--lpc-ink); margin: 0; }
 /* zenith-ui.css giữ chỗ thanh cuộn (scrollbar-gutter: stable) cho các trang ứng dụng; ở đây khoảng giữ chỗ hiện thành
    một sọc tối cạnh mỗi mục nền kem. Trang chủ không có bố cục nhảy khi thanh cuộn xuất hiện nên không cần giữ chỗ. */
 html:has(> body.lp-c-body) { scrollbar-gutter: auto; }
@@ -56,7 +64,7 @@ html:has(> body.lp-c-body) { scrollbar-gutter: auto; }
 /* zenith-ui.css tô MỌI h1–h3 bằng --text-primary (màu chữ sáng của chế độ tối) — trên nền kem thành chữ trắng
    trên giấy trắng. Cho tiêu đề ăn theo màu của mục chứa nó. */
 .lp-c :is(h1, h2, h3) { color: inherit; }
-.lp-c ::selection { background: var(--lpc-accent); color: #03131F; }
+.lp-c ::selection { background: var(--lpc-accent); color: var(--lpc-on-accent); }
 .lp-c :focus-visible { outline: 2px solid var(--lpc-accent); outline-offset: 3px; }
 
 .lp-c-wrap { position: relative; max-width: var(--lpc-max); margin: 0 auto; padding: 0 var(--lpc-pad); }
@@ -77,12 +85,12 @@ html:has(> body.lp-c-body) { scrollbar-gutter: auto; }
   mix-blend-mode: difference;
 }
 .lp-c-grid .lp-c-wrap { height: 100%; display: grid; grid-template-columns: repeat(4, 1fr); }
-.lp-c-grid span { position: relative; border-left: 1px solid rgba(255, 255, 255, .075); overflow: hidden; }
-.lp-c-grid span:last-child { border-right: 1px solid rgba(255, 255, 255, .075); }
+.lp-c-grid span { position: relative; border-left: 1px solid color-mix(in srgb, var(--lpc-white) 7.5%, transparent); overflow: hidden; }
+.lp-c-grid span:last-child { border-right: 1px solid color-mix(in srgb, var(--lpc-white) 7.5%, transparent); }
 /* Vệt sáng trượt dọc theo vạch lưới — chi tiết "sống" nhỏ, mỗi vạch một nhịp để không đều như máy. */
 .lp-c-grid span::after {
   content: ""; position: absolute; left: -1px; top: -120px; width: 1px; height: 90px;
-  background: linear-gradient(to bottom, transparent, rgba(255, 255, 255, .55), transparent);
+  background: linear-gradient(to bottom, transparent, color-mix(in srgb, var(--lpc-white) 55%, transparent), transparent);
   animation: lpcStreak 9s linear infinite;
 }
 .lp-c-grid span:nth-child(2)::after { animation-duration: 13s; animation-delay: -4s; }
@@ -108,7 +116,7 @@ html:has(> body.lp-c-body) { scrollbar-gutter: auto; }
    Hoà trộn "difference" cùng lý do với lưới: chữ trắng tự thành đen khi cuộn qua mục nền kem. */
 .lp-c-top {
   position: fixed; top: 0; left: 0; right: 0; z-index: 60;
-  mix-blend-mode: difference; color: #fff;
+  mix-blend-mode: difference; color: var(--lpc-white);   /* trắng thuần: blend "difference" cần đúng #FFF để đảo màu */
   /* 🆕 (2026-11-11, đợt 40) Thanh trong suốt nên khi cuộn, chữ ZENITH và MENU chồng thẳng lên tiêu đề mục ("SẼ KHÁC.", nhãn "ĐÁNH
      GIÁ / …"). Cuộn XUỐNG để đọc ⇒ thanh lùi lên khỏi màn (.is-away, gắn ở script trang chủ); cuộn LÊN ⇒ thanh quay lại ngay. */
   transition: translate .5s var(--lpc-ease);
@@ -186,7 +194,7 @@ html:has(> body.lp-c-body) { scrollbar-gutter: auto; }
 .lp-c-paper .lp-c-btn:hover { color: var(--lpc-paper); }
 .lp-c-btn.is-solid { background: var(--lpc-fg); color: var(--lpc-ink); border-color: var(--lpc-fg); }
 .lp-c-btn.is-solid::before { background: var(--lpc-accent); }
-.lp-c-dark .lp-c-btn.is-solid:hover { color: #03131F; }
+.lp-c-dark .lp-c-btn.is-solid:hover { color: var(--lpc-on-accent); }
 
 .lp-c-pill {
   display: inline-flex; align-items: center; gap: 10px; padding: 11px 18px; border: 1px solid var(--lpc-line-dark);
@@ -208,7 +216,7 @@ html:has(> body.lp-c-body) { scrollbar-gutter: auto; }
 /* Lớp tối dần ở đáy để chữ hero luôn đọc được, dù quả cầu xoay tới đâu. */
 .lp-c-hero::after {
   content: ""; position: absolute; inset: auto 0 0 0; height: 55%; pointer-events: none;
-  background: linear-gradient(to bottom, transparent, rgba(7, 8, 11, .82) 70%, var(--lpc-ink));
+  background: linear-gradient(to bottom, transparent, color-mix(in srgb, var(--lpc-ink) 82%, transparent) 70%, var(--lpc-ink));
 }
 .lp-c-hero-inner { position: relative; z-index: 2; width: 100%; padding-bottom: clamp(36px, 7vh, 80px); }
 .lp-c-hero-title {
@@ -287,7 +295,7 @@ html:has(> body.lp-c-body) { scrollbar-gutter: auto; }
 }
 .lp-c-svc li:hover::before { transform: scaleY(1); }
 .lp-c-svc li:hover { color: var(--lpc-paper); }
-.lp-c-svc li:hover .lp-c-svc-no, .lp-c-svc li:hover p, .lp-c-svc li:hover .lp-c-svc-tag { color: #A7A9AE; }
+.lp-c-svc li:hover .lp-c-svc-no, .lp-c-svc li:hover p, .lp-c-svc li:hover .lp-c-svc-tag { color: var(--lpc-fg-mid); }
 .lp-c-svc-no { font-size: 14px; font-weight: 600; letter-spacing: .14em; color: var(--lpc-on-paper-dim); transition: color .3s; }
 .lp-c-svc h3 { margin: 0; font-size: clamp(30px, 3.6vw, 52px); font-weight: 700; line-height: .95; text-transform: uppercase; transition: transform .5s var(--lpc-ease); }
 .lp-c-svc li:hover h3 { transform: translateX(10px); }
@@ -300,7 +308,7 @@ html:has(> body.lp-c-body) { scrollbar-gutter: auto; }
 .lp-c-step { padding: 34px 28px 10px 0; }
 .lp-c-step + .lp-c-step { padding-left: 28px; border-left: 1px solid var(--lpc-line-dark); }
 /* Số viền rỗng: chữ khổng lồ nhưng "nhẹ", không tranh với tiêu đề bước bên dưới. */
-.lp-c-step-no { display: block; font-size: clamp(90px, 10vw, 150px); font-weight: 700; line-height: .85; color: transparent; -webkit-text-stroke: 1px rgba(236, 236, 236, .55); }
+.lp-c-step-no { display: block; font-size: clamp(90px, 10vw, 150px); font-weight: 700; line-height: .85; color: transparent; -webkit-text-stroke: 1px color-mix(in srgb, var(--lpc-fg) 55%, transparent); }
 .lp-c-step h3 { margin: 26px 0 10px; font-size: clamp(26px, 2.4vw, 34px); font-weight: 700; text-transform: uppercase; line-height: 1; }
 .lp-c-step p { margin: 0; color: var(--lpc-fg-dim); font: 400 16px/1.6 var(--lpc-read); letter-spacing: 0; }
 
@@ -319,12 +327,12 @@ html:has(> body.lp-c-body) { scrollbar-gutter: auto; }
 .lp-c-case[hidden] { display: none; }
 .lp-c-case-media {
   position: relative; aspect-ratio: 16 / 8.6; overflow: hidden; border: 1px solid var(--lpc-line-dark);
-  background: radial-gradient(120% 90% at 20% 0%, #121722 0%, #090B0F 55%, #07080B 100%);
+  background: radial-gradient(120% 90% at 20% 0%, var(--lpc-glow-1) 0%, var(--lpc-glow-2) 55%, var(--lpc-ink) 100%);
 }
 /* Vân quét ngang mờ — cho mọi hình cùng một "chất phim", nên SVG vẽ tay và bản dựng HTML trông như một bộ. */
 .lp-c-case-media::after {
   content: ""; position: absolute; inset: 0; pointer-events: none;
-  background: repeating-linear-gradient(to bottom, rgba(255, 255, 255, .025) 0 1px, transparent 1px 3px);
+  background: repeating-linear-gradient(to bottom, color-mix(in srgb, var(--lpc-white) 2.5%, transparent) 0 1px, transparent 1px 3px);
 }
 .lp-c-case-media > svg, .lp-c-case-media > .lp-c-mock { position: absolute; inset: 0; width: 100%; height: 100%; transition: transform 1.2s var(--lpc-ease); }
 .lp-c-case:hover .lp-c-case-media > svg, .lp-c-case:hover .lp-c-case-media > .lp-c-mock { transform: scale(1.025); }
@@ -342,29 +350,29 @@ html:has(> body.lp-c-body) { scrollbar-gutter: auto; }
 /* Bản dựng HTML của Bảng điều khiển trong khung "dự án" — dựng lại chứ không chụp ảnh, nên luôn sắc nét. */
 .lp-c-mock { display: grid; place-items: center; padding: 5% 6%; }
 .lp-c-mock-win {
-  width: 100%; height: 100%; display: grid; grid-template-rows: auto 1fr; border: 1px solid rgba(255, 255, 255, .12);
-  background: rgba(13, 16, 22, .9); box-shadow: 0 40px 90px -40px rgba(0, 0, 0, .9); font-family: 'Be Vietnam Pro', sans-serif; letter-spacing: 0;
+  width: 100%; height: 100%; display: grid; grid-template-rows: auto 1fr; border: 1px solid color-mix(in srgb, var(--lpc-white) 12%, transparent);
+  background: var(--lpc-mock-bg); box-shadow: 0 40px 90px -40px color-mix(in srgb, var(--lpc-ink) 90%, transparent); font-family: 'Be Vietnam Pro', 'Zenith Read Fallback', sans-serif; letter-spacing: 0;
 }
-.lp-c-mock-bar { display: flex; align-items: center; gap: 7px; padding: 10px 14px; border-bottom: 1px solid rgba(255, 255, 255, .08); font-size: 11px; color: var(--lpc-fg-dim); }
-.lp-c-mock-bar i { width: 8px; height: 8px; border-radius: 50%; background: rgba(255, 255, 255, .16); }
+.lp-c-mock-bar { display: flex; align-items: center; gap: 7px; padding: 10px 14px; border-bottom: 1px solid color-mix(in srgb, var(--lpc-white) 8%, transparent); font-size: 11px; color: var(--lpc-fg-dim); }
+.lp-c-mock-bar i { width: 8px; height: 8px; border-radius: 50%; background: color-mix(in srgb, var(--lpc-white) 16%, transparent); }
 .lp-c-mock-bar span { margin-left: 8px; }
 .lp-c-mock-body { display: grid; grid-template-columns: 1.5fr 1fr; gap: 14px; padding: 14px; min-height: 0; }
-.lp-c-mock-sky { position: relative; border: 1px solid rgba(255, 255, 255, .08); background: radial-gradient(80% 80% at 50% 40%, #121A2A, #0A0D13); overflow: hidden; }
+.lp-c-mock-sky { position: relative; border: 1px solid color-mix(in srgb, var(--lpc-white) 8%, transparent); background: radial-gradient(80% 80% at 50% 40%, var(--lpc-sky-1), var(--lpc-sky-2)); overflow: hidden; }
 .lp-c-mock-sky svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 .lp-c-mock-side { display: grid; grid-template-rows: auto auto 1fr; gap: 10px; min-height: 0; }
 .lp-c-mock-kpis { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-.lp-c-mock-kpi { padding: 10px; border: 1px solid rgba(255, 255, 255, .08); }
+.lp-c-mock-kpi { padding: 10px; border: 1px solid color-mix(in srgb, var(--lpc-white) 8%, transparent); }
 .lp-c-mock-kpi small { display: block; font-size: 9.5px; color: var(--lpc-fg-dim); text-transform: uppercase; letter-spacing: .08em; }
 .lp-c-mock-kpi b { display: block; margin-top: 4px; font: 600 clamp(14px, 1.8vw, 24px)/1 var(--lpc-font); color: var(--lpc-fg); }
 .lp-c-mock-kpi b.is-acc { color: var(--lpc-accent); }
-.lp-c-mock-rows { display: grid; gap: 7px; padding: 10px; border: 1px solid rgba(255, 255, 255, .08); }
+.lp-c-mock-rows { display: grid; gap: 7px; padding: 10px; border: 1px solid color-mix(in srgb, var(--lpc-white) 8%, transparent); }
 .lp-c-mock-row { display: grid; grid-template-columns: 1fr 44% 30px; align-items: center; gap: 8px; font-size: 10.5px; color: var(--lpc-fg-dim); }
 .lp-c-mock-row em { font-style: normal; text-align: right; color: var(--lpc-fg); }
-.lp-c-mock-track { height: 4px; background: rgba(255, 255, 255, .08); }
+.lp-c-mock-track { height: 4px; background: color-mix(in srgb, var(--lpc-white) 8%, transparent); }
 .lp-c-mock-track i { display: block; height: 100%; background: var(--lpc-fg); }
-.lp-c-mock-track i.is-weak { background: #FB7185; }
-.lp-c-mock-bars { display: flex; align-items: flex-end; gap: 5px; padding: 10px; border: 1px solid rgba(255, 255, 255, .08); min-height: 0; }
-.lp-c-mock-bars i { flex: 1; background: linear-gradient(to top, rgba(92, 196, 255, .25), var(--lpc-accent)); }
+.lp-c-mock-track i.is-weak { background: var(--lpc-weak); }
+.lp-c-mock-bars { display: flex; align-items: flex-end; gap: 5px; padding: 10px; border: 1px solid color-mix(in srgb, var(--lpc-white) 8%, transparent); min-height: 0; }
+.lp-c-mock-bars i { flex: 1; background: linear-gradient(to top, color-mix(in srgb, var(--lpc-accent) 25%, transparent), var(--lpc-accent)); }
 
 /* ── BẮT ĐẦU / CHÂN TRANG ────────────────────────────────────────────────────────────────────────────── */
 .lp-c-contact { border-top: 1px solid var(--lpc-line-dark); }
@@ -419,7 +427,7 @@ html:has(> body.lp-c-body) { scrollbar-gutter: auto; }
 @media (max-width: 900px) {
   .lp-c-grid .lp-c-wrap { grid-template-columns: repeat(2, 1fr); }
   .lp-c-grid span:nth-child(n+3) { display: none; }
-  .lp-c-grid span:nth-child(2) { border-right: 1px solid rgba(255, 255, 255, .075); }
+  .lp-c-grid span:nth-child(2) { border-right: 1px solid color-mix(in srgb, var(--lpc-white) 7.5%, transparent); }
   .lp-c-svc li { grid-template-columns: 46px 1fr; }
   .lp-c-svc p, .lp-c-svc-tag { grid-column: 2; justify-self: start; }
   .lp-c-steps { grid-template-columns: 1fr; }
@@ -432,10 +440,12 @@ html:has(> body.lp-c-body) { scrollbar-gutter: auto; }
 @media (max-width: 600px) {
   .lp-c { font-size: 17px; }
   /* 🆕 (2026-11-11, đợt 40) Đoạn giới thiệu nằm đè lên viền sáng của quả cầu ⇒ thêm bóng chữ tối để chữ xám vẫn tách khỏi nền. */
-  .lp-c-hero-tag p, .lp-c-hero-tag .lp-c-label { text-shadow: 0 1px 2px rgba(7, 8, 11, .9), 0 0 18px rgba(7, 8, 11, .85); }
+  .lp-c-hero-tag p, .lp-c-hero-tag .lp-c-label { text-shadow: 0 1px 2px color-mix(in srgb, var(--lpc-ink) 90%, transparent), 0 0 18px color-mix(in srgb, var(--lpc-ink) 85%, transparent); }
   .lp-c-top-link { letter-spacing: .14em; }
   .lp-c-top .lp-c-wrap { height: 68px; }
   .lp-c-mark-text, .lp-c-menu-btn > span:first-child { display: none; }
+  /* 🔧 (2026-11-23, đợt 43) Mất chữ thì nút chỉ còn 26×32 — kéo về cỡ chạm tối thiểu 44×44. */
+  .lp-c-menu-btn { min-width: 44px; min-height: 44px; justify-content: center; }
   .lp-c-line:first-child { padding-left: 0; }
   .lp-c-stat { grid-template-columns: 1fr; }
   .lp-c-case-media { aspect-ratio: 4 / 3.4; }
@@ -454,4 +464,10 @@ html:has(> body.lp-c-body) { scrollbar-gutter: auto; }
 }
 @media print {
   .lp-c-grid, .lp-c-loader, .lp-c-top, .lp-c-menu, .lp-c-sky { display: none; }
+}
+
+/* 🆕 (2026-11-23, đợt 43) Cỡ chạm 44×44 trên thiết bị cảm ứng — cùng lý do với khối cuối cinema.css. */
+@media (max-width: 600px), (pointer: coarse) {
+  .lp-c-filter, .lp-c-top-link, .lp-c-mark { min-height: 44px; display: inline-flex; align-items: center; }
+  .lp-c-mark { min-width: 44px; justify-content: center; }
 }

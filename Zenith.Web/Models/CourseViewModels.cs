@@ -1,4 +1,4 @@
-using Zenith.Domain.Entities;
+using Zenith.Application.Features.Courses;
 
 namespace Zenith.Web.Models;
 
@@ -11,28 +11,30 @@ public record CourseCardVm(Guid Id, string Title, string? Description, bool IsPu
     int DoneQuizCount = 0);
 
 /// <summary>🆕 (2026-09-12, đợt 10) Trang soạn một khoá (Admin).</summary>
+// 🔧 (2026-11-23, đợt 43) Ba mô hình dưới đây nhận bản ĐỌC (CourseInfo, CourseDocumentInfo, CourseQuizInfo,
+// CourseStudentInfo) thay cho entity — xem CourseReadModels.cs.
 public class CourseManageVm
 {
-    public Course Course { get; set; } = null!;
-    public List<Document> Documents { get; set; } = new();
-    public List<Quiz> Quizzes { get; set; } = new();
-    public List<Document> MyFreeDocuments { get; set; } = new();
-    public List<Quiz> MyFreeQuizzes { get; set; } = new();
-    public List<User> Students { get; set; } = new();
+    public CourseInfo Course { get; set; } = null!;
+    public List<CourseDocumentInfo> Documents { get; set; } = new();
+    public List<CourseQuizInfo> Quizzes { get; set; } = new();
+    public List<CourseDocumentInfo> MyFreeDocuments { get; set; } = new();
+    public List<CourseQuizInfo> MyFreeQuizzes { get; set; } = new();
+    public List<CourseStudentInfo> Students { get; set; } = new();
 }
 
 /// <summary>🆕 (2026-09-12, đợt 10) Trang một khoá phía sinh viên.</summary>
 public class CourseDetailVm
 {
-    public Course Course { get; set; } = null!;
+    public CourseInfo Course { get; set; } = null!;
     public bool IsEnrolled { get; set; }
     public bool IsAdmin { get; set; }
-    public List<Document> Documents { get; set; } = new();
-    public List<(Quiz Quiz, int? BestScore, int Attempts)> Quizzes { get; set; } = new();
+    public List<CourseDocumentInfo> Documents { get; set; } = new();
+    public List<(CourseQuizInfo Quiz, int? BestScore, int Attempts)> Quizzes { get; set; } = new();
     public int StudentCount { get; set; }
 
     /// <summary>🆕 (2026-09-13, đợt 12) Đề thi cuối khoá (nếu Admin đã tạo) + bảng xếp hạng của nó.</summary>
-    public Quiz? FinalExam { get; set; }
+    public CourseQuizInfo? FinalExam { get; set; }
     public List<Zenith.Application.Features.Courses.CourseExamRules.Row> Leaderboard { get; set; } = new();
     public int? MyRank { get; set; }
 }
@@ -40,8 +42,8 @@ public class CourseDetailVm
 /// <summary>🆕 (2026-09-12, đợt 10) Bảng giám sát của Admin (/admin).</summary>
 public class AdminMonitorVm
 {
-    public List<Course> Courses { get; set; } = new();
-    public Course? Selected { get; set; }
+    public List<CourseInfo> Courses { get; set; } = new();
+    public CourseInfo? Selected { get; set; }
     public List<QuizRow> Quizzes { get; set; } = new();
     public List<StudentRow> Students { get; set; } = new();
     public List<AlertRow> RecentAlerts { get; set; } = new();

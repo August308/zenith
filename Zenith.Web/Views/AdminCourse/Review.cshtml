@@ -1,8 +1,8 @@
-@model Zenith.Domain.Entities.Quiz
+@model Zenith.Application.Features.Courses.QuizReviewPage
 @using Zenith.Application.Features.Courses
 @{
     ViewData["Title"] = "Duyệt quiz: " + Model.Title;
-    var course = (Zenith.Domain.Entities.Course)ViewBag.Course;
+    var course = Model.Course;
     var cau = Model.Questions.OrderBy(q => q.OrderIndex).ToList();
 }
 

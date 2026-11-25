@@ -53,7 +53,7 @@ public class ExamController : ZenithControllerBase
         return View("~/Views/Exam/Index.cshtml", new ExamStudentIndexViewModel
         {
             Sessions = ca
-                .Select(s => new ExamStudentIndexViewModel.Row(s, ExamSessionRules.StateOf(s.OpensAt, s.ClosesAt, s.IsCancelled, bayGio), s.CourseId is Guid mk ? tenKhoa.GetValueOrDefault(mk) : null, baiCuaToi.FirstOrDefault(b => b.ExamSessionId == s.Id)))
+                .Select(s => new ExamStudentIndexViewModel.Row(ExamSessionInfo.From(s), ExamSessionRules.StateOf(s.OpensAt, s.ClosesAt, s.IsCancelled, bayGio), s.CourseId is Guid mk ? tenKhoa.GetValueOrDefault(mk) : null, baiCuaToi.FirstOrDefault(b => b.ExamSessionId == s.Id) is { } cua ? ExamSubmissionInfo.From(cua) : null))
                 // Đang mở lên đầu, rồi sắp mở (gần nhất trước), rồi đã đóng (mới nhất trước).
                 .OrderBy(r => r.State == ExamSessionRules.SessionState.Open ? 0 : r.State == ExamSessionRules.SessionState.Scheduled ? 1 : 2)
                 .ThenBy(r => r.State == ExamSessionRules.SessionState.Scheduled ? r.Session.OpensAt.Ticks : -r.Session.ClosesAt.Ticks)
@@ -102,11 +102,11 @@ public class ExamController : ZenithControllerBase
         var khoa = ca.CourseId is Guid mk ? await Uow.Courses.GetByIdAsync(mk, ct) : null;
         return View("~/Views/Exam/Lobby.cshtml", new ExamLobbyViewModel
         {
-            Session = ca,
+            Session = ExamSessionInfo.From(ca),
             State = ExamSessionRules.StateOf(ca.OpensAt, ca.ClosesAt, ca.IsCancelled, DateTime.UtcNow),
             CourseTitle = khoa?.Title,
             QuestionCount = await Uow.ExamPaperItems.CountAsync(i => i.ExamPaperId == ca.ExamPaperId, ct),
-            Mine = bai
+            Mine = bai == null ? null : ExamSubmissionInfo.From(bai)
         });
     }
 
@@ -203,8 +203,8 @@ public class ExamController : ZenithControllerBase
         var maDe = ExamPaperMap.VersionOf(paper, items, bai.VersionNo);
         return View("~/Views/Exam/Take.cshtml", new ExamTakeViewModel
         {
-            Submission = bai,
-            Session = ca,
+            Submission = ExamSubmissionInfo.From(bai),
+            Session = ExamSessionInfo.From(ca),
             Paper = ExamPrintModel.Build(paper, items, maDe),
             Answers = ExamGrading.ParseAnswers(bai.AnswersJson),
             RemainingSeconds = ExamSessionRules.RemainingSeconds(han, bayGio)
@@ -324,7 +324,7 @@ public class ExamController : ZenithControllerBase
 
         var duocXem = ExamSessionRules.CanSeeResult(ca.ShowResultImmediately, ca.IsCancelled, ca.ClosesAt, bayGio);
 
-        var vm = new ExamResultViewModel { Submission = bai, Session = ca, CanSeeResult = duocXem };
+        var vm = new ExamResultViewModel { Submission = ExamSubmissionInfo.From(bai), Session = ExamSessionInfo.From(ca), CanSeeResult = duocXem };
         if (duocXem)
         {
             // Bài xem lại hiện theo ĐÚNG mã đề người đó đã làm — cùng thứ tự câu, cùng chữ cái phương án.

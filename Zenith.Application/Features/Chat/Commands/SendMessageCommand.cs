@@ -52,14 +52,21 @@ public class SendMessageCommandHandler
     public async Task<Result<ChatMessageDto>> HandleAsync(SendMessageCommand command, CancellationToken ct = default)
     {
         var dto = command.Dto;
-        if (string.IsNullOrWhiteSpace(dto.Content))
-            return Result<ChatMessageDto>.ValidationError(new List<string> { "Nội dung câu hỏi không được để trống" });
+        // 🔧 (2026-11-23, đợt 43) Kiểm cả ĐỘ DÀI (ChatRules.MaxQuestionLength), không chỉ rỗng.
+        if (ChatRules.KiemCauHoi(dto.Content) is string loiCauHoi)
+            return Result<ChatMessageDto>.Failure(loiCauHoi, 400);
 
         // Resolve session thật — ưu tiên session FE gửi lên (do GetOrCreateChatSessionQuery tạo
         // sẵn khi render trang), fallback GetOrCreate nếu id không hợp lệ/không thuộc user.
         var session = await _uow.Chats.GetByIdAsync(dto.SessionId, ct);
         if (session == null || session.UserId != command.UserId)
+        {
+            // 🔧 (2026-11-23, đợt 43) Nhánh dự phòng tạo phiên mới theo dto.DocumentId — trường đến từ trình duyệt,
+            // nên phải qua đúng cửa kiểm như trang /chat (ChatRules), không được tạo phiên trỏ vào tài liệu của người khác.
+            if (!await ChatRules.CoTheHoiTaiLieuAsync(_uow, command.UserId, dto.DocumentId, ct))
+                return Result<ChatMessageDto>.NotFound(ChatRules.TaiLieuKhongHopLe);
             session = await _uow.Chats.GetOrCreateSessionAsync(command.UserId, dto.DocumentId, ct);
+        }
 
         // ⚠️ Truy hồi TRƯỚC khi lưu câu hỏi của người dùng. Nếu lưu trước, câu hỏi vừa gõ sẽ
         // nằm trong lịch sử mà chính nó dùng để tự giải nghĩa — mô hình viết lại sẽ thấy câu

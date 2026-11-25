@@ -1,4 +1,4 @@
-@model Zenith.Web.Models.ExamAnalysisViewModel
+@model Zenith.Application.Features.Exams.ExamAnalysisPage
 @using Zenith.Application.Features.Exams
 @using Zenith.Domain.Enums
 @{
@@ -73,7 +73,7 @@ else
 
     <section class="td-panel td-mb">
         <h2 class="td-h2">@Icon.Show("quiz") Từng câu hỏi</h2>
-        <div class="td-table-wrap">
+        <div class="td-table-wrap" tabindex="0" role="region" aria-label="Phân tích từng câu">
             <table class="td-table td-de-analysis">
                 <thead>
                     <tr>

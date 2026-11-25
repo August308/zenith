@@ -152,7 +152,8 @@ else
     @if (Model.BestStudyHour.HasValue)
     {
         @* 🔧 (2026-10-22, đợt 28) Gọn: chỉ còn con số; lời khuyên nằm sau nút "?". *@
-        <div class="u-row u-gap-xs u-mb-sm u-sm u-secondary">
+        @* 🔧 (đợt 43) u-mb-md thay u-mb-sm: vùng chạm 44px của nút "?" thò xuống 11px — cách thẻ bên dưới đủ xa để không bị thẻ đè mất. *@
+        <div class="u-row u-gap-xs u-mb-md u-sm u-secondary">
             @Icon.Show("clock") Giờ học hiệu quả nhất: <b class="td-em">@(Model.BestStudyHour)h – @((Model.BestStudyHour + 1) % 24)h</b>
             @Hint.Tip("Tính từ những lúc bạn trả lời đúng nhiều nhất. Nên sắp lịch ôn vào khung giờ này.", "giờ học hiệu quả")
         </div>

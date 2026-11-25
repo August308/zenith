@@ -1,4 +1,4 @@
-@model List<Zenith.Domain.Entities.SupportThread>
+@model List<Zenith.Application.Features.Support.SupportThreadInfo>
 @using Zenith.Application.Features.Support
 @{
     ViewData["Title"] = "Hộp thư";
@@ -31,7 +31,7 @@
     </form>
 </div>
 
-<section class="td-panel td-table-wrap">
+<section class="td-panel td-table-wrap" tabindex="0" role="region" aria-label="Thư hỗ trợ">
     <table class="td-table">
         <thead><tr><th>Chủ đề</th><th>Sinh viên</th><th>Loại</th><th>Trạng thái</th><th>Tin cuối</th></tr></thead>
         <tbody>
