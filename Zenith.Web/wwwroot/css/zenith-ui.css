@@ -974,6 +974,11 @@ input[type="checkbox"], input[type="radio"] { width: 16px; height: 16px; accent-
 a.td-list-row:hover { text-decoration: none; background: none; }
 .td-list-row.is-unread .td-list-main b::after { content: ""; display: inline-block; width: 7px; height: 7px; margin-left: 8px; border-radius: 50%; background: var(--grad-brand); vertical-align: middle; }
 .td-list-main { flex: 1; min-width: 0; display: grid; gap: 2px; }
+/* 🆕 (2026-12-02, đợt 47) Hàng có nhóm nút (.td-row-act) trong cột hẹp: trước đây nhóm 3 nút giành hết chỗ, tên quiz
+   "Quiz chương 1: Thiết kế cơ sở dữ liệu" ở trang Soạn khoá bị ép xuống mỗi dòng một chữ. Cho phần chữ tối thiểu 220px;
+   không đủ chỗ thì cả nhóm nút xuống dòng dưới, chữ giữ nguyên bề ngang. */
+.td-list-row:has(> .td-row-act) { flex-wrap: wrap; }
+.td-list-row:has(> .td-row-act) > .td-list-main { flex: 1 1 220px; }
 .td-list-main b { overflow-wrap: anywhere; font-size: var(--fs-lg); font-weight: 700; letter-spacing: .01em; }
 .td-list-main small { color: var(--text-secondary); font-size: var(--fs-sm); }
 
@@ -2961,7 +2966,12 @@ a.row-title:hover { color: var(--accent-text); text-decoration: none; }
     transition: transform 420ms var(--spring), width 420ms var(--spring), height 420ms var(--spring);
   }
   .z-seg-thumb.is-instant { transition: none; }
-  .td-seg.has-thumb input:checked + span, .td-seg.has-thumb > a[aria-current], .td-seg.has-thumb .filter-btn.active { background: transparent; box-shadow: none; }
+  /* 🔧 (2026-12-02, đợt 47) Bỏ ".filter-btn.active" khỏi danh sách dưới. Từ khi nhóm chọn đổi sang kiểu đảo màu (nền
+     --text-primary, chữ --bg-primary — xem ".filter-btn.active" và ".td-seg.td-seg … [aria-current]" ở cuối tệp), hai mục
+     span/a được luật cuối tệp đè lại nền đặc nên vẫn đọc được; riêng nút lọc ở trang Tài liệu có độ đặc hiệu cao hơn nên
+     nhận nền TRONG SUỐT ở đây mà vẫn giữ chữ màu --bg-primary ⇒ chữ "Tất cả" trùng màu viên trượt, gần như vô hình ở cả
+     hai chế độ (đo được tương phản 1.00). */
+  .td-seg.has-thumb input:checked + span, .td-seg.has-thumb > a[aria-current] { background: transparent; box-shadow: none; }
 
   /* Menu, chuông, bảng lệnh, thực đơn người dùng: bung ra từ điểm neo bằng lò xo. */
   .td-noti, .user-menu.is-open { transform-origin: top right; animation: zMenuIn 340ms var(--spring) both; }
@@ -3555,6 +3565,12 @@ html.z-calm :is(.td-h1, .page-header h1, .td-eyebrow) { animation: none; }
   position: relative; isolation: isolate; overflow: hidden; height: 46px; padding: 0 24px; gap: 12px; border-radius: 0;
   border: 1px solid var(--border-strong); background: transparent; color: var(--text-primary); box-shadow: none;
   font: 600 var(--fs-sm)/1 var(--font-main); letter-spacing: .18em; text-transform: uppercase;
+}
+.btn.btn.btn-wrap {
+  /* 🆕 (2026-12-02, đợt 47) Nút mang NHÃN ĐỘNG dài (tên quiz, tên tài liệu): nút mặc định cao cố định 46px + nowrap + chữ
+     in hoa giãn .18em, nên "Học tiếp: Quiz chương 1: Thiết kế cơ sở dữ liệu" ở khổ 390px bị cắt mất cả hai đầu (đo được
+     scrollWidth > clientWidth). Cho xuống dòng, cao theo nội dung, vẫn giữ tối thiểu 46px để đủ vùng chạm. */
+  height: auto; min-height: 46px; max-width: 100%; padding-block: 12px; white-space: normal; line-height: 1.4; text-align: center;
 }
 .btn::before {
   content: ""; position: absolute; inset: -1px; z-index: -1; background: var(--text-primary);

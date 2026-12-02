@@ -19,7 +19,7 @@
 // 🔧 (2026-09-11, đợt 9) Nâng phiên bản cache. Lớp giao diện Thiên đỉnh sửa token trong
 // zenith.css; giữ tên cũ thì service worker trả zenith.css BẢN CŨ từ cache trước (chiến
 // lược stale-while-revalidate ở dưới) và giao diện mới hiện ra lẫn màu cũ ở lần tải đầu.
-const CACHE_VERSION = 'zenith-v39-2026-11-30-dot46';   // 🔧 v39: đợt 46 — zenith-ui.css: nút độ chắc chắn ở trang làm bài, khối "Việc nên làm ngay" + dự báo điểm, màu thanh theo mức nắm, yếu tố "Thuộc đáp án"
+const CACHE_VERSION = 'zenith-v40-2026-12-02-dot47';   // 🔧 v40: đợt 47 — zenith-ui.css: chữ nút lọc đang chọn (trang Tài liệu) không còn vô hình, nút nhãn dài xuống dòng (.btn-wrap), hàng có nhóm nút tự xuống dòng; thien-dinh.js: toast thông báo bỏ emoji
 // v38: đợt 45 — gộp cinema.css vào zenith-ui.css, màu biểu đồ theo token, vùng chạm link; zenith.js (gợi ý chat đổi sang POST)
 // v37: đợt 43 — CSS (cỡ chạm, thang chữ, phông dự phòng, vòng tiêu điểm), fonts.css, zenith.js (nút khoá aria-disabled)
 // v35: đợt 41 — zenith-ui.css (ô Phạm vi không tràn ở màn hẹp), landing.css (hành tinh hiện dần)

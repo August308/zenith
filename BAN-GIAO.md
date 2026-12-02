@@ -1,7 +1,7 @@
 # 📋 BÀN GIAO — Dự án Zenith
 
 > **Dành cho phiên trò chuyện MỚI.** Đọc hết file này trước khi làm bất cứ việc gì.
-> Cập nhật: 30/11/2026 · Sau đợt 47 (sẵn sàng chấm online — mục 6zd) · Phiên bản service worker `zenith-v39-2026-11-30-dot46`
+> Cập nhật: 02/12/2026 · Sau đợt 47 + rà soát toàn hệ thống 02/12 (mục 6zd, 6zd.4) · Phiên bản service worker `zenith-v40-2026-12-02-dot47`
 
 ---
 
@@ -2339,7 +2339,7 @@ Sửa: `tools/kiem-tra/dongho_sim.py`, `Question.cs`, `QuizAttempt.cs`, `Questio
 | Hạng mục | Chi tiết |
 |---|---|
 | Tài khoản thử nghiệm | `Zenith.Infrastructure/Data/DemoAccountSeeder.cs`, gọi trong `Program.cs` ngay sau AdminSeeder. Mục cấu hình `DemoAccounts:Student|Admin:{Email,Password,FullName}`. Mỗi lần khởi động: tạo nếu chưa có; đã có thì mở khoá + đặt lại mật khẩu công bố (thu hồi refresh token); email Sinh viên trùng Admin thật ⇒ bỏ qua, không hạ quyền; mật khẩu < 8 ký tự ⇒ bỏ qua |
-| Dữ liệu mẫu | Sinh viên thử nghiệm: bộ 30 ngày của `DemoSeeder` (20 lượt làm bài), gieo lại khi đã cũ hơn 1 ngày; gieo lại hỏng (khoá ngoại NoAction, ví dụ người chấm đã mở phiên hỏi đáp trên tài liệu mẫu) ⇒ giữ bộ cũ, `ChangeTracker.Clear()` |
+| Dữ liệu mẫu | Sinh viên thử nghiệm: bộ 30 ngày của `DemoSeeder` (20 buổi luyện tập, mỗi buổi một quiz riêng — xem 6zd.4), gieo lại khi đã cũ hơn 1 ngày hoặc khi còn là bộ cũ một-quiz; `ClearAsync` tự gỡ phiên hỏi đáp/quiz người chấm tạo trên tài liệu mẫu (khoá ngoại NoAction); gieo lại vẫn hỏng ⇒ giữ bộ cũ, `ChangeTracker.Clear()` |
 | Khoá học mẫu | "Nhập môn Cơ sở dữ liệu (khoá học mẫu)" do Admin thử nghiệm (không có thì Admin chính) làm chủ, đã công khai: 1 bài giảng 5 đoạn + 1 quiz 10 câu viết tay (chủ đề trùng DemoPlan), sinh viên được ghi danh. KHÔNG mang nhãn `[DEMO]` để nút "Xoá dữ liệu trình diễn" của Admin không xoá nhầm quiz mà lượt làm của sinh viên đang trỏ tới |
 | 🟠 Lỗi có sẵn: "Xử lý lại" phá tài liệu mẫu | Tài liệu mẫu không có tệp gốc (`FilePath` rỗng) nhưng màn đọc vẫn hiện dải "đọc theo cách cũ" + nút "Xử lý lại" (DemoSeeder không đặt `TextFormatVersion`); bấm ⇒ việc nền tải tệp rỗng ⇒ tài liệu thành "Lỗi". Nút "Đánh chỉ mục lại tất cả" — đúng nút sẽ bấm sau khi đổi cụm Qdrant — làm hỏng mọi tài liệu mẫu cùng lúc. Sửa: `ReprocessRules.HasSourceFile`, chặn ở cả hai đường của handler, màn đọc ẩn dải/nút; `DemoSeeder` đặt `TextFormatVersion = CurrentTextFormat`; `GetForReadingAsync` chiếu thêm `FilePath` |
 | Kho công khai | `tools/kiem-tra/quet-khoa-lich-su.ps1` quét mọi commit + phần đã `git add` (chỉ in loại khoá/commit/tệp). `DAY-LEN-GITHUB.cmd` gọi nó sau chốt `appsettings*.json`; nghi vấn ⇒ `git reset`, dừng. Lời commit mới cho đợt 45 + 46 + 47 |
@@ -2365,6 +2365,41 @@ Mới: `Zenith.Infrastructure/Data/DemoAccountSeeder.cs`, `Zenith.Web.Tests/HoiQ
 Sửa: `ReprocessDocumentCommand.cs`, `GetDocumentReaderQuery.cs`, `DocumentRepository.cs`, `DemoSeeder.cs`, `Program.cs`,
 `appsettings.Example.json`, `render.yaml`, `DAY-LEN-GITHUB.cmd`, `README.md`, `HUONG-DAN-DEPLOY-RENDER.md`,
 `tools/kiem-tra/README.md`, `BAN-GIAO.md`. Không migration, không đổi CSS/JS (`sw.js` giữ v39).
+
+### 6zd.4 🆕 Rà soát toàn hệ thống trước khi chạy dữ liệu thật (02/12)
+
+Sau khi August deploy bản đợt 45–47, rà lại MỌI trang bằng trình duyệt thật (Chrome không giao diện, máy chủ thử cục bộ SQLite có
+đủ dữ liệu mẫu): 149 trang × 3 vai trò (Sinh viên / Admin / chưa đăng nhập) × 4 chế độ (sáng/tối × 1280/390px). Mỗi trang đo: mã
+HTTP, lỗi JS, tràn ngang, ảnh hỏng, nút/ô không có tên, chữ dưới 4,5:1, chữ quá nhỏ; rồi xem tận mắt các trang chính.
+
+| Mức | Phát hiện | Sửa |
+|---|---|---|
+| 🟠 | Trang Tài liệu: nút lọc đang chọn (`.td-seg.has-thumb` + `.filter-btn.active`) — nền "thumb" trượt và nền nút cùng màu chữ ⇒ **chữ vô hình** | `zenith-ui.css`: bỏ `.filter-btn.active` khỏi luật làm nền trong suốt sai chỗ |
+| 🟠 | Dữ liệu mẫu bộ cũ: MỘT quiz cho cả 30 ngày ⇒ trên mô hình bằng chứng đợt 46 (chỉ lần gặp đầu của câu gốc được tính) trang Điểm yếu báo "Chưa đủ dữ liệu" — đúng trang cần trình diễn | `DemoSeeder` viết lại: ngân hàng 10 câu/chủ đề (2 viết tay + 8 sinh từ mệnh đề đúng/sai có thật), mỗi buổi một quiz riêng gồm câu mới + bản sao ôn lại (`SourceQuestionId` trỏ câu gốc), thời gian từng câu, tự báo độ chắc chắn; thẻ ghi nhớ hỏi–đáp thật |
+| 🟡 | Khoá học: nút "Học tiếp: <tên quiz dài>" tràn ngang ở 390px | `.btn.btn-wrap` (cho phép xuống dòng, cao tối thiểu 46px) |
+| 🟡 | Hàng danh sách có nhóm nút (`.td-list-row` + `.td-row-act`) chật ở 390px | hàng tự xuống dòng khi có nhóm nút |
+| 🟡 | Admin › Người dùng: cột "Lv · XP" gãy dòng | `u-nowrap` |
+| 🟡 | Toast thông báo mới có emoji (trái quy ước icon SVG) | `thien-dinh.js` bỏ emoji |
+| 🟡 | Tên tài khoản thử nghiệm "Sinh viên (thử nghiệm)" lộ ra khắp giao diện, trông như dữ liệu giả | tên người thật: Nguyễn Minh An / Trần Thu Hà; tên cũ tự được đổi lúc khởi động |
+| 🟡 | Trang Demo: mô tả bộ dữ liệu sai (số câu, số buổi) | sửa theo bộ mới |
+| 🟠 | Người chấm bấm "Đọc + hỏi"/"Tạo quiz" trên tài liệu mẫu ⇒ khoá ngoại NoAction chặn việc gieo lại hằng ngày (âm thầm giữ bộ cũ mãi) | `ClearAsync` xoá phiên hỏi đáp gắn tài liệu mẫu, quiz người dùng tự tạo từ tài liệu mẫu được GIỮ nhưng bỏ liên kết |
+
+**Kết quả sau sửa:** 0 lỗi JS, 0 tràn ngang, 0 ảnh hỏng, 0 điều khiển thiếu tên, 0 chữ dưới 4,5:1 trên cả 4 chế độ. Còn lại có chủ
+đích: chữ 9–9,5px trong hình minh hoạ giao diện ở trang chủ (trang trí, `aria-hidden`); 2 trang "tải xuống" (Đề cương, Gói ôn tập)
+trả tệp chứ không phải trang — đúng.
+
+**Lưu ý khi trình diễn:** Admin › Mô hình điểm yếu, khối "Dữ liệu thật" trên dữ liệu mẫu cho AUC mô hình mới 0,650 < cũ 0,695 <
+IRT 0,740 — đầu khối ghi rõ chỉ "1 người học · 31 dự đoán", quá ít để so (trang KHÔNG tự cảnh báo, người trình bày phải nói). Khối
+"Học sinh mô phỏng" (60 người học · 5.040 dự đoán) mới là chỗ so được: mô hình mới tốt nhất về AUC 0,790 / Brier 0,171 / ECE 0,050,
+IRT tốt nhất về LogLoss 0,555. Nếu thầy hỏi, nói đúng như vậy; đừng khẳng định mô hình mới thắng trên dữ liệu thật.
+
+**Đã kiểm:** build 0 lỗi · **1.943 + 60 test** đạt (`HoiQuyDot47Tests` 17 ca, thêm: dữ liệu mẫu nhất quán từng lượt/đáp án/câu gốc,
+trang Điểm yếu đủ bằng chứng có chủ đề yếu + chủ đề vững, tên tài khoản cũ được đổi, gieo lại khi người chấm đã mở phiên hỏi đáp và
+tạo quiz từ tài liệu mẫu, bộ cũ một-quiz gieo lại ngay) · `check_all.sh` sạch.
+**Tệp:** `zenith-ui.css`, `thien-dinh.js`, `sw.js` (v40), `Views/Course/Detail.cshtml`, `Views/Admin/Users.cshtml`,
+`Views/Demo/Index.cshtml`, `DemoSeeder.cs`, `DemoAccountSeeder.cs`, `render.yaml`, `appsettings.Example.json`,
+`HoiQuyDot47Tests.cs`, `HUONG-DAN-DEPLOY-RENDER.md`, `BAN-GIAO.md`, `DAY-LEN-GITHUB.cmd` (sửa lỗi cắt cụt do chính Claude gây ra
+ngày 30/11 + chặn chạy khi tiến trình test khác còn giữ DLL).
 
 ---
 
@@ -2760,7 +2795,7 @@ Sau khi đổi CSS/JS nhớ **Ctrl + Shift + R** một lần (service worker gi�
 | 43 | **Sửa toàn bộ phát hiện của review, mục tiêu 10/10** (mục 6za): 3 lỗi 🟠 backend (Gia sư nộp trống → 500, chat `documentId` không kiểm quyền, N+1 ở /quiz) + 7 🟡 · logic 4 controller béo dời sang Application, 22 view hết nhận entity · project **`Zenith.Web.Tests`** (18 test: phân quyền, CSRF mọi POST, IDOR mọi action, mọi trang, kiến trúc, hồi quy) · giao diện: CLS ≤ 0,006 (phông dự phòng chỉnh số đo), mọi chữ ≥ 4,5:1, 2 họ phông, 6 bậc cỡ chữ, 0 màu viết thẳng, cỡ chạm 44px cảm ứng / 24px chuột, vòng tiêu điểm đủ 854 điểm dừng, nút khoá không còn bấm được bằng phím · axe 0 vi phạm × 37 trang × 4 chế độ · `sw.js` v37 |
 | 44 | **Soát lại logic phần đợt 43** (mục 6zb): chặn nộp trắng ở Gia sư xét giá trị chứ không đếm khoá (ô điền khuyết rỗng vẫn lọt) · phản hồi nộp quiz trùng đủ nhận xét như lần đầu, kiểm trùng cả ca song song · `/admin/users?page` khổng lồ không tràn số · Back sau khi nộp không kẹt nút · 6 + 5 test mới (đỏ trên mã cũ) |
 | 46 | **Phân tích điểm yếu bản hoàn thiện** (mục 6zc): lớp bằng chứng (lần đầu / gặp lại / trong ngày, câu gốc) · một thước đo + mức "Chưa chắc" · đoán bừa theo kiểm định nhị thức, không gắn oan người giỏi · tự báo độ chắc chắn · nhãn hiểu nhầm · FSRS theo chủ đề · yếu tố "Thuộc đáp án" · việc nên làm ngay + dự báo điểm · Admin › Mô hình điểm yếu · +34 test · `sw.js` v39 · migration `Dot46BangChungHoc` |
-| 47 | **Sẵn sàng chấm online** (mục 6zd): tài khoản thử nghiệm Sinh viên + Admin tự tạo lúc khởi động (`DemoAccounts__*`) kèm 30 ngày dữ liệu mẫu và khoá học mẫu · chặn "Xử lý lại" tài liệu không có tệp gốc (lỗi có sẵn làm hỏng tài liệu mẫu) · README viết lại theo yêu cầu · `database/schema.sql` · quét khoá API toàn bộ lịch sử trước khi push · +13 test. Không migration |
+| 47 | **Sẵn sàng chấm online** (mục 6zd): tài khoản thử nghiệm Sinh viên + Admin tự tạo lúc khởi động (`DemoAccounts__*`) kèm 30 ngày dữ liệu mẫu và khoá học mẫu · chặn "Xử lý lại" tài liệu không có tệp gốc (lỗi có sẵn làm hỏng tài liệu mẫu) · README viết lại theo yêu cầu · `database/schema.sql` · quét khoá API toàn bộ lịch sử trước khi push · +13 test. Không migration. **02/12:** rà 149 trang × 4 chế độ, sửa chữ vô hình ở bộ lọc Tài liệu + 6 lỗi giao diện nhỏ, dữ liệu mẫu viết lại để trang Điểm yếu đủ bằng chứng, tên tài khoản thật, gieo lại không còn bị khoá ngoại chặn · +4 test · `sw.js` v40 |
 | 32 | **Giao diện Aurora + tối ưu hiệu năng**: nền quầng tĩnh, bề mặt hơi trong, một gradient thương hiệu cho điểm nhấn, thang chữ mới, thẻ nổi bật viền gradient · quầng sáng theo chuột, gợn sóng khi bấm · nền sao canvas → CSS (Tổng quan ~30 → ~40 khung/giây khi CPU chậm 4×), chỉ hoạt cảnh transform/opacity, luồng chính giảm 10–49% (Tổng quan ≈ ngang) · máy chủ nén CSS/JS + cache dài hạn (~460 → ~120 KB lần đầu). Không migration. Chưa có `dotnet build` thật |
 | 18 | **21 lỗi từ ba lượt soi độc lập** — không thêm tính năng. Kế hoạch ôn tập chưa bao giờ chạy đúng · hai màn hình nói hai con số · ô tìm kiếm tài liệu làm mất cả danh sách · mọi lỗi 500 nền báo thành "lỗi kết nối" · 5 nơi vi phạm luật cận trên · lỗi tương phản màu đo được · **4 lỗi do chính đợt 17 tạo ra**, 2 lỗi do chính đợt 18 tạo ra |
 

@@ -108,7 +108,10 @@
                     // 🔧 (2026-09-28, đợt 18) BỎ escapeHtml — showToast đã dựng bằng textContent
                     // từ bản 18/09, nên escape thêm ở đây là escape HAI LẦN. Triệu chứng: khoá học
                     // tên "Toán & Lý" hiện trên toast thành "Toán &amp; Lý"; dấu nháy thành &#39;.
-                    showToast(`${moi.icon} ${moi.title}`, 'info', 4500);
+                    // 🔧 (2026-12-02, đợt 47) Bỏ moi.icon khỏi chữ toast: icon từ máy chủ là EMOJI (🗂, 🎯…) — danh sách chuông
+                    // đã đổi nó sang icon nét mảnh qua zIconOf, còn toast in thẳng nên hiện "🗂 7 thẻ đến hạn ôn" mỗi lần
+                    // đăng nhập. Toast đã có icon riêng theo loại ('info'), thêm emoji vừa lệch bộ icon vừa thừa.
+                    showToast(moi.title, 'info', 4500);
                 }
             } catch { /* mất mạng: giữ danh sách cũ, lần sau thử lại */ }
         };

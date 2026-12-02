@@ -235,7 +235,7 @@ bash tools/kiem-tra/check_all.sh    # bộ kiểm tĩnh + mô phỏng thuật to
 ```
 
 - **1.943** test đơn vị (`Zenith.Application.Tests`) cho luật nghiệp vụ và thuật toán (IRT, FSRS, phân tích điểm yếu, chấm điểm, ...).
-- **56** test tích hợp (`Zenith.Web.Tests`) chạy cả ứng dụng: phân quyền mọi trang, CSRF mọi POST, IDOR mọi action, kiến trúc, hồi quy
+- **60** test tích hợp (`Zenith.Web.Tests`) chạy cả ứng dụng: phân quyền mọi trang, CSRF mọi POST, IDOR mọi action, kiến trúc, hồi quy
   từng lỗi đã sửa, tài khoản thử nghiệm.
 - CI (`.github/workflows/ci.yml`) build bản Release, chạy toàn bộ test, dựng image Docker và mở thử các trang trên một SQL Server 2022 trống.
 

@@ -26,8 +26,9 @@
     <h2 class="td-h2">Sẽ tạo ra những gì</h2>
     <ul class="td-list">
         <li class="td-list-row"><span class="td-list-main"><b>1 tài liệu + @chuDe.Count đoạn</b><small>Đọc được, tìm được theo từ khoá. Không sinh vector nên không gọi dịch vụ ngoài.</small></span></li>
-        <li class="td-list-row"><span class="td-list-main"><b>1 quiz @(chuDe.Count * 2) câu</b><small>Trải đều @chuDe.Count chủ đề: @string.Join(", ", chuDe).</small></span></li>
-        <li class="td-list-row"><span class="td-list-main"><b>Lượt làm bài rải trong @soNgay ngày</b><small>Điểm tăng dần theo thời gian, có chủ đề yếu rõ rệt để trang Điểm yếu nói được điều gì đó.</small></span></li>
+        @* 🔧 (2026-12-02, đợt 47) Mô tả theo bộ dữ liệu mới: mỗi lượt là một buổi luyện tập riêng (câu mới + câu ôn lại). *@
+        <li class="td-list-row"><span class="td-list-main"><b>Ngân hàng 10 câu cho mỗi chủ đề</b><small>@chuDe.Count chủ đề: @string.Join(", ", chuDe).</small></span></li>
+        <li class="td-list-row"><span class="td-list-main"><b>Các buổi luyện tập rải trong @soNgay ngày</b><small>Mỗi buổi vài câu mới và vài câu ôn lại; điểm tăng dần, có chủ đề yếu rõ rệt để trang Điểm yếu nói được điều gì đó.</small></span></li>
         <li class="td-list-row"><span class="td-list-main"><b>20 thẻ ghi nhớ</b><small>Một phần đã tới hạn, để nút "Ôn thẻ" có việc để làm ngay.</small></span></li>
         <li class="td-list-row"><span class="td-list-main"><b>Nhật ký hoạt động</b><small>Nguồn của chuỗi ngày và bản đồ nhiệt — có một quãng nghỉ cố ý để chuỗi hiện tại khác chuỗi dài nhất.</small></span></li>
     </ul>

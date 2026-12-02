@@ -61,7 +61,8 @@
         </div>
         @if (keTiep.Quiz != null)
         {
-            <a class="btn btn-primary" href="/quiz/take/@keTiep.Quiz.Id">▶ Học tiếp: @keTiep.Quiz.Title</a>
+            @* 🔧 (2026-12-02, đợt 47) "▶" (ký tự) → icon SVG cùng bộ; btn-wrap cho tên quiz dài xuống dòng thay vì bị cắt ở khổ điện thoại. *@
+            <a class="btn btn-primary btn-wrap" href="/quiz/take/@keTiep.Quiz.Id">@Icon.Show("play") Học tiếp: @keTiep.Quiz.Title</a>
         }
         else if (Model.Documents.Any())
         {

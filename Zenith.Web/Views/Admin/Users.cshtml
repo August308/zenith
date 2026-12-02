@@ -42,7 +42,8 @@
                     </div>
                 </td>
                 <td>@if (laAdmin) { <span class="td-chip is-admin">Admin</span> } else { <span class="td-chip">Sinh viên</span> }</td>
-                <td class="td-num">Lv.@Zenith.Domain.Common.LevelCalculator.CalculateLevel(u.XpPoints) · @u.XpPoints</td>
+                @* 🔧 (2026-12-02, đợt 47) u-nowrap: cột hẹp làm "Lv.5 · 463" gãy thành hai dòng ("Lv.5 ·" / "463"). *@
+                <td class="td-num u-nowrap">Lv.@Zenith.Domain.Common.LevelCalculator.CalculateLevel(u.XpPoints) · @u.XpPoints</td>
                 <td>@(u.LastLogin.HasValue ? Zenith.Application.Common.VietnamTime.FromUtc(u.LastLogin.Value).ToString("HH:mm dd/MM/yyyy") : "Chưa từng")</td>
                 <td>@if (u.IsActive) { <span class="td-state is-ok">Hoạt động</span> } else { <span class="td-state is-bad">Đã khoá</span> }</td>
                 <td class="td-right-col">

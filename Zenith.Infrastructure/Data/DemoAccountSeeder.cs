@@ -43,14 +43,28 @@ public static class DemoAccountSeeder
     /// <summary>Tên khoá học mẫu — cũng là khoá nhận diện (cùng người tạo) để chạy nhiều lần không sinh bản trùng.</summary>
     public const string CourseTitle = "Nhập môn Cơ sở dữ liệu (khoá học mẫu)";
 
+    /// <summary>
+    /// 🔧 (2026-12-02, đợt 47) Tên hiển thị mặc định là TÊN NGƯỜI THẬT. Trang Tổng quan chào bằng TỪ CUỐI của họ tên (cách
+    /// gọi tên người Việt), nên tên cũ "Sinh viên (thử nghiệm)" hiện thành "CHÀO BUỔI TRƯA, NGHIỆM)" ngay màn đầu tiên
+    /// giảng viên nhìn thấy; "Sinh viên thử nghiệm" cũng thành "NGHIỆM".
+    /// </summary>
+    public const string DefaultStudentName = "Nguyễn Minh An";
+    public const string DefaultAdminName = "Trần Thu Hà";
+
+    /// <summary>Tên mặc định của các bản trước — gặp ở CSDL hoặc ở cấu hình (render.yaml cũ) thì đổi sang tên mặc định mới.</summary>
+    private static readonly HashSet<string> LegacyNames = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "Sinh viên (thử nghiệm)", "Quản trị viên (thử nghiệm)", "Sinh viên thử nghiệm", "Quản trị viên thử nghiệm"
+    };
+
     /// <summary>Kết quả để ghi nhật ký và để test kiểm — không chứa mật khẩu.</summary>
     public sealed record Result(Guid? StudentId, Guid? AdminId, bool DemoDataSeeded, Guid? CourseId);
 
     public static async Task<Result> SeedAsync(AppDbContext db, IConfiguration config, IPasswordHasher hasher,
         ILogger logger, DateTime nowUtc, CancellationToken ct = default)
     {
-        var admin = await EnsureAccountAsync(db, config, AdminSection, UserRole.Admin, "Quản trị viên (thử nghiệm)", hasher, logger, ct);
-        var student = await EnsureAccountAsync(db, config, StudentSection, UserRole.Student, "Sinh viên (thử nghiệm)", hasher, logger, ct);
+        var admin = await EnsureAccountAsync(db, config, AdminSection, UserRole.Admin, DefaultAdminName, hasher, logger, ct);
+        var student = await EnsureAccountAsync(db, config, StudentSection, UserRole.Student, DefaultStudentName, hasher, logger, ct);
 
         // Không có sinh viên thử nghiệm thì dừng ở đây: dữ liệu mẫu và khoá học mẫu đều để phục vụ tài khoản đó, và máy
         // không cấu hình DemoAccounts không phải chạy thêm câu truy vấn nào lúc khởi động.
@@ -86,8 +100,8 @@ public static class DemoAccountSeeder
             return null;
         }
 
-        var fullName = config[$"{section}:FullName"];
-        if (string.IsNullOrWhiteSpace(fullName)) fullName = defaultName;
+        var fullName = config[$"{section}:FullName"]?.Trim();
+        if (string.IsNullOrWhiteSpace(fullName) || LegacyNames.Contains(fullName)) fullName = defaultName;
 
         var user = await db.Users.FirstOrDefaultAsync(u => u.Email.ToLower() == email, ct);
         if (user == null)
@@ -106,6 +120,8 @@ public static class DemoAccountSeeder
         }
 
         var doi = false;
+        // Tên cũng là một phần "trạng thái đã công bố": người chấm đổi tên ở trang Hồ sơ thì lần khởi động sau trả lại.
+        if (user.FullName != fullName) { user.FullName = fullName; doi = true; }
         if (user.Role != role) { user.Role = role; doi = true; }
         if (!user.IsActive) { user.IsActive = true; doi = true; }
         if (!hasher.Verify(password, user.PasswordHash))
@@ -130,9 +146,9 @@ public static class DemoAccountSeeder
     /// <summary>
     /// Gieo (lại) bộ dữ liệu 30 ngày khi chưa có hoặc đã cũ hơn một ngày. Trả về true nếu vừa gieo.
     ///
-    /// Gieo lại hỏng (ví dụ người chấm đã mở phiên hỏi đáp trên tài liệu mẫu — khoá ngoại NoAction chặn xoá) thì GIỮ bộ cũ:
-    /// dữ liệu hơi cũ vẫn trình diễn được, còn để tiến trình khởi động chết vì bước phụ này thì không. ChangeTracker được
-    /// dọn để các lệnh lưu sau (khoá học mẫu) không mang theo những lệnh xoá dở dang.
+    /// Gieo lại hỏng thì GIỮ bộ cũ: dữ liệu hơi cũ vẫn trình diễn được, còn để tiến trình khởi động chết vì bước phụ này
+    /// thì không. ChangeTracker được dọn để các lệnh lưu sau (khoá học mẫu) không mang theo những lệnh xoá dở dang.
+    /// (Phiên hỏi đáp / quiz người chấm tạo trên tài liệu mẫu — từng chặn việc gieo lại — nay DemoSeeder.ClearAsync tự gỡ.)
     /// </summary>
     private static async Task<bool> EnsureDemoDataAsync(AppDbContext db, Guid studentId, DateTime nowUtc, ILogger logger, CancellationToken ct)
     {
@@ -143,7 +159,12 @@ public static class DemoAccountSeeder
             .FirstOrDefaultAsync(ct);
 
         // DemoSeeder đặt CreatedAt của tài liệu = lúc gieo − Days, nên "lúc gieo" = CreatedAt + Days.
-        if (taiLieu is DateTime taoLuc && taoLuc.AddDays(DemoPlan.Days) > nowUtc.AddDays(-1)) return false;
+        // 🔧 (2026-12-02, đợt 47) Thêm điều kiện BỘ CŨ: bản trước đợt này gieo đúng MỘT quiz mẫu cho cả 30 ngày — trên mô
+        // hình bằng chứng đợt 46 bộ đó cho trang Điểm yếu "Chưa đủ dữ liệu". Gặp bộ cũ thì gieo lại ngay, không đợi cũ một
+        // ngày (tài khoản trên Render đã được gieo bộ cũ sáng 02/12).
+        var soQuizMau = await db.Quizzes.CountAsync(q => q.UserId == studentId && q.Title.Contains(DemoPlan.Marker), ct);
+        var boCu = taiLieu != null && soQuizMau < 2;
+        if (taiLieu is DateTime taoLuc && !boCu && taoLuc.AddDays(DemoPlan.Days) > nowUtc.AddDays(-1)) return false;
 
         try
         {

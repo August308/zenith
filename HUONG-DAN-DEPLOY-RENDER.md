@@ -212,3 +212,8 @@ từng vai trò**. Làm theo thứ tự:
 Hành vi của tài khoản thử nghiệm (để trả lời nếu thầy hỏi): mỗi lần khởi động, tài khoản được mở khoá và **đặt lại đúng mật khẩu
 đã công bố** nếu người trước đổi; dữ liệu học mẫu được gieo lại khi đã cũ hơn 1 ngày (để chuỗi ngày học tính tới hôm nay); khoá học
 mẫu chỉ tạo khi chưa có. Tài liệu mẫu không có tệp gốc nên nút "Xử lý lại" không áp dụng cho chúng. Mã: `DemoAccountSeeder.cs`.
+
+🆕 (02/12) Tên hiển thị của hai tài khoản là **Nguyễn Minh An** (Sinh viên) và **Trần Thu Hà** (Admin) — tên cũ "… (thử nghiệm)"
+được tự đổi ở lần khởi động đầu tiên sau khi deploy. Tài khoản Sinh viên trên Render đang mang bộ dữ liệu cũ (một quiz) nên cũng ở
+lần khởi động đó sẽ được **gieo lại ngay** bộ mới 20 buổi luyện tập — tab Logs có dòng `đã gieo dữ liệu mẫu (20 lượt làm bài, …)`.
+Người chấm có mở "Đọc + hỏi" hay "Tạo quiz" trên tài liệu mẫu cũng không chặn việc làm mới hằng ngày nữa.

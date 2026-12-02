@@ -75,13 +75,13 @@ services:
       - key: DemoAccounts__Student__Password
         sync: false
       - key: DemoAccounts__Student__FullName
-        value: Sinh viên thử nghiệm
+        value: Nguyễn Minh An
       - key: DemoAccounts__Admin__Email
         sync: false
       - key: DemoAccounts__Admin__Password
         sync: false
       - key: DemoAccounts__Admin__FullName
-        value: Quản trị viên thử nghiệm
+        value: Trần Thu Hà
 
       # ── AI ──────────────────────────────────────────────────────────────────────────────────────────────────────
       - key: Gemini__ApiKey                 # khoá OpenRouter (sk-or-v1-...)
