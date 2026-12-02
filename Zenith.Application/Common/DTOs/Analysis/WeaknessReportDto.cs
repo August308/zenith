@@ -1,3 +1,4 @@
+using Zenith.Application.Features.Analysis;
 using Zenith.Domain.Enums;
 namespace Zenith.Application.Common.DTOs.Analysis;
 /// <summary>♻️ EduRAG: AIService.GenerateRecommendation nâng cấp — N topic thay 2 topic cứng.</summary>
@@ -14,6 +15,58 @@ public class WeaknessReportDto
     // đúng (♻️ EduRAG BestHourDetection, comment trong UserActivityLog.cs đã nhắc tới) nhưng
     // chưa từng được gọi ở bất kỳ đâu trong Application layer. Null nếu chưa đủ activity log.
     public int? BestStudyHour { get; set; }
+
+    // ── 🆕 (2026-11-30, đợt 46) ─────────────────────────────────────────────────────────────────────────────────────
+
+    /// <summary>Báo cáo này dựa trên bao nhiêu bằng chứng THẬT — để trang nói rõ vì sao lần làm lại không làm "hết yếu".</summary>
+    public EvidenceSummaryDto Evidence { get; set; } = new();
+
+    /// <summary>Kết luận về các câu trả lời NHANH gần đây: đoán bừa, thành thạo, hay chưa đủ để nói (null = chưa có số liệu).</summary>
+    public GuessSummaryDto? Guessing { get; set; }
+
+    /// <summary>Dự báo điểm nếu thi hôm nay trên đúng các chủ đề đã học (null = chưa đủ chứng cứ).</summary>
+    public ExamForecastDto? Forecast { get; set; }
+}
+
+/// <summary>🆕 (đợt 46) Đếm bằng chứng — xem LearningEvidence.</summary>
+public class EvidenceSummaryDto
+{
+    /// <summary>Lần ĐẦU gặp câu — chỉ những lần này đi vào mức nắm.</summary>
+    public int FirstExposures { get; set; }
+    /// <summary>Gặp lại sau ≥ 1 ngày — đi vào mô hình trí nhớ và "thuộc đáp án".</summary>
+    public int DelayedRepeats { get; set; }
+    /// <summary>Gặp lại trong ngày (vừa xem đáp án) — không tính là bằng chứng.</summary>
+    public int SameDayRepeats { get; set; }
+    public int TotalAttempts { get; set; }
+    /// <summary>Lượt được tính vào chuỗi điểm (trượt liên tiếp, xu hướng, chững): bỏ bài làm lại, lần nộp lại, lượt kiểm.</summary>
+    public int ChainAttempts { get; set; }
+    public int TotalRepeats => DelayedRepeats + SameDayRepeats;
+}
+
+/// <summary>🆕 (đợt 46) Xem GuessAnalysis.</summary>
+public class GuessSummaryDto
+{
+    public int RapidAnswers { get; set; }
+    public int RapidCorrect { get; set; }
+    public double ChancePercent { get; set; }
+    public bool LooksLikeGuessing { get; set; }
+    public bool LooksFluent { get; set; }
+    public double RapidAccuracyPercent => RapidAnswers == 0 ? 0 : Math.Round(100.0 * RapidCorrect / RapidAnswers, 0);
+}
+
+/// <summary>🆕 (đợt 46) Xem ExamForecast.</summary>
+public class ExamForecastDto
+{
+    /// <summary>Điểm dự báo (0–100) và khoảng 95%.</summary>
+    public double Expected { get; set; }
+    public double Low { get; set; }
+    public double High { get; set; }
+    /// <summary>Phần đề (theo tỉ trọng câu đã gặp) nằm ở chủ đề ĐỦ chứng cứ — thấp thì dự báo mang tính tham khảo.</summary>
+    public double CoveragePercent { get; set; }
+    /// <summary>Chủ đề mà nếu đưa lên mức vững (70%) thì điểm dự báo tăng nhiều nhất.</summary>
+    public string? BestTopic { get; set; }
+    public double BestTopicGain { get; set; }
+    public bool IsReliable => CoveragePercent >= 60;
 }
 public class TopicStatDto
 {
@@ -76,21 +129,52 @@ public class TopicStatDto
     ///   • Gọi là yếu chỉ khi CẬN TRÊN của khoảng cũng dưới ngưỡng, tức đến ước lượng lạc quan
     ///     nhất cũng không đạt.
     ///   • Gọi là tốt khi CẬN DƯỚI đã vượt ngưỡng.
+    /// 🔧 (2026-11-30, đợt 46) Luật nằm ở MasteryEstimate.LevelOf — dùng chung với hồ sơ điểm yếu và kế hoạch học — và
+    /// tách mức "Khá" cũ làm hai: "Khá" (ước lượng ≥ 70%, chỉ là chưa chắc chắn) và "Chưa chắc" (ước lượng DƯỚI 70%, khoảng
+    /// vắt qua ngưỡng). Trước đây 6/10 câu (47% sau khi trừ may rủi) và 10/10 cùng nhận "Khá" màu xanh.
     /// </summary>
-    public string Level => !IsConfident ? "Chưa rõ"
-                         : UpperBound < 40 ? "Yếu"
-                         : UpperBound < 70 ? "Cần ôn"
-                         : LowerBound >= 70 ? "Tốt"
-                         : "Khá";
+    public string Level => MasteryEstimate.LevelOf(IsConfident, AdjustedPercent, LowerBound, UpperBound);
 
+    /// <summary>
+    /// Màu của mức. 🔧 (đợt 46) "Chưa rõ" trả "gray" (trước là "grey" — không có lớp .badge-grey nào, nhãn rơi về kiểu
+    /// mặc định); "Chưa chắc" là "blue" — thông tin, cần thêm câu mới để chốt; "Khá" và "Tốt" cùng xanh lá, khác chữ.
+    /// </summary>
     public string LevelColor => Level switch
     {
-        "Chưa rõ" => "grey",
+        "Chưa rõ" => "gray",
         "Yếu" => "red",
         "Cần ôn" => "yellow",
-        "Khá" => "blue",
+        "Chưa chắc" => "blue",
         _ => "green"
     };
+
+    /// <summary>🆕 (đợt 46) Cần ôn — CÙNG định nghĩa với hồ sơ điểm yếu (MasteryEstimate.IsWeak): đủ chứng cứ và ước lượng &lt; 70%.</summary>
+    public bool NeedsWork => IsConfident && AdjustedPercent < MasteryEstimate.MasteryThreshold;
+
+    // ── 🆕 (2026-11-30, đợt 46) Bằng chứng và trí nhớ ─────────────────────────────────────────────────────────────
+
+    /// <summary>Số lần gặp LẠI câu cũ sau ≥ 1 ngày (không tính vào mức nắm, chỉ vào trí nhớ).</summary>
+    public int RepeatAnswers { get; set; }
+    public int RepeatCorrect { get; set; }
+    /// <summary>Số lần làm lại ngay trong ngày — bỏ hẳn, không là bằng chứng.</summary>
+    public int IgnoredRepeats { get; set; }
+    /// <summary>Số câu (lần đầu) trả lời nhanh hơn thời gian đọc đề — tính nhẹ đi một nửa trong ước lượng.</summary>
+    public int RapidAnswers { get; set; }
+    /// <summary>Xác suất đoán trúng trung bình của các câu chủ đề (0–1).</summary>
+    public double MeanChance { get; set; }
+    /// <summary>Lần gần nhất gặp câu của chủ đề.</summary>
+    public DateTime? LastSeenUtc { get; set; }
+    /// <summary>Trí nhớ ước tính hôm nay (0–100) theo FSRS — null khi chưa có lần ôn nào.</summary>
+    public double? RetentionPercent { get; set; }
+    /// <summary>Còn bao nhiêu ngày thì trí nhớ tụt dưới 70% (0 = đã dưới).</summary>
+    public double? DaysUntilForget { get; set; }
+    public int MemoryReviews { get; set; }
+
+    /// <summary>Câu mô tả trí nhớ — null khi chưa có số liệu.</summary>
+    public string? MemoryText => RetentionPercent is not double r ? null
+        : DaysUntilForget is 0 ? $"Trí nhớ ước còn ~{r:0}% — đã đến lúc ôn lại"
+        : DaysUntilForget is double d && d < 3 ? $"Trí nhớ ước còn ~{r:0}% — nên ôn trong {Math.Max(1, Math.Ceiling(d)):0} ngày tới"
+        : $"Trí nhớ ước còn ~{r:0}%";
 
     // ── 🆕 (2026-09-20, đợt 17) Cổng an toàn để ĐƯA θ RA MÀN HÌNH ────────────────────────
     //

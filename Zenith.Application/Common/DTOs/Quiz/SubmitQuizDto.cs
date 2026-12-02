@@ -32,4 +32,15 @@ public class SubmitQuizDto
     /// Nơi đọc phải im lặng bỏ qua phần chẩn đoán, KHÔNG được hiểu là "làm 0 giây".
     /// </summary>
     public string? QuestionTimingsJson { get; set; }
+
+    /// <summary>
+    /// 🆕 (2026-11-30, đợt 46) Người học TỰ BÁO độ chắc chắn từng câu, JSON {"questionId": 1 (chắc) | 0 (phân vân)}.
+    /// Không bấm thì không có khoá — "không rõ", KHÔNG phải "phân vân".
+    ///
+    /// Đây là tín hiệu duy nhất tách được "đúng vì biết" khỏi "đúng vì may" mà không cần đoán qua tốc độ (chấm theo độ
+    /// chắc chắn — certainty-based marking): đúng + phân vân ⇒ chưa tính là chắc; sai + chắc ⇒ đang hiểu NHẦM chứ không
+    /// phải chưa học. Cũng là dữ liệu tự khai như QuestionTimingsJson và cũng không ảnh hưởng điểm, XP hay hiệu chuẩn —
+    /// chỉ ảnh hưởng chẩn đoán cho chính người gửi, nên không có gì để gian lận.
+    /// </summary>
+    public string? ConfidenceJson { get; set; }
 }

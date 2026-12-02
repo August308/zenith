@@ -15,6 +15,7 @@ public class User : BaseEntity
     public string PasswordHash { get; set; } = string.Empty;          // BCrypt work factor 12 ♻️
 
     // JWT Auth 🆕 — thay Session của EduRAG
+    /// <summary>🔧 (2026-11-25, đợt 45) BẢN BĂM SHA-256 của refresh token (Application.Common.TokenHash), không phải token gốc.</summary>
     public string? RefreshToken { get; set; }
     public DateTime? RefreshTokenExpiry { get; set; }
 
@@ -33,6 +34,7 @@ public class User : BaseEntity
     public byte[]? RowVersion { get; set; }
 
     // Password Reset ♻️ EduRAG
+    /// <summary>🔧 (2026-11-25, đợt 45) BẢN BĂM của token trong link đặt lại mật khẩu — token gốc chỉ nằm trong email.</summary>
     public string? PasswordResetToken { get; set; }
     public DateTime? PasswordResetTokenExpiry { get; set; }
 

@@ -1,3 +1,4 @@
+using Zenith.Application.Features.Analysis;
 using Zenith.Application.Common;
 using Zenith.Domain.Entities;
 using Zenith.Domain.Interfaces;
@@ -103,6 +104,9 @@ public class GenerateMockExamCommandHandler
                 CalibratedDifficulty  = src.CalibratedDifficulty,
                 CalibrationSampleSize = src.CalibrationSampleSize,
                 CalibratedAt          = src.CalibratedAt,
+                // 🆕 (2026-11-30, đợt 46) Câu gốc + nhãn hiểu nhầm — xem CreateRetryQuizCommand.
+                SourceQuestionId      = src.SourceQuestionId ?? src.Id,
+                DistractorNotesJson   = DistractorNotes.Copy(src.DistractorNotesJson),
 
                 OrderIndex      = i
             });

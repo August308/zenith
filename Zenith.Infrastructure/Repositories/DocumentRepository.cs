@@ -67,6 +67,9 @@ public class DocumentRepository : BaseRepository<Document>, IDocumentRepository
                 Summary = d.Summary,
                 Status = d.Status,
                 TextFormatVersion = d.TextFormatVersion,
+                // 🆕 (2026-11-30, đợt 47) Màn đọc cần biết tài liệu có tệp gốc không (ReprocessRules.HasSourceFile). Một
+                // đường dẫn Cloudinary ~110 ký tự lặp trên mỗi dòng: 86 đoạn ≈ 19 KB, nhỏ so với 491 KB của cả câu.
+                FilePath = d.FilePath,
                 Chunks = d.Chunks
                     .OrderBy(c => c.ChunkIndex)
                     .Select(c => new DocumentChunk

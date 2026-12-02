@@ -53,6 +53,7 @@
    ⑦ 🆕 (2026-10-27, đợt 31) Script đầu trang gắn thêm lớp html.z-motion (hệ chuyển động, zenith-ui.css mục 7.30).
 
    ⑧ 🆕 (2026-10-29, đợt 34) cinema.css nạp sau zenith-ui.css + preload Barlow Condensed 600 (phông chính mới).
+     🔧 (2026-11-25, đợt 45) cinema.css đã gộp vào zenith-ui.css — chỉ còn MỘT tệp giao diện (xem đầu mục 9 của tệp đó).
 
    ⑨ 🆕 (2026-11-11, đợt 40) Lớp html.z-calm: trang này ĐÃ mở trong phiên trình duyệt hiện tại ⇒ không chạy hiệu ứng vào trang
      (khối trồi lên, số đếm, tiêu đề lộ dần). Rà giao diện đợt 40: hiệu ứng đẹp ở lần đầu, nhưng người học quay lại Tổng quan, Tài
@@ -85,8 +86,8 @@
 <link rel="preload" href="~/fonts/be-vietnam-pro-vietnamese-400-normal.woff2" as="font" type="font/woff2" crossorigin />
 <link rel="stylesheet" href="~/css/fonts.css" asp-append-version="true" />
 <link rel="stylesheet" href="~/css/zenith-ui.css" asp-append-version="true" />
-@* 🆕 (2026-10-29, đợt 34) Lớp giao diện "điện ảnh" — nạp SAU zenith-ui.css vì nó đè token của tệp đó (xem đầu cinema.css).
-   Gỡ dòng này (và bốn dòng preload Barlow) là về nguyên giao diện Aurora đợt 32. *@
+@* 🔧 (2026-11-25, đợt 45) Lớp giao diện "điện ảnh" (đợt 34) đã GỘP vào zenith-ui.css (mục 9 + khối token mục 1) — không còn
+   nạp cinema.css. Bốn dòng preload Barlow dưới đây giữ nguyên: phông chính của giao diện điện ảnh. *@
 <link rel="preload" href="~/fonts/barlow-condensed-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin />
 <link rel="preload" href="~/fonts/barlow-condensed-vietnamese-600-normal.woff2" as="font" type="font/woff2" crossorigin />
 @* 🔧 (2026-11-23, đợt 43) Preload cả độ đậm 700: tiêu đề lớn (lời chào ở Tổng quan, .td-h1.is-hero) dùng 700 mà trước đây
@@ -94,4 +95,3 @@
    (đo được CLS 0,245 ở 1366px và 0,282 ở 375px; chặn riêng tệp 700 thì còn 0,001). *@
 <link rel="preload" href="~/fonts/barlow-condensed-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin />
 <link rel="preload" href="~/fonts/barlow-condensed-vietnamese-700-normal.woff2" as="font" type="font/woff2" crossorigin />
-<link rel="stylesheet" href="~/css/cinema.css" asp-append-version="true" />

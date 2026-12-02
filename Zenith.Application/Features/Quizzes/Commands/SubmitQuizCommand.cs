@@ -4,6 +4,7 @@ using System.Text.Json;
 using Zenith.Application.Common;
 using Zenith.Application.Common.DTOs.Quiz;
 using Zenith.Application.Features.Analysis;   // 🔧 (2026-09-11) AttemptScoring: mẫu số + XP
+using Zenith.Application.Features.Analysis.Queries;   // 🆕 (đợt 45) RecordSnapshotIfDueAsync
 using Zenith.Domain.Common;
 using Zenith.Domain.Entities;
 using Zenith.Domain.Enums;   // 🔧 (đợt 16) QuestionType trong LamSachDapAn
@@ -48,6 +49,44 @@ public class SubmitQuizCommandHandler
         // rằng QuizId đó có tồn tại.
         if (!await CourseRules.CanSubmitQuizAsync(_uow, quiz, command.UserId, ct))
             return Result<QuizResultDto>.NotFound("Không tìm thấy bài quiz");
+
+        // 🔧 (2026-11-25, đợt 45) Đọc mốc bắt đầu đang mở NGAY TỪ ĐÂY (trước đây đọc sau khi chấm): bài thích ứng cần
+        // nó để chấm. Thứ tự các mốc và cách chọn mốc mới nhất giữ nguyên — xem chú thích ở chỗ dùng ExamClock bên dưới.
+        var cacMocMo = (await _uow.QuizStarts.FindAsync(
+                s => s.UserId == command.UserId && s.QuizId == dto.QuizId && s.ConsumedAt == null, ct))
+            .OrderByDescending(s => s.StartedAt)
+            .ToList();
+        var mocMo = cacMocMo.FirstOrDefault();
+
+        // 🆕 (2026-11-25, đợt 45) Bài THÍCH ỨNG chấm theo tiến trình MÁY CHỦ giữ, không theo danh sách trình duyệt gửi.
+        //
+        // Trước đợt 45 các câu đã trả lời đi vòng qua trình duyệt, nên lúc nộp người làm bài sửa được mọi đáp án cũ —
+        // sau khi đã dò ra đáp án đúng bằng cách xem năng lực ước lượng đổi theo từng lựa chọn. Nay chỉ lấy: các câu đã
+        // chốt ở QuizStart + đáp án của câu cuối đang phục vụ (AdaptiveProgress.ForSubmit). Gán đè dto.Answers có chủ ý:
+        // mọi bước phía dưới (chấm, nhận xét thi thử, chẩn đoán nhịp, lưu AnswersJson) đều đọc dto.Answers, và tất cả
+        // phải nhìn CÙNG một bộ đáp án đã kiểm.
+        // Không có mốc mở (chưa từng mở trang làm bài mà POST thẳng tới đây, hoặc đã nộp rồi) ⇒ từ chối: không có tiến
+        // trình nào để chấm, và nhận dto.Answers lúc đó là mở lại đúng lỗ hổng vừa vá.
+        if (quiz.IsAdaptive)
+        {
+            if (mocMo != null)
+            {
+                dto.Answers = AdaptiveProgress.ForSubmit(
+                    AdaptiveProgress.Read(mocMo.AdaptiveAnswersJson), mocMo.ServedQuestionId, dto.Answers);
+            }
+            else
+            {
+                // Ngoại lệ duy nhất: NỘP TRÙNG (bấm đúp, mạng chậm). POST đầu đã đóng mốc nên POST thứ hai không còn mốc —
+                // mà trình duyệt lại hiện phản hồi của POST thứ hai. Lượt vừa lưu còn trong CuaSoNopTrung thì nạp lại ĐÚNG
+                // đáp án của lượt đó: phép kiểm nộp trùng bên dưới (LuotTrung) sẽ nhận ra và trả nguyên kết quả đã lưu,
+                // không tạo lượt mới. Ngoài cửa sổ đó thì không có gì hợp lệ để chấm.
+                // Tên khác "ganNhat": biến mẫu "is { } ganNhat" ở phép kiểm nộp trùng bên dưới có phạm vi cả thân hàm (CS0136).
+                var luotVuaLuu = (await _uow.Quizzes.GetAttemptsAsync(command.UserId, dto.QuizId, ct)).FirstOrDefault();
+                if (luotVuaLuu == null || (DateTime.UtcNow - luotVuaLuu.CompletedAt).Duration() >= CuaSoNopTrung)
+                    return Result<QuizResultDto>.Failure("Lượt làm bài thích ứng này đã kết thúc hoặc chưa bắt đầu — hãy mở lại bài.");
+                dto.Answers = DocDapAnDaLuu(luotVuaLuu.AnswersJson);
+            }
+        }
 
         // 🆕 (2026-09-01) Bài THÍCH ỨNG chỉ chấm những câu ĐÃ ĐƯỢC PHỤC VỤ.
         //
@@ -99,13 +138,8 @@ public class SubmitQuizCommandHandler
         // 🔧 (2026-10-07, đợt 23) Đoạn chú thích trên mô tả luật CŨ. Nay thời gian làm bài và cờ
         // hết giờ tính từ MỐC BẮT ĐẦU GHI Ở MÁY CHỦ (bảng QuizStart, tạo lúc mở trang làm bài) —
         // xem ExamClock.Resolve. dto.TimeTakenSeconds chỉ còn dùng khi không tìm thấy mốc nào.
-        var cacMocMo = (await _uow.QuizStarts.FindAsync(
-                s => s.UserId == command.UserId && s.QuizId == dto.QuizId && s.ConsumedAt == null, ct))
-            .OrderByDescending(s => s.StartedAt)
-            .ToList();
         // Bình thường chỉ có MỘT mốc mở. Có hơn một khi hai tab cùng mở câu đầu trong cùng một
-        // khoảnh khắc; lấy mốc MỚI NHẤT (có lợi cho người làm vài mili-giây, vô hại).
-        var mocMo = cacMocMo.FirstOrDefault();
+        // khoảnh khắc; lấy mốc MỚI NHẤT (có lợi cho người làm vài mili-giây, vô hại). (cacMocMo/mocMo đọc ở đầu hàm — đợt 45.)
         var lucNop = DateTime.UtcNow;
         var dongHo = ExamClock.Resolve(mocMo?.StartedAt, lucNop, quiz.TimeLimitSeconds, dto.TimeTakenSeconds, dto.RanOutOfTime);
         var heGio = dongHo.RanOutOfTime;
@@ -115,6 +149,8 @@ public class SubmitQuizCommandHandler
         // Có thể bị TÍNH LẠI trong vòng thử lại bên dưới khi va chạm phiên bản, nên không để
         // readonly: trang Kết quả phải hiện đúng thứ THẬT SỰ đã xảy ra, không phải dự đoán ban đầu.
         var laLuotDau = cacLuotTruoc.Count == 0;
+        // 🆕 (2026-11-25, đợt 45) Bài "Làm lại câu sai" không có XP kể cả ở lượt đầu — xem AttemptScoring.EarnsXp.
+        var laBaiLamLai = quiz.RetryOfAttemptId != null;
         var dapAnDaLam = JsonSerializer.Serialize(LamSachDapAn(dto.Answers, quiz));
 
         // 🆕 (2026-11-23, đợt 43) NỘP TRÙNG ⇒ trả lại lượt vừa lưu, không tạo lượt thứ hai.
@@ -134,7 +170,7 @@ public class SubmitQuizCommandHandler
         // Dựng kết quả trả về — dùng chung cho lượt vừa lưu và cho lượt trùng đã lưu từ trước (đợt 44), để hai đường
         // không bao giờ lệch nhau về những gì trang Kết quả được biết.
         QuizResultDto DungKetQua(Guid maLuot, int thoiGianLam, bool hetGio, string? thoiGianTungCau,
-            bool luotDau, bool thuThach, bool nhanDoiXp)
+            bool luotDau, bool thuThach, bool nhanDoiXp, string? doChac)
         {
             // 🆕 (2026-09-03, đợt 5) Nhận xét riêng cho đề thi thử.
             //
@@ -152,10 +188,13 @@ public class SubmitQuizCommandHandler
             // Dùng chính chuỗi thời gian đã làm sạch. Không có số liệu (trình duyệt cũ, JS tắt) thì
             // ResponseDiagnosis tự trả về chuỗi rỗng và trang Kết quả không hiện gì — không có nhánh riêng nào phải
             // bảo trì.
+            // 🔧 (2026-11-30, đợt 46) Bài làm lại câu sai / lần nộp lại: câu đều là câu ĐÃ GẶP ⇒ không khen "thành thạo"
+            // hay nghi "may" chỉ vì trả lời nhanh (xem ResponseDiagnosis.Verdict).
             var nhanXetNhip = ResponseDiagnosis.Verdict(ResponseDiagnosis.Summarize(
-                ResponseDiagnosis.Classify(DungCauDeChanDoan(quiz, dto, thoiGianTungCau), hetGio)));
+                ResponseDiagnosis.Classify(DungCauDeChanDoan(quiz, dto, thoiGianTungCau, doChac), hetGio)),
+                repeatedItems: laBaiLamLai || !luotDau);
 
-            return new QuizResultDto { AttemptId = maLuot, QuizId = dto.QuizId, Score = score, CorrectCount = correct, TotalCount = total, TimeTakenSeconds = thoiGianLam, Questions = qResults, IsDailyChallenge = thuThach, DoubleXpAwarded = nhanDoiXp, IsRepeatAttempt = !luotDau, IsMockExam = quiz.IsMockExam, MockExamVerdict = nhanXetThiThu, PaceVerdict = nhanXetNhip };
+            return new QuizResultDto { AttemptId = maLuot, QuizId = dto.QuizId, Score = score, CorrectCount = correct, TotalCount = total, TimeTakenSeconds = thoiGianLam, Questions = qResults, IsDailyChallenge = thuThach, DoubleXpAwarded = nhanDoiXp, IsRepeatAttempt = !luotDau, IsRetryQuiz = laBaiLamLai, IsMockExam = quiz.IsMockExam, MockExamVerdict = nhanXetThiThu, PaceVerdict = nhanXetNhip };
         }
 
         // Kết quả của một lượt TRÙNG đã lưu: điểm và câu đúng tính lại từ đáp án (giống hệt lượt kia), còn thời gian,
@@ -166,7 +205,7 @@ public class SubmitQuizCommandHandler
             var luotDau = moiLuot.Count(x => x.CompletedAt <= luot.CompletedAt) == 1;
             var thuThach = await GenerateDailyChallengeCommandHandler.FindActiveChallengeQuizIdAsync(_uow, command.UserId, ct) == dto.QuizId;
             var nhanDoi = luotDau && DailyChallengeRules.QualifiesForDoubleXp(thuThach, VietnamTime.FromUtc(luot.CompletedAt));
-            return DungKetQua(luot.Id, luot.TimeTakenSeconds, luot.RanOutOfTime, luot.QuestionTimingsJson, luotDau, thuThach, nhanDoi);
+            return DungKetQua(luot.Id, luot.TimeTakenSeconds, luot.RanOutOfTime, luot.QuestionTimingsJson, luotDau, thuThach, nhanDoi, luot.ConfidenceJson);
         }
 
         var attempt = new QuizAttempt
@@ -184,7 +223,9 @@ public class SubmitQuizCommandHandler
             // cờ hết giờ (để câu chưa kịp làm không bị tính là "không biết") và thời gian từng
             // câu (để tách "sai vì ẩu" khỏi "sai vì chưa nắm"). Xem ResponseDiagnosis.
             RanOutOfTime = heGio,
-            QuestionTimingsJson = LamSachThoiGian(dto.QuestionTimingsJson)
+            QuestionTimingsJson = LamSachThoiGian(dto.QuestionTimingsJson),
+            // 🆕 (2026-11-30, đợt 46) Độ chắc chắn tự báo — chỉ giữ câu thuộc bài này VÀ đã trả lời. Xem LamSachDoChac.
+            ConfidenceJson = LamSachDoChac(dto.ConfidenceJson, quiz, dto.Answers)
         };
         await _uow.Quizzes.AddAttemptAsync(attempt, ct);
 
@@ -225,7 +266,7 @@ public class SubmitQuizCommandHandler
         if (user != null)
         {
             // 🔧 (2026-09-11) Lượt làm lại được 0 XP — xem AttemptScoring.XpForAttempt.
-            var earned = AttemptScoring.XpForAttempt(score, laLuotDau, doubleXp);
+            var earned = AttemptScoring.XpForAttempt(score, AttemptScoring.EarnsXp(laLuotDau, laBaiLamLai), doubleXp);
             user.XpPoints += earned;
             // 🔧 (2026-08-25) FIX BUG: XpPoints tăng dần nhưng Level chưa từng được tính lại ở
             // đâu cả — luôn đứng yên ở 1 (giá trị RegisterCommand gán lúc đăng ký). Tính lại mỗi
@@ -298,7 +339,7 @@ public class SubmitQuizCommandHandler
                 var nguoiDungMoi = await _uow.Users.GetByIdAsync(command.UserId, ct);
                 if (nguoiDungMoi != null)
                 {
-                    nguoiDungMoi.XpPoints += AttemptScoring.XpForAttempt(score, laLuotDauLai, doubleXpLai);
+                    nguoiDungMoi.XpPoints += AttemptScoring.XpForAttempt(score, AttemptScoring.EarnsXp(laLuotDauLai, laBaiLamLai), doubleXpLai);
                     nguoiDungMoi.Level = LevelCalculator.CalculateLevel(nguoiDungMoi.XpPoints);
                     await _uow.Users.UpdateAsync(nguoiDungMoi, ct);
                 }
@@ -325,9 +366,34 @@ public class SubmitQuizCommandHandler
                 "Hệ thống đang bận nên chưa lưu được bài nộp. Bạn hãy thử nộp lại — kết quả vừa làm vẫn còn trên màn hình.");
         }
 
+        // 🆕 (2026-11-25, đợt 45) Ảnh điểm yếu (biểu đồ xu hướng) ghi Ở ĐÂY thay cho trong GET /analysis — xem
+        // GetWeaknessReportQueryHandler.RecordSnapshotIfDueAsync. Lượt làm bài đã lưu xong ở trên; ảnh chỉ là dữ liệu
+        // phụ cho biểu đồ, nên lỗi ở bước này được ghi nhật ký rồi BỎ QUA — không được biến một lần nộp thành công
+        // thành trang lỗi (WeaknessSnapshotJob lúc 2 giờ sáng sẽ bù).
+        try
+        {
+            await GetWeaknessReportQueryHandler.RecordSnapshotIfDueAsync(_uow, command.UserId, ct);
+        }
+        catch (Exception ex) when (!ct.IsCancellationRequested)
+        {
+            _uow.ClearTracking();
+            _logger.LogWarning(ex, "Nộp quiz {QuizId}: không ghi được ảnh điểm yếu cho {UserId}", dto.QuizId, command.UserId);
+        }
 
         return Result<QuizResultDto>.Success(DungKetQua(attempt.Id, dongHo.TimeTakenSeconds, heGio,
-            attempt.QuestionTimingsJson, laLuotDau, isDailyChallenge, doubleXp));
+            attempt.QuestionTimingsJson, laLuotDau, isDailyChallenge, doubleXp, attempt.ConfidenceJson));
+    }
+
+    /// <summary>
+    /// 🆕 (2026-11-25, đợt 45) Đọc lại đáp án của một lượt ĐÃ LƯU (đã qua LamSachDapAn lúc lưu). Hỏng thì trả rỗng — chỉ
+    /// dùng cho ca nộp trùng của bài thích ứng, và rỗng nghĩa là phép kiểm nộp trùng không khớp ⇒ lượt bị chấm 0 thay vì
+    /// ném lỗi giữa chừng.
+    /// </summary>
+    private static Dictionary<Guid, string> DocDapAnDaLuu(string? json)
+    {
+        if (string.IsNullOrWhiteSpace(json)) return new Dictionary<Guid, string>();
+        try { return JsonSerializer.Deserialize<Dictionary<Guid, string>>(json) ?? new Dictionary<Guid, string>(); }
+        catch (JsonException) { return new Dictionary<Guid, string>(); }
     }
 
     /// <summary>
@@ -351,7 +417,7 @@ public class SubmitQuizCommandHandler
     /// chúng sẽ bị đếm thành "chưa làm tới" và làm nhiễu hẳn lời nhận xét.
     /// </summary>
     private static List<ResponseDiagnosis.Item> DungCauDeChanDoan(
-        Quiz quiz, SubmitQuizDto dto, string? timingsJson)
+        Quiz quiz, SubmitQuizDto dto, string? timingsJson, string? confidenceJson = null)
     {
         Dictionary<Guid, double> thoiGian;
         try
@@ -362,6 +428,15 @@ public class SubmitQuizCommandHandler
         }
         catch (JsonException) { thoiGian = new Dictionary<Guid, double>(); }
 
+        Dictionary<Guid, int> doChac;
+        try
+        {
+            doChac = string.IsNullOrWhiteSpace(confidenceJson)
+                ? new Dictionary<Guid, int>()
+                : JsonSerializer.Deserialize<Dictionary<Guid, int>>(confidenceJson!) ?? new();
+        }
+        catch (JsonException) { doChac = new Dictionary<Guid, int>(); }
+
         var ds = new List<ResponseDiagnosis.Item>();
         foreach (var q in quiz.Questions)
         {
@@ -369,13 +444,42 @@ public class SubmitQuizCommandHandler
             if (!AttemptScoring.ShouldCount(quiz.IsAdaptive, daTraLoi)) continue;
 
             double? giay = thoiGian.TryGetValue(q.Id, out var ms) && ms > 0 ? ms / 1000.0 : null;
+            // 🆕 (2026-11-30, đợt 46) Thêm thời gian ĐỌC tối thiểu của chính câu này, xác suất đoán trúng và độ chắc chắn
+            // tự báo — để "đúng mà nhanh" chỉ bị nghi là may khi nhanh hơn cả thời gian đọc đề, không phải khi nhanh hơn
+            // các câu khác trong bài (xem ResponseDiagnosis, đầu lớp).
+            var phuongAn = Zenith.Application.Features.Analysis.LearningEvidence.DocPhuongAn(q.OptionsJson);
             ds.Add(new ResponseDiagnosis.Item(
                 AnswerMatcher.IsCorrect(q.Type, chon, q.CorrectAnswer),
                 daTraLoi,
                 giay,
-                AbilityEstimator.DifficultyOf(q)));
+                AbilityEstimator.DifficultyOf(q),
+                ReadSeconds: Zenith.Application.Features.Analysis.LearningEvidence.ReadSecondsOf(q.Content, phuongAn),
+                Chance: Zenith.Application.Features.Analysis.LearningEvidence.ChanceOf(q.Type, phuongAn.Count),
+                Confident: doChac.TryGetValue(q.Id, out var c) ? c == 1 : null));
         }
         return ds;
+    }
+
+    /// <summary>
+    /// 🆕 (2026-11-30, đợt 46) Làm sạch độ chắc chắn tự báo trước khi lưu — cùng tinh thần LamSachThoiGian: chuỗi do
+    /// trình duyệt gửi đi thẳng vào cột nvarchar(max) rồi được trang Phân tích đọc lại. Chỉ giữ câu THUỘC bài này và
+    /// ĐÃ được trả lời (độ chắc chắn của câu bỏ trống là vô nghĩa), giá trị chỉ 0/1. Hỏng ⇒ null, không bao giờ ném.
+    /// </summary>
+    public static string? LamSachDoChac(string? raw, Quiz quiz, IReadOnlyDictionary<Guid, string>? answers)
+    {
+        if (string.IsNullOrWhiteSpace(raw) || raw.Length > 20_000) return null;
+        try
+        {
+            var bang = JsonSerializer.Deserialize<Dictionary<Guid, int>>(raw);
+            if (bang == null || bang.Count == 0) return null;
+            var cuaBai = quiz.Questions.Select(q => q.Id).ToHashSet();
+            var sach = bang
+                .Where(kv => cuaBai.Contains(kv.Key) && kv.Value is 0 or 1
+                             && answers is not null && answers.TryGetValue(kv.Key, out var a) && !string.IsNullOrWhiteSpace(a))
+                .ToDictionary(kv => kv.Key, kv => kv.Value);
+            return sach.Count == 0 ? null : JsonSerializer.Serialize(sach);
+        }
+        catch (JsonException) { return null; }
     }
 
     /// <summary>

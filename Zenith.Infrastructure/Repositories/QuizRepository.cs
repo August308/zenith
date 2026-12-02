@@ -100,8 +100,17 @@ public class QuizRepository : BaseRepository<Quiz>, IQuizRepository
     // 🆕 (2026-09-19) Phép gộp chạy DƯỚI cơ sở dữ liệu — xem chú thích ở IQuizRepository.
     // Average(a => (double)a.Score): ép kiểu ngay trong biểu thức để SQL Server chia số thực,
     // không thì AVG trên cột int cắt cụt phần thập phân và điểm trung bình luôn bị làm tròn xuống.
+    //
+    // 🔧 (2026-11-25, đợt 45) CHỈ LƯỢT ĐẦU của mỗi bài, và BỎ bài "Làm lại câu sai".
+    // Bản cũ gộp MỌI lượt: nộp lại một bài đã xem đáp án mười lần là kéo điểm trung bình về gần 100 và số "bài đã làm"
+    // tăng mười — XP đã chặn nộp lại từ đợt 11 nhưng bảng xếp hạng thì chưa. NOT EXISTS "có lượt sớm hơn trên cùng bài"
+    // chạy trên chỉ mục (UserId, QuizId, CompletedAt) có sẵn của QuizAttempts. Hai lượt trùng đúng từng tick đồng hồ thì
+    // cả hai được tính — chấp nhận, vì nộp trùng đã bị gộp ở SubmitQuizCommandHandler (CuaSoNopTrung).
+    // Lọc kỳ (since) áp lên CHÍNH lượt đầu: làm lại trong tuần này một bài đã làm từ tuần trước không đưa ai lên bảng tuần.
     public async Task<IReadOnlyList<LeaderboardRow>> GetLeaderboardRowsAsync(DateTime? since, CancellationToken ct = default)
         => await _db.QuizAttempts.AsNoTracking()
+            .Where(a => a.Quiz.RetryOfAttemptId == null)
+            .Where(a => !_db.QuizAttempts.Any(b => b.UserId == a.UserId && b.QuizId == a.QuizId && b.CompletedAt < a.CompletedAt))
             .Where(a => since == null || a.CompletedAt >= since)
             .GroupBy(a => a.UserId)
             .Select(g => new LeaderboardRow(

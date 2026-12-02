@@ -63,6 +63,18 @@ public class Quiz : BaseEntity
     /// </summary>
     public bool IsPublished { get; set; }
 
+    /// <summary>
+    /// 🆕 (2026-11-25, đợt 45) Bài này do "Làm lại câu sai" tạo ra từ LƯỢT LÀM nào (NULL = bài thường).
+    ///
+    /// ━━ VÌ SAO CẦN ĐÁNH DẤU ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    /// Trước đợt 45 bài làm lại không khác gì một bài mới, nên lượt đầu của nó được trọn XP và được đưa vào bảng xếp
+    /// hạng. Mà bài làm lại gồm đúng những câu người học VỪA XEM ĐÁP ÁN ở trang Kết quả ⇒ bấm "Làm lại câu sai" N lần
+    /// trên cùng một lượt, nộp đúng hết, là +50 XP mỗi lần, không giới hạn. Có cột này thì:
+    ///   • bấm lại trên cùng một lượt trả về đúng bài đã tạo (chỉ mục duy nhất UserId + RetryOfAttemptId);
+    ///   • lượt làm bài làm lại không cộng XP và không vào bảng xếp hạng — nó là luyện tập, không phải đo năng lực.
+    /// </summary>
+    public Guid? RetryOfAttemptId { get; set; }
+
     // Navigation
     public User User { get; set; } = null!;
     public Document? Document { get; set; }

@@ -182,3 +182,33 @@ Render giữ nguyên bản đang chạy. Migration mới tự áp dụng lúc kh
 
 `Dockerfile` · `.dockerignore` · `render.yaml` · `.github/workflows/ci.yml` (job `docker`) ·
 `tools/kiem-tra/smoke_test.py` · `Zenith.Web/Program.cs` (các mục đánh dấu 🆕 đợt 33) · `BAN-GIAO.md` mục 6q.
+
+---
+
+## 9. 🆕 Chuẩn bị buổi chấm online (đợt 47, 30/11/2026)
+
+Yêu cầu của giảng viên: kho GitHub đủ mã + README + script CSDL; web chạy online, có dữ liệu mẫu và **tài khoản thử nghiệm cho
+từng vai trò**. Làm theo thứ tự:
+
+1. **Đẩy mã**: bấm đúp `DAY-LEN-GITHUB.cmd`. Ngoài build + test, nó quét khoá API trong **mọi commit cũ** (kho sắp công khai).
+   Báo `SACH` mới push; báo nghi vấn thì dừng — gửi `log-quet-khoa.txt` cho Claude (tệp chỉ có tên tệp, không có giá trị khoá).
+2. **Thêm biến trên Render** (*Environment → Add Environment Variable*), mật khẩu tự đặt, tối thiểu 8 ký tự:
+
+   | Biến | Giá trị |
+   |---|---|
+   | `DemoAccounts__Student__Email` | `sinhvien.demo@example.com` (đúng như README) |
+   | `DemoAccounts__Student__Password` | đúng mật khẩu Sinh viên ghi trong README |
+   | `DemoAccounts__Admin__Email` | `admin.demo@example.com` |
+   | `DemoAccounts__Admin__Password` | mật khẩu riêng — chỉ ghi trong báo cáo nộp thầy, **không** đưa vào README |
+
+   *Save* → Render tự khởi động lại. **Xong khi** tab Logs có `DemoAccountSeeder: đã tạo tài khoản thử nghiệm Student …`,
+   `… Admin …` và `đã gieo dữ liệu mẫu (20 lượt làm bài, …)`.
+3. **Đăng nhập thử cả hai tài khoản** trên web thật: Sinh viên thấy Tổng quan có chuỗi ngày học, Phân tích có biểu đồ, Khoá học có
+   "Nhập môn Cơ sở dữ liệu (khoá học mẫu)"; Admin thấy khoá học đó trong Quản trị › Khoá học.
+4. **Chuyển kho sang công khai** (chỉ sau khi bước 1 báo `SACH`): GitHub → kho `zenith` → *Settings* → cuối trang *Danger Zone* →
+   *Change repository visibility* → *Public*.
+5. **Sáng ngày chấm**: mở trang trước 5 phút để Render thức dậy; vào cloud.qdrant.io kiểm cụm đang chạy (không *Paused*).
+
+Hành vi của tài khoản thử nghiệm (để trả lời nếu thầy hỏi): mỗi lần khởi động, tài khoản được mở khoá và **đặt lại đúng mật khẩu
+đã công bố** nếu người trước đổi; dữ liệu học mẫu được gieo lại khi đã cũ hơn 1 ngày (để chuỗi ngày học tính tới hôm nay); khoá học
+mẫu chỉ tạo khi chưa có. Tài liệu mẫu không có tệp gốc nên nút "Xử lý lại" không áp dụng cho chúng. Mã: `DemoAccountSeeder.cs`.

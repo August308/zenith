@@ -1,0 +1,104 @@
+@model Zenith.Web.Controllers.AdminModelEvalController.PageModel
+@using Zenith.Application.Features.Analysis
+@{
+    ViewData["Title"] = "Đánh giá mô hình điểm yếu";
+    var inv = System.Globalization.CultureInfo.InvariantCulture;
+    string F3(double v) => v.ToString("0.000", inv);
+    string Pct(double v) => (v * 100).ToString("0", inv) + "%";
+    // Mô hình tốt nhất theo từng độ đo — đánh dấu bằng chữ đậm + chữ ẩn cho trình đọc màn hình, không chỉ bằng màu.
+    ModelEvaluation.Model? TotNhat(ModelEvaluation.Report r, Func<ModelEvaluation.Metrics, double> f, bool caoHonLaTot)
+        => r.Models.Count == 0 ? null : (caoHonLaTot ? r.Models.OrderByDescending(f) : r.Models.OrderBy(f)).First().Model;
+    string LopSo(bool tot) => tot ? "td-num me-num is-best" : "td-num me-num";
+}
+
+@await Html.PartialAsync("_AdminTabs", "model")
+
+<div class="td-page-head">
+    <div>
+        <div class="td-eyebrow">Quản trị</div>
+        <h1 class="td-h1">Đánh giá mô hình điểm yếu</h1>
+        <p class="td-lead is-short">Mỗi cách ước lượng mức nắm dự đoán đúng đến đâu, và có kết luận đúng trên sự thật đã biết không
+            @Hint.Tip("Phát lại: đi lại lịch sử làm bài theo thời gian, ở mỗi lượt chỉ dùng dữ liệu có TRƯỚC lượt đó để dự đoán từng câu gặp lần đầu, rồi so với kết quả thật. Mô phỏng: học sinh giả có mức nắm thật biết trước, làm bài theo mô hình biết thì đúng — không biết thì đoán.", "đánh giá mô hình")</p>
+    </div>
+</div>
+
+@foreach (var (tieuDe, ghiChu, bc) in new[]
+{
+    ("Dữ liệu thật", $"{Model.LookbackDays} ngày gần nhất, bỏ bài thích ứng", Model.Real),
+    ("Học sinh mô phỏng", $"{Model.StudentsPerKind} em × 5 kiểu, hạt giống cố định", Model.Simulated),
+})
+{
+    <section class="td-panel u-mb-md" aria-labelledby="me-@tieuDe.GetHashCode()">
+        <h2 class="section-title" id="me-@tieuDe.GetHashCode()">@tieuDe <span class="td-muted-note">· @ghiChu · @bc.Learners người học · @bc.Predictions dự đoán</span></h2>
+        @if (bc.Predictions == 0)
+        {
+            <p class="u-muted">Chưa có câu nào để phát lại — cần người học làm ít nhất hai lượt có cùng chủ đề.</p>
+        }
+        else
+        {
+            var aucTot = TotNhat(bc, m => m.Auc, true);
+            var llTot = TotNhat(bc, m => m.LogLoss, false);
+            var brTot = TotNhat(bc, m => m.Brier, false);
+            var ecTot = TotNhat(bc, m => m.Ece, false);
+            <div class="td-table-wrap">
+                <table class="td-table">
+                    <thead>
+                        <tr><th scope="col">Mô hình</th><th scope="col" class="td-right-col">AUC ↑</th><th scope="col" class="td-right-col">LogLoss ↓</th><th scope="col" class="td-right-col">Brier ↓</th><th scope="col" class="td-right-col">ECE ↓</th></tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var m in bc.Models)
+                        {
+                            <tr>
+                                <th scope="row">@m.Name</th>
+                                <td class="@LopSo(m.Model == aucTot)">@F3(m.Auc)@if (m.Model == aucTot) {<span class="u-sr-only"> (tốt nhất)</span>}</td>
+                                <td class="@LopSo(m.Model == llTot)">@F3(m.LogLoss)@if (m.Model == llTot) {<span class="u-sr-only"> (tốt nhất)</span>}</td>
+                                <td class="@LopSo(m.Model == brTot)">@F3(m.Brier)@if (m.Model == brTot) {<span class="u-sr-only"> (tốt nhất)</span>}</td>
+                                <td class="@LopSo(m.Model == ecTot)">@F3(m.Ece)@if (m.Model == ecTot) {<span class="u-sr-only"> (tốt nhất)</span>}</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            var moi = bc.Of(ModelEvaluation.Model.Moi);
+            if (moi is not null && moi.Calibration.Count > 0)
+            {
+                <details class="u-mt-sm">
+                    <summary class="u-sm">Bảng hiệu chuẩn của mô hình mới — dự đoán so với thực tế theo từng ngăn</summary>
+                    <div class="td-table-wrap u-mt-sm">
+                        <table class="td-table">
+                            <thead><tr><th scope="col">Ngăn dự đoán</th><th scope="col" class="td-right-col">Số câu</th><th scope="col" class="td-right-col">Dự đoán TB</th><th scope="col" class="td-right-col">Thực tế đúng</th><th scope="col" class="td-right-col">Lệch</th></tr></thead>
+                            <tbody>
+                                @foreach (var b in moi.Calibration)
+                                {
+                                    <tr><td>@Pct(b.Lo)–@Pct(b.Hi)</td><td class="td-num me-num">@b.N</td><td class="td-num me-num">@Pct(b.MeanPredicted)</td><td class="td-num me-num">@Pct(b.Observed)</td><td class="td-num me-num">@((b.Observed - b.MeanPredicted) * 100 >= 0 ? "+" : "")@(((b.Observed - b.MeanPredicted) * 100).ToString("0", inv))</td></tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                </details>
+            }
+        }
+    </section>
+}
+
+<section class="td-panel" aria-labelledby="me-scen">
+    <h2 class="section-title" id="me-scen">Kiểm trên sự thật đã biết
+        @Hint.Tip("Mỗi kiểu học sinh là một ca từng làm hệ thống kết luận sai trước đợt 46. Cột Sai số TB: lệch tuyệt đối trung bình giữa ước lượng và mức nắm thật (điểm %). Người đoán có sai số lớn là đúng bản chất: họ biết 20% nhưng không dùng tới vì không đọc đề.", "kịch bản mô phỏng")</h2>
+    <div class="td-table-wrap">
+        <table class="td-table">
+            <thead><tr><th scope="col">Kiểu học sinh</th><th scope="col">Kỳ vọng</th><th scope="col" class="td-right-col">Đạt @Hint.Tip("Học đều: đếm theo CHỦ ĐỀ (mục tiêu ≥ 90% — khoảng tin cậy 95% thì đôi khi trượt là đúng bản chất). Các kiểu còn lại: đếm theo học sinh, phải đạt hết.", "cột đạt")</th><th scope="col" class="td-right-col">Sai số TB</th></tr></thead>
+            <tbody>
+                @foreach (var s in Model.Scenarios)
+                {
+                    var dat = s.IsOk;
+                    <tr>
+                        <th scope="row">@s.Kind</th>
+                        <td>@s.Expectation</td>
+                        <td class="td-num me-num"><span class="td-state @(dat ? "is-ok" : "is-warn")">@s.Passed/@s.Students</span></td>
+                        <td class="td-num me-num">@(s.MeanAbsError is double e ? e.ToString("0.0", inv) : "—")</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</section>

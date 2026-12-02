@@ -79,6 +79,14 @@ chỉ mất nhánh tìm theo vector (`DocumentProcessingJob`, cờ `vectorHong`)
 | Ảnh chụp định kỳ để so sánh | `Background/WeaknessSnapshotJob.cs` |
 | Luyện tập có mục tiêu vào chủ đề yếu | `Features/Practice/TargetedPractice.cs` |
 | **Gói ôn thi** (markdown: chủ đề yếu + câu sai + ghi chú) | `Features/Export/RevisionPackBuilder.cs` |
+| 🆕 (đợt 46) **Lớp bằng chứng**: lần đầu / gặp lại / làm lại trong ngày, câu gốc của bản sao, loại lượt | `Features/Analysis/LearningEvidence.cs` |
+| 🆕 Mức nắm có khoảng tin cậy, 6 mức (thêm "Chưa chắc"), sức nặng bằng chứng | `Features/Analysis/MasteryEstimate.cs` |
+| 🆕 Chẩn đoán 7 yếu tố (thêm "Thuộc đáp án"), hiểu nhầm theo nhãn phương án | `Features/Analysis/WeaknessDiagnosis.cs`, `DistractorNotes.cs` |
+| 🆕 Đoán bừa ≠ thành thạo (kiểm định nhị thức trên câu nhanh hơn thời gian đọc) | `Features/Analysis/GuessAnalysis.cs`, `ResponseDiagnosis.cs` |
+| 🆕 Tự báo độ chắc chắn từng câu (trang làm bài) | `Views/Quiz/Take.cshtml`, `SubmitQuizCommand.LamSachDoChac` |
+| 🆕 Trí nhớ theo chủ đề bằng FSRS (dự báo sắp quên) | `Features/Analysis/TopicMemory.cs` |
+| 🆕 Việc nên làm ngay + dự báo điểm thi | `Features/Analysis/NextBestAction.cs`, `ExamForecast.cs` |
+| 🆕 Đánh giá mô hình (phát lại: AUC, LogLoss, Brier, ECE) + học sinh mô phỏng — Admin › Mô hình điểm yếu | `Features/Analysis/ModelEvaluation.cs`, `StudentSimulator.cs`, `AdminModelEvalController.cs` |
 
 ## 6. Động lực học
 

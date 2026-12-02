@@ -792,6 +792,9 @@ namespace Zenith.Infrastructure.Migrations
                     b.Property<int>("DifficultyLevel")
                         .HasColumnType("int");
 
+                    b.Property<string>("DistractorNotesJson")
+                        .HasColumnType("nvarchar(max)");
+
                     b.Property<string>("Explanation")
                         .HasColumnType("nvarchar(max)");
 
@@ -803,6 +806,9 @@ namespace Zenith.Infrastructure.Migrations
                         .HasColumnType("int");
 
                     b.Property<Guid>("QuizId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("SourceQuestionId")
                         .HasColumnType("uniqueidentifier");
 
                     b.Property<string>("Topic")
@@ -817,6 +823,8 @@ namespace Zenith.Infrastructure.Migrations
                         .HasColumnType("datetime2");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("SourceQuestionId");
 
                     b.HasIndex("QuizId", "Topic");
 
@@ -853,6 +861,9 @@ namespace Zenith.Infrastructure.Migrations
                     b.Property<bool>("IsPublished")
                         .HasColumnType("bit");
 
+                    b.Property<Guid?>("RetryOfAttemptId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<int?>("TimeLimitSeconds")
                         .HasColumnType("int");
 
@@ -878,6 +889,10 @@ namespace Zenith.Infrastructure.Migrations
 
                     b.HasIndex("UserId");
 
+                    b.HasIndex("UserId", "RetryOfAttemptId")
+                        .IsUnique()
+                        .HasFilter("[RetryOfAttemptId] IS NOT NULL");
+
                     b.ToTable("Quizzes");
                 });
 
@@ -893,6 +908,9 @@ namespace Zenith.Infrastructure.Migrations
 
                     b.Property<DateTime>("CompletedAt")
                         .HasColumnType("datetime2");
+
+                    b.Property<string>("ConfidenceJson")
+                        .HasColumnType("nvarchar(max)");
 
                     b.Property<int>("CorrectCount")
                         .HasColumnType("int");
@@ -941,6 +959,9 @@ namespace Zenith.Infrastructure.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<string>("AdaptiveAnswersJson")
+                        .HasColumnType("nvarchar(max)");
+
                     b.Property<DateTime?>("ConsumedAt")
                         .HasColumnType("datetime2");
 
@@ -948,6 +969,10 @@ namespace Zenith.Infrastructure.Migrations
                         .HasColumnType("datetime2");
 
                     b.Property<Guid>("QuizId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("ServedQuestionId")
+                        .IsConcurrencyToken()
                         .HasColumnType("uniqueidentifier");
 
                     b.Property<DateTime>("StartedAt")

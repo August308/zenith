@@ -24,7 +24,7 @@ public interface IUnitOfWork : IDisposable
 
     // 🆕 (2026-09-12, đợt 10) Khoá học, cảnh báo, hỗ trợ. Dùng thẳng IRepository<T> chung —
     // chưa có truy vấn riêng nào đáng một interface riêng; khi cần thì tách ra như StudyReminders.
-    IRepository<Entities.Course> Courses { get; }
+    ICourseRepository Courses { get; }   // 🔧 (2026-11-25, đợt 45) thêm phép đếm cho trang danh mục
     /// <summary>Sửa/xoá TỪNG câu hỏi khi Admin duyệt quiz khoá học (IQuizRepository chỉ nạp cả bài, không theo dõi).</summary>
     IRepository<Entities.Question> Questions { get; }
     IRepository<Entities.Enrollment> Enrollments { get; }

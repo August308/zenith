@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Zenith.Web.Helpers;   // 🆕 (đợt 45) RequestKind.WantsJsonError
 
 namespace Zenith.Web.Middleware;
 
@@ -60,10 +61,11 @@ public class GlobalExceptionMiddleware
             //
             // Xét CẢ HAI dấu hiệu: X-Requested-With cho mọi thứ đi qua zenithFetch, Accept cho
             // những nơi gọi tự đặt tiêu đề (thien-dinh.js) và cho công cụ bên ngoài.
-            var laGoiNen = string.Equals(context.Request.Headers["X-Requested-With"], "fetch",
-                                         StringComparison.OrdinalIgnoreCase)
-                           || context.Request.Headers.Accept.ToString()
-                                     .Contains("application/json", StringComparison.OrdinalIgnoreCase);
+            //
+            // 🔧 (2026-11-25, đợt 45) Quy tắc này nay ở RequestKind.WantsJsonError — dùng chung với nhánh
+            // UseStatusCodePages trong Program.cs. Hai bản chép tay trước đây đã lệch nhau (bản này so tiêu đề không
+            // phân biệt hoa thường, bản kia có).
+            var laGoiNen = context.Request.WantsJsonError();
 
             if (laGoiNen)
             {

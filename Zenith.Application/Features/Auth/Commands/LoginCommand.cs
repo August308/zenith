@@ -46,7 +46,8 @@ public class LoginCommandHandler
 
         var accessToken  = _jwt.GenerateAccessToken(user);
         var refreshToken = _jwt.GenerateRefreshToken();
-        user.RefreshToken       = refreshToken;
+        // 🔧 (2026-11-25, đợt 45) CSDL chỉ giữ bản BĂM; token gốc chỉ đi vào cookie — xem TokenHash.
+        user.RefreshToken       = TokenHash.Of(refreshToken);
         user.RefreshTokenExpiry = DateTime.UtcNow.AddDays(AuthLimits.RefreshTokenDays);
         user.LastLogin          = DateTime.UtcNow;
 

@@ -66,6 +66,23 @@ services:
       - key: Admin__FullName
         value: Quản trị viên
 
+      # ── 🆕 (2026-11-30, đợt 47) Tài khoản THỬ NGHIỆM cho giảng viên chấm (DemoAccountSeeder) ──────────────────────
+      # Mỗi lần khởi động: tạo nếu chưa có, mở khoá + đặt lại mật khẩu nếu người chấm trước đã đổi, gieo dữ liệu mẫu 30
+      # ngày (gieo lại khi đã cũ hơn 1 ngày) và một khoá học mẫu đã ghi danh sẵn. Bỏ trống Email/Password của vai trò nào
+      # thì vai trò đó không được tạo. Mật khẩu ≥ 8 ký tự. Admin thử nghiệm nên KHÁC tài khoản Admin chính ở trên.
+      - key: DemoAccounts__Student__Email
+        sync: false
+      - key: DemoAccounts__Student__Password
+        sync: false
+      - key: DemoAccounts__Student__FullName
+        value: Sinh viên thử nghiệm
+      - key: DemoAccounts__Admin__Email
+        sync: false
+      - key: DemoAccounts__Admin__Password
+        sync: false
+      - key: DemoAccounts__Admin__FullName
+        value: Quản trị viên thử nghiệm
+
       # ── AI ──────────────────────────────────────────────────────────────────────────────────────────────────────
       - key: Gemini__ApiKey                 # khoá OpenRouter (sk-or-v1-...)
         sync: false

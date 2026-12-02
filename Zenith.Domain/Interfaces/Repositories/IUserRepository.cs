@@ -5,8 +5,13 @@ namespace Zenith.Domain.Interfaces.Repositories;
 public interface IUserRepository : IRepository<User>
 {
     Task<User?> GetByEmailAsync(string email, CancellationToken ct = default);
-    Task<User?> GetByRefreshTokenAsync(string refreshToken, CancellationToken ct = default);
-    Task<User?> GetByResetTokenAsync(string token, CancellationToken ct = default);
+    /// <summary>
+    /// 🔧 (2026-11-25, đợt 45) Tham số là BẢN BĂM của token (Application.Common.TokenHash.Of), không phải token gốc:
+    /// cột Users.RefreshToken / PasswordResetToken chỉ còn giữ bản băm. Truyền token gốc vào đây sẽ không khớp dòng nào.
+    /// </summary>
+    Task<User?> GetByRefreshTokenAsync(string refreshTokenHash, CancellationToken ct = default);
+    /// <summary>Xem <see cref="GetByRefreshTokenAsync"/> — tham số là bản băm. Chỉ trả người có token còn hạn.</summary>
+    Task<User?> GetByResetTokenAsync(string resetTokenHash, CancellationToken ct = default);
     Task<bool> EmailExistsAsync(string email, CancellationToken ct = default);
 
     /// <summary>

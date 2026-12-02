@@ -29,10 +29,12 @@
     // `new[] { 7, 30, 90 }` trong header @@foreach — dấu ngoặc nhọn của khởi tạo mảng
     // nằm ngay chỗ Razor đang tìm điểm mở thân vòng lặp, rất dễ phân tích nhầm.
     var mocNgay = new[] { 7, 30, 90 };
+    string So0(double v) => Math.Round(v, MidpointRounding.AwayFromZero).ToString("0", System.Globalization.CultureInfo.InvariantCulture);
 
-    // Bảng màu cố định theo vị trí — phải ổn định giữa các lần tải trang, nếu không thì mỗi
-    // lần vào trang chủ đề lại đổi màu và người xem không đối chiếu được với lần trước.
-    var trendColors = new[] { "#7C3AED", "#2563EB", "#059669", "#D97706", "#DC2626" };
+    // 🔧 (2026-11-25, đợt 45) BỎ bảng màu viết cứng (#7C3AED tím, #2563EB…) ở đây. Nó không đổi theo sáng/tối và
+    // lệch hẳn bộ màu đơn sắc + xanh trời của giao diện. Màu đường nay do script bên dưới đọc từ token --chart-1..5 và
+    // --danger (zenith-ui.css, có ở cả hai chế độ) và tô lại khi người dùng đổi giao diện. Màu vẫn gắn theo VỊ TRÍ chủ
+    // đề (chủ đề thứ i luôn là --chart-i) nên ổn định giữa các lần tải trang, như yêu cầu cũ.
 
     // ⚠️ Toàn bộ dữ liệu biểu đồ được TUẦN TỰ HOÁ THÀNH JSON ngay tại đây, rồi nhúng bằng
     // đúng MỘT lệnh @@Html.Raw. Cách này thay cho việc ghép chuỗi JavaScript bằng tay trong
@@ -69,7 +71,6 @@
             data = trend.Points
                 .Select(p => p.TopicScores.TryGetValue(topic, out var v) ? (double?)Math.Round(v, 0) : null)
                 .ToList(),
-            borderColor = trendColors[i % trendColors.Length],
             backgroundColor = "transparent",
             borderWidth = 2,
             tension = 0.3,
@@ -83,7 +84,8 @@
     {
         label = "Điểm rủi ro",
         data = trend.Points.Select(p => (double?)Math.Round(p.RiskScore, 0)).ToList(),
-        borderColor = "#EF4444",
+        // Đánh dấu đường rủi ro để script tô bằng --danger (khác bảng màu chủ đề). Chart.js bỏ qua thuộc tính lạ.
+        zRisk = true,
         backgroundColor = "transparent",
         borderWidth = 2,
         borderDash = new[] { 6, 4 },
@@ -141,9 +143,91 @@ else
        đoán 6 yếu tố + ca chữa + lịch kiểm lại (Analysis/_WeaknessProfile.cshtml). Các phần bên dưới (kế hoạch, xu
        hướng, radar, hiểu nhầm, gốc rễ) giữ nguyên làm số liệu bổ trợ. *@
     @* Đang ở NGỮ CẢNH MÃ (thân else, ngay sau các câu var) ⇒ viết if/await trơn, không có "@" đứng trước. *@
+    @* ══ 🆕 (2026-11-30, đợt 46) MỘT VIỆC NÊN LÀM NGAY + DỰ BÁO ĐIỂM ═══════════════════════════════════════════════
+       Trang có ba danh sách việc (hồ sơ, kế hoạch ôn, gợi ý) — đúng cả, nhưng người mở trang cần MỘT câu trả lời cho
+       "giờ làm gì". NextBestAction chọn đúng một việc theo thứ tự có lý do (kiểm lại đến hạn → ca dở → chủ đề yếu có tác
+       động lớn nhất tới điểm dự báo → sắp quên → chưa chắc). Bên cạnh là con số người học quan tâm nhất: thi hôm nay
+       được khoảng bao nhiêu (ExamForecast), kèm khoảng — không bao giờ một con số trơn. *@
+    var viec = ViewBag.NextAction as Zenith.Application.Features.Analysis.NextBestAction.Choice;
+    var duBao = Model.Forecast;
+    var inv = System.Globalization.CultureInfo.InvariantCulture;
+    if (viec is not null)
+    {
+        <section class="nba" aria-labelledby="nba-title">
+            <div class="nba-main">
+                <div class="td-eyebrow">Việc nên làm ngay</div>
+                <h2 class="nba-title" id="nba-title">@viec.Title</h2>
+                <p class="nba-reason">@viec.Reason</p>
+                <div class="nba-act">
+                    @if (viec.Href is not null)
+                    {
+                        <a class="btn btn-primary" href="@viec.Href">@viec.Button @Icon.Show("arrow-right")</a>
+                    }
+                    else if (viec.OpenCaseTopic is not null)
+                    {
+                        <form method="post" action="/tutor/case/open" class="m-0">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="topic" value="@viec.OpenCaseTopic" />
+                            <input type="hidden" name="documentId" value="@viec.DocumentId" />
+                            <button type="submit" class="btn btn-primary">@viec.Button @Icon.Show("arrow-right")</button>
+                        </form>
+                    }
+                    else if (viec.PracticeTopic is not null)
+                    {
+                        <form asp-controller="Analysis" asp-action="Practice" method="post" class="m-0">
+                            <input type="hidden" name="topic" value="@viec.PracticeTopic" />
+                            <input type="hidden" name="asFlashcards" value="@viec.AsFlashcards.ToString().ToLowerInvariant()" />
+                            <button type="submit" class="btn btn-primary">@viec.Button @Icon.Show("arrow-right")</button>
+                        </form>
+                    }
+                </div>
+                @if (viec.Caution is not null)
+                {
+                    <p class="nba-caution">@Icon.Show("alert") @viec.Caution</p>
+                }
+            </div>
+            @if (duBao is not null)
+            {
+                // Dải tối thiểu 1% cho thấy được, và kẹp mép trái ≤ 99% để dải không tràn khỏi thanh khi dự báo sát 100.
+                var trai = Math.Min(duBao.Low, 99).ToString("0.#", inv);
+                var rong = Math.Max(1, duBao.High - Math.Min(duBao.Low, 99)).ToString("0.#", inv);
+                var giua = Math.Clamp(duBao.Expected, 0, 100).ToString("0.#", inv);
+                <aside class="nba-forecast" aria-label="Dự báo điểm nếu thi hôm nay">
+                    <div class="nba-fc-label">Nếu thi hôm nay
+                        @Hint.Tip("Giả định đề hỏi các chủ đề theo đúng tỉ trọng bạn đã gặp. Mỗi chủ đề: xác suất làm đúng = mức nắm (đã trừ may rủi) + phần đoán trúng khi chưa biết. Chủ đề chưa đủ dữ liệu được tính ở mức 50% với khoảng 0–100%, nên khoảng dự báo rộng ra đúng bằng phần chưa biết.", "dự báo điểm")</div>
+                    <div class="nba-fc-value">≈ @So0(duBao.Expected)<span>/100</span></div>
+                    <div class="nba-fc-range" role="img" aria-label="Khoảng dự báo @So0(duBao.Low) đến @So0(duBao.High) điểm">
+                        <span class="nba-fc-band" style="left:@trai%;width:@rong%"></span>
+                        <span class="nba-fc-mark" style="left:@giua%"></span>
+                    </div>
+                    <div class="nba-fc-sub">Khoảng @So0(duBao.Low)–@So0(duBao.High) điểm</div>
+                    @if (!duBao.IsReliable)
+                    {
+                        <div class="nba-fc-note">Tham khảo — mới @So0(duBao.CoveragePercent)% đề nằm ở chủ đề đủ dữ liệu.</div>
+                    }
+                    else if (duBao.BestTopic is not null && duBao.BestTopicGain >= 1)
+                    {
+                        <div class="nba-fc-note">Ôn «@duBao.BestTopic» lên mức vững: +@So0(duBao.BestTopicGain) điểm dự báo.</div>
+                    }
+                </aside>
+            }
+        </section>
+    }
+
     if (ViewBag.Profile is Zenith.Application.Features.Analysis.Remediation.RemediationService.Profile hoSo)
     {
         await Html.RenderPartialAsync("_WeaknessProfile", hoSo);
+    }
+
+    @* 🆕 (đợt 46) Nói rõ phần bằng chứng KHÔNG được tính, để "làm lại thì hết yếu" không còn là kỳ vọng ngầm. *@
+    if (Model.Evidence.TotalRepeats > 0)
+    {
+        <p class="td-muted-note u-mb-md">@Icon.Show("repeat") @Model.Evidence.TotalRepeats lần làm lại câu đã gặp không được tính vào mức nắm
+            @Hint.Tip("Mức nắm chỉ tính LẦN ĐẦU bạn gặp mỗi câu. Làm lại ngay sau khi xem đáp án (" + Model.Evidence.SameDayRepeats + " lần) không tính là bằng chứng gì; làm lại sau ít nhất một ngày (" + Model.Evidence.DelayedRepeats + " lần) được dùng để ước lượng trí nhớ và phát hiện việc nhớ đáp án. Muốn mức nắm tăng, hãy làm câu MỚI.", "lần làm lại")</p>
+    }
+    if (Model.Guessing is { LooksFluent: true } nhanh)
+    {
+        <p class="td-muted-note u-mb-md">@Icon.Show("bolt") @nhanh.RapidCorrect/@nhanh.RapidAnswers câu bạn trả lời rất nhanh đều đúng — được ghi nhận là thành thạo, không phải đoán.</p>
     }
     <h2 class="wp-more-title">Số liệu bổ trợ <span class="td-muted-note">· độ chính xác @overallAccuracy% · rủi ro @Model.RiskScore.ToString("F0")/100 (@riskLabel) · @Model.TopicStats.Count chủ đề</span></h2>
 
@@ -445,11 +529,13 @@ else
                 // LevelColor còn có "blue" cho mức "Khá". Kết quả: cùng một chủ đề "Khá" hiện
                 // XANH LÁ ở danh sách này nhưng XANH DƯƠNG ở khối "Xem tất cả" ngay bên dưới,
                 // hai màu cho một mức trên cùng một màn hình.
+                // 🔧 (2026-11-30, đợt 46) Thêm "blue" (mức "Chưa chắc") và "gray" (trước là "grey" — không khớp lớp nào).
                 var thanhClass = topic.LevelColor switch
                 {
                     "red" => "is-danger",
                     "yellow" => "is-warning",
-                    "grey" => "is-muted",
+                    "blue" => "is-info",
+                    "gray" => "is-muted",
                     _ => "is-success"
                 };
                 var nhanClass  = "badge-" + topic.LevelColor;
@@ -461,7 +547,9 @@ else
                                chữ nhỏ dưới MỖI chủ đề, năm chủ đề thành mười lăm dòng cần lướt qua. *@
                             @Hint.Tip(topic.RangeText
                                 + (topic.AbilityPredicted.HasValue ? "\nTrình độ: " + topic.AbilityPredicted.Value.ToString("F0") + "% trên câu độ khó trung bình." : "")
-                                + (topic.AbilityVsAccuracyNote != null ? "\n" + topic.AbilityVsAccuracyNote : ""), topic.Topic)
+                                + (topic.AbilityVsAccuracyNote != null ? "\n" + topic.AbilityVsAccuracyNote : "")
+                                + (topic.MemoryText != null ? "\n" + topic.MemoryText + "." : "")
+                                + (topic.RepeatAnswers + topic.IgnoredRepeats > 0 ? "\n" + (topic.RepeatAnswers + topic.IgnoredRepeats) + " lần làm lại câu cũ không tính vào mức nắm." : ""), topic.Topic)
                         </span>
                         <span class="badge @nhanClass" title="@topic.RangeText">@topic.Level</span>
                     </div>
@@ -502,7 +590,8 @@ else
                             {
                                 "red" => "is-danger",
                                 "yellow" => "is-warning",
-                                "grey" => "is-muted",
+                                "blue" => "is-info",
+                                "gray" => "is-muted",
                                 _ => "is-success"
                             };
                             var nhanClass2  = "badge-" + topic.LevelColor;
@@ -649,7 +738,28 @@ else
                 const v = (s.getPropertyValue(ten) || '').trim();
                 return v.length > 0 ? v : duPhong;
             };
-            return { chu: lay('--text-secondary', '#8A97AB'), luoi: lay('--border', 'rgba(120,160,230,.16)') };
+            // 🔧 (2026-11-25, đợt 45) Màu DỮ LIỆU cũng đọc từ token (--chart-1..5, --chart-1-fill, --danger) thay cho mã
+            // màu viết cứng. Dự phòng chỉ dùng khi tệp CSS chưa tải được — trang vẫn vẽ, không vỡ.
+            return {
+                chu: lay('--text-secondary', '#8A97AB'),
+                luoi: lay('--border', 'rgba(120,160,230,.16)'),
+                chuoi: [1, 2, 3, 4, 5].map(i => lay('--chart-' + i, '#3AA8E8')),
+                nen1: lay('--chart-1-fill', 'rgba(58,168,232,.14)'),
+                ruiRo: lay('--danger', '#FB7185')
+            };
+        }
+        // Tô màu dữ liệu theo token: chủ đề thứ i ⇒ --chart-(i+1), đường rủi ro ⇒ --danger. Gọi lúc vẽ và lúc đổi giao diện.
+        function toMauDuLieuXuHuong(datasets, m) {
+            let thu = 0;
+            datasets.forEach(d => {
+                d.borderColor = d.zRisk ? m.ruiRo : m.chuoi[thu++ % m.chuoi.length];
+                d.pointBackgroundColor = d.borderColor;
+            });
+        }
+        function toMauDuLieuRadar(ds, m) {
+            ds.backgroundColor = m.nen1;
+            ds.borderColor = m.chuoi[0];
+            ds.pointBackgroundColor = m.chuoi[0];
         }
         let radarChart = null;
         let trendChart = null;
@@ -659,6 +769,7 @@ else
                 const r = radarChart.options.scales.r;
                 r.ticks.color = m.chu; r.pointLabels.color = m.chu;
                 r.grid.color = m.luoi; r.angleLines.color = m.luoi;
+                toMauDuLieuRadar(radarChart.data.datasets[0], m);
                 radarChart.update('none');
             }
             if (trendChart) {
@@ -667,6 +778,7 @@ else
                 sc.yRisk.ticks.color = m.chu; sc.yRisk.title.color = m.chu;
                 sc.x.ticks.color = m.chu;     sc.x.grid.color = m.luoi;
                 trendChart.options.plugins.legend.labels.color = m.chu;
+                toMauDuLieuXuHuong(trendChart.data.datasets, m);
                 trendChart.update('none');
             }
         }
@@ -681,22 +793,21 @@ else
             const gridColor = mau.luoi;
             const labelColor = mau.chu;
             const ctx = canvasEl.getContext("2d");
+            const radarDs = {
+                label: "Độ chính xác (%)",
+                @* 🔧 (2026-09-18, đợt 15) Vẽ theo điểm ĐÃ TRỪ MAY RỦI và có trọng số thời
+                   gian, không phải tỉ lệ thô — nếu không, người tung đồng xu ở câu
+                   Đúng/Sai vẫn vẽ ra một hình ngũ giác đẹp đẽ ở mức 50%. *@
+                data: [@string.Join(",", Model.TopicStats.Select(t => t.AdjustedPercent.ToString("F0", System.Globalization.CultureInfo.InvariantCulture)))],
+                borderWidth: 2,
+                pointRadius: 4,
+            };
+            toMauDuLieuRadar(radarDs, mau);   // 🔧 (đợt 45) màu từ token, không còn rgba tím viết cứng
             radarChart = new Chart(ctx, {
                 type: "radar",
                 data: {
                     labels: @Html.Raw(radarLabels),
-                    datasets: [{
-                        label: "Độ chính xác (%)",
-                        @* 🔧 (2026-09-18, đợt 15) Vẽ theo điểm ĐÃ TRỪ MAY RỦI và có trọng số thời
-                           gian, không phải tỉ lệ thô — nếu không, người tung đồng xu ở câu
-                           Đúng/Sai vẫn vẽ ra một hình ngũ giác đẹp đẽ ở mức 50%. *@
-                        data: [@string.Join(",", Model.TopicStats.Select(t => t.AdjustedPercent.ToString("F0", System.Globalization.CultureInfo.InvariantCulture)))],
-                        backgroundColor: "rgba(124, 58, 237, 0.12)",
-                        borderColor: "rgba(124, 58, 237, 0.85)",
-                        borderWidth: 2,
-                        pointBackgroundColor: "rgba(37, 99, 235, 1)",
-                        pointRadius: 4,
-                    }]
+                    datasets: [radarDs]
                 },
                 options: {
                     responsive: true,
@@ -732,12 +843,14 @@ else
             const mau2 = mauBieuDo();
             const grid2 = mau2.luoi;
             const label2 = mau2.chu;
+            const trendDs = @Html.Raw(trendDatasetsJson);
+            toMauDuLieuXuHuong(trendDs, mau2);   // 🔧 (đợt 45) màu từ token --chart-*, không viết cứng ở máy chủ
 
             trendChart = new Chart(trendEl.getContext("2d"), {
                 type: "line",
                 data: {
                     labels: @Html.Raw(trendLabels),
-                    datasets: @Html.Raw(trendDatasetsJson)
+                    datasets: trendDs
                 },
                 options: {
                     responsive: true,

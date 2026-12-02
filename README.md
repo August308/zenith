@@ -1,160 +1,259 @@
-# ⚡ Zenith — AI Student Operating System
+# Zenith — Nền tảng học tập cá nhân hoá bằng AI
 
-> Nền tảng học tập AI cá nhân hóa — Capstone Project HUTECH 2026  
-> Sinh viên: Huỳnh Huy · MSSV: 2380600811 · GVHD: ThS. Trịnh Đông Thạch Trúc
+> Đồ án chuyên ngành — Trường Đại học Công nghệ TP.HCM (HUTECH), 2026
+> Sinh viên thực hiện: **Huỳnh Huy** · MSSV 2380600811 · Lớp 23DTHJA1
+> Giảng viên hướng dẫn: **ThS. Trịnh Đông Thạch Trúc**
 
----
-
-## Tính năng chính
-
-> 📚 **Danh mục đầy đủ kèm tệp nguồn: [TINH-NANG.md](TINH-NANG.md)** — bảng dưới chỉ là phần nổi.
-
-| Module | Mô tả |
-|--------|-------|
-| 📄 **Hỏi đáp có dẫn nguồn** | Tải PDF/DOCX/PPTX → hỏi AI (một tài liệu, mọi tài liệu, hoặc cả khoá học), đọc và hỏi song song trên một màn, câu trả lời kèm chip nguồn bấm được, có kiểm chứng bám nguồn và bảng "vì sao AI trả lời vậy" |
-| 🔎 **Tìm kiếm lai** | Vector (Qdrant) + BM25, trộn RRF, xếp hạng lại bằng cross-encoder |
-| 🧠 **Quiz AI** | Sinh từ tài liệu · thích ứng theo năng lực · thi thử có đếm giờ · làm lại câu sai · "vì sao mình sai?" |
-| ⚔️ **Thi đấu 1-1** | Hai người cùng làm một đề theo thời gian thực (SignalR) |
-| 🃏 **Flashcard FSRS v5** | Ôn ngắt quãng, tham số được huấn luyện lại theo chính người học |
-| 📊 **Phân tích điểm yếu** | Thống kê theo chủ đề · xu hướng · luyện tập có mục tiêu · xuất gói ôn thi |
-| 📅 **Lịch học** | Tự đặt lịch, hệ thống đề nghị, và **lịch ôn ngược từ ngày thi** |
-| 🎓 **Khoá học** | Ghi danh, đề thi cuối khoá, bảng giám sát chuyên cần, cảnh báo, hộp thư hỗ trợ |
-| ⚡ **Động lực học** | XP/cấp độ · chuỗi ngày + bản đồ nhiệt · 15 huy hiệu · bảng xếp hạng · thử thách hằng ngày |
-| 📝 **Ra đề thi** | Ngân hàng câu hỏi 4 mức nhận thức · ma trận đề · trộn tới 24 mã đề · bản in + Word · ca thi vào bằng mã, máy chủ giữ đồng hồ · phân tích câu hỏi sau thi (độ khó, độ phân biệt, KR-20) |
-| 🎬 **Chế độ trình diễn** | Một nút gieo 30 ngày dữ liệu mẫu để demo, và một nút dọn sạch |
+| | |
+|---|---|
+| **Bản chạy online** | https://zenith-fnon.onrender.com |
+| **Mã nguồn** | https://github.com/August308/zenith |
+| **Kiểm tra máy chủ** | https://zenith-fnon.onrender.com/healthz (trả `Healthy` khi tiến trình web đang chạy) |
 
 ---
 
-## Tech Stack
+## 1. Giới thiệu đề tài
+
+Sinh viên ôn thi thường gặp ba vấn đề: tài liệu nhiều nhưng không biết hỏi ai khi đọc không hiểu, tự làm đề nhưng không biết mình
+yếu ở đâu, và ôn dồn sát ngày thi rồi quên nhanh. **Zenith** gom việc học quanh chính tài liệu của người học:
+
+1. Tải tài liệu (PDF, DOCX, PPTX) lên → hệ thống tự đọc, chia đoạn, đánh chỉ mục.
+2. **Hỏi đáp có dẫn nguồn (RAG)**: mỗi câu trả lời kèm đoạn trích bấm được để kiểm lại trong tài liệu gốc.
+3. **Sinh quiz, thẻ ghi nhớ, sơ đồ tư duy** từ tài liệu; quiz thích ứng theo năng lực (IRT), thẻ ôn theo lịch ngắt quãng FSRS.
+4. **Phân tích điểm yếu** theo từng chủ đề từ chính lịch sử làm bài: mức nắm có khoảng tin cậy, phân biệt "đoán bừa" với
+   "làm nhanh vì giỏi", phát hiện quên, hiểu nhầm, học thuộc đáp án — rồi đề xuất việc nên làm ngay và lộ trình chữa.
+5. **Khoá học và ra đề thi** cho vai trò quản trị: giao tài liệu/quiz cho lớp, theo dõi chuyên cần, ma trận đề, nhiều mã đề, ca thi có
+   đồng hồ phía máy chủ, phân tích câu hỏi sau thi.
+
+Danh mục đầy đủ từng tính năng kèm tệp nguồn: [TINH-NANG.md](TINH-NANG.md).
+
+---
+
+## 2. Dùng thử bản online
+
+**Lưu ý trước khi mở:** web chạy trên gói miễn phí của Render, máy chủ **ngủ sau 15 phút không có ai truy cập**. Lần mở đầu tiên có
+thể hiện trang "Application loading" khoảng 30–60 giây trong lúc máy chủ khởi động — đợi rồi tải lại trang là vào được.
+
+### Tài khoản thử nghiệm
+
+| Vai trò | Email | Mật khẩu | Có sẵn |
+|---|---|---|---|
+| **Sinh viên** | `sinhvien.demo@example.com` | `ZenithDemo@2026` | 30 ngày dữ liệu học mẫu (tài liệu, 20 lượt làm bài, thẻ ghi nhớ, chuỗi ngày học), đã ghi danh khoá học mẫu |
+| **Quản trị (Admin)** | `admin.demo@example.com` | *ghi trong báo cáo nộp kèm* | Chủ khoá học mẫu "Nhập môn Cơ sở dữ liệu (khoá học mẫu)" |
+
+Mật khẩu Admin không ghi ở đây vì kho mã là công khai, còn vai trò Admin xem được dữ liệu của mọi người dùng trên web.
+
+Các tài khoản này được **tự tạo lại mỗi lần máy chủ khởi động** (`DemoAccountSeeder`): nếu người dùng trước đổi mật khẩu hoặc khoá
+tài khoản, lần khởi động sau sẽ trả về đúng thông tin trong bảng; dữ liệu học mẫu được làm mới khi đã cũ hơn một ngày để chuỗi
+ngày học và biểu đồ luôn tính tới hôm nay. Muốn trải nghiệm từ đầu, có thể tự đăng ký tài khoản mới ở trang Đăng ký.
+
+### Gợi ý một lượt xem nhanh (khoảng 10 phút)
+
+| Bước | Vai trò | Vào đâu | Thấy gì |
+|---|---|---|---|
+| 1 | Sinh viên | Tổng quan | XP, chuỗi ngày học, bản đồ nhiệt, việc nên làm hôm nay |
+| 2 | Sinh viên | Phân tích | Mức nắm từng chủ đề (radar + khoảng tin cậy), nguyên nhân yếu, dự báo điểm, việc nên làm ngay |
+| 3 | Sinh viên | Khoá học → khoá học mẫu | Đọc bài giảng, làm quiz 10 câu, xem kết quả kèm giải thích và chẩn đoán từng câu |
+| 4 | Sinh viên | Thẻ ghi nhớ | Ôn các thẻ đến hạn theo lịch FSRS |
+| 5 | Sinh viên | Tài liệu → Tải lên | Tải một tệp PDF/DOCX của bạn → hỏi đáp có dẫn nguồn, tạo quiz/thẻ/sơ đồ tư duy |
+| 6 | Admin | Quản trị | Người dùng, khoá học (giao tài liệu/quiz, theo dõi học viên), ra đề thi, hộp thư hỗ trợ, mô hình điểm yếu |
+
+Các chức năng gọi AI (hỏi đáp, sinh quiz/thẻ, sơ đồ tư duy) có hạn mức 200 lượt/người/ngày để bảo vệ chi phí API.
+
+---
+
+## 3. Chức năng chính
+
+### Vai trò Sinh viên
+
+| Nhóm | Chức năng |
+|---|---|
+| Tài liệu | Tải PDF/DOCX/PPTX, xử lý nền có thanh tiến độ thời gian thực, đọc theo trang kèm mục lục, ghi chú theo đoạn, bản tóm lược, sơ đồ tư duy, tổng quan dạng âm thanh |
+| Hỏi đáp có dẫn nguồn | Hỏi trên một tài liệu, mọi tài liệu hoặc cả khoá học; tìm kiếm lai vector + từ khoá, xếp hạng lại; câu trả lời kèm trích dẫn bấm được và kiểm tra bám nguồn |
+| Quiz | Sinh từ tài liệu (trắc nghiệm, đúng/sai, điền khuyết), quiz thích ứng theo năng lực, thi thử có đếm giờ, làm lại câu sai, "vì sao mình sai?", tự báo độ chắc chắn |
+| Thẻ ghi nhớ | Tạo từ tài liệu hoặc đoạn bôi đen, ôn theo FSRS, tham số được huấn luyện lại theo chính người học |
+| Phân tích điểm yếu | Mức nắm theo chủ đề, 7 nhóm nguyên nhân yếu, đoán bừa theo kiểm định nhị thức, quên theo FSRS, hiểu nhầm theo phương án sai, dự báo điểm thi, lộ trình chữa điểm yếu |
+| Lịch học | Nhắc lịch, lịch ôn ngược từ ngày thi, kế hoạch học đề xuất |
+| Động lực | XP/cấp độ, chuỗi ngày + bản đồ nhiệt, huy hiệu, bảng xếp hạng, thử thách hằng ngày, thi đấu 1-1 thời gian thực, trò chơi luyện từ |
+| Khoá học | Ghi danh, học tài liệu và làm quiz được giao, đề thi cuối khoá, hộp thư hỗ trợ với quản trị |
+
+### Vai trò Quản trị (Admin)
+
+| Nhóm | Chức năng |
+|---|---|
+| Người dùng | Danh sách có phân trang, khoá/mở khoá, cấp quyền |
+| Khoá học | Tạo/ẩn/công khai khoá, giao tài liệu và quiz, bảng theo dõi chuyên cần, cảnh báo học viên |
+| Ra đề thi | Ngân hàng câu hỏi 4 mức nhận thức, ma trận đề, trộn nhiều mã đề, bản in + Word, ca thi vào bằng mã, phân tích câu hỏi (độ khó, độ phân biệt, KR-20) |
+| Hỗ trợ | Hộp thư trả lời sinh viên thời gian thực |
+| Đánh giá mô hình | Đo chất lượng hỏi đáp (bộ câu hỏi đánh giá), đo mô hình điểm yếu trên dữ liệu thật và học sinh mô phỏng (AUC, LogLoss, Brier, ECE) |
+| Trình diễn | Gieo/dọn bộ dữ liệu mẫu 30 ngày cho một tài khoản |
+
+---
+
+## 4. Công nghệ sử dụng
+
+| Tầng | Công nghệ |
+|---|---|
+| Backend | ASP.NET Core 8 MVC, Clean Architecture 4 tầng (Domain · Application · Infrastructure · Web) |
+| Cơ sở dữ liệu | SQL Server, Entity Framework Core 8 (21 migration), Full-Text Search khi máy chủ hỗ trợ |
+| Frontend | Razor Views, JavaScript thuần (không framework), CSS tự thiết kế bằng design token (sáng/tối), icon SVG, Chart.js tự host, PWA (service worker) |
+| AI sinh văn bản | Gemini qua OpenRouter |
+| Embedding + rerank | Cohere `embed-v4.0` (1024 chiều) + `rerank-v3.5` |
+| Vector DB | Qdrant (Qdrant Cloud khi chạy online, Docker khi chạy máy cá nhân) |
+| Lưu tệp | Cloudinary |
+| Việc nền | Hangfire (lưu trên SQL Server) |
+| Thời gian thực | SignalR (tiến độ xử lý tài liệu, hỗ trợ, thi đấu 1-1, trò chơi) |
+| Xác thực | JWT trong cookie HttpOnly, BCrypt, chống CSRF, CSP có nonce, giới hạn tần suất |
+| Đọc tài liệu | PdfPig (PDF), DocumentFormat.OpenXml (DOCX/PPTX) |
+| Nhật ký | Serilog |
+| Kiểm thử | xUnit, WebApplicationFactory + SQLite trong bộ nhớ |
+| Triển khai | Docker, Render (web), SQL Server hosting (CSDL), GitHub Actions (CI) |
+
+---
+
+## 5. Cấu trúc mã nguồn
 
 ```
-Backend:       ASP.NET Core 8 MVC · Clean Architecture 4 layers
-Database:      SQL Server Express · EF Core 8
-AI:            Gemini qua OpenRouter (sinh văn bản)
-Embed/Rerank:  Cohere embed-v4.0 + rerank-v3.5 (có bộ chặn nhịp gọi)
-Vector DB:     Qdrant (Docker) — collection "zenith_documents" 768 dims
-Storage:       Cloudinary (PDF/DOCX/PPTX upload)
-Background:    Hangfire (thay Task.Run từ EduRAG)
-Auth:          JWT Bearer · HttpOnly cookie · BCrypt WF12
-Realtime:      SignalR (xử lý tài liệu · hỗ trợ · thi đấu 1-1)
-Logging:       Serilog → file + console
-PDF:           PdfPig (C# native — không cần Python)
+ZenithFinal/
+├── Zenith.Domain/              Thực thể, enum, giao diện repository — không phụ thuộc tầng nào
+├── Zenith.Application/         Nghiệp vụ: Features/<nhóm>/(Commands|Queries) + các luật thuần có test
+│   └── Features/               Analysis (điểm yếu), Quizzes, Chat (RAG), Documents, Courses, Exams, ...
+├── Zenith.Infrastructure/      EF Core (AppDbContext, Configurations, Migrations), repository,
+│                               dịch vụ AI/Qdrant/Cloudinary/email, việc nền Hangfire, bộ gieo dữ liệu
+├── Zenith.Web/                 Controllers, Views (Razor), wwwroot (CSS/JS/phông/icon), SignalR hubs, Program.cs
+├── Zenith.Application.Tests/   Kiểm thử đơn vị cho luật nghiệp vụ và thuật toán
+├── Zenith.Web.Tests/           Kiểm thử tích hợp chạy cả ứng dụng: phân quyền, CSRF, IDOR, mọi trang, hồi quy
+├── database/                   schema.sql (script tạo CSDL) + hướng dẫn
+├── tools/kiem-tra/             Bộ kiểm tĩnh và mô phỏng thuật toán (check_all.sh), bộ quét khoá API
+├── .github/workflows/ci.yml    CI: build, test, dựng image Docker, chạy thử trên SQL Server trống
+├── Dockerfile                  Image dùng cho Render
+├── render.yaml                 Cấu hình dịch vụ Render (Blueprint) — chỉ tên biến, không chứa khoá
+└── docker-compose.yml          Qdrant chạy cục bộ
 ```
 
----
-
-## Kế thừa từ EduRAG
-
-| Category | Chi tiết |
-|----------|----------|
-| ♻️ Copy nguyên | `Result<T>`, SignalR group pattern, Serilog config, BCrypt WF12 |
-| 🆙 Nâng cấp | Session auth → JWT · Task.Run → Hangfire · Python FastAPI → C# native · 2-topic → N-topic radar |
-| 🗑️ Loại bỏ | Python backend (khoá học, vai trò Admin và hộp thư hỗ trợ được làm lại từ đầu ở đợt 10) |
+Luồng một yêu cầu: `Controller` (Web) → `Handler` (Application) → `IUnitOfWork` / dịch vụ (Infrastructure) → `Result<T>` → View.
+Chiều phụ thuộc được khoá bằng tham chiếu dự án: Domain không phụ thuộc ai, Application chỉ tham chiếu Domain, Infrastructure cài
+đặt các giao diện của Application. Test kiến trúc (`Zenith.Web.Tests/KienTruc`) kiểm thêm: View chỉ nhận DTO/ViewModel, không nhận
+thực thể Domain.
 
 ---
 
-## Quick Start
+## 6. Cài đặt và chạy trên máy cá nhân
+
+### 6.1 Yêu cầu
+
+- .NET 8 SDK
+- SQL Server (Express, LocalDB hoặc Docker)
+- Docker Desktop (để chạy Qdrant cục bộ) — hoặc một cụm Qdrant Cloud miễn phí
+- Khoá API: OpenRouter (AI), Cohere (embedding), Cloudinary (lưu tệp). Thiếu khoá thì web vẫn chạy, chỉ các chức năng tương ứng báo lỗi.
+
+### 6.2 Lấy mã và cấu hình
 
 ```bash
-# 1. Qdrant
-docker run -d --name qdrant -p 6333:6333 qdrant/qdrant
-
-# 2. Config (xem SETUP.md)
-# Điền Gemini API key, Cloudinary keys, SQL connection string vào appsettings.json
-
-# 3. Migration
-dotnet ef database update --project src/Zenith.Infrastructure --startup-project src/Zenith.Web
-
-# 4. Run
-cd src/Zenith.Web && dotnet run
+git clone https://github.com/August308/zenith.git
+cd zenith
+cp Zenith.Web/appsettings.Example.json Zenith.Web/appsettings.json      # Windows: copy ...
 ```
 
-→ Xem **SETUP.md** để hướng dẫn chi tiết
+Mở `Zenith.Web/appsettings.json` và thay mọi chỗ `<DIEN-GIA-TRI-THAT-O-DAY>`:
 
----
+| Mục | Giá trị |
+|---|---|
+| `ConnectionStrings:DefaultConnection` | ví dụ `Server=.\SQLEXPRESS;Database=Zenith;Trusted_Connection=True;TrustServerCertificate=True` |
+| `Jwt:Secret` | chuỗi ngẫu nhiên ≥ 32 ký tự |
+| `Gemini:ApiKey` | khoá OpenRouter (`sk-or-v1-...`) |
+| `Cohere:ApiKey` | khoá Cohere |
+| `Cloudinary:*` | Cloud name, API key, API secret |
+| `Qdrant:*` | Qdrant cục bộ: `Host=localhost`, `Https=false`, `ApiKey` để trống |
 
-## Architecture
+`appsettings.json` đã nằm trong `.gitignore` — **không commit tệp này**. Hướng dẫn chi tiết từng khoá: [SETUP.md](SETUP.md).
 
+### 6.3 Cơ sở dữ liệu
+
+Chọn một trong hai cách:
+
+```bash
+# Cách 1 — EF Core migration (khuyến nghị)
+dotnet tool install --global dotnet-ef --version 8.0.10
+dotnet ef database update --project Zenith.Infrastructure --startup-project Zenith.Web
+
+# Cách 2 — chạy script SQL trên một CSDL trống
+sqlcmd -S .\SQLEXPRESS -Q "CREATE DATABASE Zenith"
+sqlcmd -S .\SQLEXPRESS -d Zenith -i database/schema.sql
 ```
-Request → Controller → Handler → Domain/Infrastructure → Response
-                ↑                        ↑
-          Application Layer         IUnitOfWork
-          (DTOs, Interfaces)        (EF Core, Qdrant,
-                                    Cloudinary, Gemini)
+
+Hoặc đặt `"Database": { "AutoMigrate": "true" }` để web tự áp dụng migration lúc khởi động (cách bản online đang dùng).
+Chi tiết: [database/README.md](database/README.md).
+
+### 6.4 Qdrant
+
+```bash
+docker compose up -d qdrant        # bảng điều khiển: http://localhost:6333/dashboard
+```
+
+### 6.5 Tài khoản và dữ liệu mẫu
+
+Thêm vào `appsettings.json` (hoặc đặt biến môi trường `Admin__Email`, `DemoAccounts__Student__Email`, ...):
+
+```json
+"Admin":        { "Email": "admin@ten-mien-cua-ban", "Password": "mat-khau-manh", "FullName": "Quản trị viên" },
+"DemoAccounts": {
+  "Student": { "Email": "sinhvien.demo@example.com", "Password": "mat-khau-it-nhat-8-ky-tu" },
+  "Admin":   { "Email": "admin.demo@example.com",    "Password": "mat-khau-it-nhat-8-ky-tu" }
+}
+```
+
+Lần khởi động sau, web tạo Admin chính, hai tài khoản thử nghiệm, 30 ngày dữ liệu học mẫu và khoá học mẫu. Bỏ trống mục nào thì
+mục đó không được tạo.
+
+### 6.6 Chạy
+
+```bash
+dotnet run --project Zenith.Web
+# mở https://localhost:7107 (hoặc http://localhost:5221)
 ```
 
 ---
 
-## WeaknessEngine — 8 Detection Patterns
+## 7. Triển khai online
 
-| # | Pattern | Priority | Trigger |
-|---|---------|----------|---------|
-| 1 | IsSuspectedGuessing | 100 | TimeTaken < 45s + score thấp |
-| 2 | FailStreak | 90 | Trượt 3 lần liên tiếp |
-| 3 | VeryWeakTopic | 85 | Accuracy < 40% |
-| 4 | DetectScoreTrend | 80/30 | avg(3 gần) vs avg(3 cũ) |
-| 5 | IsPlateauing | 75 | Variance < 1.5, avg 50–80% |
-| 6 | IsBursting | 70 | ≥ 4 bài trong 8h |
-| 7 | WeakTopic | 60 | Accuracy < 70% |
-| 8 | ForgottenKnowledge | 45 | Không ôn > 7 ngày |
+Bản online chạy bằng `Dockerfile` trên Render (gói miễn phí, vùng Singapore), CSDL SQL Server thuê ngoài, Qdrant Cloud.
+
+1. Đẩy mã lên GitHub (`DAY-LEN-GITHUB.cmd` trên Windows: build + test + chặn tệp khoá + quét khoá API toàn bộ lịch sử rồi mới push).
+2. GitHub Actions chạy CI; Render chỉ deploy khi CI xanh (`autoDeployTrigger: checksPass`).
+3. Lúc khởi động, web tự áp dụng migration (`Database__AutoMigrate=true`), tạo Admin và tài khoản thử nghiệm từ biến môi trường.
+
+Mọi khoá được đặt trong mục Environment của Render, không nằm trong mã. Hướng dẫn từng bước: [HUONG-DAN-DEPLOY-RENDER.md](HUONG-DAN-DEPLOY-RENDER.md).
 
 ---
 
-## 🆕 Đợt 6 (2026-09-04) — năm hạng mục
+## 8. Kiểm thử
 
-| # | Hạng mục | Nơi xem |
-|---|----------|---------|
-| 1 | **Chọn câu thích ứng theo IRT** — ước lượng năng lực θ bằng MAP với tiên nghiệm N(0,1), chọn câu cực đại thông tin Fisher thay vì so bậc 1-3 | `AbilityEstimator.cs`, `AdaptiveQuizEngine.PickNextSmart` |
-| 2 | **Lộ trình học theo mục lục tài liệu** — dựng cây chương/mục từ nhãn tiêu đề mà SemanticChunker đã gắn sẵn, kèm % thành thạo từng mục | `DocumentOutline.cs`, `/document/outline/{id}` |
-| 3 | **Chỉ mục toàn văn SQL Server** — lọc trước bằng chỉ mục thay vì đọc vài trăm đoạn lên bộ nhớ; tự lùi về đường cũ nếu máy chủ không có Full-Text Search | `FullTextQuery.cs`, migration `20260904000000` |
-| 4 | **CSP có nonce** — `script-src-elem` chỉ nhận `'self'` + nonce, chặn mọi thẻ `<script>` chèn vào | `SecurityHeadersMiddleware.cs`, `CspNonce.cs` |
-| 5 | **Dọn style nội tuyến** — 331 → 35 thuộc tính `style=""`; 35 cái còn lại đều mang giá trị do dữ liệu quyết định | tầng nguyên tử + tầng thành phần trong `zenith.css` |
+```bash
+dotnet test                         # toàn bộ
+bash tools/kiem-tra/check_all.sh    # bộ kiểm tĩnh + mô phỏng thuật toán (cần Python 3)
+```
 
-Cộng thêm: `CloudinaryStorageService` chuyển sang `UploadAsync`/`DestroyAsync` thật (bỏ `Task.Run` chặn luồng).
-
-### Bốn lỗi TỰ GÂY RA trong đợt này, tìm ra và đã sửa
-
-Ghi lại vì chúng có ích hơn danh sách tính năng:
-
-1. **Tầng lớp tiện ích dùng `!important` làm chết nút "Câu tiếp".** Nút khoá bằng `.op-40 .pe-none`, mở khoá bằng `element.style` — mà `!important` thắng cả style nội tuyến, nên không bấm được nút nào trong bất kỳ bài quiz nào. Không lỗi, không cảnh báo. Đã đổi sang bộ chọn nhân đôi `.fs-13.fs-13` (thắng quy tắc thành phần, thua style nội tuyến).
-2. **Công cụ dịch style chèn tên lớp vào giữa một biểu thức Razor** (`class="badge @(x ? btn-tiny"a" : "b")"`) vì regex `class="([^"]*)"` dừng ở dấu nháy lồng bên trong. Đã thay bằng máy trạng thái có đếm ngoặc.
-3. **Cổng chặn phím Enter đọc `element.style.pointerEvents`** — sau khi khoá bằng lớp, thuộc tính đó rỗng nên Enter đi lọt khi chưa chọn đáp án; ở bài thích ứng thành vòng lặp câm.
-4. **Cây mục lục đếm hai lần** chủ đề nào khớp cả mục cha lẫn mục con, cho ra "12/20" khi lịch sử chỉ có 10 câu.
-
-Ba lỗi đầu chỉ tìm ra nhờ nạp view vào Chromium thật và so `getComputedStyle` giữa bản cũ và bản mới (`scratchpad/visual_diff.js`), không phải bằng đọc mã.
+- **1.943** test đơn vị (`Zenith.Application.Tests`) cho luật nghiệp vụ và thuật toán (IRT, FSRS, phân tích điểm yếu, chấm điểm, ...).
+- **56** test tích hợp (`Zenith.Web.Tests`) chạy cả ứng dụng: phân quyền mọi trang, CSRF mọi POST, IDOR mọi action, kiến trúc, hồi quy
+  từng lỗi đã sửa, tài khoản thử nghiệm.
+- CI (`.github/workflows/ci.yml`) build bản Release, chạy toàn bộ test, dựng image Docker và mở thử các trang trên một SQL Server 2022 trống.
 
 ---
 
-## 🆕 Đợt 7 (2026-09-07) — hai tính năng giao diện + bộ kiểm tra mới
+## 9. Tài liệu khác
 
-### Tính năng
+| Tệp | Nội dung |
+|---|---|
+| [TINH-NANG.md](TINH-NANG.md) | Danh mục tính năng kèm tệp nguồn |
+| [SETUP.md](SETUP.md) | Cài đặt chi tiết, cách lấy từng khoá API |
+| [HUONG-DAN-DEPLOY-RENDER.md](HUONG-DAN-DEPLOY-RENDER.md) | Đưa web lên Render |
+| [database/README.md](database/README.md) | Script CSDL, cách tạo lại, dữ liệu mẫu |
+| [BAN-GIAO.md](BAN-GIAO.md) | Nhật ký phát triển theo từng đợt, quyết định kỹ thuật, số đo |
+| [tools/kiem-tra/README.md](tools/kiem-tra/README.md) | Bộ kiểm tra tĩnh và mô phỏng |
 
-| # | Tính năng | Ở đâu | Vì sao đáng làm |
-|---|-----------|-------|------------------|
-| 1 | **Bản đồ nhiệt nhịp học + chuỗi ngày** | Bảng điều khiển | Cả nền tảng sư phạm của Zenith là ôn ngắt quãng, nhưng giao diện chỉ đo THÀNH TÍCH (XP, điểm) chứ chưa bao giờ đo THÓI QUEN. Người học dồn 6 tiếng mỗi chủ nhật và người học 25 phút mỗi ngày hiện ra giống hệt nhau. Dữ liệu đã nằm sẵn trong `UserActivityLog` từ đầu dự án. |
-| 2 | **Đề cương ôn tập tự động** | `/document/outline/{id}` → “Xuất đề cương” | Ghép ba mảnh vốn không nói chuyện với nhau: ghi chú (đợt 5) + mục lục (đợt 6) + mức thành thạo (đợt 3–6). Ra đúng thứ sinh viên tự làm tay trước kỳ thi — nhưng thêm được thứ không ai tự làm nổi: **danh sách mục đang yếu mà chưa ghi chú gì**, dấu hiệu của phần đã đọc lướt mà tưởng đã hiểu. |
+### Nguồn kế thừa
 
-Kèm theo: `GetRecentAsync` thay cho `FindAsync` + `Take(5)` trong bộ nhớ ở Bảng điều khiển (trước đây kéo **toàn bộ** nhật ký của người dùng về chỉ để lấy năm dòng), chỉ mục ghép `(UserId, Timestamp)` trên `UserActivityLogs` (migration `20260907000000`), và trang Chính sách quyền riêng tư viết lại bằng tiếng Việt với nội dung thật.
-
-### Bốn công cụ kiểm tra mới
-
-Trả lời trực tiếp câu hỏi “các chức năng đã làm có chạy không”, ở những chỗ trình biên dịch không nhìn thấy vì tất cả chỉ là chuỗi:
-
-| Công cụ | Bắt được gì |
-|---------|-------------|
-| `route_check.py` | Liên kết/form trỏ tới action không tồn tại, hoặc `<a>` GET trỏ tới action `[HttpPost]`-only (404 im lặng), hoặc form POST thiếu antiforgery token (400 mọi lần bấm) |
-| `view_contract_check.py` | `return View("Tên")` không có file (500), `RedirectToAction` trỏ tới action không có (404 **sau khi** đã ghi DB), view chết |
-| `dom_ref_check.py` | `getElementById('gõ-sai')` — nút không phản ứng, không lỗi, không log |
-| `inline_js_check.js` | Lỗi cú pháp trong 15 khối `<script>` nội tuyến — trước nay chỉ `zenith.js` được kiểm |
-
-Mỗi công cụ đều được **tự kiểm bằng ca hỏng cố ý** trước khi tin kết quả. Việc đó lập tức có ích: `view_contract_check.py` bản đầu chỉ nhận ra dạng `return View(...)`, bỏ sót thân biểu thức `=> View(...)` — nên nó báo `Home/Privacy.cshtml` là view chết, tôi xoá đi, rồi chính nó (sau khi sửa) chỉ ra rằng `HomeController.Privacy()` vẫn đang gọi tới file vừa bị xoá.
-
-### Lỗi tự gây ra trong đợt này, tìm ra và đã sửa
-
-1. **Đề cương buộc tội sai người dùng chăm chỉ nhất.** Ghi chú được gắn vào mục *sâu nhất*, nhưng phép kiểm “yếu mà chưa ghi chú” lại xét khoảng riêng của mục — vốn chỉ gồm mấy đoạn mở đầu với một chương có mục con. Kết quả: chương nào được ghi chú kỹ nhất cũng bị báo “bạn chưa đánh dấu gì khi đọc”, đúng trên loại tài liệu tính năng này nhắm tới. Nay xét cả cây con.
-2. **Kỷ lục chuỗi ngày tự teo đi.** Lớp thuần cố ý tính kỷ lục trên toàn bộ dữ liệu, nhưng nơi gọi lại chỉ nạp 19 tuần gần nhất — nên chuỗi 40 ngày học kỳ trước sẽ lặng lẽ biến mất. Nay nạp toàn thời gian (một dòng mỗi *ngày có học*, không phải mỗi lượt).
-3. **Mở ứng dụng ra là đủ giữ chuỗi.** `UserActivityLog` ghi cả `Login`/`Register`/`UpdateProfile`. Nay lọc bằng danh sách trắng các hành vi học thật.
-4. **`switch` nuốt nhánh kỷ lục.** Người quay lại sau khi từng có chuỗi 15 ngày được chào bằng “Ngày đầu tiên”, kỷ lục biến mất khỏi màn hình đúng lúc nó có sức thúc đẩy nhất.
-5. **Ghi chú làm vỡ bố cục đề cương.** Một dòng bôi đen bắt đầu bằng `#` hay `1.` được Markdown hiểu thành tiêu đề/danh sách, chen thẳng vào hệ thống tiêu đề của chính đề cương.
-
-Số kiểm thử: **489 `[Fact]` + 68 `[Theory]` (310 `[InlineData]`)**.
+Một số thành phần nền kế thừa từ dự án EduRAG trước đó: `Result<T>`, mẫu nhóm SignalR, cấu hình Serilog, BCrypt. Phần còn lại
+(xác thực JWT, việc nền Hangfire, xử lý tài liệu bằng C#, khoá học, vai trò Admin, hộp thư hỗ trợ, phân tích điểm yếu, ra đề thi)
+được làm mới trong đồ án này.

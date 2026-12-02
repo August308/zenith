@@ -183,11 +183,15 @@ public class GenerateTargetedPracticeCommandHandler
             using var parsed = JsonDocument.Parse(quizJson);
             foreach (var item in parsed.RootElement.EnumerateArray())
             {
+                var phuongAn = item.GetProperty("options").EnumerateArray().Select(o => o.GetString() ?? "").ToList();
+                var dapAn = item.GetProperty("correctAnswer").GetString() ?? "";
                 questions.Add(new Question
                 {
                     Content       = item.GetProperty("content").GetString() ?? "",
-                    OptionsJson   = JsonSerializer.Serialize(item.GetProperty("options").EnumerateArray().Select(o => o.GetString()).ToList()),
-                    CorrectAnswer = item.GetProperty("correctAnswer").GetString() ?? "",
+                    OptionsJson   = JsonSerializer.Serialize(phuongAn),
+                    CorrectAnswer = dapAn,
+                    // 🆕 (2026-11-30, đợt 46) Nhãn hiểu nhầm của phương án sai — xem GenerateQuizCommand.
+                    DistractorNotesJson = Zenith.Application.Features.Analysis.DistractorNotes.FromAi(item, phuongAn, dapAn),
                     Explanation   = item.TryGetProperty("explanation", out var exp) ? exp.GetString() : null,
 
                     // ⭐ ÉP NHÃN CHỦ ĐỀ — không đọc trường topic mà mô hình trả về.

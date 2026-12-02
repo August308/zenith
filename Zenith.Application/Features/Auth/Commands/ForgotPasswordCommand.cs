@@ -43,7 +43,10 @@ public class ForgotPasswordCommandHandler
         var user = await _uow.Users.GetByEmailAsync(command.Email, ct);
         if (user == null) return Result<string>.Success("Nếu email tồn tại, link reset đã được gửi");
 
-        user.PasswordResetToken = Guid.NewGuid().ToString("N");
+        // 🔧 (2026-11-25, đợt 45) Token gốc chỉ nằm trong link gửi qua email; CSDL giữ bản BĂM (xem TokenHash). Sinh
+        // bằng RandomNumberGenerator thay cho Guid.NewGuid — đây là chìa khoá đổi mật khẩu.
+        var tokenGoc = TokenHash.NewResetToken();
+        user.PasswordResetToken = TokenHash.Of(tokenGoc);
         user.PasswordResetTokenExpiry = DateTime.UtcNow.AddHours(1);
         await _uow.Users.UpdateAsync(user, ct);
         await _uow.SaveChangesAsync(ct);
@@ -55,7 +58,7 @@ public class ForgotPasswordCommandHandler
             // không dấu gạch ngang) — link "/auth/reset-password" cũ 404 ngay khi user bấm link
             // trong email, nghĩa là toàn bộ luồng quên mật khẩu KHÔNG THỂ dùng được dù backend
             // (HandleForgotAsync/HandleResetAsync) đã đúng 100%.
-            var resetLink = $"{baseUrl}/auth/resetpassword?token={user.PasswordResetToken}";
+            var resetLink = $"{baseUrl}/auth/resetpassword?token={tokenGoc}";
             await _email.SendPasswordResetEmailAsync(user.Email, user.FullName, resetLink, ct);
         }
         catch (Exception ex)
@@ -79,7 +82,7 @@ public class ForgotPasswordCommandHandler
         if (string.IsNullOrWhiteSpace(command.Token))
             return Result<string>.Failure("Token không hợp lệ hoặc đã hết hạn", 400);
 
-        var user = await _uow.Users.GetByResetTokenAsync(command.Token, ct);
+        var user = await _uow.Users.GetByResetTokenAsync(TokenHash.Of(command.Token.Trim()), ct);   // 🔧 (đợt 45) tra theo bản băm
         if (user == null) return Result<string>.Failure("Token không hợp lệ hoặc đã hết hạn");
 
         user.PasswordHash = _hasher.Hash(command.NewPassword);

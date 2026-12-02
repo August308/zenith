@@ -51,7 +51,7 @@
     </div>
     <form class="td-support-form" id="support-form" method="post" action="@guiDen">
         @Html.AntiForgeryToken()
-        <textarea name="body" class="td-input" rows="2" maxlength="2000" required placeholder="Nhập tin nhắn… (Enter để gửi, Shift+Enter xuống dòng)"></textarea>
+        <textarea name="body" class="td-input" aria-label="Tin nhắn" rows="2" maxlength="2000" required placeholder="Nhập tin nhắn… (Enter để gửi, Shift+Enter xuống dòng)"></textarea>
         <button type="submit" class="btn btn-primary">Gửi</button>
     </form>
 </section>

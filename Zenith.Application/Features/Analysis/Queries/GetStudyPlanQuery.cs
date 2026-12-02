@@ -90,131 +90,40 @@ public class GetStudyPlanQueryHandler
         IReadOnlyDictionary<string, double> previousTopicScores,
         IReadOnlyDictionary<Guid, string> documentTitles)
     {
-        var tong = new Dictionary<string, int>(StringComparer.Ordinal);
-        var dung = new Dictionary<string, int>(StringComparer.Ordinal);
-        var lanCuoi = new Dictionary<string, DateTime>(StringComparer.Ordinal);
-
-        // 🆕 (2026-09-19, đợt 16) Chứng cứ cho MasteryEstimate — xem chỗ dùng bên dưới.
-        var chungCu = new Dictionary<string, List<MasteryEstimate.Response>>(StringComparer.Ordinal);
-
-        // Mốc thời gian để tính "cách đây bao nhiêu ngày". Lấy MỘT lần: gọi DateTime.UtcNow
-        // trong vòng lặp thì hai câu cùng một bài lại có số ngày lệch nhau vài micro-giây, và
-        // kết quả không còn tái lập được khi chạy lại test.
-        var mocBayGio = DateTime.UtcNow;
-
-        // Đếm xem mỗi chủ đề đến từ tài liệu nào nhiều nhất. Một chủ đề có thể trải trên nhiều
-        // tài liệu (người học upload cả giáo trình lẫn slide cùng một môn), nên lấy tài liệu
-        // ĐÓNG GÓP NHIỀU CÂU NHẤT làm nguồn ôn tập gợi ý thay vì lấy bừa cái đầu tiên gặp.
-        var theoTaiLieu = new Dictionary<string, Dictionary<Guid, int>>(StringComparer.Ordinal);
-
-        // 🆕 (2026-09-18, đợt 15) Gom tên chủ đề bằng ĐÚNG bảng mà báo cáo điểm yếu dùng.
-        // Hai màn hình phải nói cùng một thứ tiếng: radar gom "Chuẩn hoá" với "Chuẩn hoá dữ
-        // liệu" mà kế hoạch ôn tập lại tách ra thì người học thấy hai con số khác nhau cho cùng
-        // một chủ đề và không có cách nào biết bên nào đúng.
-        // 🔧 (2026-09-28, đợt 18) CHẶN Quiz null ở MỌI chỗ truy cập trong hàm này.
-        //
-        // GetWeaknessReportQuery đã có guard này từ trước, kèm chú thích giải thích đúng nguy cơ:
-        // "chỉ cần thêm một bộ lọc mềm-xoá cho Quiz là cả trang Phân tích ném NullReference trong
-        // khi hai endpoint kia vẫn chạy — một kiểu hỏng lệch rất khó lần". Chính kiểu hỏng lệch
-        // đó nằm ở đây: cùng trang, cùng dữ liệu, báo cáo điểm yếu chịu được còn kế hoạch ôn tập
-        // nổ NullReferenceException ⇒ trang Phân tích lỗi 500.
-        //
-        // Bỏ luôn những lượt làm bài không có Quiz thay vì rải `?.` khắp nơi: một lượt không có
-        // đề thì không có câu hỏi nào để phân tích, giữ lại cũng không dùng được gì.
-        var luotCoQuiz = attemptsDesc.Where(a => a.Quiz != null).ToList();
-        if (luotCoQuiz.Count == 0) return new List<StudyPlanBuilder.TopicSignal>();
-
-        var bangChuDe = TopicCanonicalizer.BuildMap(
-            luotCoQuiz.SelectMany(a => a.Quiz.Questions).Select(q => q.Topic));
-
-        foreach (var attempt in luotCoQuiz.OrderBy(a => a.CompletedAt))
-        {
-            Dictionary<Guid, string> answers;
-            try
-            {
-                answers = string.IsNullOrWhiteSpace(attempt.AnswersJson)
-                    ? new Dictionary<Guid, string>()
-                    : (JsonSerializer.Deserialize<Dictionary<Guid, string>>(attempt.AnswersJson) ?? new Dictionary<Guid, string>());
-            }
-            catch { answers = new Dictionary<Guid, string>(); }
-
-            foreach (var q in attempt.Quiz.Questions)
-            {
-                var topic = TopicCanonicalizer.Canonical(bangChuDe, q.Topic);
-
-                // ⚠️ Dùng CHUNG luật với WeaknessEngine (AttemptScoring) — nếu hai chỗ đếm
-                // khác nhau thì radar báo 45% mà kế hoạch ôn tập ghi 60% cho cùng một chủ đề,
-                // và không có cách nào biết bên nào đúng.
-                var wasAnswered = answers.TryGetValue(q.Id, out var selected);
-                if (!AttemptScoring.ShouldDiagnose(attempt.Quiz.IsAdaptive, wasAnswered, attempt.RanOutOfTime))
-                    continue;
-
-                tong[topic] = tong.GetValueOrDefault(topic) + 1;
-
-                // 🔧 (2026-09-19, đợt 16) Ghi CHỨNG CỨ có ngày tháng + mức may rủi, đúng như
-                // WeaknessEngine, để kế hoạch ôn tập xếp hạng theo cùng một con số. Trước đợt
-                // này nó tự tính tỉ lệ thô, nên radar báo "Chưa rõ" mà kế hoạch vẫn ghi 0%.
-                if (!chungCu.TryGetValue(topic, out var dsCC))
-                    chungCu[topic] = dsCC = new List<MasteryEstimate.Response>();
-                dsCC.Add(new MasteryEstimate.Response(
-                    Zenith.Application.Features.Quizzes.AnswerMatcher.IsCorrect(q.Type, selected, q.CorrectAnswer),
-                    Math.Max(0, (mocBayGio - attempt.CompletedAt).TotalDays),
-                    GetWeaknessReportQueryHandler.MayRuiCuaCau(q)));
-                // 🔧 (2026-09-02, đợt 4) Cùng luật chấm với WeaknessEngine — xem AnswerMatcher.
-                if (Zenith.Application.Features.Quizzes.AnswerMatcher.IsCorrect(q.Type, selected, q.CorrectAnswer))
-                    dung[topic] = dung.GetValueOrDefault(topic) + 1;
-
-                lanCuoi[topic] = attempt.CompletedAt; // duyệt tăng dần ⇒ ghi đè = lần gần nhất
-
-                if (attempt.Quiz.DocumentId.HasValue)
-                {
-                    if (!theoTaiLieu.TryGetValue(topic, out var dem))
-                        theoTaiLieu[topic] = dem = new Dictionary<Guid, int>();
-                    var docId = attempt.Quiz.DocumentId.Value;
-                    dem[docId] = dem.GetValueOrDefault(docId) + 1;
-                }
-            }
-        }
+        // 🔧 (2026-11-30, đợt 46) LẤY THẲNG số liệu chủ đề của báo cáo điểm yếu (cùng lớp bằng chứng, cùng hàm TopicStat,
+        // có nhớ theo request) thay vì tự đếm lại AnswersJson lần thứ ba. Các đợt 15, 16, 19 đều sửa cùng một loại lỗi ở
+        // đây — "radar một số, kế hoạch một số" — vì có hai bản chép của một luật. Nay chỉ còn một bản, nên kế hoạch ôn tập
+        // cũng tự động bỏ lần làm lại câu cũ khỏi mức nắm như báo cáo.
+        if (attemptsDesc is null || attemptsDesc.Count == 0) return new List<StudyPlanBuilder.TopicSignal>();
+        var bc = LearningEvidence.For(attemptsDesc);
+        if (bc.Items.Count == 0) return new List<StudyPlanBuilder.TopicSignal>();
+        var theoTen = GetWeaknessReportQueryHandler.BuildReport(attemptsDesc).TopicStats
+            .ToDictionary(t => t.Topic, StringComparer.Ordinal);
 
         var signals = new List<StudyPlanBuilder.TopicSignal>();
-        foreach (var kv in tong.OrderBy(k => k.Key, StringComparer.Ordinal))
+        foreach (var g in bc.Items.GroupBy(i => i.Topic, StringComparer.Ordinal).OrderBy(g => g.Key, StringComparer.Ordinal))
         {
-            var topic = kv.Key;
-            var soCau = kv.Value;
-            var soDung = dung.GetValueOrDefault(topic);
+            if (!theoTen.TryGetValue(g.Key, out var t)) continue;
 
-            Guid? docId = null;
-            string? docTitle = null;
-            if (theoTaiLieu.TryGetValue(topic, out var dem) && dem.Count > 0)
-            {
-                // Phá hoà bằng Guid để kết quả tất định khi hai tài liệu đóng góp bằng nhau.
-                var chon = dem.OrderByDescending(d => d.Value).ThenBy(d => d.Key).First().Key;
-                docId = chon;
-                docTitle = documentTitles.TryGetValue(chon, out var t) ? t : null;
-            }
+            // Một chủ đề có thể trải trên nhiều tài liệu (người học upload cả giáo trình lẫn slide cùng một môn), nên lấy
+            // tài liệu ĐÓNG GÓP NHIỀU CÂU NHẤT làm nguồn ôn tập gợi ý. Phá hoà bằng Guid để kết quả tất định.
+            var docId = g.Where(i => i.DocumentId.HasValue).GroupBy(i => i.DocumentId!.Value)
+                .OrderByDescending(x => x.Count()).ThenBy(x => x.Key).Select(x => (Guid?)x.Key).FirstOrDefault();
+            string? docTitle = docId.HasValue && documentTitles.TryGetValue(docId.Value, out var ten) ? ten : null;
 
-            // 🔧 (2026-09-28, đợt 19) Trả về CẢ HAI con số, đúng như GetWeaknessReportQuery làm:
-            // AccuracyPercent là tỉ lệ THÔ (khớp radar, người học đếm tay đối chiếu được),
-            // AdjustedPercent là tỉ lệ đã trừ may rủi + trọng số thời gian (dùng để quyết định).
-            //
-            // Đợt 16 gộp hai thứ này vào một trường và lấy bản hiệu chỉnh, nên trường tên
-            // "AccuracyPercent" ở đây khác hẳn trường cùng tên ở radar: 1/4 câu trắc nghiệm 2 lựa
-            // chọn ra 25% thô nhưng 0% sau hiệu chỉnh. Hai màn hình ghi hai số cho cùng chủ đề.
-            var uocLuong = MasteryEstimate.For(chungCu.GetValueOrDefault(topic));
-            var tyLeTho = soCau > 0 ? Math.Round((double)soDung / soCau * 100, 1) : 0;
-            // Không có chứng cứ thì lùi về tỉ lệ thô để không bao giờ trả về 0 giả.
-            var tyLeHieuChinh = uocLuong.Count > 0 ? Math.Round(uocLuong.Adjusted, 1) : tyLeTho;
-
+            // 🔧 (2026-09-28, đợt 19) Trả về CẢ HAI con số: AccuracyPercent là tỉ lệ THÔ (khớp radar), AdjustedPercent là
+            // tỉ lệ đã trừ may rủi + trọng số thời gian (dùng để quyết định). Không có chứng cứ thì lùi về tỉ lệ thô để
+            // không bao giờ trả về 0 giả.
             signals.Add(new StudyPlanBuilder.TopicSignal(
-                Topic: topic,
-                AccuracyPercent: tyLeTho,
-                TotalQuestions: soCau,
-                CorrectCount: soDung,
-                LastPracticedAt: lanCuoi.TryGetValue(topic, out var last) ? last : null,
-                PreviousAccuracyPercent: previousTopicScores.TryGetValue(topic, out var prev) ? prev : null,
+                Topic: t.Topic,
+                AccuracyPercent: t.AccuracyPercent,
+                TotalQuestions: t.TotalQuestions,
+                CorrectCount: t.CorrectCount,
+                LastPracticedAt: t.LastSeenUtc,
+                PreviousAccuracyPercent: previousTopicScores.TryGetValue(t.Topic, out var prev) ? prev : null,
                 DocumentId: docId,
                 DocumentTitle: docTitle,
-                AdjustedPercent: tyLeHieuChinh));
+                AdjustedPercent: t.TotalQuestions > 0 ? Math.Round(t.AdjustedPercent, 1) : t.AccuracyPercent));
         }
 
         return signals;

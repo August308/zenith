@@ -66,10 +66,14 @@ public class WeaknessEngineTests
     [Fact]
     public void IsSuspectedGuessing_HaiBaiGanNhatNhanhVaDiemThap_ThiBat()
     {
-        // Điều kiện: 2 bài gần nhất đều < 45 giây VÀ điểm < 60
+        // 🔧 (2026-11-30, đợt 46) CỐ Ý đổi 20 s/30 s → 10 s/12 s cho bài 10 câu.
+        // Luật cũ đo "cả bài dưới 45 giây"; luật mới đo từng câu so với THỜI GIAN ĐỌC ĐỀ (tối thiểu 1,5 s/câu — xem
+        // LearningEvidence.ReadSecondsOf) rồi kiểm định nhị thức tỉ lệ đúng so với mức chọn ngẫu nhiên. 2–3 giây cho một
+        // câu ngắn là ĐỦ thời gian đọc, nên không còn là bằng chứng đoán bừa — đúng là điều đợt 46 muốn: tốc độ một mình
+        // không bao giờ đủ để gắn nhãn. 1–1,2 giây/câu và đúng 3/20 (câu hai phương án, may rủi 50%) mới là chữ ký đoán bừa.
         var attempts = TestData.Descending(
-            TestData.Attempt(0, "Mạng", 1, 10, timeTakenSeconds: 20),
-            TestData.Attempt(1, "Mạng", 2, 10, timeTakenSeconds: 30));
+            TestData.Attempt(0, "Mạng", 1, 10, timeTakenSeconds: 10),
+            TestData.Attempt(1, "Mạng", 2, 10, timeTakenSeconds: 12));
 
         var report = GetWeaknessReportQueryHandler.BuildReport(attempts);
 

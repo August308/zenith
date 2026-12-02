@@ -550,6 +550,24 @@ using (var scope = app.Services.CreateScope())
     catch (Exception ex) { log.LogWarning(ex, "AdminSeeder thất bại — kiểm tra đã chạy dotnet ef database update chưa"); }
 }
 
+// 🆕 (2026-11-30, đợt 47) Tài khoản thử nghiệm cho giảng viên chấm bản online (mục "DemoAccounts" — biến môi trường trên
+// Render). Chạy SAU AdminSeeder vì khoá học mẫu cần một Admin làm chủ. Không cấu hình thì không làm gì. Bọc try như
+// AdminSeeder: đây là bước phụ, lỗi ở đây không được làm web không lên.
+using (var scope = app.Services.CreateScope())
+{
+    var log = scope.ServiceProvider.GetRequiredService<ILoggerFactory>().CreateLogger("DemoAccountSeeder");
+    try
+    {
+        await Zenith.Infrastructure.Data.DemoAccountSeeder.SeedAsync(
+            scope.ServiceProvider.GetRequiredService<AppDbContext>(),
+            app.Configuration,
+            scope.ServiceProvider.GetRequiredService<Zenith.Application.Common.Interfaces.IPasswordHasher>(),
+            log,
+            DateTime.UtcNow);
+    }
+    catch (Exception ex) { log.LogWarning(ex, "DemoAccountSeeder thất bại — web vẫn chạy, tài khoản thử nghiệm chưa sẵn sàng"); }
+}
+
 app.UseSerilogRequestLogging(); // ♻️ EduRAG
 
 // 🆕 (2026-09-13, đợt 11) Trang lỗi TUỲ BIẾN cho 404/403.
@@ -564,10 +582,11 @@ app.UseSerilogRequestLogging(); // ♻️ EduRAG
 // các endpoint trả JSON, và kênh SignalR /hubs) phải nhận đúng thân phản hồi rỗng/JSON như cũ:
 // nếu chúng nhận về một trang HTML đầy đủ, JS đang chờ JSON sẽ ném lỗi phân tích cú pháp và
 // hỏng theo kiểu khó lần ra hơn hẳn lỗi ban đầu.
+// 🔧 (2026-11-25, đợt 45) Điều kiện "lời gọi nền" dùng RequestKind.WantsJsonError — CÙNG quy tắc với
+// GlobalExceptionMiddleware, thay cho bản chép tay (bản cũ so X-Requested-With phân biệt hoa thường, middleware thì không).
 app.UseWhen(
     ctx => !ctx.Request.Path.StartsWithSegments("/hubs")
-           && ctx.Request.Headers["X-Requested-With"] != "fetch"
-           && !(ctx.Request.Headers.Accept.ToString()?.Contains("application/json", StringComparison.OrdinalIgnoreCase) ?? false),
+           && !Zenith.Web.Helpers.RequestKind.WantsJsonError(ctx.Request),
     nhanh => nhanh.UseStatusCodePagesWithReExecute("/Home/Status/{0}"));
 
 if (!app.Environment.IsDevelopment())

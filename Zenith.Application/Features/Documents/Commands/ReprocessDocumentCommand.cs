@@ -51,6 +51,17 @@ public static class ReprocessRules
             DocumentStatus.Processing or DocumentStatus.Uploading => nowUtc - updatedAtUtc >= StuckAfter,
             _ => false
         };
+
+    /// <summary>
+    /// 🆕 (2026-11-30, đợt 47) Tài liệu có TỆP GỐC để đọc lại hay không.
+    ///
+    /// Tài liệu mẫu (DemoSeeder, khoá học mẫu của DemoAccountSeeder) được ghi thẳng các đoạn vào CSDL, không có tệp trên
+    /// Cloudinary (FilePath rỗng). Trước đợt này nút "Xử lý lại" vẫn nhận chúng: trạng thái bị đặt "Đang xử lý", việc nền
+    /// tải tệp rỗng ⇒ lỗi ⇒ tài liệu chuyển "Lỗi" và mất luôn phần đọc + hỏi đáp. Nguy hiểm nhất là nút "Đánh chỉ mục lại
+    /// tất cả" — đúng nút sẽ bấm sau khi chuyển sang cụm Qdrant mới — làm hỏng MỌI tài liệu mẫu cùng lúc, ngay trước buổi
+    /// giảng viên chấm. Không có tệp gốc thì xử lý lại không thể làm ra gì tốt hơn bản đang có, nên loại hẳn.
+    /// </summary>
+    public static bool HasSourceFile(string? filePath) => !string.IsNullOrWhiteSpace(filePath);
 }
 
 public class ReprocessDocumentCommandHandler
@@ -78,6 +89,9 @@ public class ReprocessDocumentCommandHandler
             // Không phải của mình thì trả "không tìm thấy" — không tiết lộ là tài liệu có tồn tại.
             if (doc == null || doc.UserId != command.UserId)
                 return Result<int>.NotFound("Không tìm thấy tài liệu");
+            // 🆕 (2026-11-30, đợt 47) Xem ReprocessRules.HasSourceFile — chặn TRƯỚC khi đổi trạng thái.
+            if (!ReprocessRules.HasSourceFile(doc.FilePath))
+                return Result<int>.Failure("Tài liệu mẫu không có tệp gốc nên không cần (và không thể) xử lý lại.");
             if (!ReprocessRules.CanReprocess(doc.Status, doc.UpdatedAt, bayGio))
                 return Result<int>.Failure("Tài liệu đang được xử lý — đợi xong rồi hãy thử lại.");
             canXet = new List<Zenith.Domain.Entities.Document> { doc };
@@ -85,7 +99,8 @@ public class ReprocessDocumentCommandHandler
         else
         {
             canXet = (await _uow.Documents.GetByUserIdAsync(command.UserId, ct))
-                .Where(d => ReprocessRules.CanReprocess(d.Status, d.UpdatedAt, bayGio))
+                // 🔧 (2026-11-30, đợt 47) Bỏ qua tài liệu không có tệp gốc (tài liệu mẫu) — xem HasSourceFile.
+                .Where(d => ReprocessRules.HasSourceFile(d.FilePath) && ReprocessRules.CanReprocess(d.Status, d.UpdatedAt, bayGio))
                 .ToList();
             if (canXet.Count == 0)
                 return Result<int>.Failure("Không có tài liệu nào cần xử lý lại.");

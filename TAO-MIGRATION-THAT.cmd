@@ -19,10 +19,12 @@ if not exist "Zenith.sln" (
   exit /b 1
 )
 echo Thu muc: %CD%
-rem TÊN MIGRATION — Claude sửa dòng này mỗi lần cần migration mới (lần trước: DocumentTextFormatVersion).
-set TEN=WeaknessRemediation
+rem TÊN MIGRATION — Claude sửa dòng này mỗi lần cần migration mới (lần trước: WeaknessRemediation).
+rem 🔧 (2026-11-25, đợt 45) Quiz.RetryOfAttemptId + chỉ mục duy nhất lọc (UserId, RetryOfAttemptId); QuizStart.AdaptiveAnswersJson
+rem + QuizStart.ServedQuestionId (concurrency token) — xem CreateRetryQuizCommand và AdaptiveProgress.
+set TEN=Dot45ChongGianLan
 rem Migration đứng NGAY TRƯỚC %TEN% — dùng để lùi cơ sở dữ liệu nếu bản %TEN% cũ (rỗng) đã lỡ được áp.
-set TRUOC=DocumentTextFormatVersion
+set TRUOC=WeaknessRemediation
 set EF=--project Zenith.Infrastructure --startup-project Zenith.Web --no-build
 rem 🔧 (26/10, lần 3) CHỐNG CHẠY HAI CỬA SỔ CÙNG LÚC. Lần chạy 26/10 có hai bản chạy song song: hai lệnh build
 rem tranh nhau tệp .dll, "migrations add" đọc phải bản dựng CŨ và sinh migration RỖNG. Nay có tệp khoá; mọi đường

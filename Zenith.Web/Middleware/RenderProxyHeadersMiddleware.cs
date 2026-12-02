@@ -21,6 +21,13 @@ namespace Zenith.Web.Middleware;
 /// rohitpaulk.com — có ví dụ X-Forwarded-For thật trên Render và cách bộ phận hỗ trợ của Render khuyên dùng hai tiêu đề này.)
 /// Nếu sau này Render bỏ Cloudflare thì hai tiêu đề vắng mặt ⇒ middleware không làm gì, hành vi quay về như cũ.
 ///
+/// 🔧 (2026-11-25, đợt 45) CHỈ TIN CF-Connecting-IP. Đoạn trên đúng với CF-Connecting-IP (Cloudflare luôn đặt và ghi đè),
+/// nhưng KHÔNG chắc đúng với True-Client-IP: Cloudflare chỉ đặt tiêu đề đó khi vùng (zone) bật "Add True-Client-IP
+/// header" — một tuỳ chọn của Render mà Zenith không kiểm soát và không nhìn thấy được. Zone không bật thì giá trị người
+/// dùng TỰ GỬI đi thẳng vào đây; bản cũ lại đọc True-Client-IP TRƯỚC ⇒ đổi tiêu đề này mỗi request là được một ô giới
+/// hạn mới, chính sách "auth" (10 lần đăng nhập/phút) mất tác dụng và dò mật khẩu không bị chặn. Bỏ hẳn nó: CF-Connecting-IP
+/// cho cùng một địa chỉ ở mọi request thật nên không mất gì, và thiếu tiêu đề thì giữ nguyên địa chỉ kết nối (an toàn).
+///
 /// Kèm theo: X-Forwarded-Proto = https ⇒ đặt Request.Scheme = "https". Render cắt TLS ở proxy rồi chuyển HTTP thường vào
 /// container; không sửa thì ứng dụng tưởng mọi yêu cầu là http — HSTS không bao giờ được gửi, và đường dẫn tuyệt đối
 /// dựng từ Request.Scheme sẽ là http://.
@@ -33,8 +40,7 @@ public class RenderProxyHeadersMiddleware
 
     public Task InvokeAsync(HttpContext context)
     {
-        var ip = DocIp(context.Request.Headers["True-Client-IP"].ToString())
-                 ?? DocIp(context.Request.Headers["CF-Connecting-IP"].ToString());
+        var ip = DiaChiThat(context.Request.Headers);
         if (ip != null) context.Connection.RemoteIpAddress = ip;
 
         // Lấy phần tử ĐẦU: đó là giao thức trình duyệt đã dùng để vào chặng đầu tiên (Cloudflare).
@@ -44,6 +50,13 @@ public class RenderProxyHeadersMiddleware
 
         return _next(context);
     }
+
+    /// <summary>
+    /// Địa chỉ thật của người dùng theo tiêu đề Cloudflare — CHỈ CF-Connecting-IP (xem chú thích lớp, đợt 45). Công khai
+    /// và tĩnh để test kiểm được luật này mà không phải dựng cả pipeline (Zenith.Web.Tests/BaoMat/ProxyIpTests).
+    /// </summary>
+    public static IPAddress? DiaChiThat(IHeaderDictionary headers)
+        => DocIp(headers["CF-Connecting-IP"].ToString());
 
     private static IPAddress? DocIp(string giaTri)
         => !string.IsNullOrWhiteSpace(giaTri) && IPAddress.TryParse(giaTri.Trim(), out var ip) ? ip : null;

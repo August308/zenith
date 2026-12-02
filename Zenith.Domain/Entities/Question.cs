@@ -72,6 +72,30 @@ public class Question : BaseEntity
     /// <summary>Thời điểm hiệu chuẩn gần nhất. NULL = chưa từng hiệu chuẩn.</summary>
     public DateTime? CalibratedAt { get; set; }
 
+    /// <summary>
+    /// 🆕 (2026-11-30, đợt 46) Câu GỐC của một bản sao. NULL = chính nó là câu gốc.
+    ///
+    /// Ba chỗ sao chép câu hỏi sang một quiz mới: "Làm lại câu sai", Thử thách hằng ngày, Đề thi thử. Bản sao mang Id
+    /// mới (Question gắn cứng vào một QuizId), nên trước đợt này phân tích điểm yếu coi bản sao là một câu HOÀN TOÀN MỚI:
+    /// người học sai 6 câu, xem đáp án trên trang Kết quả, bấm "Làm lại câu sai" rồi đúng cả 6 ⇒ chủ đề "khỏi" yếu
+    /// trong hai phút mà không học thêm chữ nào. Cột này nối bản sao về câu gốc để LearningEvidence đếm được đó là
+    /// lần gặp thứ mấy của CÙNG một câu — chỉ lần gặp ĐẦU mới là bằng chứng về hiểu biết.
+    ///
+    /// Luôn trỏ thẳng về gốc cuối cùng (sao của bản sao vẫn trỏ về gốc), không xích nhiều tầng. Không khai báo khoá
+    /// ngoại: câu gốc có thể bị xoá cùng quiz của nó (cascade) trong khi bản sao vẫn phải đứng được.
+    /// </summary>
+    public Guid? SourceQuestionId { get; set; }
+
+    /// <summary>
+    /// 🆕 (2026-11-30, đợt 46) Mỗi phương án SAI đại diện cho hiểu nhầm nào — JSON {"văn bản phương án": "nhãn hiểu nhầm"}.
+    ///
+    /// AI ghi lúc sinh câu (cách làm của đề chẩn đoán kiểu Eedi: mỗi phương án nhiễu được viết để lộ ra một cách hiểu sai
+    /// cụ thể). Nhờ nhãn này, "Hiểu nhầm" được chẩn đoán bằng CÙNG MỘT hiểu nhầm lặp lại trên nhiều câu khác nhau — thay
+    /// cho việc so văn bản phương án, vốn ra kết luận vô nghĩa với câu Đúng/Sai ("bạn đang hiểu theo hướng «Sai»").
+    /// NULL với câu cũ và câu điền khuyết; nơi đọc phải coi như không có nhãn.
+    /// </summary>
+    public string? DistractorNotesJson { get; set; }
+
     // Navigation
     public Quiz Quiz { get; set; } = null!;
 }

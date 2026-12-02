@@ -192,15 +192,19 @@ public class QuizController : ZenithControllerBase
         return View(kq.Data);
     }
 
-    /// <summary>Câu tiếp theo của bài THÍCH ỨNG — POST vì máy chủ phải tự chấm các câu đã làm (xem TakeQuizService.NextAsync).</summary>
+    /// <summary>
+    /// Câu tiếp theo của bài THÍCH ỨNG — POST vì máy chủ phải tự chấm các câu đã làm (xem TakeQuizService.NextAsync).
+    /// 🔧 (2026-11-25, đợt 45) Nhận đáp án của MỘT câu (questionId + answer) thay cho cả danh sách answersJson: danh sách
+    /// đó do trình duyệt giữ nên sửa được đáp án cũ — đúng cách dò đáp án mà đợt 45 chặn (xem AdaptiveProgress).
+    /// </summary>
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Next(Guid quizId, string? answersJson, CancellationToken ct = default)
+    public async Task<IActionResult> Next(Guid quizId, Guid questionId, string? answer, CancellationToken ct = default)
     {
         if (CurrentUser.UserId is not Guid userId) return RedirectToAction("Login", "Auth");
-        var kq = await _take.NextAsync(userId, quizId, answersJson, ct);
+        var kq = await _take.NextAsync(userId, quizId, questionId, answer, ct);
         if (!kq.IsSuccess) { TempData["Error"] = kq.Message; return RedirectToAction("Index"); }
-        // Đủ câu (hoặc hết câu để hỏi) ⇒ quay về trang Take để nộp.
+        // Không có lượt nào đang mở (đã nộp, hết hạn) ⇒ quay về trang Take, nó tự quyết định làm tiếp hay bắt đầu mới.
         return kq.Data == null ? RedirectToAction("Take", new { id = quizId }) : View("Take", kq.Data);
     }
 
@@ -225,6 +229,9 @@ public class QuizController : ZenithControllerBase
         if (result.Data!.DoubleXpAwarded)  TempData["DoubleXpAwarded"] = true;
         // 🔧 (2026-09-11) Lượt làm lại không có XP — báo để người học không tưởng là lỗi.
         if (result.Data!.IsRepeatAttempt)  TempData["RepeatAttempt"] = true;
+        // 🆕 (2026-11-25, đợt 45) Bài "Làm lại câu sai" cũng không có XP (kể cả lượt đầu) — báo riêng, vì câu "lượt làm
+        // lại" ở trên sẽ sai với người vừa làm bài này lần đầu.
+        if (result.Data!.IsRetryQuiz)      TempData["RetryQuiz"] = true;
 
         // 🆕 (2026-09-03, đợt 5) Nhận xét sau bài thi thử — cùng lý do TempData như hai cờ
         // trên: nó dựa vào việc bài có HẾT GIỜ hay không, mà thông tin đó chỉ tồn tại tại

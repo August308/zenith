@@ -73,7 +73,8 @@ public class RefreshTokenCommandHandler
         if (string.IsNullOrWhiteSpace(command.RefreshToken))
             return Result<AuthResultDto>.Unauthorized("Không tìm thấy phiên đăng nhập");
 
-        var user = await _uow.Users.GetByRefreshTokenAsync(command.RefreshToken, ct);
+        // 🔧 (2026-11-25, đợt 45) Tra theo BẢN BĂM — CSDL không còn giữ token gốc (xem TokenHash).
+        var user = await _uow.Users.GetByRefreshTokenAsync(TokenHash.Of(command.RefreshToken), ct);
         if (user == null
             || user.RefreshTokenExpiry == null
             || user.RefreshTokenExpiry < DateTime.UtcNow)

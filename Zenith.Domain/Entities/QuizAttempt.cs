@@ -46,6 +46,16 @@ public class QuizAttempt : BaseEntity
     /// </summary>
     public string? QuestionTimingsJson { get; set; }
 
+    /// <summary>
+    /// 🆕 (2026-11-30, đợt 46) Người học tự báo độ chắc chắn từng câu — JSON {"questionId": 1 (chắc) | 0 (phân vân)}.
+    ///
+    /// Một chạm sau mỗi câu, không bắt buộc. Ghép với đúng/sai cho bốn ô mà điểm số không phân biệt được:
+    ///   đúng + chắc = đã nắm · đúng + phân vân = lung lay/đoán trúng · sai + chắc = HIỂU NHẦM · sai + phân vân = chưa nắm.
+    /// Ba trong bảy yếu tố chẩn đoán vì thế chuyển từ SUY ĐOÁN sang QUAN SÁT (certainty-based marking, Gardner-Medwin).
+    /// Câu không bấm thì không có khoá — nơi đọc coi là "không rõ", tuyệt đối không coi là "phân vân".
+    /// </summary>
+    public string? ConfidenceJson { get; set; }
+
     // Navigation
     public User User { get; set; } = null!;
     public Quiz Quiz { get; set; } = null!;

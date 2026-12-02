@@ -78,6 +78,13 @@ public static class AttemptScoring
     }
 
     /// <summary>
+    /// 🆕 (2026-11-25, đợt 45) Lượt này có được XP không: phải là lượt ĐẦU của bài, VÀ bài không phải bài "Làm lại câu
+    /// sai" (Quiz.RetryOfAttemptId). Tách thành hàm riêng để luật nằm một chỗ và có test — hai lời gọi XpForAttempt trong
+    /// SubmitQuizCommandHandler (lần lưu đầu và vòng thử lại khi va chạm phiên bản) phải dùng CÙNG một luật.
+    /// </summary>
+    public static bool EarnsXp(bool isFirstAttempt, bool isRetryQuiz) => isFirstAttempt && !isRetryQuiz;
+
+    /// <summary>
     /// 🔧 (2026-09-11) XP cho một lượt nộp bài — CHỈ lượt đầu tiên của mỗi quiz mới có XP.
     ///
     /// ━━ LỖI ĐÃ SỬA ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -89,9 +96,12 @@ public static class AttemptScoring
     /// ━━ VÌ SAO CHỌN "LƯỢT ĐẦU" CHỨ KHÔNG "ĐIỂM CAO NHẤT" HAY "MỖI NGÀY MỘT LẦN" ━━━━━━━━━━━━━
     /// Cộng phần chênh điểm cao nhất vẫn cho phép học thuộc đáp án rồi nộp lại để lấy trọn XP.
     /// Mỗi ngày một lần thì vẫn cày được mỗi ngày trên cùng một đề đã biết đáp án. Lượt đầu là
-    /// lượt DUY NHẤT phản ánh hiểu biết thật. Muốn luyện lại để có XP thì đã có "Làm lại câu
-    /// sai" (CreateRetryQuiz) — nó tạo quiz MỚI nên lượt đầu của nó vẫn được tính.
+    /// lượt DUY NHẤT phản ánh hiểu biết thật.
     /// Lượt làm lại vẫn được LƯU đủ (thống kê điểm yếu, FSRS, hiệu chuẩn độ khó vẫn dùng).
+    ///
+    /// 🔧 (2026-11-25, đợt 45) Câu cũ ở đây hướng người học sang "Làm lại câu sai" để lấy XP — và đó chính là lỗ hổng
+    /// còn lại: bài làm lại gồm những câu vừa xem đáp án, mà mỗi cú bấm lại tạo một bài mới có "lượt đầu" mới. Nay bài
+    /// làm lại KHÔNG có XP — xem <see cref="EarnsXp"/>.
     /// </summary>
     public static int XpForAttempt(int score, bool isFirstAttempt, bool doubleXp)
     {

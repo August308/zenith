@@ -37,6 +37,9 @@ public interface IQuizRepository : IRepository<Quiz>
     /// bộ nhớ chỉ để tính ba con số mỗi người rồi lấy 50 dòng đầu. Đây là trang sinh viên bấm
     /// lại nhiều nhất, nên nó là chỗ sụp trước tiên khi lớp đông lên. SQL Server làm phép gộp
     /// này bằng một lần quét có chỉ mục, trả về vài trăm dòng.
+    ///
+    /// 🔧 (2026-11-25, đợt 45) Chỉ tính LƯỢT ĐẦU của mỗi bài và bỏ qua bài "Làm lại câu sai" (Quiz.RetryOfAttemptId) —
+    /// cùng luật với XP (AttemptScoring.EarnsXp). Lượt nộp lại đã biết đáp án không đo năng lực.
     /// </summary>
     Task<IReadOnlyList<LeaderboardRow>> GetLeaderboardRowsAsync(DateTime? since, CancellationToken ct = default);
 

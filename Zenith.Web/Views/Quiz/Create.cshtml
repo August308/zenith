@@ -45,8 +45,9 @@
 
             <!-- Quiz title -->
             <div class="form-group">
-                <label class="form-label">Tên bài quiz</label>
-                <input type="text" name="Title" class="form-input" placeholder="VD: Kiểm tra Chương 3 — Mạng máy tính" required />
+                @* 🔧 (2026-11-25, đợt 45) Nhãn GẮN với ô nhập (asp-for/for ↔ id): thiếu thì trình đọc màn hình không đọc được tên ô và bấm vào chữ không đưa con trỏ vào ô (WCAG 1.3.1). axe vẫn "đạt" nhờ placeholder nên lỗi này lọt qua đợt 43. *@
+                <label class="form-label" for="quiz-title">Tên bài quiz</label>
+                <input type="text" id="quiz-title" name="Title" class="form-input" placeholder="VD: Kiểm tra Chương 3 — Mạng máy tính" required />
             </div>
 
             @* 🔧 (2026-10-22, đợt 28) Số câu, loại câu hỏi và độ khó đều có mặc định tốt (10 câu · trắc nghiệm · trung bình),
@@ -55,7 +56,7 @@
                 <summary>Tuỳ chỉnh <small>@Zenith.Application.Common.GenerationLimits.DefaultQuizQuestions câu · trắc nghiệm · trung bình</small>@Icon.Show("chevron-down")</summary>
             <!-- Question count slider -->
             <div class="form-group">
-                <label class="form-label">Số câu hỏi: <span class="u-accent fw-bold" id="count-display">@Zenith.Application.Common.GenerationLimits.DefaultQuizQuestions</span> câu</label>
+                <label class="form-label" for="count-slider">Số câu hỏi: <span class="u-accent fw-bold" id="count-display">@Zenith.Application.Common.GenerationLimits.DefaultQuizQuestions</span> câu</label>
                 @* 🔧 (2026-10-07, đợt 23) min/max đọc từ GenerationLimits — cùng hằng số mà máy chủ
                    dùng để kẹp, nên thanh trượt và máy chủ không thể lệch nhau. *@
                 <input class="w-full ac-accent" type="range" name="QuestionCount" id="count-slider"

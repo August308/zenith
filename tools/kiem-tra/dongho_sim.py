@@ -146,7 +146,11 @@ chk('sinh the di qua ClampFlashcards', 'GenerationLimits.ClampFlashcards(dto.Cou
 chk('nop bai tinh gio bang ExamClock.Resolve', 'ExamClock.Resolve(' in S)
 chk('nop bai KHONG con ghi thang so trinh duyet khai', 'TimeTakenSeconds = dto.TimeTakenSeconds' not in bo_chu_thich(S))
 chk('nop bai dong moc trong ca vong thu lai', bo_chu_thich(S).count('await DongMocAsync();') >= 2)
-chk('ca Take lan Next deu gan dong ho', bo_chu_thich(C).count('await GanDongHoAsync(') >= 3)
+# 🔧 (2026-11-30, đợt 46) Đợt 45 đổi tên: Take mở/dùng tiếp mốc qua MoMocAsync (2 nhánh), Next đọc mốc đang mở qua
+# MocDangMoAsync (Next KHÔNG được tạo mốc mới — tạo ở đó là cho phép đặt lại đồng hồ giữa bài). Luật kiểm vẫn là một:
+# cả hai đường đều đi qua bảng QuizStart chứ không tin giờ trình duyệt.
+chk('ca Take lan Next deu gan dong ho',
+    bo_chu_thich(C).count('await MoMocAsync(') >= 2 and bo_chu_thich(C).count('await MocDangMoAsync(') >= 1)
 chk('han muc ngay kiem o lop co so, theo dau [EnableRateLimiting("ai")]', 'TryConsume(' in B and 'PolicyName == "ai"' in B)
 chk('bo dem han muc dang ky Singleton', 'AddSingleton(new Zenith.Application.Common.AiDailyQuota(' in PR)
 T = doc('Zenith.Web', 'Views', 'Quiz', 'Take.cshtml')

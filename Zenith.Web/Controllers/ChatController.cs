@@ -263,8 +263,14 @@ public class ChatController : ZenithControllerBase
     /// 🆕 (2026-09-02, đợt 4) Ba câu hỏi tiếp theo cho cuộc trao đổi vừa xong. Client gọi SAU khi câu trả lời hiện
     /// xong nên độ trễ không nằm trên đường chờ. Luôn trả 200 kèm danh sách có thể rỗng — tính năng phụ trợ, một
     /// thông báo đỏ ngay sau câu trả lời thành công sẽ khiến người dùng tưởng câu trả lời có vấn đề.
+    ///
+    /// 🔧 (2026-11-25, đợt 45) GET → POST + [ValidateAntiForgeryToken]. Mỗi lần gọi là một lần gọi mô hình AI và tiêu
+    /// một lượt hạn mức AI trong ngày của người học. Ở dạng GET, bất kỳ trang lạ nào cũng tiêu được hạn mức đó thay họ
+    /// bằng một thẻ &lt;img src="/chat/suggestions?sessionId=…"&gt; (trình duyệt gửi kèm cookie đăng nhập), và trình duyệt
+    /// được phép tự gọi lại GET (tải trước, khôi phục tab). Thao tác TỐN TÀI NGUYÊN không được nằm sau một GET.
     /// </summary>
-    [HttpGet]
+    [HttpPost]
+    [ValidateAntiForgeryToken]
     [EnableRateLimiting("ai")]
     public async Task<IActionResult> Suggestions(Guid sessionId)
     {

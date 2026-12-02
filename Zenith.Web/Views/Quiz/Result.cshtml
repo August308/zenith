@@ -20,6 +20,18 @@
         </div>
     </div>
 }
+else if (TempData["RetryQuiz"] != null)
+{
+    @* 🆕 (2026-11-25, đợt 45) Bài "Làm lại câu sai" không có XP, kể cả lượt đầu — nó gồm những câu vừa xem đáp án, nên
+       là luyện tập chứ không phải đo năng lực. Phải báo: không báo thì người vừa đúng 100% mà XP đứng yên sẽ tưởng lỗi. *@
+    <div class="qr-banner">
+        <span class="fs-26">@Icon.Show("repeat")</span>
+        <div>
+            <div class="fs-14 fw-bold">Bài làm lại câu sai — luyện tập, không cộng XP</div>
+            <div class="fs-13 u-secondary">Kết quả vẫn được lưu để phân tích điểm yếu biết bạn đã sửa được câu nào. @Hint.Tip("XP chỉ tính cho lượt đầu của một bài mới. Bài làm lại gồm đúng những câu bạn vừa xem đáp án nên không tính XP và không vào bảng xếp hạng.", "XP")</div>
+        </div>
+    </div>
+}
 else if (TempData["RepeatAttempt"] != null)
 {
     @* 🔧 (2026-09-11) Nhánh này phải đứng TRƯỚC nhánh thử thách: nộp lại thử thách trước 12h
@@ -29,7 +41,8 @@ else if (TempData["RepeatAttempt"] != null)
         <span class="fs-26">@Icon.Show("repeat")</span>
         <div>
             <div class="fs-14 fw-bold">Lượt làm lại — không cộng XP</div>
-            <div class="fs-13 u-secondary">Muốn có XP: dùng "Làm lại câu sai" @Hint.Tip("XP chỉ tính cho lượt đầu của mỗi quiz. Nút \"Làm lại câu sai\" tạo một bài mới nên vẫn được cộng XP.", "XP")</div>
+            @* 🔧 (2026-11-25, đợt 45) Bỏ lời khuyên "dùng Làm lại câu sai để có XP": bài làm lại nay không có XP. *@
+            <div class="fs-13 u-secondary">Lượt này vẫn được lưu để theo dõi tiến bộ. @Hint.Tip("XP chỉ tính cho lượt đầu của mỗi quiz — lượt nộp lại đã biết đáp án nên không phản ánh hiểu biết thật.", "XP")</div>
         </div>
     </div>
 }

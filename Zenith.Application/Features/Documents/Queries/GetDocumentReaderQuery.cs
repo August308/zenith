@@ -156,8 +156,11 @@ public class GetDocumentReaderQueryHandler
                 .ToDictionary(g => g.Key, g => g.Count()),
 
             Toc = ReaderFormat.BuildToc(chunks.Select(c => (c.ChunkIndex, c.Content)).ToList(), ChunksPerPage),
-            LegacyFormat = doc.TextFormatVersion < Zenith.Domain.Entities.Document.CurrentTextFormat,
-            CanReprocess = doc.UserId == query.UserId
+            // 🔧 (2026-11-30, đợt 47) Tài liệu không có tệp gốc (tài liệu mẫu) thì không hiện dải "đọc theo cách cũ" và nút
+            // "Xử lý lại": dải đó hứa một cách sửa mà tài liệu này không làm được, bấm vào chỉ biến nó thành tài liệu lỗi.
+            LegacyFormat = doc.TextFormatVersion < Zenith.Domain.Entities.Document.CurrentTextFormat
+                           && Commands.ReprocessRules.HasSourceFile(doc.FilePath),
+            CanReprocess = doc.UserId == query.UserId && Commands.ReprocessRules.HasSourceFile(doc.FilePath)
         });
     }
 }

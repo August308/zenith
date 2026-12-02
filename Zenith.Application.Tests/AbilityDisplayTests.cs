@@ -159,7 +159,9 @@ public class AbilityDisplayTests
         };
 
         Assert.Equal("Chưa rõ", stat.Level);
-        Assert.Equal("grey", stat.LevelColor);
+        // 🔧 (2026-11-30, đợt 46) CỐ Ý đổi "grey" → "gray": lớp CSS có thật là .badge-gray; ".badge-grey" chưa từng tồn tại,
+        // nên nhãn "Chưa rõ" trước đây rơi về kiểu mặc định.
+        Assert.Equal("gray", stat.LevelColor);
         Assert.Null(stat.AbilityPredicted);
     }
 }

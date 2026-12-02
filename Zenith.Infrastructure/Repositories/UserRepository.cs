@@ -20,10 +20,14 @@ public class UserRepository : BaseRepository<User>, IUserRepository
     // Server (…_CI_…) đã không phân biệt hoa thường sẵn.
     public async Task<User?> GetByEmailAsync(string email, CancellationToken ct = default)
         => await _set.FirstOrDefaultAsync(u => u.Email == email, ct);
-    public async Task<User?> GetByRefreshTokenAsync(string refreshToken, CancellationToken ct = default)
-        => await _set.FirstOrDefaultAsync(u => u.RefreshToken == refreshToken, ct);
-    public async Task<User?> GetByResetTokenAsync(string token, CancellationToken ct = default)
-        => await _set.FirstOrDefaultAsync(u => u.PasswordResetToken == token && u.PasswordResetTokenExpiry > DateTime.UtcNow, ct);
+    // 🔧 (2026-11-25, đợt 45) Hai cột token chỉ giữ BẢN BĂM (xem TokenHash) — tham số là bản băm. Bản băm rỗng (token
+    // rỗng) thì trả null ngay: không bao giờ để "" khớp với một dòng nào đó lỡ có giá trị rỗng.
+    public async Task<User?> GetByRefreshTokenAsync(string refreshTokenHash, CancellationToken ct = default)
+        => string.IsNullOrEmpty(refreshTokenHash) ? null
+           : await _set.FirstOrDefaultAsync(u => u.RefreshToken == refreshTokenHash, ct);
+    public async Task<User?> GetByResetTokenAsync(string resetTokenHash, CancellationToken ct = default)
+        => string.IsNullOrEmpty(resetTokenHash) ? null
+           : await _set.FirstOrDefaultAsync(u => u.PasswordResetToken == resetTokenHash && u.PasswordResetTokenExpiry > DateTime.UtcNow, ct);
     public async Task<bool> EmailExistsAsync(string email, CancellationToken ct = default)
         => await _set.AnyAsync(u => u.Email == email, ct);   // xem chú thích GetByEmailAsync
 

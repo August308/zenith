@@ -58,7 +58,14 @@ public static class DailyChallengeRules
         => isDailyChallenge && completedAtLocal.Hour < BonusBeforeHour;
 
     /// <summary>Tiêu đề quiz — hiển thị cho người dùng, không dùng để nhận diện.</summary>
-    public static string BuildTitle(DateTime dateLocal) => $"🎯 Thử thách ngày {dateLocal:dd/MM}";
+    public static string BuildTitle(DateTime dateLocal) => $"{TitlePrefix} {dateLocal:dd/MM}";
+
+    /// <summary>
+    /// 🆕 (2026-11-30, đợt 46) Phần đầu cố định của tiêu đề. Chỉ dùng để nhận ra bài thử thách CŨ (tạo trước khi câu sao chép
+    /// mang SourceQuestionId) trong LearningEvidence — câu của thử thách là bản sao câu người học đã gặp, nên lần làm đó là
+    /// lần gặp lại chứ không phải bằng chứng mới. Việc nhận diện "đây có phải thử thách HÔM NAY" vẫn đi qua nhật ký như cũ.
+    /// </summary>
+    public const string TitlePrefix = "🎯 Thử thách ngày";
 
     /// <summary>
     /// Chọn <see cref="QuestionCount"/> câu từ kho câu hỏi của user, ƯU TIÊN chủ đề đang yếu.

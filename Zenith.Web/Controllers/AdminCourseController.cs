@@ -4,6 +4,7 @@ using Zenith.Application.Features.Courses;
 using Zenith.Domain.Entities;
 using Zenith.Domain.Enums;
 using Zenith.Domain.Interfaces;
+using Zenith.Domain.Interfaces.Repositories;   // 🆕 (đợt 45) CourseCatalogCounts
 using Zenith.Web.Models;
 
 namespace Zenith.Web.Controllers;
@@ -31,12 +32,17 @@ public class AdminCourseController : AdminControllerBase
     public async Task<IActionResult> Index(CancellationToken ct)
     {
         var courses = (await Uow.Courses.GetAllAsync(ct)).OrderByDescending(c => c.CreatedAt).ToList();
-        var docs = await Uow.Documents.FindAsync(d => d.CourseId != null, ct);
+        // 🔧 (2026-11-25, đợt 45) Đếm trong SQL — cùng lý do với CourseController.Index (không tải cả bảng Enrollments
+        // và các cột JSON lớn của tài liệu chỉ để đếm).
+        var soLieu = await Uow.Courses.GetCatalogCountsAsync(ct);
         var quizzes = await Uow.Quizzes.FindAsync(q => q.CourseId != null && q.IsActive, ct);
-        var enr = await Uow.Enrollments.GetAllAsync(ct);
-        var rows = courses.Select(c => new CourseCardVm(c.Id, c.Title, c.Description, c.IsPublished,
-            docs.Count(d => d.CourseId == c.Id), quizzes.Count(q => q.CourseId == c.Id && q.IsPublished),
-            quizzes.Count(q => q.CourseId == c.Id && !q.IsPublished), enr.Count(e => e.CourseId == c.Id), false)).ToList();
+        var rows = courses.Select(c =>
+        {
+            var so = soLieu.TryGetValue(c.Id, out var x) ? x : new CourseCatalogCounts(0, 0);
+            return new CourseCardVm(c.Id, c.Title, c.Description, c.IsPublished,
+                so.Documents, quizzes.Count(q => q.CourseId == c.Id && q.IsPublished),
+                quizzes.Count(q => q.CourseId == c.Id && !q.IsPublished), so.Students, false);
+        }).ToList();
         return View("~/Views/AdminCourse/Index.cshtml", rows);
     }
 
@@ -240,7 +246,15 @@ public class AdminCourseController : AdminControllerBase
                 Explanation = src.Explanation,
                 Topic = src.Topic,
                 DifficultyLevel = src.DifficultyLevel,
-                OrderIndex = de.Questions.Count
+                OrderIndex = de.Questions.Count,
+                // 🆕 (2026-11-30, đợt 46) Đề lớp dựng từ quiz đã phát hành ⇒ học viên đã làm quiz đó sẽ gặp LẠI câu này.
+                // Trỏ về câu gốc để phân tích điểm yếu tính đây là lần gặp lại, không phải bằng chứng hiểu biết mới.
+                SourceQuestionId = src.SourceQuestionId ?? src.Id,
+                DistractorNotesJson = src.DistractorNotesJson,
+                CalibratedDifficulty = src.CalibratedDifficulty,
+                CalibrationSampleSize = src.CalibrationSampleSize,
+                CalibratedAt = src.CalibratedAt,
+                CognitiveLevel = src.CognitiveLevel
             });
         }
 

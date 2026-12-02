@@ -22,8 +22,10 @@ CSS = os.path.join(GOC, 'wwwroot', 'css', 'zenith-ui.css')
 # 🆕 (2026-10-29, đợt 34) Hai tệp CSS của dự án ngoài zenith-ui.css: lớp giao diện điện ảnh (nạp mọi trang) và trang
 # chủ. Kiểm chung với zenith-ui.css — cùng luật !important / ngoặc nhọn, và lớp định nghĩa ở đó được tính là "có kiểu".
 # Thiếu dòng này thì 89 lớp lp-c-* / cz-* bị báo "không có kiểu" và CI đỏ dù trang hiện đúng.
-CSS_THEM = [os.path.join(GOC, 'wwwroot', 'css', t) for t in ('cinema.css', 'landing.css')]
-CU = ('zenith.css', 'thien-dinh.css', 'thien-dinh-moi.css', 'hien-dai.css')
+# 🔧 (2026-11-25, đợt 45) cinema.css đã gộp vào zenith-ui.css (mục 9) ⇒ chuyển sang danh sách CU: view hay service worker
+# còn nạp nó là lỗi (tệp đã gỡ, nạp lại là chạy hai lớp đè chồng lên nhau một lần nữa).
+CSS_THEM = [os.path.join(GOC, 'wwwroot', 'css', t) for t in ('landing.css',)]
+CU = ('zenith.css', 'thien-dinh.css', 'thien-dinh-moi.css', 'hien-dai.css', 'cinema.css')
 
 # Lớp dùng trong mã nhưng CỐ Ý không có kiểu: móc cho JS (querySelector), tên ngữ nghĩa, hoặc
 # mảnh tiền tố do Razor ghép (doc-ft-@loai). Đã kiểm tay từng cái ở đợt 30. Chỉ thêm vào đây

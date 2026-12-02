@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
 using Zenith.Application.Common;
@@ -56,7 +57,7 @@ public class GetWeaknessReportQueryHandler
             {
                 report.PatternsDetected.Add("LowRecentActivity");
                 report.RiskScore = Math.Clamp(report.RiskScore + 10, 0, 100);
-                report.RiskLevel = report.RiskScore >= 65 ? RiskLevel.High : report.RiskScore >= 35 ? RiskLevel.Medium : RiskLevel.Safe;
+                report.RiskLevel = RiskLevelOf(report.RiskScore);
                 report.Suggestions.Insert(0, new SuggestionDto
                 {
                     Priority = 65, Emoji = "👋", PatternName = "LowRecentActivity",
@@ -67,27 +68,34 @@ public class GetWeaknessReportQueryHandler
             }
         }
 
-        // STEP 5 — Lưu WeaknessSnapshot (lịch sử để vẽ biểu đồ xu hướng theo thời gian)
+        // STEP 5 — 🔧 (2026-11-25, đợt 45) ĐÃ BỎ việc lưu WeaknessSnapshot ở đây.
         //
-        // 🔧 (2026-09-01) THÊM ĐIỀU KIỆN CHỐNG GHI DÀY. Trước đây mỗi lần MỞ TRANG Phân tích là
-        // ghi thêm một snapshot. Khi chưa ai đọc bảng này thì đó chỉ là rác âm thầm; nhưng giờ
-        // biểu đồ xu hướng đọc chính bảng này, nên hành vi cũ sinh ra lỗi thật: mở trang 10 lần
-        // trong một buổi chiều là 10 điểm chồng lên nhau ở cùng một ngày, còn bảng thì phình
-        // theo số lần xem chứ không theo tiến độ học.
-        //
-        // Ngưỡng 6 giờ: đủ thưa để không phình, vẫn đủ dày để một buổi học có tiến bộ rõ rệt
-        // được ghi nhận trong ngày. Job chạy 2 giờ sáng vẫn ghi bình thường vì lúc đó chắc chắn
-        // đã quá 6 giờ kể từ lần xem gần nhất.
-        var latest = await _uow.WeaknessSnapshots.GetLatestAsync(query.UserId, ct);
-        var duGianCach = latest == null || (DateTime.UtcNow - latest.SnapshotDate).TotalHours >= SnapshotMinIntervalHours;
-
-        if (duGianCach)
-        {
-            await _uow.WeaknessSnapshots.AddAsync(BuildSnapshot(query.UserId, report), ct);
-            await _uow.SaveChangesAsync(ct);
-        }
-
+        // Truy vấn này chạy trong GET /analysis. Ghi CSDL trong một GET sai ở hai chỗ: trình duyệt được phép tự gọi lại
+        // GET (tải trước, khôi phục tab, bấm F5), và hai tab mở cùng lúc cùng qua phép kiểm "đã quá 6 giờ chưa" rồi cùng
+        // ghi ⇒ hai điểm chồng nhau trên biểu đồ xu hướng (kiểm-rồi-ghi không khoá). Ảnh điểm yếu chỉ ĐỔI khi có lượt làm
+        // bài mới, nên nay được ghi đúng lúc đó — SubmitQuizCommandHandler gọi RecordSnapshotIfDueAsync sau khi lưu lượt
+        // làm — cộng với WeaknessSnapshotJob lúc 2 giờ sáng như cũ. Trang Phân tích giờ chỉ ĐỌC.
         return Result<WeaknessReportDto>.Success(report);
+    }
+
+    /// <summary>
+    /// 🆕 (2026-11-25, đợt 45) Ghi một ảnh điểm yếu nếu đã đủ <see cref="SnapshotMinIntervalHours"/> giờ kể từ ảnh gần nhất.
+    /// Gọi SAU khi một lượt làm bài đã được lưu (SubmitQuizCommandHandler) — đó là lúc duy nhất ảnh có thể khác ảnh trước.
+    ///
+    /// Luật 6 giờ giữ nguyên từ đợt 2026-09-01: đủ thưa để bảng không phình theo số lần nộp, đủ dày để một buổi học tiến
+    /// bộ rõ được ghi nhận trong ngày. Kiểm ảnh gần nhất TRƯỚC (một câu SQL rẻ) rồi mới nạp lượt làm bài — phần lớn lần
+    /// nộp dừng ở bước kiểm đó. Không nạp hoạt động 7 ngày gần nhất như HandleAsync: người vừa nộp bài thì chắc chắn
+    /// không thuộc mẫu "lâu không quay lại".
+    /// </summary>
+    public static async Task RecordSnapshotIfDueAsync(IUnitOfWork uow, Guid userId, CancellationToken ct = default)
+    {
+        var latest = await uow.WeaknessSnapshots.GetLatestAsync(userId, ct);
+        if (latest != null && (DateTime.UtcNow - latest.SnapshotDate).TotalHours < SnapshotMinIntervalHours) return;
+
+        var attempts = await uow.Quizzes.GetAllAttemptsByUserAsync(userId, ct);
+        if (attempts.Count == 0) return;
+        await uow.WeaknessSnapshots.AddAsync(BuildSnapshot(userId, BuildReport(attempts)), ct);
+        await uow.SaveChangesAsync(ct);
     }
 
     /// <summary>
@@ -113,7 +121,8 @@ public class GetWeaknessReportQueryHandler
         //
         // Ảnh chụp cũ (ghi tỉ lệ thô) sẽ gây lệch đúng MỘT lần so sánh rồi tự hết, vì ảnh sau
         // đã cùng thang đo.
-        WeakTopicsJson = JsonSerializer.Serialize(report.TopicStats.Where(t => t.IsConfident && t.UpperBound < 70)
+        // 🔧 (đợt 46) "Yếu" = NeedsWork — cùng định nghĩa với hồ sơ điểm yếu (trước: cận trên < 70, chặt hơn hồ sơ).
+        WeakTopicsJson = JsonSerializer.Serialize(report.TopicStats.Where(t => t.NeedsWork)
             .Select(t => new { topic = t.Topic, accuracyPct = t.AdjustedPercent })),
         TopicScoresJson = JsonSerializer.Serialize(report.TopicStats.ToDictionary(t => t.Topic, t => t.AdjustedPercent)),
         RiskScore = report.RiskScore,
@@ -137,164 +146,134 @@ public class GetWeaknessReportQueryHandler
     /// luật — chép tay sang nơi khác là cách chắc chắn để hai màn hình nói hai con số.
     /// </summary>
     public static double MayRuiCuaCau(Question q)
-    {
-        if (q.Type == QuestionType.FillInBlank) return 0;
-        if (q.Type == QuestionType.TrueFalse) return 0.5;
+        // 🔧 (đợt 46) Một luật duy nhất cho xác suất đoán trúng — LearningEvidence.ChanceOf. Không đọc được danh sách phương
+        // án ⇒ lùi về giả định bốn phương án, đúng với đại đa số câu do AI sinh (trả 0 sẽ ngấm ngầm tắt việc trừ may rủi).
+        => LearningEvidence.ChanceOf(q.Type, LearningEvidence.DocPhuongAn(q.OptionsJson).Count);
 
-        var soPhuongAn = 0;
-        try
-        {
-            if (!string.IsNullOrWhiteSpace(q.OptionsJson))
-                soPhuongAn = JsonSerializer.Deserialize<List<string>>(q.OptionsJson)?.Count ?? 0;
-        }
-        catch (JsonException) { soPhuongAn = 0; }
+    // ── 🆕 (2026-11-30, đợt 46) Nhớ báo cáo theo đối tượng danh sách lượt làm bài ─────────────────────────────────────
+    //
+    // Một lần mở trang Phân tích gọi BuildReport ở ba, bốn nơi (báo cáo, gốc rễ tiên quyết trong hồ sơ, kế hoạch học, lời
+    // nhắc) với CÙNG một danh sách (RequestReadCache) — trước đây mỗi nơi dựng lại từ đầu. Nay dựng một lần, và mỗi nơi
+    // nhận BẢN SAO cấp trên (danh sách mới) vì HandleAsync còn chèn gợi ý "lâu không quay lại" vào báo cáo của nó. Chữ ký
+    // nội dung + hạn 5 phút: danh sách bị sửa tại chỗ, hoặc được giữ lâu ở đâu đó, không trả về báo cáo cũ.
+    private sealed record ReportMemo(long Signature, DateTime At, WeaknessReportDto Report);
+    private static readonly ConditionalWeakTable<object, ReportMemo> NhoBaoCao = new();
+    public const int ReportMemoMinutes = 5;
 
-        // Không đọc được danh sách phương án ⇒ lùi về giả định bốn phương án, đúng với đại đa
-        // số câu do AI sinh. Trả 0 ở đây sẽ ngấm ngầm tắt hẳn việc trừ may rủi.
-        return MasteryEstimate.ChanceFromOptionCount(soPhuongAn >= 2 ? soPhuongAn : 4);
-    }
+    /// <summary>Ngưỡng mức rủi ro — một chỗ duy nhất (HandleAsync cũng dùng khi cộng điểm "lâu không quay lại").</summary>
+    public static RiskLevel RiskLevelOf(double score) => score >= 65 ? RiskLevel.High : score >= 35 ? RiskLevel.Medium : RiskLevel.Safe;
 
     /// <summary>
     /// Tính toán thuần từ danh sách QuizAttempt (đã sắp xếp CompletedAt GIẢM DẦN — khớp
     /// IQuizRepository.GetAllAttemptsByUserAsync) — không đụng DB, dùng lại được cho cả
     /// GetWeaknessReportQueryHandler (interactive) và WeaknessSnapshotJob (batch hàng ngày).
+    /// 🔧 (đợt 46) Có nhớ theo danh sách — xem NhoBaoCao.
     /// </summary>
     public static WeaknessReportDto BuildReport(IReadOnlyList<QuizAttempt> attemptsDesc)
     {
-        var report = new WeaknessReportDto { GeneratedAt = DateTime.UtcNow };
-        if (attemptsDesc.Count == 0) return report; // Chưa làm quiz nào → Safe/rỗng mặc định
+        var bay = DateTime.UtcNow;
+        if (attemptsDesc is null || attemptsDesc.Count == 0) return new WeaknessReportDto { GeneratedAt = bay };
+        var ky = LearningEvidence.SignatureOf(attemptsDesc);
+        if (NhoBaoCao.TryGetValue(attemptsDesc, out var m) && m.Signature == ky && (bay - m.At).TotalMinutes < ReportMemoMinutes)
+            return BanSao(m.Report);
+        var r = BuildReport(attemptsDesc, bay);
+        NhoBaoCao.AddOrUpdate(attemptsDesc, new ReportMemo(ky, bay, r));
+        return BanSao(r);
+    }
 
-        var attemptsAsc = attemptsDesc.OrderBy(a => a.CompletedAt).ToList();
+    private static WeaknessReportDto BanSao(WeaknessReportDto r) => new()
+    {
+        TopicStats = r.TopicStats.ToList(),
+        Suggestions = r.Suggestions.ToList(),
+        RiskScore = r.RiskScore,
+        RiskLevel = r.RiskLevel,
+        PatternsDetected = r.PatternsDetected.ToList(),
+        GeneratedAt = r.GeneratedAt,
+        BestStudyHour = r.BestStudyHour,
+        Evidence = r.Evidence,
+        Guessing = r.Guessing,
+        Forecast = r.Forecast,
+    };
 
-        // ── STEP 0 — 🆕 (2026-09-18, đợt 15) GOM TÊN CHỦ ĐỀ TRƯỚC KHI ĐẾM ─────────────────
-        //
-        // Topic là chuỗi tự do do mô hình đặt, mỗi lần sinh quiz một kiểu. Đếm theo chuỗi thô
-        // thì "Chuẩn hoá" / "Chuẩn hoá dữ liệu" / "Chuẩn hóa" thành ba chủ đề, mỗi cái một mẫu
-        // số bé tí — và vì báo cáo luôn lấy chủ đề ĐIỂM THẤP NHẤT làm "yếu nhất", việc vỡ vụn
-        // không làm nhiễu đối xứng mà kéo kết luận lệch hẳn về phía "bạn yếu".
-        // Xem TopicCanonicalizer.
-        var bangChuDe = TopicCanonicalizer.BuildMap(
-            attemptsAsc.SelectMany(a => a.Quiz.Questions).Select(q => q.Topic));
+    /// <summary>
+    /// Bản thuần có "bây giờ" là tham số (test, mô phỏng, đánh giá mô hình).
+    ///
+    /// 🔧 (2026-11-30, đợt 46) Đọc từ LỚP BẰNG CHỨNG (LearningEvidence) thay vì tự duyệt AnswersJson:
+    ///   • Mức nắm, IRT chỉ dùng LẦN ĐẦU gặp mỗi câu gốc. Nộp lại cả bài ngay sau khi xem đáp án, hay làm lại bản sao
+    ///     câu sai, không còn làm chủ đề "hết yếu" chỉ sau một cú bấm.
+    ///   • Câu trả lời nhanh hơn thời gian đọc đề, hoặc đúng mà tự báo "phân vân", được tính nửa sức nặng.
+    ///   • Chuỗi điểm (trượt liên tiếp, xu hướng, chững) chỉ xét lượt ĐẦU của bài thường — bỏ bài làm lại, lần nộp lại,
+    ///     lượt kiểm của vòng chữa.
+    ///   • "Đoán bừa" theo kiểm định nhị thức trên câu nhanh-hơn-đọc-đề (GuessAnalysis), không còn "dưới 45 giây cả bài".
+    ///   • "Đã lâu không ôn" theo mô hình trí nhớ FSRS (TopicMemory), không còn "quá 7 ngày".
+    /// </summary>
+    public static WeaknessReportDto BuildReport(IReadOnlyList<QuizAttempt> attemptsDesc, DateTime nowUtc)
+    {
+        var report = new WeaknessReportDto { GeneratedAt = nowUtc };
+        if (attemptsDesc is null || attemptsDesc.Count == 0) return report; // Chưa làm quiz nào → Safe/rỗng mặc định
+
+        // ── STEP 0 — Bằng chứng (gom tên chủ đề, câu gốc, lần gặp) — xem LearningEvidence ───────────────────────────
+        // Gom tên chủ đề (TopicCanonicalizer, đợt 15), bỏ câu chưa được hỏi trong bài thích ứng (đợt 3), không tính câu
+        // chưa kịp làm vì hết giờ (đợt 16), chấm bằng AnswerMatcher (đợt 4) — bốn luật cũ nay nằm trong LearningEvidence.
+        var bc = LearningEvidence.For(attemptsDesc);
+        var chuoi = bc.AttemptsDesc.Where(a => a.CountsForScoreChain).ToList();
+        report.Evidence = new EvidenceSummaryDto
+        {
+            FirstExposures = bc.Items.Count(i => i.IsFirstExposure),
+            DelayedRepeats = bc.Items.Count(i => i.IsDelayedRepeat),
+            SameDayRepeats = bc.Items.Count(i => i.IsSameDayRepeat),
+            TotalAttempts = bc.AttemptsDesc.Count,
+            ChainAttempts = chuoi.Count,
+        };
 
         // ── STEP 1 — N-Topic Analysis (🆕 thay 2-topic cứng của EduRAG) ──────────────────
-        var topicCorrect = new Dictionary<string, int>();
-        var topicTotal = new Dictionary<string, int>();
-        var topicLastSeen = new Dictionary<string, DateTime>();
-
-        // 🆕 Chứng cứ thô cho ước lượng có khoảng tin cậy: mỗi lần trả lời kèm ngày và mức may rủi.
-        var chungCu = new Dictionary<string, List<MasteryEstimate.Response>>();
-
-        // 🆕 Chứng cứ cho mô hình Rasch: (độ khó câu, đúng/sai). Độ khó lấy từ số liệu hiệu
-        // chuẩn thật nếu có, không thì lùi về nhãn của AI — xem AbilityEstimator.DifficultyOf.
-        var chungCuIrt = new Dictionary<string, List<Zenith.Application.Features.Quizzes.AbilityEstimator.Response>>();
         // Mốc thời gian là BÂY GIỜ, không phải lượt làm gần nhất: lấy lượt gần nhất làm mốc thì
         // một người bỏ học hai tháng vẫn thấy dữ liệu của mình "tươi nguyên" — đúng cái bẫy mà
         // trọng số thời gian sinh ra để tránh.
-        var mocBayGio = DateTime.UtcNow;
+        var theoChuDe = bc.Items.GroupBy(i => i.Topic).ToDictionary(g => g.Key, g => g.ToList());
+        report.TopicStats = theoChuDe.Select(kv => TopicStat(kv.Key, kv.Value, nowUtc)).OrderBy(t => t.Topic).ToList();
 
-        foreach (var attempt in attemptsAsc)
-        {
-            Dictionary<Guid, string> answers;
-            try
-            {
-                answers = string.IsNullOrWhiteSpace(attempt.AnswersJson)
-                    ? new Dictionary<Guid, string>()
-                    : (JsonSerializer.Deserialize<Dictionary<Guid, string>>(attempt.AnswersJson) ?? new Dictionary<Guid, string>());
-            }
-            catch { answers = new Dictionary<Guid, string>(); }
-
-            // Guard null cho Quiz/Questions, khớp với DistractorAnalysis và ExplainMisconceptions:
-            // hôm nay kho luôn Include(Quiz.Questions) nên không thể null, nhưng chỉ cần thêm một
-            // bộ lọc mềm-xoá cho Quiz là cả trang Phân tích ném NullReference trong khi hai
-            // endpoint kia vẫn chạy — một kiểu hỏng lệch rất khó lần.
-            foreach (var q in attempt.Quiz?.Questions ?? new List<Zenith.Domain.Entities.Question>())
-            {
-                var topic = TopicCanonicalizer.Canonical(bangChuDe, q.Topic);
-
-                // 🔧 (2026-09-02, đợt 3) BỎ QUA câu chưa từng được hỏi trong bài THÍCH ỨNG.
-                // Trước đây mọi câu trong Quiz.Questions đều được tính, kể cả những câu nằm
-                // trong kho dự trữ mà người học không hề nhìn thấy — mỗi bài thích ứng vì thế
-                // đóng góp thêm vài "câu sai" không có thật, kéo tụt độ chính xác chủ đề và
-                // đẩy điểm rủi ro lên. Đây là nơi THỨ BA cùng một luật bị sót (hai nơi kia đã
-                // sửa khi làm chế độ thích ứng), nên nay luật nằm ở AttemptScoring dùng chung.
-                // 🔧 (2026-09-19, đợt 16) ShouldDiagnose chứ không phải ShouldCount: câu chưa kịp
-                // làm vì HẾT GIỜ không được tính là "không biết". Xem AttemptScoring.ShouldDiagnose.
-                var wasAnswered = answers.TryGetValue(q.Id, out var selected);
-                if (!AttemptScoring.ShouldDiagnose(attempt.Quiz?.IsAdaptive ?? false, wasAnswered, attempt.RanOutOfTime))
-                    continue;
-
-                // 🔧 (2026-09-02, đợt 4) Cùng luật chấm với lúc nộp bài (AnswerMatcher).
-                // Nếu chỗ này còn so sánh chuỗi thô thì mọi câu điền khuyết gõ khác hoa/thường
-                // đều bị tính SAI ở đây, và biểu đồ radar báo người học yếu hơn thực tế.
-                bool correct = Zenith.Application.Features.Quizzes.AnswerMatcher
-                    .IsCorrect(q.Type, selected, q.CorrectAnswer);
-
-                topicTotal[topic] = topicTotal.GetValueOrDefault(topic) + 1;
-                if (correct) topicCorrect[topic] = topicCorrect.GetValueOrDefault(topic) + 1;
-                topicLastSeen[topic] = attempt.CompletedAt; // duyệt theo thứ tự tăng dần → ghi đè = lần gần nhất
-
-                // 🆕 Ghi lại chứng cứ có ngày tháng và mức may rủi của CHÍNH câu đó: câu bốn
-                // phương án đoán bừa trúng 25%, câu Đúng/Sai trúng 50%, điền khuyết 0%.
-                if (!chungCu.TryGetValue(topic, out var ds)) chungCu[topic] = ds = new List<MasteryEstimate.Response>();
-                ds.Add(new MasteryEstimate.Response(
-                    correct,
-                    Math.Max(0, (mocBayGio - attempt.CompletedAt).TotalDays),
-                    MayRuiCuaCau(q)));
-
-                if (!chungCuIrt.TryGetValue(topic, out var dsIrt))
-                    chungCuIrt[topic] = dsIrt = new List<Zenith.Application.Features.Quizzes.AbilityEstimator.Response>();
-                dsIrt.Add(new Zenith.Application.Features.Quizzes.AbilityEstimator.Response(
-                    Zenith.Application.Features.Quizzes.AbilityEstimator.DifficultyOf(q), correct));
-            }
-        }
-
-        report.TopicStats = topicTotal.Select(kv =>
-        {
-            var uocLuong = MasteryEstimate.For(chungCu.GetValueOrDefault(kv.Key));
-
-            // θ và sai số của nó. Quy θ về "% dự đoán trên câu độ khó trung bình" (b = 0) để
-            // giao diện có một con số đọc được — logit là ngôn ngữ của mô hình, không phải của
-            // người học.
-            var (theta, saiSo) = Zenith.Application.Features.Quizzes.AbilityEstimator
-                .EstimateWithError(chungCuIrt.GetValueOrDefault(kv.Key) ?? new());
-            var duDoan = Zenith.Application.Features.Quizzes.ItemCalibration.Probability(theta, 0.0) * 100;
-
-            return new TopicStatDto
-            {
-                Topic = kv.Key,
-                TotalQuestions = kv.Value,
-                CorrectCount = topicCorrect.GetValueOrDefault(kv.Key),
-                AccuracyPercent = kv.Value > 0 ? Math.Round((double)topicCorrect.GetValueOrDefault(kv.Key) / kv.Value * 100, 1) : 0,
-                AdjustedPercent = uocLuong.Adjusted,
-                LowerBound = uocLuong.Lower,
-                UpperBound = uocLuong.Upper,
-                EffectiveCount = uocLuong.EffectiveCount,
-                IsConfident = uocLuong.IsConfident,
-                Confidence = MasteryEstimate.ConfidenceLabel(uocLuong),
-                AbilityTheta = Math.Round(theta, 3),
-                AbilityError = Math.Round(saiSo, 3),
-                PredictedPercent = Math.Round(duDoan, 1)
-            };
-        }).OrderBy(t => t.Topic).ToList();
-
-        // ── STEP 2 — 8 Detection Patterns (♻️ EduRAG.AIService, priority theo README) ────
-        var now = DateTime.UtcNow;
+        // ── STEP 2 — Detection Patterns (♻️ EduRAG.AIService, priority theo README) ────
+        var now = nowUtc;
         var patterns = new List<(string Name, int Priority, SuggestionDto Suggestion, int RiskPoints)>();
 
-        // ① IsSuspectedGuessing (100): 2 lần gần nhất đều TimeTaken<45s VÀ score<60
-        var last2 = attemptsDesc.Take(2).ToList();
-        if (last2.Count == 2 && last2.All(a => a.TimeTakenSeconds < 45 && a.Score < 60))
+        // ① IsSuspectedGuessing (100)
+        // 🔧 (đợt 46) Luật cũ "2 bài gần nhất đều dưới 45 giây VÀ dưới 60 điểm" gắn nhãn theo thời gian CẢ BÀI, bất kể bài
+        // 5 hay 20 câu, và bỏ qua mức may rủi. Nay: các câu trả lời nhanh hơn thời gian đọc đề trong 3 lượt gần nhất, và
+        // tỉ lệ đúng của CHÍNH những câu đó không phân biệt được với chọn ngẫu nhiên (kiểm định nhị thức). Người giỏi làm
+        // nhanh mà đúng nhiều thì ngược lại — được ghi nhận là thành thạo.
+        // Chỉ xét câu gặp LẦN ĐẦU: làm lại câu vừa xem đáp án thì nhanh mà đúng là chuyện đương nhiên — tính vào đây sẽ
+        // khen nhầm "thành thạo" người vừa bấm "Làm lại câu sai".
+        var gan = bc.AttemptsDesc.Take(3).Select(a => a.AttemptId).ToHashSet();
+        var doan = GuessAnalysis.Analyze(bc.Items.Where(i => gan.Contains(i.AttemptId) && i.IsFirstExposure && i.IsRapid)
+            .Select(i => (i.Correct, i.Chance)));
+        if (doan.Rapid > 0)
+            report.Guessing = new GuessSummaryDto
+            {
+                RapidAnswers = doan.Rapid, RapidCorrect = doan.RapidCorrect, ChancePercent = Math.Round(doan.MeanChance * 100, 0),
+                LooksLikeGuessing = doan.LooksLikeGuessing, LooksFluent = doan.LooksFluent,
+            };
+        if (doan.LooksLikeGuessing)
         {
             patterns.Add(("IsSuspectedGuessing", 100, new SuggestionDto
             {
                 Priority = 100, Emoji = "🎯", PatternName = "IsSuspectedGuessing",
-                Title = "Có vẻ bạn đang đoán đáp án",
-                Action = "2 bài quiz gần nhất bạn làm rất nhanh (dưới 45 giây/bài) nhưng điểm chưa cao. Hãy đọc kỹ câu hỏi và từng đáp án trước khi chọn — tốc độ không quan trọng bằng độ chính xác."
+                Title = "Có vẻ bạn đang chọn đáp án khi chưa đọc hết đề",
+                Action = $"{doan.Rapid} câu gần đây bạn trả lời nhanh hơn cả thời gian đọc đề, và chỉ đúng {doan.RapidCorrect}/{doan.Rapid} — sát mức chọn ngẫu nhiên ({doan.MeanChance * 100:0}%). Đọc hết đề và các phương án trước khi chọn; những câu này đang được tính nhẹ đi trong phân tích nên không kéo điểm của bạn xuống."
             }, 20));
         }
+        else if (doan.LooksFluent)
+        {
+            patterns.Add(("FastAndAccurate", 20, new SuggestionDto
+            {
+                Priority = 20, Emoji = "⚡", PatternName = "FastAndAccurate",
+                Title = "Nhanh mà vẫn chính xác",
+                Action = $"{doan.RapidCorrect}/{doan.Rapid} câu bạn trả lời rất nhanh đều đúng — phần đó bạn đã thành thạo. Thử đề khó hơn hoặc chủ đề mới để tiến tiếp."
+            }, -5));
+        }
 
-        // ② FailStreak (90): 3 lần gần nhất liên tiếp đều score<50
-        var last3 = attemptsDesc.Take(3).ToList();
+        // ② FailStreak (90): 3 lượt gần nhất (của chuỗi điểm) liên tiếp đều score<50
+        var last3 = chuoi.Take(3).ToList();
         if (last3.Count == 3 && last3.All(a => a.Score < 50))
         {
             patterns.Add(("FailStreak", 90, new SuggestionDto
@@ -319,30 +298,43 @@ public class GetWeaknessReportQueryHandler
             .ThenBy(t => t.AdjustedPercent)
             .FirstOrDefault();
 
-        if (worstTopic != null && worstTopic.UpperBound < 40)
+        if (worstTopic != null && worstTopic.UpperBound < MasteryEstimate.WeakThreshold)
         {
             patterns.Add(("VeryWeakTopic", 85, new SuggestionDto
             {
                 Priority = 85, Emoji = "🚨", PatternName = "VeryWeakTopic",
                 Title = $"Chủ đề \"{worstTopic.Topic}\" đang rất yếu ({worstTopic.AdjustedPercent:F0}%)",
-                Action = $"Sau khi trừ phần may rủi, bạn chỉ đúng khoảng {worstTopic.LowerBound:F0}–{worstTopic.UpperBound:F0}% câu về \"{worstTopic.Topic}\" ({worstTopic.TotalQuestions} câu). Nên ưu tiên ôn lại chủ đề này trước — tạo thêm flashcard hoặc đọc lại tài liệu gốc phần này."
+                Action = $"Sau khi trừ phần may rủi, bạn chỉ đúng khoảng {worstTopic.LowerBound:F0}–{worstTopic.UpperBound:F0}% câu về \"{worstTopic.Topic}\" ({worstTopic.TotalQuestions} câu lần đầu gặp). Nên ưu tiên ôn lại chủ đề này trước — tạo thêm flashcard hoặc đọc lại tài liệu gốc phần này."
             }, 20));
         }
-        else if (worstTopic != null && worstTopic.UpperBound < 70)
+        else if (worstTopic != null && worstTopic.UpperBound < MasteryEstimate.MasteryThreshold)
         {
             patterns.Add(("WeakTopic", 60, new SuggestionDto
             {
                 Priority = 60, Emoji = "📉", PatternName = "WeakTopic",
                 Title = $"Chủ đề \"{worstTopic.Topic}\" cần ôn thêm ({worstTopic.AdjustedPercent:F0}%)",
-                Action = $"Chủ đề \"{worstTopic.Topic}\" đang ở khoảng {worstTopic.LowerBound:F0}–{worstTopic.UpperBound:F0}% trên {worstTopic.TotalQuestions} câu. Làm thêm 1 quiz ngắn hoặc ôn flashcard về chủ đề này sẽ giúp cải thiện."
+                Action = $"Chủ đề \"{worstTopic.Topic}\" đang ở khoảng {worstTopic.LowerBound:F0}–{worstTopic.UpperBound:F0}% trên {worstTopic.TotalQuestions} câu lần đầu gặp. Làm thêm 1 quiz ngắn hoặc ôn flashcard về chủ đề này sẽ giúp cải thiện."
             }, 10));
         }
-
-        // ④ DetectScoreTrend (80 nếu giảm / 30 nếu tăng): avg(3 gần nhất) so avg(3 liền trước)
-        if (attemptsDesc.Count >= 6)
+        else
         {
-            var recent3 = attemptsDesc.Take(3).Average(a => a.Score);
-            var prev3 = attemptsDesc.Skip(3).Take(3).Average(a => a.Score);
+            // 🆕 (đợt 46) "Chưa chắc": ước lượng dưới 70% nhưng khoảng vắt qua ngưỡng — bản cũ gọi là "Khá" màu xanh và im
+            // lặng. Đây không phải lời cảnh báo mà là một việc cụ thể: vài câu MỚI là đủ chốt.
+            var chuaChac = report.TopicStats.Where(t => t.Level == "Chưa chắc").OrderBy(t => t.AdjustedPercent).FirstOrDefault();
+            if (chuaChac != null)
+                patterns.Add(("UncertainTopic", 50, new SuggestionDto
+                {
+                    Priority = 50, Emoji = "❓", PatternName = "UncertainTopic",
+                    Title = $"Chủ đề \"{chuaChac.Topic}\" chưa chắc (~{chuaChac.AdjustedPercent:F0}%)",
+                    Action = $"Ước lượng khoảng {chuaChac.AdjustedPercent:F0}% nhưng khoảng tin cậy còn rộng ({chuaChac.LowerBound:F0}–{chuaChac.UpperBound:F0}%). Làm thêm khoảng 5 câu MỚI về \"{chuaChac.Topic}\" để chốt — làm lại câu cũ không giúp xác nhận, vì đó là đo trí nhớ đáp án."
+                }, 5));
+        }
+
+        // ④ DetectScoreTrend (80 nếu giảm / 30 nếu tăng): avg(3 gần nhất) so avg(3 liền trước) — trên chuỗi điểm
+        if (chuoi.Count >= 6)
+        {
+            var recent3 = chuoi.Take(3).Average(a => a.Score);
+            var prev3 = chuoi.Skip(3).Take(3).Average(a => a.Score);
             var delta = recent3 - prev3;
 
             // 🔧 (2026-09-18) Ngưỡng ±1 ĐIỂM trên thang 100 là nhiễu chứ không phải xu hướng:
@@ -370,10 +362,10 @@ public class GetWeaknessReportQueryHandler
             }
         }
 
-        // ⑤ IsPlateauing (75): 5 lần gần nhất, variance<1.5, avg trong [50,80)
-        if (attemptsDesc.Count >= 5)
+        // ⑤ IsPlateauing (75): 5 lượt gần nhất của chuỗi điểm, đi ngang trong [50,80)
+        if (chuoi.Count >= 5)
         {
-            var last5 = attemptsDesc.Take(5).Select(a => (double)a.Score).ToList();
+            var last5 = chuoi.Take(5).Select(a => (double)a.Score).ToList();
             var avg5 = last5.Average();
             var variance = last5.Sum(s => (s - avg5) * (s - avg5)) / last5.Count;
             // 🔧 (2026-09-18) Ngưỡng cũ variance < 1.5 nghĩa là độ lệch chuẩn < 1.22 điểm. Bài
@@ -391,10 +383,10 @@ public class GetWeaknessReportQueryHandler
             }
         }
 
-        // ⑥ IsBursting (70): ≥4 bài trong 8h gần nhất, tuần trước đó trung bình ≤1 bài/ngày
+        // ⑥ IsBursting (70): ≥4 bài trong 8h gần nhất, tuần trước đó trung bình ≤1 bài/ngày — hành vi, nên đếm MỌI lượt
         var last8hStart = now.AddHours(-8);
-        var countLast8h = attemptsDesc.Count(a => a.CompletedAt >= last8hStart);
-        var countPriorWeek = attemptsDesc.Count(a => a.CompletedAt < last8hStart && a.CompletedAt >= last8hStart.AddDays(-7));
+        var countLast8h = bc.AttemptsDesc.Count(a => a.AtUtc >= last8hStart);
+        var countPriorWeek = bc.AttemptsDesc.Count(a => a.AtUtc < last8hStart && a.AtUtc >= last8hStart.AddDays(-7));
         if (countLast8h >= 4 && countPriorWeek <= 7)
         {
             patterns.Add(("IsBursting", 70, new SuggestionDto
@@ -405,24 +397,23 @@ public class GetWeaknessReportQueryHandler
             }, 10));
         }
 
-        // ⑧ ForgottenKnowledge (45): topic từng học tốt (≥70%) nhưng >7 ngày chưa ôn lại
+        // ⑧ ForgottenKnowledge (45): chủ đề từng làm tốt mà mô hình trí nhớ dự báo đã phai
+        // 🔧 (đợt 46) Luật cũ "≥ 70% và quá 7 ngày" nhắc MỌI chủ đề sau đúng một tuần — kể cả chủ đề đã ôn giãn cách năm
+        // lần, trí nhớ còn bền hàng tháng. Nay hỏi FSRS: với lịch sử ôn này, hôm nay còn nhớ bao nhiêu (< 75% ⇒ nhắc).
+        // "Từng làm tốt" xét trên tỉ lệ đã trừ may rủi KHÔNG giảm theo thời gian (đây là chuyện quá khứ), đòi ≥ 3 câu.
         var forgotten = report.TopicStats
-            // 🔧 (2026-09-18) Xét trên ĐIỂM ƯỚC LƯỢNG đã trừ may rủi, và đòi đủ chứng cứ.
-            // Không dùng cận dưới ở đây: 9/10 câu trắc nghiệm có cận dưới chỉ ~46%, trong khi rõ
-            // ràng người học từng làm tốt chủ đề đó. Đây là lời nhắc ôn lại, không phải một tuyên
-            // bố về trình độ, nên mức đòi hỏi bằng chứng thấp hơn là hợp lý.
-            .Where(t => t.IsConfident && t.AdjustedPercent >= 70
-                        && topicLastSeen.TryGetValue(t.Topic, out var last) && (now - last).TotalDays > 7)
-            .OrderByDescending(t => now - topicLastSeen[t.Topic])
+            .Where(t => t.RetentionPercent is double r && r < ForgetRetentionPercent && t.TotalQuestions >= 3
+                        && TungLamTot(theoChuDe[t.Topic]))
+            .OrderBy(t => t.RetentionPercent)
             .FirstOrDefault();
         if (forgotten != null)
         {
-            var daysAgo = (int)(now - topicLastSeen[forgotten.Topic]).TotalDays;
+            var daysAgo = forgotten.LastSeenUtc is DateTime l ? (int)(now - l).TotalDays : 0;
             patterns.Add(("ForgottenKnowledge", 45, new SuggestionDto
             {
                 Priority = 45, Emoji = "🧠", PatternName = "ForgottenKnowledge",
-                Title = $"Đã lâu không ôn \"{forgotten.Topic}\"",
-                Action = $"Bạn từng làm tốt chủ đề \"{forgotten.Topic}\" ({forgotten.AdjustedPercent:F0}%) nhưng đã {daysAgo} ngày chưa ôn lại. Kiến thức dễ quên theo thời gian — ôn lại 1 lượt flashcard để củng cố."
+                Title = $"\"{forgotten.Topic}\" đang phai dần",
+                Action = $"Bạn từng làm tốt chủ đề \"{forgotten.Topic}\", nhưng sau {daysAgo} ngày không gặp lại, mô hình trí nhớ ước bạn chỉ còn nhớ khoảng {forgotten.RetentionPercent:0}%. Ôn một lượt ngắn ngay bây giờ giữ được lâu hơn nhiều so với đợi quên hẳn rồi học lại."
             }, 10));
         }
 
@@ -432,34 +423,113 @@ public class GetWeaknessReportQueryHandler
         // hai cái đó nhìn từng chủ đề riêng lẻ so với ngưỡng tuyệt đối, còn cái này nhìn ĐỘ LỆCH
         // giữa các chủ đề — học lệch (giỏi hẳn mảng này, hổng hẳn mảng kia) là vấn đề riêng, có
         // thể xảy ra ngay cả khi mọi chủ đề đều trên 70%.
-        // Chỉ xét chủ đề có ≥2 câu để 1 câu ăn may không tạo ra chênh lệch giả.
-        var reliableTopics = report.TopicStats.Where(t => t.TotalQuestions >= 2).ToList();
+        // 🔧 (đợt 46) So trên ƯỚC LƯỢNG ĐÃ TRỪ MAY RỦI của chủ đề đủ chứng cứ (trước: tỉ lệ thô, "≥ 2 câu"), và đòi hai
+        // khoảng tin cậy KHÔNG chồng nhau — "học lệch" là một khẳng định so sánh, phải chắc là hai chủ đề khác nhau thật.
+        var reliableTopics = report.TopicStats.Where(t => t.IsConfident).ToList();
         if (reliableTopics.Count >= 2)
         {
-            var best  = reliableTopics.OrderByDescending(t => t.AccuracyPercent).First();
-            var worst = reliableTopics.OrderBy(t => t.AccuracyPercent).First();
-            var gap   = best.AccuracyPercent - worst.AccuracyPercent;
+            var best  = reliableTopics.OrderByDescending(t => t.AdjustedPercent).First();
+            var worst = reliableTopics.OrderBy(t => t.AdjustedPercent).First();
+            var gap   = best.AdjustedPercent - worst.AdjustedPercent;
 
-            if (gap > 30)
+            if (gap > 30 && best.LowerBound > worst.UpperBound)
             {
                 patterns.Add(("TopicImbalance", 55, new SuggestionDto
                 {
                     Priority = 55, Emoji = "⚖️", PatternName = "TopicImbalance",
                     Title = $"Bạn đang học lệch giữa các chủ đề ({gap:F0}% chênh lệch)",
-                    Action = $"Chủ đề \"{best.Topic}\" bạn đạt {best.AccuracyPercent:F0}% nhưng \"{worst.Topic}\" chỉ {worst.AccuracyPercent:F0}%. Dành thời gian cho \"{worst.Topic}\" để kiến thức đồng đều hơn — thi cử thường hỏi trải đều mọi chủ đề."
+                    Action = $"Chủ đề \"{best.Topic}\" bạn đạt khoảng {best.AdjustedPercent:F0}% nhưng \"{worst.Topic}\" chỉ khoảng {worst.AdjustedPercent:F0}%. Dành thời gian cho \"{worst.Topic}\" để kiến thức đồng đều hơn — thi cử thường hỏi trải đều mọi chủ đề."
                 }, 10));
             }
+        }
+
+        // ⑩ 🆕 (đợt 46) AnswerMemorization (72): câu CŨ đúng nhiều mà câu MỚI cùng chủ đề vẫn sai nhiều — nhớ đáp án của
+        // từng câu chứ chưa nắm chủ đề. Đây chính là ca mà việc đếm lần làm lại như bằng chứng độc lập che mất.
+        var thuoc = report.TopicStats
+            .Where(t => t.RepeatAnswers >= 3 && t.RepeatCorrect >= 0.8 * t.RepeatAnswers && t.IsConfident && t.AdjustedPercent < 50)
+            .OrderBy(t => t.AdjustedPercent).FirstOrDefault();
+        if (thuoc != null)
+        {
+            patterns.Add(("AnswerMemorization", 72, new SuggestionDto
+            {
+                Priority = 72, Emoji = "🔁", PatternName = "AnswerMemorization",
+                Title = $"Bạn đang nhớ đáp án, chưa nắm \"{thuoc.Topic}\"",
+                Action = $"Câu đã gặp: đúng {thuoc.RepeatCorrect}/{thuoc.RepeatAnswers} lần làm lại; câu mới cùng chủ đề: chỉ khoảng {thuoc.AdjustedPercent:F0}%. Luyện bằng câu MỚI (vòng chữa điểm yếu) thay vì làm lại câu cũ."
+            }, 10));
         }
 
         // ── STEP 3 — Risk Score (♻️ EduRAG AIRefreshService: cộng điểm từng yếu tố, clamp 0–100) ──
         var riskScore = Math.Clamp(patterns.Sum(p => p.RiskPoints), 0, 100);
         report.RiskScore = riskScore;
-        report.RiskLevel = riskScore >= 65 ? RiskLevel.High : riskScore >= 35 ? RiskLevel.Medium : RiskLevel.Safe;
+        report.RiskLevel = RiskLevelOf(riskScore);
         report.PatternsDetected = patterns.Select(p => p.Name).ToList();
 
         // ── STEP 4 — Top 2 Suggestions (sort Priority desc) ──────────────────────────────
         report.Suggestions = patterns.OrderByDescending(p => p.Priority).Take(2).Select(p => p.Suggestion).ToList();
 
+        // ── STEP 5 — 🆕 (đợt 46) Dự báo điểm thi ─────────────────────────────────────────
+        report.Forecast = ExamForecast.For(report.TopicStats);
+
         return report;
+    }
+
+    /// <summary>Trí nhớ dưới mức này (phần trăm) thì nhắc ôn — cao hơn mức "sắp quên" 70% của TopicMemory để nhắc SỚM.</summary>
+    public const double ForgetRetentionPercent = 75;
+
+    /// <summary>Từng làm tốt: tỉ lệ đúng đã trừ may rủi, KHÔNG giảm theo thời gian, của các lần đầu gặp ≥ 70%.</summary>
+    private static bool TungLamTot(IReadOnlyList<LearningEvidence.Item> items)
+    {
+        var dau = items.Where(i => i.IsFirstExposure).Select(i => new MasteryEstimate.Response(i.Correct, 0, i.Chance)).ToList();
+        return dau.Count >= 3 && MasteryEstimate.For(dau).Adjusted >= MasteryEstimate.MasteryThreshold;
+    }
+
+    /// <summary>
+    /// Một dòng thống kê chủ đề. Mức nắm và IRT chỉ từ LẦN ĐẦU gặp câu; trí nhớ (FSRS) từ mọi lần gặp trừ lần gặp lại
+    /// trong ngày. Công khai để mô phỏng và đánh giá mô hình dùng đúng hàm này.
+    /// </summary>
+    public static TopicStatDto TopicStat(string topic, IReadOnlyList<LearningEvidence.Item> items, DateTime nowUtc)
+    {
+        var dau = items.Where(i => i.IsFirstExposure).ToList();
+        var lai = items.Where(i => i.IsDelayedRepeat).ToList();
+
+        // Chứng cứ có ngày tháng và mức may rủi của CHÍNH câu đó: câu bốn phương án đoán bừa trúng 25%, câu Đúng/Sai
+        // trúng 50%, điền khuyết 0% — kèm sức nặng bằng chứng (đợt 46).
+        var uocLuong = MasteryEstimate.For(dau.Select(i => new MasteryEstimate.Response(
+            i.Correct, Math.Max(0, (nowUtc - i.AtUtc).TotalDays), i.Chance, i.EvidenceWeight)).ToList());
+
+        // θ và sai số của nó. Quy θ về "% dự đoán trên câu độ khó trung bình" (b = 0) để
+        // giao diện có một con số đọc được — logit là ngôn ngữ của mô hình, không phải của
+        // người học. Độ khó lấy từ số liệu hiệu chuẩn thật nếu có (AbilityEstimator.DifficultyOf).
+        var (theta, saiSo) = Zenith.Application.Features.Quizzes.AbilityEstimator
+            .EstimateWithError(dau.Select(i => new Zenith.Application.Features.Quizzes.AbilityEstimator.Response(i.Difficulty, i.Correct)).ToList());
+        var duDoan = Zenith.Application.Features.Quizzes.ItemCalibration.Probability(theta, 0.0) * 100;
+        var nho = TopicMemory.For(items, nowUtc);
+        var dung = dau.Count(i => i.Correct);
+
+        return new TopicStatDto
+        {
+            Topic = topic,
+            TotalQuestions = dau.Count,
+            CorrectCount = dung,
+            AccuracyPercent = dau.Count > 0 ? Math.Round((double)dung / dau.Count * 100, 1) : 0,
+            AdjustedPercent = uocLuong.Adjusted,
+            LowerBound = uocLuong.Lower,
+            UpperBound = uocLuong.Upper,
+            EffectiveCount = uocLuong.EffectiveCount,
+            IsConfident = uocLuong.IsConfident,
+            Confidence = MasteryEstimate.ConfidenceLabel(uocLuong),
+            AbilityTheta = Math.Round(theta, 3),
+            AbilityError = Math.Round(saiSo, 3),
+            PredictedPercent = Math.Round(duDoan, 1),
+            RepeatAnswers = lai.Count,
+            RepeatCorrect = lai.Count(i => i.Correct),
+            IgnoredRepeats = items.Count(i => i.IsSameDayRepeat),
+            RapidAnswers = dau.Count(i => i.IsRapid),
+            MeanChance = items.Count > 0 ? Math.Round(items.Average(i => i.Chance), 3) : 0,
+            LastSeenUtc = items.Count > 0 ? items.Max(i => i.AtUtc) : null,
+            RetentionPercent = nho.HasData ? nho.RetentionPercent : null,
+            DaysUntilForget = nho.HasData ? nho.DaysUntilUnsafe : null,
+            MemoryReviews = nho.Reviews,
+        };
     }
 }

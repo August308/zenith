@@ -19,7 +19,9 @@
 // 🔧 (2026-09-11, đợt 9) Nâng phiên bản cache. Lớp giao diện Thiên đỉnh sửa token trong
 // zenith.css; giữ tên cũ thì service worker trả zenith.css BẢN CŨ từ cache trước (chiến
 // lược stale-while-revalidate ở dưới) và giao diện mới hiện ra lẫn màu cũ ở lần tải đầu.
-const CACHE_VERSION = 'zenith-v37-2026-11-23-dot43';   // 🔧 v37: đợt 43 — CSS (cỡ chạm, thang chữ, phông dự phòng, vòng tiêu điểm), fonts.css, zenith.js (nút khoá aria-disabled)
+const CACHE_VERSION = 'zenith-v39-2026-11-30-dot46';   // 🔧 v39: đợt 46 — zenith-ui.css: nút độ chắc chắn ở trang làm bài, khối "Việc nên làm ngay" + dự báo điểm, màu thanh theo mức nắm, yếu tố "Thuộc đáp án"
+// v38: đợt 45 — gộp cinema.css vào zenith-ui.css, màu biểu đồ theo token, vùng chạm link; zenith.js (gợi ý chat đổi sang POST)
+// v37: đợt 43 — CSS (cỡ chạm, thang chữ, phông dự phòng, vòng tiêu điểm), fonts.css, zenith.js (nút khoá aria-disabled)
 // v35: đợt 41 — zenith-ui.css (ô Phạm vi không tràn ở màn hẹp), landing.css (hành tinh hiện dần)
 // v34: đợt 40 — rà giao diện: zenith-ui/cinema/landing.css, zenith.js, zenith-motion.js, cinema.js
 // v33 (đợt 39): zenith-ui.css bỏ .icon-tile* và @keyframes spin (không ai dùng)
@@ -39,7 +41,8 @@ const PRECACHE_URLS = [
   '/js/zenith.js',
   '/js/thien-dinh.js',
   '/js/zenith-motion.js',        // 🆕 (2026-10-27, đợt 31) hệ chuyển động
-  '/css/cinema.css',             // 🆕 (2026-10-29, đợt 34) lớp giao diện điện ảnh — mọi trang nạp
+  // 🔧 (2026-11-25, đợt 45) BỎ '/css/cinema.css' — đã gộp vào zenith-ui.css. Để lại trong danh sách là mỗi lần cài
+  // service worker lại tải một tệp không trang nào dùng (và khi tệp bị xoá: 404 làm hỏng cả bước precache).
   '/js/cinema.js',
   '/fonts/barlow-condensed-latin-600-normal.woff2',       // bốn tệp được preload trong _HeadCommon
   '/fonts/barlow-condensed-vietnamese-600-normal.woff2',

@@ -2348,7 +2348,9 @@ async function loadFollowUps() {
     scrollChatToBottom();
 
     try {
-        const res = await zenithFetch('/chat/suggestions?sessionId=' + encodeURIComponent(chatSessionId));
+        // 🔧 (2026-11-25, đợt 45) POST: mỗi lần gọi tiêu một lượt hạn mức AI — máy chủ chỉ nhận POST kèm token chống
+        // CSRF (zenithFetch tự gắn cho mọi động từ khác GET). Mã phiên vẫn đi trên chuỗi truy vấn như cũ.
+        const res = await zenithFetch('/chat/suggestions?sessionId=' + encodeURIComponent(chatSessionId), { method: 'POST' });
         if (!res.ok) { clearFollowUps(); return; }
 
         const data = await res.json();

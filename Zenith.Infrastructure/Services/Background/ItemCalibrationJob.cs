@@ -77,34 +77,22 @@ public class ItemCalibrationJob
         }
 
         // ── ① Dựng ma trận trả lời ──────────────────────────────────────────────────────
+        // Dùng CHUNG luật với mọi nơi chấm điểm khác (AttemptScoring.ShouldDiagnose — câu chưa kịp đọc vì hết giờ không
+        // phải "trả lời sai"; AnswerMatcher — chấm điền khuyết khoan dung y hệt lúc nộp bài). Từ đợt 46 hai luật đó nằm
+        // trong LearningEvidence, nên chỗ này không còn tự duyệt AnswersJson.
+        //
+        // 🔧 (2026-11-30, đợt 46) CHỈ LẦN ĐẦU mỗi người gặp mỗi câu gốc. Độ khó là xác suất một người CHƯA thấy đáp án làm
+        // đúng; lần nộp lại ngay sau khi xem đáp án, hay bản sao của "Làm lại câu sai", gần như luôn đúng và kéo độ khó
+        // ước lượng xuống — con số sai ấy theo câu hỏi mãi mãi và ảnh hưởng tới MỌI người làm sau (chọn câu thích ứng,
+        // IRT ở trang Phân tích). Lần gặp đầu nằm trước cửa sổ LookbackDays thì lần gặp lại trong cửa sổ bị coi là lần đầu:
+        // sai lệch nhỏ, chấp nhận được, vì cửa sổ dài hơn nhiều so với nhịp làm lại thường gặp.
         var luot = new List<ItemCalibration.ItemResponse>();
 
-        foreach (var attempt in attempts)
+        foreach (var cuaMotNguoi in attempts.Where(a => a.Quiz is not null && DocDapAn(a.AnswersJson).Count > 0).GroupBy(a => a.UserId))
         {
-            var answers = DocDapAn(attempt.AnswersJson);
-            if (answers.Count == 0) continue;
-
-            foreach (var cauHoi in attempt.Quiz.Questions)
-            {
-                var daTraLoi = answers.TryGetValue(cauHoi.Id, out var chon);
-
-                // Dùng CHUNG luật với mọi nơi chấm điểm khác. Đây là nơi thứ TƯ áp dụng quy tắc
-                // này; viết lại tay ở đây là cách chắc chắn để nó lệch với ba nơi kia — đúng bài
-                // học đã dẫn tới việc tách AttemptScoring ra.
-                //
-                // 🔧 (2026-09-19, đợt 16) ShouldDiagnose chứ không phải ShouldCount. Hiệu chuẩn
-                // độ khó là một phép ĐO, không phải phép chấm: câu người học chưa kịp đọc vì hết
-                // giờ mà tính là "trả lời sai" sẽ đẩy độ khó ước lượng của câu đó lên, và con số
-                // sai ấy theo câu hỏi mãi mãi, ảnh hưởng tới MỌI người làm sau.
-                if (!AttemptScoring.ShouldDiagnose(attempt.Quiz.IsAdaptive, daTraLoi, attempt.RanOutOfTime)) continue;
-
-                // Và chấm bằng CHUNG AnswerMatcher, để câu điền khuyết được chấm khoan dung y
-                // hệt lúc người học nộp bài. Chấm khác đi ở đây thì độ khó học được sẽ mô tả
-                // một bài kiểm tra không tồn tại.
-                var dung = AnswerMatcher.IsCorrect(cauHoi.Type, chon, cauHoi.CorrectAnswer);
-
-                luot.Add(new ItemCalibration.ItemResponse(cauHoi.Id, attempt.UserId, dung));
-            }
+            var bangChung = LearningEvidence.Build(cuaMotNguoi.ToList());
+            foreach (var i in bangChung.Items.Where(i => i.IsFirstExposure))
+                luot.Add(new ItemCalibration.ItemResponse(i.QuestionId, cuaMotNguoi.Key, i.Correct));
         }
 
         if (luot.Count == 0)

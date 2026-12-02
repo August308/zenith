@@ -94,11 +94,16 @@ public class GenerateQuizCommandHandler
             using var parsed = JsonDocument.Parse(quizJson);
             foreach (var item in parsed.RootElement.EnumerateArray())
             {
+                var phuongAn = item.GetProperty("options").EnumerateArray().Select(o => o.GetString() ?? "").ToList();
+                var dapAn = item.GetProperty("correctAnswer").GetString() ?? "";
                 questions.Add(new Question
                 {
                     Content       = item.GetProperty("content").GetString() ?? "",
-                    OptionsJson   = JsonSerializer.Serialize(item.GetProperty("options").EnumerateArray().Select(o => o.GetString()).ToList()),
-                    CorrectAnswer = item.GetProperty("correctAnswer").GetString() ?? "",
+                    OptionsJson   = JsonSerializer.Serialize(phuongAn),
+                    CorrectAnswer = dapAn,
+                    // 🆕 (2026-11-30, đợt 46) Nhãn hiểu nhầm của từng phương án sai (nếu mô hình gửi) — xem DistractorNotes.
+                    // Thiếu/hỏng ⇒ null, câu vẫn dùng được như cũ; chẩn đoán lùi về so khớp văn bản phương án.
+                    DistractorNotesJson = Zenith.Application.Features.Analysis.DistractorNotes.FromAi(item, phuongAn, dapAn),
                     Explanation   = item.TryGetProperty("explanation", out var exp) ? exp.GetString() : null,
                     // 🔧 (2026-10-21, đợt 25) Chủ đề do AI ghi đi qua ChuanHoaChuDe: cột Questions.Topic
                     // chỉ chứa 64 ký tự. Lời dặn "tối đa 3 từ" không phải lúc nào mô hình cũng nghe —

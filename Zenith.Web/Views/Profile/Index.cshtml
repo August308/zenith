@@ -64,8 +64,9 @@
 
             <!-- Họ tên -->
             <div class="form-group">
-                <label class="form-label">Họ và tên</label>
-                <input type="text" name="fullName" value="@Model.FullName" class="form-input"
+                @* 🔧 (2026-11-25, đợt 45) Nhãn GẮN với ô nhập (asp-for/for ↔ id): thiếu thì trình đọc màn hình không đọc được tên ô và bấm vào chữ không đưa con trỏ vào ô (WCAG 1.3.1). axe vẫn "đạt" nhờ placeholder nên lỗi này lọt qua đợt 43. *@
+                <label class="form-label" for="profile-fullname">Họ và tên</label>
+                <input type="text" id="profile-fullname" name="fullName" value="@Model.FullName" class="form-input"
                        placeholder="Nguyễn Văn A" required minlength="2" maxlength="128" />
             </div>
 

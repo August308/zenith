@@ -1,3 +1,4 @@
+using Zenith.Application.Features.Analysis;
 using Zenith.Application.Common;
 using Zenith.Application.Features.Analysis.Queries;
 using Zenith.Domain.Entities;
@@ -82,7 +83,14 @@ public class GenerateDailyChallengeCommandHandler
                 // định 2, dù câu gốc là 1 hay 3. Trang Kết quả dùng chính trường này để nói
                 // "sai ở câu DỄ mới là điều đáng lo" — mất nó thì lời khuyên đó thành bịa.
                 DifficultyLevel = src.DifficultyLevel,
-                OrderIndex    = i
+                OrderIndex    = i,
+                // 🆕 (2026-11-30, đợt 46) Câu gốc + nhãn hiểu nhầm + hiệu chuẩn — xem CreateRetryQuizCommand.
+                SourceQuestionId      = src.SourceQuestionId ?? src.Id,
+                DistractorNotesJson   = DistractorNotes.Copy(src.DistractorNotesJson),
+                CalibratedDifficulty  = src.CalibratedDifficulty,
+                CalibrationSampleSize = src.CalibrationSampleSize,
+                CalibratedAt          = src.CalibratedAt,
+                CognitiveLevel        = src.CognitiveLevel
             });
         }
 

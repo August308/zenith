@@ -23,7 +23,7 @@ public class UnitOfWork : IUnitOfWork
     private IWeaknessSnapshotRepository? _weaknessSnapshots;
     private IDocumentNoteRepository? _documentNotes;
     private IStudyReminderRepository? _studyReminders;
-    private IRepository<Domain.Entities.Course>? _courses;
+    private ICourseRepository? _courses;
     private IRepository<Domain.Entities.Question>? _questions;
     private IRepository<Domain.Entities.Enrollment>? _enrollments;
     private IRepository<Domain.Entities.StudentAlert>? _studentAlerts;
@@ -85,7 +85,7 @@ public class UnitOfWork : IUnitOfWork
     public IDocumentNoteRepository DocumentNotes => _documentNotes ??= new DocumentNoteRepository(_db);
     public IStudyReminderRepository StudyReminders => _studyReminders ??= new StudyReminderRepository(_db);   // 🆕 (2026-09-11, đợt 9)
     public IRepository<Domain.Entities.Question> Questions => _questions ??= new BaseRepository<Domain.Entities.Question>(_db);
-    public IRepository<Domain.Entities.Course> Courses => _courses ??= new BaseRepository<Domain.Entities.Course>(_db);
+    public ICourseRepository Courses => _courses ??= new CourseRepository(_db);   // 🔧 (đợt 45)
     public IRepository<Domain.Entities.Enrollment> Enrollments => _enrollments ??= new BaseRepository<Domain.Entities.Enrollment>(_db);
     public IRepository<Domain.Entities.StudentAlert> StudentAlerts => _studentAlerts ??= new BaseRepository<Domain.Entities.StudentAlert>(_db);
     public IRepository<Domain.Entities.SupportThread> SupportThreads => _supportThreads ??= new BaseRepository<Domain.Entities.SupportThread>(_db);

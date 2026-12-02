@@ -77,6 +77,9 @@ public static class DemoSeeder
             Status = DocumentStatus.Ready,
             Summary = "Tài liệu mẫu dùng để trình diễn: chuẩn hoá, khoá, truy vấn lồng nhau, chỉ mục và giao dịch.",
             TotalChunks = DemoPlan.Topics.Count,
+            // 🔧 (2026-11-30, đợt 47) Đoạn mẫu viết thẳng theo định dạng hiện hành. Thiếu dòng này thì TextFormatVersion = 0
+            // ⇒ màn đọc hiện dải "Tài liệu này được đọc theo cách cũ" ngay trên tài liệu dùng để trình diễn.
+            TextFormatVersion = Document.CurrentTextFormat,
             CreatedAt = nowUtc.AddDays(-DemoPlan.Days)
         };
         db.Documents.Add(doc);

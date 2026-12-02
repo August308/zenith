@@ -386,6 +386,9 @@ html:has(> body.lp-c-body) { scrollbar-gutter: auto; }
 .lp-c-foot-mark svg { width: 100%; height: auto; display: block; }
 .lp-c-foot-row { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; margin-top: 60px; text-align: left; }
 .lp-c .lp-c-foot-row a, .lp-c .lp-c-foot-row a:hover { text-decoration: underline; text-underline-offset: 4px; }
+/* 🆕 (2026-11-25, đợt 45) Link "Quyền riêng tư" ở chân trang cao 16px (đo ở 375px) — nới vùng chạm lên 44px bằng đệm +
+   lề âm bằng nhau, nên dòng chữ không đổi vị trí. Cùng cách với .auth-link a trong zenith-ui.css. */
+.lp-c .lp-c-foot-row a { display: inline-block; padding: 14px 6px; margin: -14px -6px; }
 .lp-c .lp-c-foot-row a:hover { color: var(--lpc-fg); }
 .lp-c-up {
   display: grid; place-items: center; width: 58px; height: 58px; border-radius: 50%; border: 1px solid var(--lpc-line-dark);

@@ -57,6 +57,11 @@ public class QuizStartConfiguration : IEntityTypeConfiguration<QuizStart>
         // Truy vấn duy nhất: "dấu mốc đang mở của người này trên bài này".
         builder.HasIndex(x => new { x.UserId, x.QuizId, x.ConsumedAt });
 
+        // 🆕 (2026-11-25, đợt 45) Câu đang phục vụ của bài thích ứng là concurrency token: EF đưa giá trị CŨ vào mệnh đề
+        // WHERE khi cập nhật, nên hai request "Câu tiếp" chạy song song cho cùng một câu thì request đến sau ghi không
+        // được (TrySaveChangesAsync trả false) thay vì ghi đè đáp án đã chốt. Xem AdaptiveProgress.
+        builder.Property(x => x.ServedQuestionId).IsConcurrencyToken();
+
         // Cả UserId lẫn QuizId là cột trần. Đây là dữ liệu tạm (chỉ có nghĩa từ lúc mở bài tới lúc
         // nộp); bài bị xoá thì dòng mồ côi vô hại, còn khai báo hai khoá ngoại sẽ lại dính
         // "multiple cascade paths" qua User → Quiz.

@@ -1,7 +1,7 @@
 # 📋 BÀN GIAO — Dự án Zenith
 
 > **Dành cho phiên trò chuyện MỚI.** Đọc hết file này trước khi làm bất cứ việc gì.
-> Cập nhật: 17/11/2026 · Sau đợt 42 (BẢN CHỐT) · Phiên bản service worker `zenith-v36-2026-11-17-dot42`
+> Cập nhật: 30/11/2026 · Sau đợt 47 (sẵn sàng chấm online — mục 6zd) · Phiên bản service worker `zenith-v39-2026-11-30-dot46`
 
 ---
 
@@ -2256,6 +2256,116 @@ sạch. **Tệp:** `SubmitQuizCommand.cs`, `RemediationService.cs`, `GetAdminUse
 `Zenith.Application.Tests/Dot44LogicFixesTests.cs`, `Zenith.Web.Tests/HoiQuy/HoiQuyDot44Tests.cs`. Không migration,
 không đổi CSS/JS tĩnh (`sw.js` giữ v37).
 
+## 6zc. ĐỢT 46 (30/11) — PHÂN TÍCH ĐIỂM YẾU, BẢN HOÀN THIỆN
+
+> August: "sửa tất cả cho tôi thành phiên bản hoàn thiện nhất" — sau khi review chấm chức năng này 6,5/10. Làm hai phần:
+> sửa toàn bộ lỗi của review, rồi cài các nâng cấp đã đề xuất. Bandit chọn câu và knowledge tracing bằng mạng nơ-ron để
+> lại làm hướng phát triển (cần dữ liệu thật nhiều hơn hiện có).
+
+### 6zc.1 Lỗi đã sửa
+
+| Mức | Lỗi (trước đợt 46) | Sửa |
+|---|---|---|
+| 🔴 | Làm lại câu sai / nộp lại cả bài ngay sau khi xem đáp án được đếm như bằng chứng MỚI: 4/10 → nộp lại 10/10 ⇒ chủ đề "hết yếu" sau một cú bấm. Hiệu chuẩn độ khó cũng ăn các lần này | `LearningEvidence`: mỗi câu quy về **câu gốc** (`Question.SourceQuestionId`, bản sao cũ ghép theo nội dung — chỉ với bài sao chép); chỉ **lần đầu gặp** vào mức nắm, IRT và hiệu chuẩn; gặp lại sau ≥ 1 ngày ⇒ trí nhớ; gặp lại trong ngày ⇒ bỏ |
+| 🟠 | Ba thước đo "yếu" khác nhau (radar: cận trên; chẩn đoán: tỉ lệ thô ≥ 3 câu; kế hoạch: tự đếm lại) | Một ước lượng (`MasteryEstimate` + `LevelOf`/`IsWeak`) dùng cho radar, hồ sơ, chẩn đoán, kế hoạch (`CollectSignals` lấy thẳng từ báo cáo) |
+| 🟠 | "Khá" gồm cả 6/10 (≈ 47% sau trừ may rủi) lẫn 10/10 | Thêm mức **"Chưa chắc"** (ước lượng < 70%, khoảng vắt qua 70%) — màu xanh dương, gợi ý "làm 5 câu MỚI để chốt" |
+| 🟠 | Hiểu nhầm giả ở câu Đúng/Sai: chọn "Sai" ở 5 câu khác nhau ⇒ "hiểu sai cụ thể: «Sai»" | Bỏ phương án chung chung (`DistractorNotes.IsGeneric`), đếm câu GỐC khác nhau, gom theo nhãn hiểu nhầm nếu có |
+| 🟡 | Luật rủi ro đọc cả bài làm lại: chuỗi trượt bị bài làm lại 100 điểm cắt ngang | Chuỗi điểm (trượt liên tiếp, xu hướng, chững) chỉ xét lượt đầu của bài thường |
+| 🟡 | "Lung lay" tính cả SAI → ĐÚNG (tức là học được) | Chỉ ĐÚNG → SAI khi gặp lại + đúng mà chậm + đúng mà tự báo phân vân |
+| 🟡 | "Quên" chỉ cần 2 câu mỗi phía; "đã lâu không ôn" bật cho MỌI chủ đề sau 7 ngày | ≥ 3 câu mỗi phía; nhắc ôn theo **FSRS** (trí nhớ ước < 75%) — `TopicMemory` |
+| 🟡 | Người giỏi làm nhanh bị ghi "có thể là may"; "đoán bừa" = cả bài < 45 giây | Năm lớp: ngưỡng đọc đề theo từng câu · IRT · tự báo độ chắc chắn · kết luận theo nhóm bằng **kiểm định nhị thức** (`GuessAnalysis`) · không phạt điểm (câu nghi chỉ tính 0,5 sức nặng). Thêm nhãn tốt **Fluent** |
+| 🟡 | Một lần mở trang dựng báo cáo 3–4 lần | Nhớ theo danh sách lượt (chữ ký nội dung + hạn 5 phút), mỗi nơi nhận bản sao |
+| 🟡 | Nhãn "Chưa rõ" trả `grey` (không có lớp `.badge-grey`), thanh mức nắm không có màu | `gray`; thêm `.u-bar-fill.is-*` |
+
+### 6zc.2 Nâng cấp đã cài
+
+- **Tự báo độ chắc chắn** ("Chắc chắn / Còn phân vân", không bắt buộc) ở trang làm bài → `QuizAttempt.ConfidenceJson`, làm sạch ở `SubmitQuizCommandHandler.LamSachDoChac`. Sai + chắc ⇒ `ConfidentlyWrong` (hiểu nhầm).
+- **Nhãn hiểu nhầm cho phương án sai**: prompt sinh trắc nghiệm đòi mảng `misconceptions`; `DistractorNotes.FromAi` đọc, `Question.DistractorNotesJson` lưu, các bản sao chép theo.
+- **Yếu tố thứ 7 "Thuộc đáp án"**: câu cũ gặp lại đúng ≥ 80% mà câu mới < 50%. Lượt kiểm của vòng chữa so "câu cũ" = các lần GẶP LẠI (trước đây so cả lần đầu nên cờ này không bao giờ bật).
+- **Việc nên làm ngay** (`NextBestAction`) + **dự báo điểm thi có khoảng** (`ExamForecast`) ở đầu trang Phân tích; thanh "yếu vì đâu" trong hồ sơ.
+- **Admin › Mô hình điểm yếu** (`/admin/model-eval`): phát lại dữ liệu thật 180 ngày (AUC, LogLoss, Brier, ECE, bảng hiệu chuẩn) + học sinh mô phỏng 5 kiểu.
+
+### 6zc.3 Số đo (lớp mô phỏng 60 em, 5.040 dự đoán — cấu hình trang quản trị)
+
+| Mô hình | AUC | LogLoss | Brier | ECE |
+|---|---|---|---|---|
+| Cũ (mọi lần trả lời) | 0,788 | 0,831 | 0,174 | 0,057 |
+| **Mới** (lần đầu + sức nặng) | **0,790** | **0,826** | **0,171** | **0,050** |
+| IRT (Rasch) | 0,769 | 0,555 | 0,186 | 0,070 |
+
+Riêng nhóm hay làm lại câu sai: Brier 0,183 → 0,169, ECE 0,107 → 0,068. Kịch bản: người đoán bị phát hiện 12/12, người giỏi làm nhanh bị gắn oan 0/12, người làm lại vẫn "yếu" 12/12, người quên được nhận ra 12/12, học đều: mức thật nằm trong khoảng 95% ở 48/48 chủ đề (sai số TB 9,6 điểm).
+
+**Phát hiện để ngỏ:** ước lượng điểm cho 100% sau 3/3 câu nên LogLoss cao. Thử dự đoán bằng tâm khoảng tin cậy: LogLoss 0,83 → 0,52, AUC 0,79 → 0,81 nhưng ECE 0,05 → 0,09 — chưa đổi (đổi số hiển thị, hiệu chuẩn kém đi). Hướng tiếp: co về giữa nhẹ hơn (Beta prior theo dữ liệu), rồi đo lại ở trang quản trị.
+
+### 6zc.4 Đã kiểm / chưa kiểm
+
+**Đã kiểm:** build Debug + Release 0 lỗi, 0 cảnh báo C# · **1.943 + 43 test** đạt (`WeaknessEvidenceTests` 34 ca mới; 2 test cũ CỐ Ý đổi, có chú thích: thời gian "đoán bừa" 2–3 s/câu → 1–1,2 s/câu; `grey` → `gray`) · `css_check` sạch · migration sinh bằng công cụ EF (`ef.dll`), snapshot chỉ thêm 11 dòng · giao diện mới chụp ở 1280/390px × sáng/tối (bản HTML tĩnh dùng đúng `zenith-ui.css`).
+**Chưa kiểm:** chạy thật với SQL Server (máy dựng không có), prompt `misconceptions` với mô hình AI thật, trang `/admin/model-eval` trên dữ liệu thật.
+
+### 6zc.4b Soát lỗi trước khi build (30/11, chiều)
+
+August: "kiểm tra lỗi trước khi build". Đọc lại toàn bộ phần đợt 46 + chạy lại mọi bộ kiểm; tìm được 4 lỗi trong chính phần
+đợt 46 và 1 bộ kiểm cũ hỏng:
+
+| Lỗi | Sửa |
+|---|---|
+| 🟡 Báo cáo khen "Nhanh mà vẫn chính xác — đã thành thạo" người vừa bấm "Làm lại câu sai" rồi chọn nhanh đáp án vừa xem | Nhóm câu xét đoán bừa / thành thạo chỉ gồm câu gặp LẦN ĐẦU. Test đỏ trên bản sáng, xanh sau khi sửa |
+| 🟡 Trang Kết quả của bài làm lại cũng khen "thành thạo" (hoặc nghi "may") vì trả lời nhanh | `ResponseDiagnosis.Verdict(..., repeatedItems)` — bài làm lại / lần nộp lại tắt hai nhận xét đó, giữ nhận xét ẩu, hết giờ, lỗ hổng |
+| 🟡 Thêm nhãn hiểu nhầm làm mỗi câu dài thêm ~20% token; trần cố định 4096 vốn đã sát với bài 20–30 câu (kho thích ứng lấy tới 30) ⇒ JSON bị cắt, cả lượt sinh hỏng | `GeminiAiService.QuizJsonMaxTokens(count)`: bài 10 câu giữ 4096, tăng theo số câu, trần 12 000 |
+| 🟡 Dải dự báo tràn khỏi thanh khi dự báo sát 100 | Kẹp mép trái ≤ 99% |
+| Bộ kiểm `dongho_sim.py` báo FAIL từ đợt 45 (tìm tên hàm cũ `GanDongHoAsync`) | Kiểm theo tên mới `MoMocAsync` / `MocDangMoAsync` — luật kiểm giữ nguyên |
+
+Thêm: migration so với mô hình ("No changes have been made to the model since the last migration") và SQL sinh ra
+(`ALTER TABLE … ADD … NULL` ×3 + `CREATE INDEX`) · cú pháp toàn bộ script trang làm bài (`node --check`) · chạy thử nút độ
+chắc chắn trong Chrome thật: bấm → lưu, đổi → ghi đè, bấm lại → bỏ chọn, tải lại trang → khôi phục, 0 lỗi JS · 35 tệp trên
+máy trùng byte với bản gốc trước khi ghi, không tệp nào ngoài đợt 46 bị đổi sau mốc gốc. `check_all.sh` sạch toàn bộ.
+
+### 6zc.5 Tệp
+
+Mới: `Features/Analysis/{LearningEvidence, DistractorNotes, TopicMemory, GuessAnalysis, ExamForecast, NextBestAction, ModelEvaluation, StudentSimulator}.cs`, `Controllers/AdminModelEvalController.cs`, `Views/AdminModelEval/Index.cshtml`, `Zenith.Application.Tests/WeaknessEvidenceTests.cs`, migration `20261130055143_Dot46BangChungHoc`.
+Sửa: `tools/kiem-tra/dongho_sim.py`, `Question.cs`, `QuizAttempt.cs`, `QuestionConfiguration.cs`, `MasteryEstimate.cs`, `ResponseDiagnosis.cs`, `WeaknessDiagnosis.cs`, `WeaknessData.cs`, `RemediationService.cs`, `GetWeaknessReportQuery.cs`, `GetStudyPlanQuery.cs`, `WeaknessReportDto.cs`, `SubmitQuizDto.cs`, `SubmitQuizCommand.cs`, `CreateRetryQuizCommand.cs`, `GenerateDailyChallengeCommand.cs`, `GenerateMockExamCommand.cs`, `GenerateQuizCommand.cs`, `GenerateTargetedPracticeCommand.cs`, `DailyChallengeRules.cs`, `GeminiAiService.cs`, `ItemCalibrationJob.cs`, `AdminCourseController.cs`, `AnalysisController.cs`, `Views/Analysis/{Index, _WeaknessProfile}.cshtml`, `Views/Quiz/Take.cshtml`, `_AdminTabs.cshtml`, `zenith-ui.css`, `sw.js` (v39).
+
+---
+
+## 6zd. ĐỢT 47 (30/11) — SẴN SÀNG CHẤM ONLINE THEO YÊU CẦU CỦA THẦY
+
+> Thông báo của giảng viên (báo cáo thứ Năm 03/12): (1) toàn bộ mã lên GitHub, đủ Frontend/Backend/script CSDL, README có giới
+> thiệu đề tài, công nghệ, chức năng chính, hướng dẫn cài đặt và chạy; (2) sản phẩm chạy online qua URL, có dữ liệu mẫu và tài
+> khoản thử nghiệm cho từng vai trò. August chọn: **kho chuyển sang công khai** (sau khi quét khoá toàn bộ lịch sử) và **tài khoản
+> thử nghiệm tự tạo lúc khởi động** từ biến môi trường Render.
+
+### 6zd.1 Đã làm
+
+| Hạng mục | Chi tiết |
+|---|---|
+| Tài khoản thử nghiệm | `Zenith.Infrastructure/Data/DemoAccountSeeder.cs`, gọi trong `Program.cs` ngay sau AdminSeeder. Mục cấu hình `DemoAccounts:Student|Admin:{Email,Password,FullName}`. Mỗi lần khởi động: tạo nếu chưa có; đã có thì mở khoá + đặt lại mật khẩu công bố (thu hồi refresh token); email Sinh viên trùng Admin thật ⇒ bỏ qua, không hạ quyền; mật khẩu < 8 ký tự ⇒ bỏ qua |
+| Dữ liệu mẫu | Sinh viên thử nghiệm: bộ 30 ngày của `DemoSeeder` (20 lượt làm bài), gieo lại khi đã cũ hơn 1 ngày; gieo lại hỏng (khoá ngoại NoAction, ví dụ người chấm đã mở phiên hỏi đáp trên tài liệu mẫu) ⇒ giữ bộ cũ, `ChangeTracker.Clear()` |
+| Khoá học mẫu | "Nhập môn Cơ sở dữ liệu (khoá học mẫu)" do Admin thử nghiệm (không có thì Admin chính) làm chủ, đã công khai: 1 bài giảng 5 đoạn + 1 quiz 10 câu viết tay (chủ đề trùng DemoPlan), sinh viên được ghi danh. KHÔNG mang nhãn `[DEMO]` để nút "Xoá dữ liệu trình diễn" của Admin không xoá nhầm quiz mà lượt làm của sinh viên đang trỏ tới |
+| 🟠 Lỗi có sẵn: "Xử lý lại" phá tài liệu mẫu | Tài liệu mẫu không có tệp gốc (`FilePath` rỗng) nhưng màn đọc vẫn hiện dải "đọc theo cách cũ" + nút "Xử lý lại" (DemoSeeder không đặt `TextFormatVersion`); bấm ⇒ việc nền tải tệp rỗng ⇒ tài liệu thành "Lỗi". Nút "Đánh chỉ mục lại tất cả" — đúng nút sẽ bấm sau khi đổi cụm Qdrant — làm hỏng mọi tài liệu mẫu cùng lúc. Sửa: `ReprocessRules.HasSourceFile`, chặn ở cả hai đường của handler, màn đọc ẩn dải/nút; `DemoSeeder` đặt `TextFormatVersion = CurrentTextFormat`; `GetForReadingAsync` chiếu thêm `FilePath` |
+| Kho công khai | `tools/kiem-tra/quet-khoa-lich-su.ps1` quét mọi commit + phần đã `git add` (chỉ in loại khoá/commit/tệp). `DAY-LEN-GITHUB.cmd` gọi nó sau chốt `appsettings*.json`; nghi vấn ⇒ `git reset`, dừng. Lời commit mới cho đợt 45 + 46 + 47 |
+| README + CSDL | `README.md` viết lại theo yêu cầu (bỏ changelog đợt 6–7, đường dẫn `src/` sai, "768 dims", bảng luật 45 giây cũ). `database/schema.sql` sinh bằng `ef migrations script --idempotent` (21 migration, Full-Text Search bọc điều kiện), `database/README.md` |
+| Cấu hình | `render.yaml` + `appsettings.Example.json` thêm `DemoAccounts`; `HUONG-DAN-DEPLOY-RENDER.md` mục 9 (chuẩn bị buổi chấm) |
+
+### 6zd.2 Đã kiểm / chưa kiểm
+
+**Đã kiểm:** build 0 lỗi, không cảnh báo mới · **1.943 + 56 test** đạt (`HoiQuyDot47Tests` 13 ca: không cấu hình, tạo hai vai trò +
+đăng nhập bằng `LoginCommandHandler` thật, dữ liệu + khoá học + ghi danh, chạy lại không nhân đôi, gieo lại khi cũ không dồn XP,
+khoá ngoại chặn thì giữ bộ cũ, đổi mật khẩu/khoá tài khoản thì khởi động lại trả về, không hạ quyền Admin thật, mật khẩu ngắn,
+Admin chính làm chủ khoá, chặn xử lý lại cả hai đường, màn đọc tài liệu mẫu không có dải cũ nhưng tài liệu thật cũ vẫn có, trang
+khoá học mẫu mở được) · `check_all.sh` sạch · bộ quét khoá tự kiểm (sạch → 0, khoá trong commit đã xoá + khoá mới add → 1) ·
+pack gốc của kho trên máy (commit đầu) quét sạch.
+**Chưa kiểm:** seeder trên SQL Server thật (chỉ SQLite; truy vấn giống AdminSeeder/DemoSeeder vốn đã chạy trên Render) · 594 đối
+tượng git rời (commit 2–10) — `DAY-LEN-GITHUB.cmd` quét trên máy · đăng nhập thử trên web thật (Claude không nhập mật khẩu vào web
+thật — August tự đăng nhập kiểm).
+
+### 6zd.3 Tệp
+
+Mới: `Zenith.Infrastructure/Data/DemoAccountSeeder.cs`, `Zenith.Web.Tests/HoiQuy/HoiQuyDot47Tests.cs`,
+`tools/kiem-tra/quet-khoa-lich-su.ps1`, `database/schema.sql`, `database/README.md`.
+Sửa: `ReprocessDocumentCommand.cs`, `GetDocumentReaderQuery.cs`, `DocumentRepository.cs`, `DemoSeeder.cs`, `Program.cs`,
+`appsettings.Example.json`, `render.yaml`, `DAY-LEN-GITHUB.cmd`, `README.md`, `HUONG-DAN-DEPLOY-RENDER.md`,
+`tools/kiem-tra/README.md`, `BAN-GIAO.md`. Không migration, không đổi CSS/JS (`sw.js` giữ v39).
+
 ---
 
 ## 7. BỘ KIỂM TRA — `tools/kiem-tra/`
@@ -2649,6 +2759,8 @@ Sau khi đổi CSS/JS nhớ **Ctrl + Shift + R** một lần (service worker gi�
 | 42 | **Tối ưu lần cuối theo số đo thật, CHỐT BẢN** (mục 6z): đo 15 trang trên Render (mỗi câu SQL ≈ 0,18–0,25 s) · tự lưu SignalR 8.0.0 + Chart.js 4.4.1 (cdnjs 138 ms / jsdelivr 481 ms khi chưa có bản lưu), CSP chỉ còn `'self'` · màn đọc tài liệu dùng câu SQL nhẹ: dữ liệu kéo về 1.207 → 491 KB (5.406 → 491 KB khi có sơ đồ + âm thanh) · HTML 37 trang giống hệt · `sw.js` v36. Không migration. Đợt 41 + 42 push cùng lúc |
 | 43 | **Sửa toàn bộ phát hiện của review, mục tiêu 10/10** (mục 6za): 3 lỗi 🟠 backend (Gia sư nộp trống → 500, chat `documentId` không kiểm quyền, N+1 ở /quiz) + 7 🟡 · logic 4 controller béo dời sang Application, 22 view hết nhận entity · project **`Zenith.Web.Tests`** (18 test: phân quyền, CSRF mọi POST, IDOR mọi action, mọi trang, kiến trúc, hồi quy) · giao diện: CLS ≤ 0,006 (phông dự phòng chỉnh số đo), mọi chữ ≥ 4,5:1, 2 họ phông, 6 bậc cỡ chữ, 0 màu viết thẳng, cỡ chạm 44px cảm ứng / 24px chuột, vòng tiêu điểm đủ 854 điểm dừng, nút khoá không còn bấm được bằng phím · axe 0 vi phạm × 37 trang × 4 chế độ · `sw.js` v37 |
 | 44 | **Soát lại logic phần đợt 43** (mục 6zb): chặn nộp trắng ở Gia sư xét giá trị chứ không đếm khoá (ô điền khuyết rỗng vẫn lọt) · phản hồi nộp quiz trùng đủ nhận xét như lần đầu, kiểm trùng cả ca song song · `/admin/users?page` khổng lồ không tràn số · Back sau khi nộp không kẹt nút · 6 + 5 test mới (đỏ trên mã cũ) |
+| 46 | **Phân tích điểm yếu bản hoàn thiện** (mục 6zc): lớp bằng chứng (lần đầu / gặp lại / trong ngày, câu gốc) · một thước đo + mức "Chưa chắc" · đoán bừa theo kiểm định nhị thức, không gắn oan người giỏi · tự báo độ chắc chắn · nhãn hiểu nhầm · FSRS theo chủ đề · yếu tố "Thuộc đáp án" · việc nên làm ngay + dự báo điểm · Admin › Mô hình điểm yếu · +34 test · `sw.js` v39 · migration `Dot46BangChungHoc` |
+| 47 | **Sẵn sàng chấm online** (mục 6zd): tài khoản thử nghiệm Sinh viên + Admin tự tạo lúc khởi động (`DemoAccounts__*`) kèm 30 ngày dữ liệu mẫu và khoá học mẫu · chặn "Xử lý lại" tài liệu không có tệp gốc (lỗi có sẵn làm hỏng tài liệu mẫu) · README viết lại theo yêu cầu · `database/schema.sql` · quét khoá API toàn bộ lịch sử trước khi push · +13 test. Không migration |
 | 32 | **Giao diện Aurora + tối ưu hiệu năng**: nền quầng tĩnh, bề mặt hơi trong, một gradient thương hiệu cho điểm nhấn, thang chữ mới, thẻ nổi bật viền gradient · quầng sáng theo chuột, gợn sóng khi bấm · nền sao canvas → CSS (Tổng quan ~30 → ~40 khung/giây khi CPU chậm 4×), chỉ hoạt cảnh transform/opacity, luồng chính giảm 10–49% (Tổng quan ≈ ngang) · máy chủ nén CSS/JS + cache dài hạn (~460 → ~120 KB lần đầu). Không migration. Chưa có `dotnet build` thật |
 | 18 | **21 lỗi từ ba lượt soi độc lập** — không thêm tính năng. Kế hoạch ôn tập chưa bao giờ chạy đúng · hai màn hình nói hai con số · ô tìm kiếm tài liệu làm mất cả danh sách · mọi lỗi 500 nền báo thành "lỗi kết nối" · 5 nơi vi phạm luật cận trên · lỗi tương phản màu đo được · **4 lỗi do chính đợt 17 tạo ra**, 2 lỗi do chính đợt 18 tạo ra |
 

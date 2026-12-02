@@ -147,7 +147,14 @@ public class AnalysisController : ZenithControllerBase
 
         // 🆕 (2026-10-26, đợt 29) Hồ sơ điểm yếu — phần đầu trang. Có thể chuyển ca "đã vững" sang "tái phát" (xem
         // RemediationService.GetProfileAsync) nên gọi ở đây, mỗi lần mở trang, chứ không qua bộ nhớ đệm.
-        ViewBag.Profile = await _remediation.GetProfileAsync(userId.Value, HttpContext.RequestAborted);
+        var hoSo = await _remediation.GetProfileAsync(userId.Value, HttpContext.RequestAborted);
+        ViewBag.Profile = hoSo;
+
+        // 🆕 (2026-11-30, đợt 46) MỘT việc nên làm ngay — chọn từ báo cáo + hồ sơ + ca chữa (NextBestAction, hàm thuần).
+        // Ca "Đạt tạm" đang chờ tới hạn kiểm lại thì chưa có gì để làm ⇒ không tính là "đang chữa dở".
+        ViewBag.NextAction = Zenith.Application.Features.Analysis.NextBestAction.Choose(result.Data, hoSo.Diagnoses,
+            hoSo.OpenCases.Select(c => new Zenith.Application.Features.Analysis.NextBestAction.CaseRef(
+                c.Case.Id, c.Case.Topic, c.Due, c.Stage != Zenith.Application.Features.Analysis.RemediationPolicy.Stage.DatTam)).ToList());
 
         return View(result.Data);
     }

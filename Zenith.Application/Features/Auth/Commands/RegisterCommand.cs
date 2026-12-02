@@ -66,7 +66,7 @@ public class RegisterCommandHandler
 
         var accessToken  = _jwt.GenerateAccessToken(user);
         var refreshToken = _jwt.GenerateRefreshToken();
-        user.RefreshToken       = refreshToken;
+        user.RefreshToken       = TokenHash.Of(refreshToken);   // 🔧 (đợt 45) lưu bản băm — xem TokenHash
         user.RefreshTokenExpiry = DateTime.UtcNow.AddDays(AuthLimits.RefreshTokenDays);
 
         await _uow.Users.AddAsync(user, ct);

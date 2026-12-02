@@ -4,6 +4,7 @@ using Zenith.Application.Common.Interfaces;
 using Zenith.Domain.Entities;
 using Zenith.Domain.Enums;
 using Zenith.Domain.Interfaces;
+using Zenith.Domain.Interfaces.Repositories;   // 🆕 (đợt 45) CourseCatalogCounts
 using Zenith.Web.Models;
 
 namespace Zenith.Web.Controllers;
@@ -22,24 +23,26 @@ public class CourseController : ZenithControllerBase
         if (CurrentUser.UserId is not Guid userId) return RedirectToAction("Login", "Auth");
         // Admin thấy cả khoá nháp (để xem trước giao diện sinh viên); sinh viên chỉ thấy khoá đã mở.
         var courses = (await Uow.Courses.GetAllAsync(ct)).Where(c => c.IsPublished || IsAdmin).OrderBy(c => c.Title).ToList();
-        var docs = await Uow.Documents.FindAsync(d => d.CourseId != null, ct);
+        // 🔧 (2026-11-25, đợt 45) Đếm tài liệu và học viên bằng GROUP BY trong SQL (ICourseRepository.GetCatalogCountsAsync)
+        // thay vì tải cả bảng Enrollments của MỌI người dùng và mọi tài liệu khoá học kèm các cột JSON lớn chỉ để đếm.
+        // Ghi danh của chính người xem: hỏi đúng các dòng của người đó.
+        var soLieu = await Uow.Courses.GetCatalogCountsAsync(ct);
         var quizzes = await Uow.Quizzes.FindAsync(q => q.CourseId != null && q.IsActive && q.IsPublished, ct);
-        var enr = await Uow.Enrollments.GetAllAsync(ct);
-        var cuaToi = enr.Where(e => e.UserId == userId).Select(e => e.CourseId).ToHashSet();
+        var cuaToi = (await Uow.Enrollments.FindAsync(e => e.UserId == userId, ct)).Select(e => e.CourseId).ToHashSet();
 
-        // Lượt làm của CHÍNH người xem trên mọi quiz khoá học — một truy vấn cho cả trang, rồi
-        // chia theo khoá trong bộ nhớ. Không hỏi từng khoá một: danh mục có bao nhiêu khoá thì
-        // bấy nhiêu truy vấn, đúng kiểu N+1 đã tránh ở bảng giám sát.
-        var idQuiz = quizzes.Select(q => q.Id).ToList();
-        var luotCuaToi = idQuiz.Count == 0
-            ? new List<Zenith.Domain.Entities.QuizAttempt>()
-            : (await Uow.Quizzes.GetAttemptsByUserForQuizzesAsync(userId, idQuiz, ct)).ToList();
-        var quizDaLam = luotCuaToi.Select(a => a.QuizId).ToHashSet();
+        // Bài khoá học người xem ĐÃ làm. 🔧 (đợt 45) Dùng bản tóm tắt theo quiz (một dòng mỗi quiz, không kéo
+        // AnswersJson) thay cho toàn bộ lượt làm — trang chỉ cần biết "đã làm hay chưa".
+        var tomTat = await Uow.Quizzes.GetAttemptSummariesAsync(userId, ct);
+        var quizDaLam = quizzes.Select(q => q.Id).Where(tomTat.ContainsKey).ToHashSet();
 
-        var rows = courses.Select(c => new CourseCardVm(c.Id, c.Title, c.Description, c.IsPublished,
-                docs.Count(d => d.CourseId == c.Id), quizzes.Count(q => q.CourseId == c.Id), 0,
-                enr.Count(e => e.CourseId == c.Id), cuaToi.Contains(c.Id),
-                quizzes.Count(q => q.CourseId == c.Id && quizDaLam.Contains(q.Id))))
+        var rows = courses.Select(c =>
+            {
+                var so = soLieu.TryGetValue(c.Id, out var x) ? x : new CourseCatalogCounts(0, 0);
+                return new CourseCardVm(c.Id, c.Title, c.Description, c.IsPublished,
+                    so.Documents, quizzes.Count(q => q.CourseId == c.Id), 0,
+                    so.Students, cuaToi.Contains(c.Id),
+                    quizzes.Count(q => q.CourseId == c.Id && quizDaLam.Contains(q.Id)));
+            })
             // Khoá đã ghi danh đứng đầu: vào trang này thường là để HỌC TIẾP, không phải để tìm khoá mới.
             .OrderByDescending(r => r.IsEnrolled).ThenBy(r => r.Title).ToList();
         return View(rows);

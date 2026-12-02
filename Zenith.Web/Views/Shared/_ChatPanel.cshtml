@@ -137,7 +137,7 @@
         <button id="voice-btn" class="voice-btn" type="button" title="Nhập bằng giọng nói">@Icon.Show("mic")</button>
         @* 🔧 (2026-10-22, đợt 28) Bỏ dòng chữ "Enter để gửi · Shift+Enter xuống dòng · 🎙 để nói" luôn nằm dưới ô nhập — ai
            dùng chat cũng biết Enter là gửi; ai cần thì rê chuột vào ô nhập (title) là thấy. *@
-        <textarea id="chat-input" maxlength="4000" class="chat-input" placeholder="@Model.InputPlaceholder" rows="1"
+        <textarea id="chat-input" maxlength="4000" class="chat-input" aria-label="Câu hỏi cho trợ lý" placeholder="@Model.InputPlaceholder" rows="1"
                   title="Enter để gửi · Shift+Enter xuống dòng · nút micro để nói"></textarea>
         <button id="chat-send" class="chat-send-btn" aria-label="Gửi">→</button>
     </div>

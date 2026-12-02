@@ -139,19 +139,22 @@ else
     <div class="modal-panel maxw-440">
         <div class="d-flex ai-center jc-between mb-24">
             <h3 class="modal-title">@Icon.Show("cards") Tạo Flashcard từ tài liệu</h3>
-            <button class="bg-none bd-none cur-pointer fs-18 u-muted" data-act="closeGenerateModal">✕</button>
+            @* 🔧 (2026-11-25, đợt 45) Nút chỉ có ký tự ✕ thì trình đọc màn hình đọc "nhân" — cần tên rõ ràng. type="button" để
+               không vô tình gửi form nếu sau này nút được dời vào trong form. *@
+            <button type="button" class="bg-none bd-none cur-pointer fs-18 u-muted" data-act="closeGenerateModal" aria-label="Đóng">✕</button>
         </div>
 
         <form asp-action="Generate" method="post" id="gen-form">
             <div class="form-group">
-                <label class="form-label">Tài liệu nguồn</label>
+                @* 🔧 (2026-11-25, đợt 45) Nhãn GẮN với ô nhập (asp-for/for ↔ id): thiếu thì trình đọc màn hình không đọc được tên ô và bấm vào chữ không đưa con trỏ vào ô (WCAG 1.3.1). axe vẫn "đạt" nhờ placeholder nên lỗi này lọt qua đợt 43. *@
+                <label class="form-label" for="fc-document">Tài liệu nguồn</label>
                 @if (!documents.Any())
                 {
                     <p class="fs-13 u-muted">Chưa có tài liệu sẵn sàng. <a class="u-accent" href="/document">Upload trước →</a></p>
                 }
                 else
                 {
-                    <select name="DocumentId" class="form-input" required>
+                    <select id="fc-document" name="DocumentId" class="form-input" required>
                         <option value="">-- Chọn tài liệu --</option>
                         @* Chọn sẵn tài liệu người dùng vừa bấm từ trang Tài liệu — xem
                            FlashcardController.Index để biết vì sao tham số đó trước đây bị
@@ -165,9 +168,9 @@ else
             </div>
 
             <div class="form-group">
-                <label class="form-label">Số flashcard: <span class="u-accent fw-bold" id="fc-count-display">@Zenith.Application.Common.GenerationLimits.DefaultFlashcards</span></label>
+                <label class="form-label" for="fc-count">Số flashcard: <span class="u-accent fw-bold" id="fc-count-display">@Zenith.Application.Common.GenerationLimits.DefaultFlashcards</span></label>
                 @* 🔧 (2026-10-07, đợt 23) min/max đọc từ GenerationLimits, máy chủ kẹp bằng cùng hằng số. *@
-                <input class="w-full ac-accent" type="range" name="Count"
+                <input class="w-full ac-accent" type="range" id="fc-count" name="Count"
                        min="@Zenith.Application.Common.GenerationLimits.MinFlashcards"
                        max="@Zenith.Application.Common.GenerationLimits.MaxFlashcards"
                        value="@Zenith.Application.Common.GenerationLimits.DefaultFlashcards"

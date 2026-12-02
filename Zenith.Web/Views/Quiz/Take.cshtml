@@ -59,6 +59,12 @@
 
     <!-- QUESTION CARD -->
     <main class="focus-main">
+    @* 🆕 (2026-11-25, đợt 45) Báo khi đáp án gửi lên bị bỏ qua vì câu đó đã chốt (bấm Lùi rồi chọn lại, bấm đúp "Câu
+       tiếp"). role="status" để trình đọc màn hình đọc lên mà không cướp tiêu điểm. Không nói gì về đúng/sai. *@
+    @if (!string.IsNullOrEmpty(Model.Notice))
+    {
+        <div class="alert-inline mb-12" role="status">@Model.Notice</div>
+    }
     <div class="question-card">
         @* 🆕 (2026-11-04, đợt 36) Số câu in rỗng khổng lồ sau câu hỏi — cùng thủ pháp chữ "ZENITH" viền ở trang đăng nhập:
            người làm bài biết mình ở câu mấy mà không phải liếc lên thanh trên. Chỉ trang trí (aria-hidden), bộ đếm
@@ -87,7 +93,7 @@
         @if (Model.Question.Type == Zenith.Domain.Enums.QuestionType.FillInBlank)
         {
             <div class="fill-blank">
-                <input type="text" id="fill-input" class="form-input fill-blank-input"
+                <input type="text" id="fill-input" class="form-input fill-blank-input" aria-label="Đáp án điền khuyết"
                        autocomplete="off" autocapitalize="off" spellcheck="false"
                        placeholder="Gõ từ còn thiếu vào đây…"
                        data-mirror-value="answer-@Model.Question.Id" />
@@ -129,6 +135,17 @@
         </div>
         }
 
+        @* 🆕 (2026-11-30, đợt 46) TỰ BÁO ĐỘ CHẮC CHẮN — không bắt buộc, không ảnh hưởng điểm.
+           Đây là tín hiệu duy nhất tách "đúng vì biết" khỏi "đúng vì may" mà không phải đoán qua tốc độ: người làm nhanh
+           và chắc thì không bao giờ bị nghi là đoán; đúng mà phân vân thì phân tích tính nhẹ đi; sai mà chắc thì đó là
+           HIỂU NHẦM (cần chữa khác hẳn "chưa học"). Bấm lại nút đang chọn để bỏ chọn. Lưu ở sessionStorage cùng chỗ với
+           đáp án và thời gian từng câu, gửi lên lúc nộp (ConfidenceJson). *@
+        <div class="conf-row" role="group" aria-labelledby="conf-label-@Model.Question.Id">
+            <span class="conf-label" id="conf-label-@Model.Question.Id">Bạn chắc chắn đến đâu? <span class="conf-optional">Không bắt buộc</span></span>
+            <button type="button" class="conf-btn" data-conf="1" aria-pressed="false">@Icon.Show("check") Chắc chắn</button>
+            <button type="button" class="conf-btn" data-conf="0" aria-pressed="false">@Icon.Show("help") Còn phân vân</button>
+        </div>
+
         <div class="kbd-hint">
             @if (Model.Question.Type != Zenith.Domain.Enums.QuestionType.FillInBlank)
             {
@@ -169,10 +186,13 @@
                hay sai mới chọn được câu tiếp theo, mà đáp án đúng thì không thể gửi xuống
                trình duyệt (đưa vậy là đưa luôn đáp án cho người làm bài).
                Xem QuizController.Next. *@
+            @* 🔧 (2026-11-25, đợt 45) Chỉ gửi đáp án của CÂU NÀY (questionId + answer). Danh sách các câu đã trả lời nay nằm
+               ở máy chủ (QuizStart) — trước đây nó nằm trong ô ẩn ở đây, sửa được, và là đường dò đáp án. *@
             <form class="m-0" method="post" action="/quiz/next" id="adaptive-form">
                 @Html.AntiForgeryToken()
                 <input type="hidden" name="quizId" value="@Model.Quiz.Id" />
-                <input type="hidden" name="answersJson" id="adaptive-answers" value="@Model.AnswersJson" />
+                <input type="hidden" name="questionId" value="@Model.Question.Id" />
+                <input type="hidden" name="answer" id="adaptive-answer" value="" />
                 <button id="next-btn" type="button" class="btn btn-primary op-40 pe-none" aria-disabled="true"
                        
                         data-act="goNextAdaptive">
@@ -300,25 +320,15 @@
     // Restore saved answers
     const savedAnswers = JSON.parse(docPhien("quiz-answers-@Model.Quiz.Id") || "{}");
 
-    // 🆕 (2026-09-01) Bài THÍCH ỨNG mang trạng thái theo request (ô ẩn adaptive-answers) chứ
-    // không dùng sessionStorage: máy chủ mới là nơi chấm đúng/sai để chọn câu tiếp theo, nên
-    // nó phải nhận được danh sách đã trả lời cùng lúc với yêu cầu lấy câu mới. Dùng
-    // sessionStorage cho bài thích ứng sẽ tạo ra hai bản trạng thái (trình duyệt và máy chủ)
-    // và chúng chắc chắn sẽ lệch nhau khi người dùng bấm nút Lùi.
+    // 🔧 (2026-11-25, đợt 45) Bài THÍCH ỨNG không còn giữ danh sách đáp án ở trình duyệt. Trước đây ô ẩn
+    // adaptive-answers mang toàn bộ các câu đã trả lời đi kèm mỗi request; sửa được ô đó là sửa được đáp án cũ, rồi
+    // nhìn năng lực ước lượng đổi theo để dò ra đáp án đúng. Nay máy chủ giữ các câu đã chốt (QuizStart) và chỉ nhận
+    // đáp án của câu đang hiện — kể cả lúc nộp (AdaptiveProgress.ForSubmit). Trang này chỉ gửi đúng một câu.
     const isAdaptive = @(Model.IsAdaptive ? "true" : "false");
 
-    // Chuỗi này do máy chủ tuần tự hoá LẠI từ dictionary đã lọc (xem QuizController.Next), nên
-    // chắc chắn là JSON hợp lệ và đã thoát ký tự < > & — an toàn để nhúng vào <script>.
-    const initialAdaptiveAnswers = @Html.Raw(string.IsNullOrWhiteSpace(Model.AnswersJson) ? "{}" : Model.AnswersJson);
-
     function collectAnswers() {
-        let source;
-        if (isAdaptive) {
-            const raw = document.getElementById("adaptive-answers")?.value;
-            source = raw ? JSON.parse(raw) : Object.assign({}, initialAdaptiveAnswers);
-        } else {
-            source = JSON.parse(docPhien("quiz-answers-@Model.Quiz.Id") || "{}");
-        }
+        // Bài thường: các câu trước nằm trong sessionStorage (mỗi câu là một trang riêng, không đi qua máy chủ).
+        const source = isAdaptive ? {} : JSON.parse(docPhien("quiz-answers-@Model.Quiz.Id") || "{}");
         const answer = document.getElementById("answer-@Model.Question.Id")?.value;
         if (answer) source["@Model.Question.Id"] = answer;
         return source;
@@ -353,12 +363,47 @@
         } catch (e) { /* hỏng thì bỏ qua: đây là dữ liệu phụ, không được chặn việc nộp bài */ }
     }
 
+    // 🆕 (2026-11-30, đợt 46) ĐỘ CHẮC CHẮN TỰ BÁO — {"questionId": 1 (chắc) | 0 (phân vân)}; không bấm ⇒ không có khoá.
+    // Đi qua cùng bộ hàm bọc chịu lỗi với đáp án: sessionStorage hỏng thì tính năng này im lặng tắt, bài làm vẫn nộp được.
+    const khoaDoChac = "quiz-confidence-@Model.Quiz.Id";
+    if (batDauMoi) xoaPhien(khoaDoChac);
+    (function () {
+        const hang = document.querySelector(".conf-row");
+        if (!hang) return;
+        const qid = "@Model.Question.Id";
+        const dat = v => hang.querySelectorAll(".conf-btn")
+            .forEach(b => b.setAttribute("aria-pressed", b.dataset.conf === v ? "true" : "false"));
+        try {
+            const bang = JSON.parse(docPhien(khoaDoChac) || "{}");
+            if (Object.prototype.hasOwnProperty.call(bang, qid)) dat(String(bang[qid]));
+        } catch (e) { /* dữ liệu phụ — hỏng thì bỏ qua */ }
+        hang.addEventListener("click", e => {
+            const nut = e.target.closest(".conf-btn");
+            if (!nut) return;
+            try {
+                const bang = JSON.parse(docPhien(khoaDoChac) || "{}");
+                if (nut.getAttribute("aria-pressed") === "true") { delete bang[qid]; dat(null); }
+                else { bang[qid] = Number(nut.dataset.conf); dat(nut.dataset.conf); }
+                luuPhien(khoaDoChac, JSON.stringify(bang));
+            } catch (err) { /* như trên */ }
+        });
+    })();
+
+    // 🔧 (2026-11-25, đợt 45) Khoá nút sau cú bấm đầu: bấm đúp gửi hai request cho cùng một câu. Máy chủ đã tự chặn
+    // (câu đã chốt thì bỏ qua), nhưng không khoá thì người học thấy dòng "đáp án không được nhận" mà không hiểu vì sao.
+    let dangSangCau = false;
     function goNextAdaptive() {
+        if (dangSangCau) return;
+        dangSangCau = true;
         ghiThoiGianCau();
-        const answers = collectAnswers();
-        document.getElementById("adaptive-answers").value = JSON.stringify(answers);
+        document.getElementById("adaptive-answer").value = document.getElementById("answer-@Model.Question.Id")?.value || "";
+        const nut = document.getElementById("next-btn");
+        if (nut) { nut.setAttribute("aria-busy", "true"); nut.classList.add("op-40", "pe-none"); }
         document.getElementById("adaptive-form").submit();
     }
+    // Bấm Back sau khi đã sang câu: trang khôi phục từ bfcache với nút đang khoá ⇒ tải lại để máy chủ dựng đúng câu
+    // đang phục vụ (cùng cách submitQuiz xử lý ở dưới).
+    window.addEventListener("pageshow", e => { if (e.persisted && dangSangCau) location.reload(); });
 
     // 🔧 (2026-09-20, đợt 17) Chữ ký đổi: không còn nhận đối tượng sự kiện, vì bộ định tuyến
     // ở zenith.js đã chặn cú nhảy mặc định cho mọi thẻ <a> mang data-act. Vẫn phải tự chuyển
@@ -393,16 +438,19 @@
         }
 
         // 🔧 (2026-09-01) Lấy đáp án qua collectAnswers() để dùng CHUNG cho cả hai chế độ:
-        // bài thường đọc từ sessionStorage, bài thích ứng đọc từ trạng thái máy chủ gửi kèm.
+        // bài thường đọc từ sessionStorage; bài thích ứng chỉ gửi câu đang hiện (🔧 đợt 45 — các câu trước máy chủ đã giữ).
         const answers = collectAnswers();
 
         ghiThoiGianCau();
         const thoiGianCau = docPhien(khoaThoiGian) || "{}";
 
+        const doChac = docPhien(khoaDoChac) || "{}";
+
         const timeTaken = stopQuizTimer();
         xoaPhien("quiz-start-@Model.Quiz.Id");
         xoaPhien("quiz-answers-@Model.Quiz.Id");
         xoaPhien(khoaThoiGian);
+        xoaPhien(khoaDoChac);
 
         const form = document.createElement('form');
         form.method = 'POST';
@@ -436,6 +484,8 @@
         // Máy chủ coi đây là dữ liệu TỰ KHAI và chỉ dùng để chẩn đoán cho chính người học —
         // không ảnh hưởng điểm số, XP hay dữ liệu hiệu chuẩn, nên không cần chống gian lận.
         addField('QuestionTimingsJson', thoiGianCau);
+        // 🆕 (2026-11-30, đợt 46) Độ chắc chắn tự báo — máy chủ chỉ giữ câu thuộc bài và đã trả lời (LamSachDoChac).
+        addField('ConfidenceJson', doChac);
 
         Object.entries(answers).forEach(([qId, ans], i) => {
             addField(`Answers[${i}].Key`, qId);

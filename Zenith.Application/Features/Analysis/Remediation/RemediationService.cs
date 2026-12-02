@@ -245,6 +245,7 @@ public class RemediationService
                 => $"Bạn đang hiểu theo hướng «{bc.Misconception}». Đọc kỹ chỗ khác nhau dưới đây.\n\n",
             WeaknessDiagnosis.Factor.Voi => "Lần này bạn sai chủ yếu vì trả lời quá nhanh. Đọc chậm lại phần dưới, để ý từ khoá của từng ý.\n\n",
             WeaknessDiagnosis.Factor.Quen => "Bạn từng nắm chủ đề này — đây là bản ôn lại gọn để gợi trí nhớ.\n\n",
+            WeaknessDiagnosis.Factor.ThuocDapAn => "Câu cũ bạn làm lại đều đúng, nhưng câu mới cùng chủ đề vẫn sai — tức là đang nhớ đáp án của từng câu. Đọc phần dưới để nắm VÌ SAO đáp án đúng, rồi kiểm bằng câu mới.\n\n",
             _ => "",
         };
         ca.LessonText = loiDan + kq.Data.Lesson;
@@ -410,9 +411,14 @@ public class RemediationService
             ? RemediationPolicy.AfterInitialCheck(ketQua, bay, kho.Questions.Any(q => q.CognitiveLevel >= RemediationPolicy.VanDung), kho.Questions.Select(q => q.Type).Distinct().Count() >= 2)
             : RemediationPolicy.AfterDelayedCheck(ca.CheckRound, ketQua, bay);
 
-        // "Thuộc đáp án": đúng nhiều ở câu CŨ (quiz thường) nhưng sai nhiều ở câu MỚI của vòng chữa.
+        // "Thuộc đáp án": đúng nhiều ở câu CŨ nhưng sai nhiều ở câu MỚI của vòng chữa.
+        // 🔧 (2026-11-30, đợt 46) "Câu cũ" là những lần GẶP LẠI câu đã từng làm (LearningEvidence: Exposure > 1, kể cả
+        // bản sao của "Làm lại câu sai") — không phải mọi câu của quiz thường. Bản cũ so cả những lần gặp ĐẦU, mà chủ đề
+        // đã yếu thì lần đầu vốn sai nhiều ⇒ "đúng ≥ 80% câu cũ" gần như không bao giờ xảy ra và cờ này không bao giờ bật,
+        // đúng ở ca nó sinh ra để bắt: làm lại câu sai thì đúng hết, gặp câu mới thì lại sai.
         var luot = await _uow.Quizzes.GetAllAttemptsByUserAsync(ca.UserId, ct);
-        var cu = WeaknessData.FromAttempts(luot, q => q.Id != kho.Id).Where(a => TopicCanonicalizer.SameTopic(a.Topic, ca.Topic)).ToList();
+        var cu = LearningEvidence.For(luot).Items
+            .Where(i => i.QuizId != kho.Id && i.Exposure > 1 && TopicCanonicalizer.SameTopic(i.Topic, ca.Topic)).ToList();
         var rote = RemediationPolicy.IsRote(cu.Count(a => a.Correct), cu.Count, ketQua.Count(r => r.Correct), ketQua.Count);
 
         if (!kq.Passed && !lanDau) ca.RelapseCount++;

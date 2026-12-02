@@ -11,7 +11,9 @@
 
 <div class="page-header">
     <h1>@Icon.Show("trophy") Bảng xếp hạng</h1>
-    <p>Xếp theo điểm quiz trung bình @Hint.Tip("Càng làm đều và càng chính xác, hạng càng cao.", "cách xếp hạng")</p>
+    @* 🔧 (2026-11-25, đợt 45) Nói đúng luật xếp hạng: điểm trung bình của LƯỢT ĐẦU mỗi bài. Trước đây dòng này nói "điểm
+       trung bình" còn trạng thái rỗng bên dưới nói "điểm kinh nghiệm" — hai câu mâu thuẫn trên cùng một trang. *@
+    <p>Xếp theo điểm trung bình lượt làm đầu tiên của mỗi bài @Hint.Tip("Chỉ lượt ĐẦU của mỗi quiz được tính — nộp lại một bài đã xem đáp án, hay bài \"Làm lại câu sai\", không làm bạn lên hạng.", "cách xếp hạng")</p>
 </div>
 
 @* 🔧 (2026-10-26, đợt 30) Ba nút đặc → nhóm chọn .td-seg như các trang khác: chọn khoảng thời gian là LỌC, không phải
@@ -27,7 +29,7 @@
     @* 🔧 (2026-10-07, đợt 23) Trạng thái rỗng dùng chung — xem Shared/_EmptyState.cshtml. *@
     @await Html.PartialAsync("_EmptyState", new Zenith.Web.Models.EmptyStateViewModel(
         "🏆", "Chưa có ai lên bảng trong kỳ này",
-        "Bảng xếp theo điểm kinh nghiệm kiếm được từ lượt làm quiz ĐẦU TIÊN của mỗi bài. Làm một bài là bạn đứng đầu kỳ này.",
+        "Bảng xếp theo điểm trung bình lượt làm ĐẦU TIÊN của mỗi bài. Làm một bài là bạn có mặt trên bảng kỳ này.",
         "Làm quiz ngay →", "/quiz/create"))
 }
 else

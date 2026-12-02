@@ -29,6 +29,18 @@ không biên dịch — và cả ba lần lỗi biên dịch lọt tới tay ng�
 | `audio_sim.py` | 🆕 (đợt 27) Đọc kết quả AI của Tổng quan âm thanh (vá JSON bị cắt cụt, làm sạch lời để đọc thành tiếng, lấy mẫu rải đều) và của Contextual Retrieval (lập lô, bỏ số đoạn bịa) — cùng vectơ với hai tệp test C# | — |
 | `dynamic_pattern_check.py` | 🆕 (đợt 23) Biến mẫu `is int x` nối `&&`/`||` với phép so sánh trên `ViewBag` (CS0165). Có `--tu-thu` | `Profile/Index.cshtml` đợt 23 |
 
+### 🆕 (2026-11-30, đợt 47) `quet-khoa-lich-su.ps1` — quét khoá API trong TOÀN BỘ lịch sử git
+
+Không nằm trong `check_all.sh` (chạy trên Windows, cần thư mục `.git` thật). `DAY-LEN-GITHUB.cmd` tự gọi nó sau `git add`,
+trước `commit`; cũng chạy tay được: `powershell -ExecutionPolicy Bypass -File tools\kiem-tra\quet-khoa-lich-su.ps1`.
+
+Vì sao cần: kho sắp chuyển sang **công khai** để giảng viên chấm. `.gitignore` chỉ chặn từ lúc được thêm vào — một khoá từng nằm
+trong commit cũ vẫn đọc được bằng `git log -p` dù bản mới nhất đã sạch. Bộ quét dò mọi commit (`git rev-list --all`) và phần vừa
+`git add` theo mẫu khoá của OpenRouter, OpenAI, Google, Cloudinary, GitHub, khoá riêng PEM, JWT, và trường JSON
+`ApiKey/Secret/Password/Token` có giá trị ≥ 20 ký tự liền. Chỉ in **loại khoá + commit + tệp**, không bao giờ in giá trị.
+Thoát 0 = sạch, 1 = có nghi vấn. Đã tự kiểm: kho sạch → 0; khoá cài vào một commit rồi xoá ở commit sau + khoá chỉ mới
+`git add` → bắt cả hai, thoát 1.
+
 ## ⚠️ BỘ KIỂM NÀY **KHÔNG** BẮT ĐƯỢC GÌ
 
 Quan trọng không kém phần bắt được. Đọc trước khi tin một kết quả sạch:

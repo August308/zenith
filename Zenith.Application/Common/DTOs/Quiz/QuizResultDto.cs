@@ -22,6 +22,12 @@ public class QuizResultDto
     /// </summary>
     public bool IsRepeatAttempt { get; set; }
 
+    /// <summary>
+    /// 🆕 (2026-11-25, đợt 45) Bài này là bài "Làm lại câu sai" (Quiz.RetryOfAttemptId có giá trị) ⇒ không cộng XP, không
+    /// vào bảng xếp hạng. Tách khỏi IsRepeatAttempt vì lượt đầu của bài làm lại KHÔNG phải lượt làm lại.
+    /// </summary>
+    public bool IsRetryQuiz { get; set; }
+
     /// <summary>🆕 (2026-09-03, đợt 5) Đây là một ĐỀ THI THỬ.</summary>
     public bool IsMockExam { get; set; }
 

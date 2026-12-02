@@ -6,7 +6,9 @@ rem nên bước cuối phải chạy trên máy này, nơi Git đã đăng nh�
 rem   1) build + test lại ngay trên máy — ĐỎ thì dừng, không commit gì;
 rem   2) git add -A, rồi CHẶN nếu có tệp khoá thật (appsettings*.json) lọt vào — .gitignore đã chặn, đây là chốt thứ hai
 rem      vì nếu khoá lên GitHub một lần thì lịch sử commit giữ mãi, phải đổi khoá ở mọi nhà cung cấp;
-rem   3) commit, push.
+rem   3) 🆕 (2026-11-30, đợt 47) quét KHOÁ API trong MỌI commit cũ + phần vừa add (tools\kiem-tra\quet-khoa-lich-su.ps1) —
+rem      kho sắp chuyển sang CÔNG KHAI để thầy chấm, mà khoá nằm trong một commit cũ cũng lộ y như khoá ở bản mới nhất;
+rem   4) commit, push.
 rem Không đụng cơ sở dữ liệu. Không tự pull/rebase: nếu GitHub có commit mới hơn, push sẽ báo lỗi và dừng để xử lý tay.
 chcp 65001 >nul
 cd /d "%~dp0"
@@ -14,6 +16,12 @@ if not exist "Zenith.sln" cd /d "C:\Users\August\Downloads\ĐỒ ÁN\Zenith-skel
 if not exist "Zenith.sln" ( echo Khong tim thay Zenith.sln - hay mo tep nay trong thu muc ZenithFinal. & pause & exit /b 1 )
 if not exist ".git" ( echo Thu muc nay khong phai kho git. & pause & exit /b 1 )
 echo Thu muc: %CD%
+rem 🆕 (2026-12-02, đợt 47) CHẶN CHẠY CHỒNG. Lần chạy 02/12 hỏng vì tệp được bấm đúp hai lần: lần đầu đang chạy test
+rem (testhost.exe giữ các DLL trong Zenith.Web.Tests\bin), lần sau build không chép đè được ⇒ MSB3027 "file is locked by
+rem testhost" — trông như lỗi code nhưng không phải. Visual Studio đang chạy test cũng gây đúng lỗi này. Kiểm TRƯỚC khi ghi
+rem log-push.txt để lần chạy thứ hai không ghi đè log của lần đang chạy.
+tasklist /fi "imagename eq testhost.exe" 2>nul | findstr /i "testhost.exe" >nul
+if not errorlevel 1 ( echo DANG CO TIEN TRINH TEST KHAC CHAY - testhost.exe. Co the tep nay dang chay o mot cua so khac, hoac Visual Studio dang chay test. Doi no xong, hoac tat testhost.exe trong Task Manager, roi chay lai. & pause & exit /b 1 )
 echo bat dau %DATE% %TIME% > log-push.txt
 
 for /f %%b in ('git rev-parse --abbrev-ref HEAD') do set NHANH=%%b
@@ -35,6 +43,12 @@ rem 🔧 Chốt thứ hai cho khoá thật: so khớp nguyên dòng đường d�
 git diff --cached --name-only > "%TEMP%\zenith-staged.txt"
 findstr /i /x /l /c:"Zenith.Web/appsettings.json" /c:"Zenith.Web/appsettings.Development.json" /c:"Zenith.Web/appsettings.Production.json" /c:"Zenith.Web/appsettings.Admin.json" "%TEMP%\zenith-staged.txt" >nul
 if not errorlevel 1 ( git reset -q & echo CO TEP KHOA THAT SAP BI DUA LEN - da huy add, khong push. & echo chan khoa that >> log-push.txt & pause & exit /b 1 )
+rem 🆕 (2026-11-30, đợt 47) Chốt thứ ba: quét khoá trong toàn bộ lịch sử + phần đã add. Bộ quét chỉ in LOẠI khoá, commit và
+rem tên tệp — không in giá trị khoá — nên gửi log-quet-khoa.txt cho Claude là an toàn.
+powershell -NoProfile -ExecutionPolicy Bypass -File "tools\kiem-tra\quet-khoa-lich-su.ps1" > log-quet-khoa.txt 2>&1
+if errorlevel 1 ( git reset -q & type log-quet-khoa.txt & echo CO CHUOI GIONG KHOA API - da huy add, khong push. Gui log-quet-khoa.txt cho Claude. & echo chan quet khoa >> log-push.txt & pause & exit /b 1 )
+type log-quet-khoa.txt
+type log-quet-khoa.txt >> log-push.txt
 git status --short
 git status --short >> log-push.txt
 git diff --cached --quiet
@@ -57,23 +71,26 @@ echo     ma thoat push %KQ% >> log-push.txt
 if not "%KQ%"=="0" ( echo PUSH LOI - xem thong bao o tren. Neu GitHub co commit moi hon, quay lai Claude va nhan "xong". & pause & exit /b 1 )
 echo.
 echo DA PUSH. GitHub chay CI khoang 10 phut; xanh thi Render tu deploy.
+echo Bo quet khoa bao SACH o tren thi co the chuyen kho sang Public (GitHub - Settings - Danger Zone).
 echo Quay lai Claude va nhan "xong".
 pause
 exit /b 0
 
+rem 🔧 (2026-12-02, đợt 47) Khối commit + push phía trên từng bị MẤT ở bản 30/11: lần thay lời commit tìm chuỗi
+rem ":viet_loi_commit" và khớp nhầm vào dòng "call :viet_loi_commit" (chuỗi con), nên cắt bỏ từ đó tới nhãn. Hậu quả:
+rem "call" không thấy nhãn, tệp chạy thẳng tới "exit /b 0" và tự đóng — không commit, không push, không báo lỗi.
 :viet_loi_commit
-> "%TEMP%\zenith-msg.txt" echo Dot 43 + 44: sua toan bo phat hien review (Backend 7 -^> 10, UI 7 -^> 10) va soat lai logic
+> "%TEMP%\zenith-msg.txt" echo Dot 45 + 46 + 47: chong gian lan diem, phan tich diem yeu ban hoan thien, san sang cham online
 >> "%TEMP%\zenith-msg.txt" echo.
->> "%TEMP%\zenith-msg.txt" echo Gia su nop trong het 500; chat kiem quyen documentId; /quiz het N+1; chat toi da 4000 ky tu;
->> "%TEMP%\zenith-msg.txt" echo chan nop quiz hai lan; loi AI bang tieng Viet; Admin Nguoi dung phan trang. Logic 4 controller
->> "%TEMP%\zenith-msg.txt" echo (Chat, AdminExam, Quiz, Document) doi sang Application; 22 view het nhan entity domain.
->> "%TEMP%\zenith-msg.txt" echo Them Zenith.Web.Tests (23 test: phan quyen, CSRF moi POST, IDOR moi action, moi trang, kien truc, hoi quy).
->> "%TEMP%\zenith-msg.txt" echo Giao dien: CLS duoi 0.01 (phong du phong chinh so do), tuong phan dat ca che do sang, 2 ho phong, 6 bac co chu,
->> "%TEMP%\zenith-msg.txt" echo co cham 44px tren dien thoai, du vong tieu diem, nut khoa khong bam duoc bang phim; axe 0 vi pham.
->> "%TEMP%\zenith-msg.txt" echo Dot 44: chan nop trang o Gia su xet gia tri (o dien khuyet rong van lot); nop quiz trung tra du nhan xet,
->> "%TEMP%\zenith-msg.txt" echo kiem trung ca khi nop song song; /admin/users?page khong lo khong tran so; Back sau khi nop khong ket nut.
->> "%TEMP%\zenith-msg.txt" echo sw.js v37. 1896 + 23 test dat, check_all sach, khong migration.
+>> "%TEMP%\zenith-msg.txt" echo Dot 45: chan farm XP bang nop lai, chan do dap an bai thich ung (migration Dot45ChongGianLan).
+>> "%TEMP%\zenith-msg.txt" echo Dot 46: lop bang chung hoc (lan dau / gap lai / trong ngay, cau goc); mot thuoc do muc nam + muc Chua chac;
+>> "%TEMP%\zenith-msg.txt" echo doan bua theo kiem dinh nhi thuc, khong gan oan nguoi gioi lam nhanh; tu bao do chac chan; nhan hieu nham;
+>> "%TEMP%\zenith-msg.txt" echo FSRS theo chu de; yeu to Thuoc dap an; viec nen lam ngay + du bao diem; Admin - Mo hinh diem yeu
+>> "%TEMP%\zenith-msg.txt" echo (AUC/LogLoss/Brier/ECE + hoc sinh mo phong). Migration Dot46BangChungHoc. sw.js v39.
+>> "%TEMP%\zenith-msg.txt" echo Dot 47: tai khoan thu nghiem moi vai tro tu tao luc khoi dong (DemoAccounts__*) kem du lieu mau 30 ngay
+>> "%TEMP%\zenith-msg.txt" echo va khoa hoc mau; chan Xu ly lai tai lieu khong co tep goc; README theo yeu cau nop bai;
+>> "%TEMP%\zenith-msg.txt" echo database/schema.sql; quet khoa API toan bo lich su truoc khi day. Khong migration moi.
 >> "%TEMP%\zenith-msg.txt" echo.
 >> "%TEMP%\zenith-msg.txt" echo Co-Authored-By: Claude Opus 5.5 ^<noreply@anthropic.com^>
->> "%TEMP%\zenith-msg.txt" echo Claude-Session: https://claude.ai/code/session_01NTxmejXr4w5W3F4cXBkG7u
+>> "%TEMP%\zenith-msg.txt" echo Claude-Session: https://claude.ai/code/session_01NTxmemvUenGw6KawoDEbsK
 exit /b 0

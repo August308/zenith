@@ -198,14 +198,15 @@ public class GeminiAiService : IAiService
     // Dùng cho các tác vụ cần trả JSON đúng cấu trúc (quiz, flashcard, CV grading) — ép
     // response_format = json_object để model không chèn câu dẫn/markdown quanh JSON, cộng
     // thêm bước cắt phần thừa (ExtractJson) làm lớp an toàn thứ 2.
-    private async Task<string> GenerateJsonAsync(string prompt, CancellationToken ct = default)
+    // 🔧 (2026-11-30, đợt 46) Trần token theo tham số (mặc định 4096 như cũ) — xem QuizJsonMaxTokens.
+    private async Task<string> GenerateJsonAsync(string prompt, CancellationToken ct = default, int maxTokens = 4096)
     {
         var body = new Dictionary<string, object>
         {
             ["model"] = TextModel,
             ["messages"] = new object[] { new { role = "user", content = prompt } },
             ["temperature"] = 0.7,
-            ["max_tokens"] = 4096,
+            ["max_tokens"] = maxTokens,
             ["response_format"] = new { type = "json_object" }
         };
 
@@ -429,6 +430,15 @@ public class GeminiAiService : IAiService
         return await GenerateTextAsync(prompt, null, ct);
     }
 
+    /// <summary>
+    /// 🆕 (2026-11-30, đợt 46) Trần token cho một lượt sinh quiz, tăng theo số câu. Mỗi câu trắc nghiệm tiếng Việt (đề, 4
+    /// phương án, giải thích, và từ đợt này thêm nhãn hiểu nhầm cho 3 phương án sai) tốn khoảng 250–300 token đầu ra; trần
+    /// cố định 4096 đủ cho bài 10 câu mặc định nhưng cắt cụt JSON của bài 20–30 câu (kho câu thích ứng lấy tới 30) ⇒ không
+    /// đọc được ⇒ cả lượt sinh hỏng. Bài 10 câu giữ nguyên 4096; trần trên 12 000 vẫn dưới giới hạn đầu ra của các mô hình
+    /// Gemini Flash dùng qua OpenRouter.
+    /// </summary>
+    public static int QuizJsonMaxTokens(int count) => Math.Clamp(300 * Math.Max(1, count) + 800, 4096, 12000);
+
     public async Task<string> GenerateQuizJsonAsync(string content, int count, string questionType = "multiple_choice", string difficulty = "medium", string? focusTopic = null, CancellationToken ct = default)
     {
         // 🔧 (2026-08-25) FIX: trước đây tham số questionType hoàn toàn bị bỏ qua — dù chọn
@@ -510,7 +520,7 @@ public class GeminiAiService : IAiService
                 + "\"correctAnswer\":\"...\",\"explanation\":\"...\",\"topic\":\"ten khai niem, toi da 4 tu\"," + difficultyField + "}]}\n\n"
                 + content[..Math.Min(content.Length, 6000)];
 
-            return NormalizeToArray(await GenerateJsonAsync(promptDien, ct), "questions");
+            return NormalizeToArray(await GenerateJsonAsync(promptDien, ct, QuizJsonMaxTokens(count)), "questions");
         }
 
         // 🔧 (2026-10-04, đợt 22) Hai phương án mẫu ghi CÓ DẤU: "Đúng" / "Sai".
@@ -528,12 +538,20 @@ public class GeminiAiService : IAiService
               + content[..Math.Min(content.Length, 6000)]
             : "Tao " + count + " cau hoi trac nghiem bang tieng Viet tu noi dung sau. " + difficultyInstruction + topicInstruction
               + "Moi cau co dung 4 dap an A/B/C/D (dap an bat dau bang 'A. ', 'B. ', v.v.), chi 1 dap an dung. "
+              // 🆕 (2026-11-30, đợt 46) PHƯƠNG ÁN NHIỄU CÓ CHỦ ĐÍCH (kiểu Eedi): mỗi phương án sai phải là MỘT cách hiểu sai
+              // cụ thể, và gắn nhãn cách hiểu đó. Nhãn là thứ cho phép phân tích điểm yếu nói "bạn đang nhầm X với Y" khi
+              // người học chọn hai phương án KHÁC CHỮ ở hai câu khác nhau nhưng cùng một lối nghĩ sai — điều mà so khớp
+              // văn bản phương án không bao giờ làm được. Nhãn ngắn, viết như một nhận định về cách hiểu, không phải lời
+              // giải. Thiếu hoặc hỏng thì bỏ qua (DistractorNotes.FromAi), câu vẫn dùng được như cũ.
+              + "Moi dap an SAI phai la mot cach hieu sai cu the, thuong gap (khong ghi 'tat ca deu dung'/'ca A va B'). "
+              + "Truong misconceptions: mang 4 phan tu theo dung thu tu options; dap an dung ghi null, dap an sai ghi "
+              + "nhan ngan (toi da 10 tu, co dau) mo ta cach hieu sai, vd \"Nhầm TCP với UDP\". "
               + "Tra ve JSON THUAN TUY (khong markdown, khong giai thich them) dang: "
               + "{\"questions\":[{\"content\":\"...\",\"options\":[\"A. ...\",\"B. ...\",\"C. ...\",\"D. ...\"],"
-              + "\"correctAnswer\":\"A. ...\",\"explanation\":\"...\",\"topic\":\"ten khai niem, toi da 4 tu\"," + difficultyField + "}]}\n\n"
+              + "\"correctAnswer\":\"A. ...\",\"misconceptions\":[null,\"...\",\"...\",\"...\"],\"explanation\":\"...\",\"topic\":\"ten khai niem, toi da 4 tu\"," + difficultyField + "}]}\n\n"
               + content[..Math.Min(content.Length, 6000)];
 
-        var raw = await GenerateJsonAsync(prompt, ct);
+        var raw = await GenerateJsonAsync(prompt, ct, QuizJsonMaxTokens(count));
         return NormalizeToArray(raw, "questions");
     }
 

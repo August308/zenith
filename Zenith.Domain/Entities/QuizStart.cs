@@ -31,4 +31,21 @@ public class QuizStart : BaseEntity
     /// nộp xong mà làm lại thì mở trang sẽ tạo dấu mốc mới.
     /// </summary>
     public DateTime? ConsumedAt { get; set; }
+
+    /// <summary>
+    /// 🆕 (2026-11-25, đợt 45) Bài THÍCH ỨNG: các câu đã chốt, theo thứ tự trả lời (JSON — xem
+    /// Application/Features/Quizzes/AdaptiveProgress). NULL với bài thường.
+    ///
+    /// Trước đợt 45 danh sách này nằm ở trình duyệt và đi kèm mỗi request, nên người làm bài sửa được đáp án cũ rồi
+    /// nhìn năng lực ước lượng đổi theo để dò đáp án đúng. Giữ ở máy chủ thì câu đã trả lời là đã chốt.
+    /// </summary>
+    public string? AdaptiveAnswersJson { get; set; }
+
+    /// <summary>
+    /// 🆕 (2026-11-25, đợt 45) Bài THÍCH ỨNG: câu máy chủ đang chờ người học trả lời. Chỉ đáp án cho ĐÚNG câu này mới được
+    /// nhận. Là concurrency token (QuizStartConfiguration): hai request "Câu tiếp" song song cho cùng một câu thì
+    /// request đến sau không ghi đè được — nếu không, gửi song song A và B rồi so hai con số năng lực trả về vẫn dò ra
+    /// đáp án đúng.
+    /// </summary>
+    public Guid? ServedQuestionId { get; set; }
 }
