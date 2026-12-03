@@ -185,13 +185,17 @@ public class GenerateTargetedPracticeCommandHandler
             {
                 var phuongAn = item.GetProperty("options").EnumerateArray().Select(o => o.GetString() ?? "").ToList();
                 var dapAn = item.GetProperty("correctAnswer").GetString() ?? "";
+                // 🆕 (2026-11-30, đợt 46) Nhãn hiểu nhầm của phương án sai — xem GenerateQuizCommand. Đọc trước khi xáo.
+                var nhanHieuNham = Zenith.Application.Features.Analysis.DistractorNotes.FromAi(item, phuongAn, dapAn);
+                // 🆕 (2026-12-02, đợt 47) Xáo vị trí phương án — cùng lý do với GenerateQuizCommand (đáp án luôn ở A).
+                var xao = Zenith.Application.Features.Quizzes.OptionShuffler.Shuffle(phuongAn, dapAn, Random.Shared);
+                phuongAn = xao.Options; dapAn = xao.CorrectAnswer;
                 questions.Add(new Question
                 {
                     Content       = item.GetProperty("content").GetString() ?? "",
                     OptionsJson   = JsonSerializer.Serialize(phuongAn),
                     CorrectAnswer = dapAn,
-                    // 🆕 (2026-11-30, đợt 46) Nhãn hiểu nhầm của phương án sai — xem GenerateQuizCommand.
-                    DistractorNotesJson = Zenith.Application.Features.Analysis.DistractorNotes.FromAi(item, phuongAn, dapAn),
+                    DistractorNotesJson = nhanHieuNham,
                     Explanation   = item.TryGetProperty("explanation", out var exp) ? exp.GetString() : null,
 
                     // ⭐ ÉP NHÃN CHỦ ĐỀ — không đọc trường topic mà mô hình trả về.

@@ -2023,16 +2023,25 @@ function replaceOutsideCode(html, transform) {
 function linkifyCitations(escaped, sources) {
     if (!sources || sources.length === 0) return escaped;
 
-    return replaceOutsideCode(escaped, part => part.replace(/\[(\d{1,2})\]/g, (whole, so) => {
-        const idx = parseInt(so, 10) - 1;
-        if (idx < 0 || idx >= sources.length) return whole;
+    // 🔧 (2026-12-02, đợt 47) Nhận cả dạng mô hình hay chép theo nhãn ngữ cảnh: "[Đoạn 1]", "[Đoạn 1, 2]", "[1, 2]".
+    // Chạy thử trên web thật: câu trả lời ghi "[Đoạn 1]" — bản cũ chỉ bắt "[1]" nên trích dẫn nằm trơ ra thành chữ, không
+    // bấm được, và con số "1" còn dễ bị đọc nhầm thành đoạn số 1 của trình đọc bên trái (thật ra là nguồn thứ nhất = đoạn #3).
+    // Biến thành nút thì bấm vào là cuộn tới đúng đoạn, ô tooltip ghi rõ "đoạn #3".
+    const mau = /\[(?:[Đđ]oạn\s*)?(\d{1,2}(?:\s*[,;]\s*(?:[Đđ]oạn\s*)?\d{1,2})*)\]/g;
+    return replaceOutsideCode(escaped, part => part.replace(mau, (whole, danhSach) => {
+        const nut = danhSach.match(/\d{1,2}/g).map(so => {
+            const idx = parseInt(so, 10) - 1;
+            if (idx < 0 || idx >= sources.length) return null;
 
-        const ref = parseSourceRef(sources[idx]);
-        if (!ref.documentId) return whole;   // tin nhắn cũ không lưu mã tài liệu ⇒ không mở được
+            const ref = parseSourceRef(sources[idx]);
+            if (!ref.documentId) return null;   // tin nhắn cũ không lưu mã tài liệu ⇒ không mở được
 
-        return `<button type="button" class="cite source-chip-btn"`
-             + ` data-doc="${escapeHtml(ref.documentId)}" data-chunk="${escapeHtml(ref.chunkIndex)}"`
-             + ` title="Nguồn: đoạn #${escapeHtml(ref.chunkIndex)} — bấm để xem nguyên văn">${so}</button>`;
+            return `<button type="button" class="cite source-chip-btn"`
+                 + ` data-doc="${escapeHtml(ref.documentId)}" data-chunk="${escapeHtml(ref.chunkIndex)}"`
+                 + ` title="Nguồn: đoạn #${escapeHtml(ref.chunkIndex)} — bấm để xem nguyên văn">${so}</button>`;
+        });
+        // Có số nằm ngoài phạm vi ⇒ GIỮ NGUYÊN cả cụm dưới dạng chữ (xem chú thích đầu hàm): không trỏ tuỳ tiện.
+        return nut.every(Boolean) ? nut.join('') : whole;
     }));
 }
 
@@ -2288,7 +2297,9 @@ function hydrateMarkdownBlocks() {
         const html = renderMarkdown(goc, []);
         if (el.dataset.md === 'chu') {
             const tam = document.createElement('div');
-            tam.innerHTML = html;          // renderMarkdown đã thoát ký tự — an toàn để đọc lại textContent
+            // 🔧 (2026-12-02, đợt 47) Chèn một dấu cách sau mỗi khối trước khi lấy chữ: textContent nối "<p>…dữ liệu.</p><p>Thứ
+            // nhất…" thành "dữ liệu.Thứ nhất" — dính chữ ở dòng trích của danh sách Tài liệu (thấy khi chạy thử trên web thật).
+            tam.innerHTML = html.replace(/<\/(p|li|h[1-6]|blockquote|div)>|<br\s*\/?>/gi, '$& ');   // renderMarkdown đã thoát ký tự — an toàn
             el.textContent = tam.textContent.replace(/\s+/g, ' ').trim();
         } else {
             el.innerHTML = html;

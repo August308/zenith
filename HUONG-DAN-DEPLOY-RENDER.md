@@ -208,6 +208,8 @@ từng vai trò**. Làm theo thứ tự:
 4. **Chuyển kho sang công khai** (chỉ sau khi bước 1 báo `SACH`): GitHub → kho `zenith` → *Settings* → cuối trang *Danger Zone* →
    *Change repository visibility* → *Public*.
 5. **Sáng ngày chấm**: mở trang trước 5 phút để Render thức dậy; vào cloud.qdrant.io kiểm cụm đang chạy (không *Paused*).
+   🆕 (02/12) Tài liệu tải lên lúc cụm Qdrant đang tắt sẽ "Sẵn sàng" nhưng chỉ tìm bằng từ khoá — trang tài liệu có dải vàng báo
+   điều đó. Bật lại cụm xong thì bấm nút **Xử lý lại** trong dải vàng (hoặc "Xử lý lại tất cả" ở trang Tài liệu).
 
 Hành vi của tài khoản thử nghiệm (để trả lời nếu thầy hỏi): mỗi lần khởi động, tài khoản được mở khoá và **đặt lại đúng mật khẩu
 đã công bố** nếu người trước đổi; dữ liệu học mẫu được gieo lại khi đã cũ hơn 1 ngày (để chuỗi ngày học tính tới hôm nay); khoá học

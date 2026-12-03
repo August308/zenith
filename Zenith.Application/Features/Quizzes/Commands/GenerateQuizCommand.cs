@@ -96,14 +96,23 @@ public class GenerateQuizCommandHandler
             {
                 var phuongAn = item.GetProperty("options").EnumerateArray().Select(o => o.GetString() ?? "").ToList();
                 var dapAn = item.GetProperty("correctAnswer").GetString() ?? "";
+                // 🆕 (2026-11-30, đợt 46) Nhãn hiểu nhầm của từng phương án sai (nếu mô hình gửi) — xem DistractorNotes.
+                // Thiếu/hỏng ⇒ null, câu vẫn dùng được như cũ; chẩn đoán lùi về so khớp văn bản phương án.
+                // Đọc TRƯỚC khi xáo: mảng misconceptions của mô hình đi theo đúng thứ tự phương án nó gửi.
+                var nhanHieuNham = Zenith.Application.Features.Analysis.DistractorNotes.FromAi(item, phuongAn, dapAn);
+                // 🆕 (2026-12-02, đợt 47) Xáo vị trí phương án — mô hình đặt đáp án đúng ở A gần như mọi câu
+                // (đo trên web thật: 10/10 câu). Chỉ trắc nghiệm 4 lựa chọn; Đúng/Sai giữ thứ tự quen thuộc. Xem OptionShuffler.
+                if (AnswerMatcher.ParseType(dto.QuestionType) == Zenith.Domain.Enums.QuestionType.MultipleChoice)
+                {
+                    var xao = OptionShuffler.Shuffle(phuongAn, dapAn, Random.Shared);
+                    phuongAn = xao.Options; dapAn = xao.CorrectAnswer;
+                }
                 questions.Add(new Question
                 {
                     Content       = item.GetProperty("content").GetString() ?? "",
                     OptionsJson   = JsonSerializer.Serialize(phuongAn),
                     CorrectAnswer = dapAn,
-                    // 🆕 (2026-11-30, đợt 46) Nhãn hiểu nhầm của từng phương án sai (nếu mô hình gửi) — xem DistractorNotes.
-                    // Thiếu/hỏng ⇒ null, câu vẫn dùng được như cũ; chẩn đoán lùi về so khớp văn bản phương án.
-                    DistractorNotesJson = Zenith.Application.Features.Analysis.DistractorNotes.FromAi(item, phuongAn, dapAn),
+                    DistractorNotesJson = nhanHieuNham,
                     Explanation   = item.TryGetProperty("explanation", out var exp) ? exp.GetString() : null,
                     // 🔧 (2026-10-21, đợt 25) Chủ đề do AI ghi đi qua ChuanHoaChuDe: cột Questions.Topic
                     // chỉ chứa 64 ký tự. Lời dặn "tối đa 3 từ" không phải lúc nào mô hình cũng nghe —

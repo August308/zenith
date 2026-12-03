@@ -30,6 +30,11 @@ public static class ActivityText
             "MockExam"       => new("⏳", "Tạo đề thi thử"),
             "TargetedQuiz"   => new("🎯", "Tạo bài luyện chủ đề yếu"),
             "TargetedFlashcards" => new("🗂", "Tạo thẻ ôn chủ đề yếu"),
+            // 🆕 (2026-12-02, đợt 47) Ba mã đã nằm trong danh sách hành động học (StudyStreak) nên hiện ở "Gần đây", nhưng
+            // chưa có câu dịch ⇒ Tổng quan in thẳng "RetryQuiz" (thấy khi chạy thử trên web thật).
+            "RetryQuiz"      => new("🔁", "Làm lại các câu đã sai"),
+            "MistakeFlashcards"   => new("🗂", "Biến câu sai thành thẻ ghi nhớ"),
+            "SelectionFlashcards" => new("🗂", "Tạo thẻ từ đoạn đã bôi đen"),
             "GenerateFlashcards" => new("🗂", "Tạo flashcard từ tài liệu"),
             "DailyChallenge" => new("🎯", "Nhận thử thách hôm nay"),
             "ReviewFlashcard"=> new("🗂", "Ôn một thẻ ghi nhớ"),

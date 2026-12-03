@@ -70,9 +70,8 @@ else if (map == null)
     <section class="td-panel td-mb mm-empty">
         <div class="mm-empty-art" aria-hidden="true">@Icon.Show("mindmap", "icon-xl")</div>
         <div>
-            <h2 class="td-h2">Nhìn cả tài liệu trên một trang</h2>
-            @* 🔧 (2026-10-22, đợt 28) Hai đoạn giới thiệu rút còn một dòng + nút "?". *@
-            <p class="td-lead is-short">4–7 nhánh khái niệm lớn, bấm nhánh nào học nhánh đó
+            @* 🔧 (2026-12-02, đợt 47) Bỏ tiêu đề khẩu hiệu; giữ một dòng nói trạng thái + nút "?". *@
+            <p class="td-lead is-short">Tài liệu này chưa có sơ đồ tư duy
                 @Hint.Tip("Mỗi nhánh có vài ý con kèm một câu giải thích; bấm một nhánh để hỏi AI, làm quiz nhanh hoặc tạo thẻ ghi nhớ đúng phần đó.\nDựng một lần rồi lưu lại — lần sau mở ra ngay, không tốn thêm lượt AI; ai học cùng tài liệu cũng dùng chung.", "sơ đồ tư duy")</p>
             <form asp-action="GenerateMindMap" asp-route-id="@maTL" method="post" class="u-mb-0" data-busy-label="Đang dựng sơ đồ…">
                 <button type="submit" class="btn btn-primary">@Icon.Show("sparkle", "icon-sm") Dựng sơ đồ tư duy</button>

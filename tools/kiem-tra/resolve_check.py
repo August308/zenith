@@ -53,6 +53,13 @@ def class_members(c):
             for bc in re.findall(r'\b([A-Z]\w+)',base.group(1)):
                 if bc in types and bc!=c: out|=class_members(bc)|{'__base__'}
     return out
+# 🆕 (2026-12-03, đợt 48) Tên kiểu của THƯ VIỆN NGOÀI trùng tên kiểu Zenith. Trình kiểm chỉ biết kiểu trong repo, nên
+# `Elements<Style>()` (OpenXml) bị đọc thành enum TutorPolicy.Style và `new Document(new Body())` (OpenXml) bị so với
+# hàm dựng của entity Document — báo nhầm dù dotnet build xanh, làm bản đối chiếu không còn SẠCH. Tệp có using tiền tố
+# thư viện đó thì tên trong danh sách được coi là của thư viện. Thêm tên vào đây khi gặp trùng mới.
+NGOAI={'DocumentFormat.OpenXml':{'Document','Body','Paragraph','Run','Text','Style','Styles','Table','TableRow','TableCell','Hyperlink','Drawing','Break','Numbering'}}
+def la_kieu_ngoai(c,t):
+    return any(c in ds and re.search(r'^\s*using\s+'+re.escape(p),t,re.M) for p,ds in NGOAI.items())
 errs=0
 for f in files:
     t=S[f];p=proj(f)
@@ -66,6 +73,10 @@ for f in files:
         for m in re.finditer(r'(?<![\w.])([A-Z]\w*)\b(?=\s*(\.|\(|<|\s+\w+\s*[=;,)]|>|\?|\[\]))',line):
             c=m.group(1)
             if c not in types or c in local or c in alias: continue
+            if la_kieu_ngoai(c,t): continue
+            # 🆕 (đợt 48) Khai báo HÀM generic (`public void Set<T>(...)`): tên đứng sau kiểu trả về, trước `<...>(` —
+            # là tên hàm, không phải dùng kiểu (bản cũ báo RequestReadCache.Set trùng kiểu Set ở Analysis).
+            if m.group(2)=='<' and re.match(r'<[^()]*>\s*\(',line[m.end(1):].lstrip()) and re.search(r'\w[\w<>\[\]?,]*\s+$',line[:m.start()]) and not re.search(r'\bnew\s+$',line[:m.start()]): continue
             # 🔧 (2026-11-01, đợt 35) Tên viết hoa đứng ngay trước "(" mà KHÔNG có "new" phía trước là LỜI GỌI HÀM hoặc
             # khai báo hàm (Step(...), Grade(...), action Evidence(...)), không phải dùng kiểu — kiểu chỉ đi với "(" sau
             # "new". Trước đây chỗ này báo nhầm mỗi khi một hàm trùng tên với một kiểu ở namespace khác.

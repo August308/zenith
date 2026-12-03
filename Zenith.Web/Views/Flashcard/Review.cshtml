@@ -63,17 +63,24 @@
     <main class="focus-main">
 
     <!-- Flashcard -->
+    @{
+        // 🔧 (2026-12-02, đợt 47) Thẻ sinh từ câu sai ("Biến câu sai thành thẻ") có mặt trước là một CÂU HỎI, nhưng mặt
+        // thẻ vẫn ghi "Thuật ngữ / Định nghĩa" — thấy khi chạy thử trên web thật. Mặt trước kết thúc bằng "?" hoặc có
+        // chỗ trống "___" (điền khuyết) ⇒ gọi đúng tên "Câu hỏi / Đáp án"; còn lại giữ cách gọi cũ.
+        var mat = (Model.Front ?? "").TrimEnd();
+        var laCauHoi = mat.EndsWith('?') || mat.Contains("___");
+    }
     <div class="flashcard-wrapper" data-act="flipCard" id="flashcard-wrapper">
         <div class="flashcard-inner is-3d" id="flashcard-inner">
             <!-- Front -->
             <div class="flashcard-face">
-                <div class="flashcard-label">Thuật ngữ</div>
-                <div class="flashcard-content">@Model.Front</div>
+                <div class="flashcard-label">@(laCauHoi ? "Câu hỏi" : "Thuật ngữ")</div>
+                <div class="flashcard-content@(mat.Length > 80 ? " is-long" : "")">@Model.Front</div>
 
             </div>
             <!-- Back -->
             <div class="flashcard-face back">
-                <div class="flashcard-label u-accent">Định nghĩa</div>
+                <div class="flashcard-label u-accent">@(laCauHoi ? "Đáp án" : "Định nghĩa")</div>
                 <div class="flashcard-content">@Model.Back</div>
                 <div class="flashcard-echo">@Model.Front</div>
             </div>
@@ -85,7 +92,6 @@
     <footer class="focus-bar fc-bar">
     <!-- Hint: before flip -->
     <div class="fc-reveal" id="hint-text">
-        <p>Tự nhớ lại đáp án trước, rồi mới xem.</p>
         <button type="button" class="btn btn-primary btn-lg" data-act="flipCard">Hiện đáp án <kbd>Space</kbd></button>
     </div>
 

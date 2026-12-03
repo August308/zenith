@@ -154,7 +154,7 @@ public static class StudyStreak
             // kỷ lục 15 ngày: họ được chào bằng "Ngày đầu tiên" và kỷ lục biến mất khỏi màn
             // hình — đúng khoảnh khắc con số đó có sức thúc đẩy lớn nhất.
             1 when LongestStreak <= 1
-                                   => "Ngày đầu tiên. Ngày mai quyết định đây là thói quen hay một lần ghé qua.",
+                                   => "Ngày đầu tiên.",   // 🔧 (2026-12-02, đợt 47) Rút gọn chữ — August: câu không giúp dùng ứng dụng thì bỏ (đọc như văn AI).
             _ when CurrentStreak >= LongestStreak
                                    => $"{CurrentStreak} ngày liên tiếp — dài nhất từ trước tới nay.",
             _                      => $"{CurrentStreak} ngày liên tiếp. Kỷ lục của bạn là {LongestStreak} ngày."

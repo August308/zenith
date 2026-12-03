@@ -72,8 +72,19 @@ else
     @if (!string.IsNullOrWhiteSpace(doc.ErrorMessage))
     {
         @* Tài liệu SẴN SÀNG nhưng ở chế độ hạn chế (máy chủ vector không ghi được) — xem
-           DocumentProcessingJob. Là cảnh báo, không phải lỗi. *@
-        <div class="td-alert is-warn">@doc.ErrorMessage</div>
+           DocumentProcessingJob. Là cảnh báo, không phải lỗi.
+           🔧 (2026-12-02, đợt 47) Thêm nút "Xử lý lại" ngay trong cảnh báo: câu cảnh báo bảo người dùng xử lý lại, mà
+           trang Tài liệu chỉ có nút đó cho tài liệu LỖI (tài liệu này đang "Sẵn sàng") — trước đây chỉ còn đường "Xử lý
+           lại tất cả". Chỉ chủ tài liệu thấy nút; handler vẫn tự chặn tài liệu không có tệp gốc (tài liệu mẫu). *@
+        <div class="td-alert is-warn" role="status">
+            @Icon.Show("alert") @doc.ErrorMessage
+            @if (Model.IsOwner && doc.Status == DocumentStatus.Ready)
+            {
+                <form asp-action="Reprocess" asp-route-id="@doc.Id" method="post" class="u-mt-sm u-mb-0">
+                    <button type="submit" class="btn btn-secondary btn-sm">@Icon.Show("repeat") Xử lý lại</button>
+                </form>
+            }
+        </div>
     }
 
     <div class="td-doc-grid">

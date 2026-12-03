@@ -37,6 +37,16 @@ function initStudy() {
 
     // ── ① NẠP ────────────────────────────────────────────────────────────────────────
 
+    /** Câu dẫn "Thuật ngữ: …" ⇒ [phần dẫn kèm dấu hai chấm, phần còn lại]; không khớp ⇒ null. Bản JS của
+     *  ReaderHeadings.LeadIn (máy chủ) — giữ hai bên cùng luật: ≤ 8 từ, không chứa . : ! ?, sau dấu hai chấm có khoảng trắng. */
+    function dauDan(p) {
+        const m = /^([^\n:.!?]{2,70}?):\s+(\S[\s\S]*)$/.exec(p.trim());
+        if (!m) return null;
+        const dan = m[1].trim();
+        if (dan.split(/\s+/).length > 8 || dan.startsWith('|') || /^[\d\s]+$/.test(dan)) return null;
+        return [dan + ':', ' ' + m[2]];
+    }
+
     /** Dựng một đoạn. Số ở lề là ChunkIndex — đúng con số trên chip nguồn của câu trả lời. */
     function dungDoan(doan) {
         const sec = document.createElement('section');
@@ -51,13 +61,47 @@ function initStudy() {
 
         const chu = document.createElement('div');
         chu.className = 'reader-chunk-text';
-        (doan.paragraphs || []).forEach(p => {
+        // 🔧 (2026-12-02, đợt 47) Nhãn "[tiêu đề]" mà SemanticChunker gắn ở dòng đầu đoạn hiện thành tiêu đề in đậm —
+        // đúng như trang Đọc + ghi chú (Read.cshtml, DocumentOutline.HeadingOf) vẫn làm. Màn Đọc + hỏi bỏ sót bước này nên
+        // khi chạy thử trên web thật, mỗi đoạn mở đầu bằng "[1. Mô hình quan hệ và khoá]" nguyên ngoặc vuông.
+        // Tiêu đề là <h3>, không phải <p>: thứ tự các <p> vẫn khớp chỉ số đoạn văn của câu bằng chứng máy chủ trả về
+        // (toSangBangChung đếm .reader-chunk-text p); đoạn đầu rỗng sau khi tách vẫn giữ một <p> ẩn để không lệch chỉ số.
+        const cacDoan = (doan.paragraphs || []).slice();
+        // Nhãn có thể đi chung đoạn văn đầu ("[tiêu đề]\n câu…") hoặc đứng riêng thành cả đoạn — nhận cả hai.
+        const nhan = cacDoan.length ? /^\[([^\n\]][^\n]*)\](?:\r?\n|$)/.exec(cacDoan[0]) : null;
+        // Cấp tiêu đề do máy chủ quyết (ReaderHeadings — cùng luật với trang Đọc + ghi chú): 1 = tên tài liệu (to nhất,
+        // giữa), 2 = chương, 3 = mục con. Bản máy chủ cũ không gửi trường này ⇒ coi là chương như trước.
+        if (nhan) {
+            const cap = doan.headingLevel || 2;
+            const h = document.createElement(cap === 1 ? 'h2' : cap === 3 ? 'h4' : 'h3');
+            h.className = cap === 1 ? 'reader-title' : cap === 3 ? 'reader-h is-sub' : 'reader-h';
+            h.textContent = nhan[1].trim();
+            chu.appendChild(h);
+            cacDoan[0] = cacDoan[0].slice(nhan[0].length);
+        }
+        cacDoan.forEach((p, i) => {
             const el = document.createElement('p');
-            el.textContent = p;
+            const dong = p.split('\n');
             // 🆕 (2026-10-25, đợt 29) Đoạn là bảng ("| ô | ô |") hoặc sơ đồ vẽ bằng ký tự kẻ khung ⇒ giữ khoảng trắng,
             // phông đều nét (CSS .is-pre). Vẫn là một <p> để chỉ số đoạn khớp với câu bằng chứng máy chủ trả về.
-            const dong = p.split('\n');
-            if (/[\u2500-\u257F]/.test(p) || dong.every(d => /^\s*\|.*\|\s*$/.test(d))) el.classList.add('is-pre');
+            const laPre = /[\u2500-\u257F]/.test(p) || dong.every(d => /^\s*\|.*\|\s*$/.test(d));
+            if (i === 0 && doan.titleFirst) {
+                // Dòng đầu đoạn 0 là tên tài liệu (không có nhãn riêng). Vẫn là <p> (giữ chỉ số), mang vai trò tiêu đề.
+                el.textContent = p;
+                el.className = 'reader-title';
+                el.setAttribute('role', 'heading');
+                el.setAttribute('aria-level', '2');
+            } else if (!laPre && dong.length === 1 && dauDan(p)) {
+                // "Thuật ngữ: giải thích…" ⇒ đậm phần thuật ngữ (cùng luật ReaderHeadings.LeadIn ở máy chủ).
+                const [dan, phanCon] = dauDan(p);
+                const b = document.createElement('b');
+                b.textContent = dan;
+                el.append(b, document.createTextNode(phanCon));
+            } else {
+                el.textContent = p;
+            }
+            if (!p.trim()) el.hidden = true;
+            if (laPre) el.classList.add('is-pre');
             chu.appendChild(el);
         });
 

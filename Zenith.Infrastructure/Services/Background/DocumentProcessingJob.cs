@@ -296,7 +296,6 @@ public class DocumentProcessingJob
             // có vector", và là dấu để sau này viết lệnh đánh chỉ mục lại tìm ra chúng.
             await BaoTienDoAsync(doc, 7, "Đang lưu chỉ mục");
             var vectorHong = false;
-            string? loiVector = null;
             for (int i = 0; i < chunks.Count; i++)
             {
                 var content = chunks[i];
@@ -322,7 +321,6 @@ public class DocumentProcessingJob
                     catch (Exception ex)
                     {
                         vectorHong = true;
-                        loiVector = ex.Message;
                         _logger.LogWarning(ex,
                             "Document {Id}: không ghi được vector vào Qdrant ở đoạn {Index}/{Total} — bỏ qua phần vector, "
                             + "tài liệu vẫn dùng được bằng tìm kiếm từ khoá", documentId, i + 1, chunks.Count);
@@ -375,8 +373,13 @@ public class DocumentProcessingJob
             doc.TextFormatVersion = Document.CurrentTextFormat;
             // Nói thật cho người dùng biết tài liệu đang chạy ở chế độ nào. Ready + ErrorMessage
             // nghe mâu thuẫn, nhưng im lặng còn tệ hơn: hỏi đáp sẽ kém hẳn mà không ai hiểu vì sao.
+            // 🔧 (2026-12-02, đợt 47) Bỏ nguyên văn ngoại lệ khỏi câu hiện cho người học. Chạy thử trên web thật: trang tài liệu
+            // in cả "Status(StatusCode=\"Unavailable\", Detail=\"Error starting gRPC call. HttpRequestException: The SSL
+            // connection…" — người học không làm gì được với nó, còn người quản trị đã có đủ chi tiết trong nhật ký (LogWarning
+            // kèm ngoại lệ ngay tại chỗ upsert hỏng ở trên). Câu mới nói việc người dùng LÀM ĐƯỢC: xử lý lại khi máy chủ chạy lại.
             doc.ErrorMessage = vectorHong
-                ? $"Đã đánh chỉ mục phần chữ, nhưng KHÔNG kết nối được máy chủ vector (Qdrant) nên tìm kiếm ngữ nghĩa tạm nghỉ — hỏi đáp vẫn chạy bằng tìm kiếm từ khoá. Lỗi: {loiVector}"
+                ? "Đã đánh chỉ mục phần chữ, nhưng chưa kết nối được máy chủ tìm kiếm ngữ nghĩa nên tài liệu này đang tìm bằng từ khoá "
+                  + "— hỏi đáp vẫn chạy. Khi máy chủ hoạt động lại, chọn \"Xử lý lại\" để bật tìm kiếm ngữ nghĩa."
                 : null;
 
             await _uow.Documents.UpdateAsync(doc);

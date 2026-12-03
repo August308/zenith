@@ -251,11 +251,65 @@ public class DocumentTextExtractor : IDocumentTextExtractor
         //   • NormalizeLine gộp khoảng trắng MỌI dòng ⇒ sơ đồ vẽ bằng ┌─┐│ mất căn lề. Nay dòng sơ đồ giữ nguyên.
         // Đi đệ quy qua cả w:sdt (mục lục tự động của Word nằm trong một content control).
         var donVi = new List<TextCleanup.DocUnit>();
-        DiQua(body, donVi);
+        DiQua(body, donVi, DocKieuTieuDe(wordDoc));
         return TextCleanup.ComposeStructured(donVi);
     }
 
-    private static void DiQua(DocumentFormat.OpenXml.OpenXmlElement cha, List<TextCleanup.DocUnit> ra)
+    // ── 🆕 (2026-12-02, đợt 47) GIỮ TIÊU ĐỀ CỦA WORD ─────────────────────────────────────────────────────────────────
+    // Bản trước rút chữ phẳng: tên tài liệu, chương, mục đều thành đoạn văn thường. SemanticChunker chỉ còn đoán tiêu đề
+    // bằng mẫu chữ ("1. …", "Chương …", TOÀN CHỮ HOA) ⇒ tên tài liệu và mục không đánh số mất hết; trình đọc hiện chúng
+    // như nội dung (August chụp trên web thật). Nay đoạn là tiêu đề thì ghi kèm dấu Markdown "# " (cấp 1) / "## " — đúng
+    // dạng SemanticChunker vốn nhận (MarkdownHeading) và tự bỏ dấu "#" khi gắn nhãn đoạn. Nhận tiêu đề khi:
+    //   • đoạn dùng kiểu Title / Heading 1–6 / Subtitle (tra theo TÊN kiểu, vì Word bản tiếng Việt đặt mã kiểu khác), hoặc
+    //     có OutlineLevel (Word gán cho mọi kiểu tiêu đề);
+    //   • hoặc định dạng tay — kiểu rất phổ biến trong bài làm sinh viên: MỌI đoạn chữ đều đậm, ngắn (≤ 15 từ), không kết
+    //     thúc như một câu; cỡ ≥ 16pt thì là cấp 1.
+    // Chỉ áp cho tài liệu tải lên / xử lý lại từ nay; tài liệu cũ giữ nguyên tới khi bấm "Xử lý lại".
+    private sealed record KieuTieuDe(HashSet<string> Cap1, HashSet<string> Cap2);
+
+    private static KieuTieuDe DocKieuTieuDe(WordprocessingDocument doc)
+    {
+        var cap1 = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "Title", "Heading1" };
+        var cap2 = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "Subtitle", "Heading2", "Heading3", "Heading4", "Heading5", "Heading6" };
+        var styles = doc.MainDocumentPart?.StyleDefinitionsPart?.Styles;
+        if (styles != null)
+        {
+            foreach (var s in styles.Elements<Style>())
+            {
+                var id = s.StyleId?.Value;
+                if (string.IsNullOrEmpty(id)) continue;
+                var ten = (s.StyleName?.Val?.Value ?? "").Trim().ToLowerInvariant();
+                var cap = s.StyleParagraphProperties?.OutlineLevel?.Val?.Value;
+                if (ten is "title" or "heading 1" || cap == 0) cap1.Add(id);
+                else if (ten.StartsWith("heading ", StringComparison.Ordinal) || ten == "subtitle" || cap is >= 1 and <= 5) cap2.Add(id);
+            }
+        }
+        return new KieuTieuDe(cap1, cap2);
+    }
+
+    /// <summary>0 = đoạn thường; 1 = tiêu đề lớn (tên tài liệu / chương); 2 = tiêu đề mục.</summary>
+    private static int CapTieuDe(Paragraph p, string chu, KieuTieuDe kieu)
+    {
+        if (chu.Length == 0 || chu.Length > SemanticChunker.MaxHeadingChars || chu.Contains('\n') || chu.StartsWith('#')) return 0;
+        var maKieu = p.ParagraphProperties?.ParagraphStyleId?.Val?.Value;
+        if (maKieu != null && kieu.Cap1.Contains(maKieu)) return 1;
+        if (maKieu != null && kieu.Cap2.Contains(maKieu)) return 2;
+        var capDong = p.ParagraphProperties?.OutlineLevel?.Val?.Value;
+        if (capDong == 0) return 1;
+        if (capDong is >= 1 and <= 5) return 2;
+
+        // Định dạng tay.
+        if (chu.EndsWith('.') || chu.EndsWith(',') || chu.EndsWith(';') || chu.EndsWith(':')) return 0;
+        if (chu.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length > 15) return 0;
+        var cacRun = p.Descendants<Run>().Where(r => r.Descendants<Text>().Any(t => t.Text.Trim().Length > 0)).ToList();
+        if (cacRun.Count == 0) return 0;
+        static bool Dam(Run r) { var b = r.RunProperties?.Bold; return b != null && (b.Val == null || b.Val.Value); }
+        if (!cacRun.All(Dam)) return 0;
+        var co = cacRun.Select(r => r.RunProperties?.FontSize?.Val?.Value).FirstOrDefault(v => v != null);
+        return int.TryParse(co, out var nuaDiem) && nuaDiem >= 32 ? 1 : 2;   // FontSize tính bằng nửa point: 32 = 16pt
+    }
+
+    private static void DiQua(DocumentFormat.OpenXml.OpenXmlElement cha, List<TextCleanup.DocUnit> ra, KieuTieuDe kieu)
     {
         foreach (var con in cha.ChildElements)
         {
@@ -263,7 +317,9 @@ public class DocumentTextExtractor : IDocumentTextExtractor
             {
                 case Paragraph p:
                     var chu = ChuCuaDoan(p);
-                    if (chu.Length > 0) ra.Add(new TextCleanup.DocUnit(chu, false));
+                    if (chu.Length == 0) break;
+                    var cap = CapTieuDe(p, chu, kieu);
+                    ra.Add(new TextCleanup.DocUnit(cap == 1 ? "# " + chu : cap == 2 ? "## " + chu : chu, false));
                     break;
                 case Table bang:
                     var hang = bang.Elements<TableRow>()
@@ -278,7 +334,7 @@ public class DocumentTextExtractor : IDocumentTextExtractor
                         ra.Add(new TextCleanup.DocUnit(string.Join("\n", hang.Select(TextCleanup.TableRow)), true));
                     break;
                 default:
-                    DiQua(con, ra);   // w:sdt, w:customXml, w:sdtContent… — đi tiếp vào trong
+                    DiQua(con, ra, kieu);   // w:sdt, w:customXml, w:sdtContent… — đi tiếp vào trong
                     break;
             }
         }

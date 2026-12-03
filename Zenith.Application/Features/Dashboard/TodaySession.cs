@@ -83,9 +83,8 @@ public static class TodaySession
         {
             var soThe = Math.Min(x.DueCards, MaxCardsPerSession);
             var conLai = x.DueCards - soThe;
-            var ghiChuThe = conLai > 0
-                ? $"Còn {conLai} thẻ nữa để dành cho phiên sau — FSRS hẹn đúng lúc sắp quên"
-                : "FSRS hẹn đúng lúc sắp quên";
+            // 🔧 (2026-12-02, đợt 47) Rút gọn chữ — August: câu không giúp dùng ứng dụng thì bỏ (đọc như văn AI).
+            var ghiChuThe = conLai > 0 ? $"Còn {conLai} thẻ cho phiên sau" : "Thẻ đến hạn hôm nay";
             viec.Add(new Step(StepKind.Flashcards, "🗂", $"Ôn {soThe} thẻ đến hạn", ghiChuThe, "/flashcard/review", "Bắt đầu", CardMinutes(x.DueCards)));
         }
 

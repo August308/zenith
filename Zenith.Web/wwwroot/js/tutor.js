@@ -124,7 +124,7 @@
         phien.covered.forEach(c => {
             const li = el('li', 'tt-covered-item ' + (c.score >= 80 ? 'is-ok' : c.score >= 60 ? 'is-mid' : 'is-low'));
             li.appendChild(el('b', null, c.topic));
-            li.appendChild(el('small', null, c.score + ' điểm' + (c.cards > 0 ? ' · ' + c.cards + ' thẻ mới' : '')));
+            li.appendChild(el('small', null, Math.round(Number(c.score) || 0) + '%' + (c.cards > 0 ? ' · ' + c.cards + ' thẻ mới' : '')));
             dsDaHoc.appendChild(li);
         });
         nutLamMoi.hidden = false;
@@ -245,7 +245,7 @@
         the.appendChild(el('div', 'tt-evidence-slot'));
 
         const hang = el('div', 'tt-actions');
-        hang.appendChild(nut('Mình hiểu rồi — kiểm tra thôi', 'btn btn-primary', kiemTra));
+        hang.appendChild(nut('Làm bài kiểm tra', 'btn btn-primary', kiemTra));
         if (hienTai.attempt < 3) {
             hang.appendChild(nut('Giảng theo cách khác', 'btn btn-secondary', () => {
                 hienTai.attempt += 1;
@@ -443,12 +443,13 @@
         const the = el('section', 'td-panel tt-result is-' + String(d.verdict.decision).toLowerCase());
 
         const dau = el('header', 'tt-result-head');
+        // 🔧 (2026-12-02, đợt 47) Điểm có đơn vị "%": bản cũ in "20" sát "1/5 câu" thành "201/5 câu" (ảnh August chụp).
+        // Bỏ dòng "Gia sư quyết định" — tiêu đề bên dưới đã nói quyết định là gì.
         const vong = el('div', 'tt-score');
-        vong.appendChild(el('b', null, String(d.score)));
-        vong.appendChild(el('small', null, d.correct + '/' + d.total + ' câu'));
+        vong.appendChild(el('b', null, Math.round(Number(d.score) || 0) + '%'));
+        vong.appendChild(el('small', null, d.correct + '/' + d.total + ' câu đúng'));
         dau.appendChild(vong);
         const chu = el('div');
-        chu.appendChild(el('span', 'td-eyebrow', 'Gia sư quyết định'));
         chu.appendChild(el('h2', 'td-h2', d.verdict.title));
         chu.appendChild(el('p', 'td-lead', d.verdict.message));
         dau.appendChild(chu);
@@ -460,12 +461,23 @@
         const chiTiet = el('details', 'tt-review');
         chiTiet.open = d.correct < d.total;
         chiTiet.appendChild(el('summary', null, 'Xem lại ' + (d.questions || []).length + ' câu'));
+        // 🔧 (2026-12-02, đợt 47) Mỗi câu một khối: nhãn Đúng/Sai bằng chữ (không chỉ dựa vào màu), câu hỏi đậm, đáp án in
+        // đậm sau nhãn — bản cũ là chuỗi chữ trơn nối nhau, không phân biệt được đâu là câu hỏi đâu là đáp án.
+        const dongNhan = (nhan, giaTri, lop) => {
+            const p = el('p', lop);
+            p.appendChild(document.createTextNode(nhan + ' '));
+            p.appendChild(el('b', null, giaTri));
+            return p;
+        };
         (d.questions || []).forEach((q, i) => {
             const k = el('div', 'tt-rv ' + (q.isCorrect ? 'is-ok' : 'is-bad'));
-            k.appendChild(el('p', 'tt-rv-q', (q.isCorrect ? '✓ ' : '✗ ') + (i + 1) + '. ' + q.content));
+            const dauCau = el('p', 'tt-rv-q');
+            dauCau.appendChild(el('span', 'tt-rv-tag', q.isCorrect ? 'Đúng' : 'Sai'));
+            dauCau.appendChild(document.createTextNode((i + 1) + '. ' + q.content));
+            k.appendChild(dauCau);
             if (!q.isCorrect) {
-                k.appendChild(el('p', 'tt-rv-a', 'Bạn chọn: ' + (q.selected || '(bỏ trống)')));
-                k.appendChild(el('p', 'tt-rv-a is-correct', 'Đáp án đúng: ' + q.correctAnswer));
+                k.appendChild(dongNhan('Bạn chọn:', q.selected || '(bỏ trống)', 'tt-rv-a'));
+                k.appendChild(dongNhan('Đáp án đúng:', q.correctAnswer, 'tt-rv-a is-correct'));
             }
             if (q.explanation) k.appendChild(el('p', 'tt-rv-x', q.explanation));
             chiTiet.appendChild(k);
@@ -517,7 +529,7 @@
         phien.covered.forEach(c => {
             const li = el('li', null);
             li.appendChild(el('b', null, c.topic));
-            li.appendChild(el('span', null, ' — ' + c.score + ' điểm'));
+            li.appendChild(el('span', null, ' — ' + Math.round(Number(c.score) || 0) + '%'));
             ds.appendChild(li);
         });
         the.appendChild(ds);

@@ -56,6 +56,7 @@ for f,t in S.items():
     for m in re.finditer(r'\bnew\s+([A-Z]\w*)\s*\(',t):
         c=m.group(1)
         if c not in arity or len(types[c])!=1: continue
+        if la_kieu_ngoai(c,t): continue   # 🆕 (đợt 48) new Document(new Body()) của OpenXml — xem NGOAI ở resolve_check.py
         # 🔧 (đợt 35) Hai kiểu LỒNG cùng tên trong cùng namespace (SemanticChunker.Block và ReaderFormat.Block) bị bảng
         # types gộp làm một ⇒ so nhầm với hàm dựng của kiểu kia. Tên khai báo ở nhiều tệp thì không đủ thông tin: bỏ qua.
         if sum(1 for tt in S.values() if re.search(r'\b(?:record|class|struct)\s+(?:struct\s+|class\s+)?'+c+r'\b',tt))>1: continue

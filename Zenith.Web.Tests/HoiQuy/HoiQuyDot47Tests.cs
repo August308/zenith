@@ -447,4 +447,24 @@ public class HoiQuyDot47Tests
         Assert.Contains("Quiz chương 1: Thiết kế cơ sở dữ liệu", chu);
         Assert.Contains("Bài giảng: Thiết kế cơ sở dữ liệu quan hệ", chu);
     }
+
+    [Fact]
+    public async Task GioHocHieuQua_TinhTheoGioVietNam_KhongPhaiGioUtc()
+    {
+        // Chạy thử trên web thật 02/12: làm bài lúc 19:50 tối (giờ Việt Nam) mà trang Điểm yếu ghi "12h – 13h".
+        var (sv, _) = EmailMoi();
+        var userId = await _app.DocCsdlAsync(async db =>
+        {
+            var u = new User { Email = sv, FullName = "Người thử giờ học", PasswordHash = "x", Role = UserRole.Student, IsActive = true };
+            db.Users.Add(u);
+            // Ba lượt học lúc 12:50 UTC = 19:50 giờ Việt Nam, một lượt lúc 02:00 UTC = 09:00.
+            foreach (var phut in new[] { 50, 52, 55 })
+                db.UserActivityLogs.Add(new UserActivityLog { UserId = u.Id, Action = "SubmitQuiz:x", Timestamp = new DateTime(2026, 12, 2, 12, phut, 0, DateTimeKind.Utc) });
+            db.UserActivityLogs.Add(new UserActivityLog { UserId = u.Id, Action = "SubmitQuiz:y", Timestamp = new DateTime(2026, 12, 2, 2, 0, 0, DateTimeKind.Utc) });
+            await db.SaveChangesAsync();
+            return u.Id;
+        });
+        var gio = await _app.DocCsdlAsync(db => new Zenith.Infrastructure.Repositories.ActivityLogRepository(db).GetBestStudyHourAsync(userId));
+        Assert.Equal(19, gio);
+    }
 }

@@ -149,12 +149,27 @@
                 @{
                     var tieuDe = Zenith.Application.Features.Documents.DocumentOutline.HeadingOf(chunk.Content);
                     var noiDung = tieuDe is null ? chunk.Content : chunk.Content[(chunk.Content.IndexOf('\n') + 1)..];
+                    // 🔧 (2026-12-02, đợt 47) Phân cấp tiêu đề (ReaderHeadings): tên tài liệu to nhất, căn giữa; chương; mục con.
+                    var capTieuDe = tieuDe is null ? 0 : Zenith.Application.Features.Documents.ReaderHeadings.LevelOf(tieuDe, chunk.ChunkIndex);
+                    var khoiDoc = Zenith.Application.Features.Documents.ReaderFormat.Blocks(noiDung);
+                    // Đoạn 0 không có nhãn mà dòng đầu là tên tài liệu ⇒ dựng thành tiêu đề cấp 1 thay vì đoạn văn.
+                    if (tieuDe is null && chunk.ChunkIndex == 0 && khoiDoc.Count > 1
+                        && khoiDoc[0].Kind == Zenith.Application.Features.Documents.ReaderFormat.Kind.Paragraph
+                        && khoiDoc[0].Lines.Count == 1
+                        && Zenith.Application.Features.Documents.ReaderHeadings.FirstParagraphIsTitle(new[] { khoiDoc[0].Lines[0], "x" }, 0))
+                    {
+                        tieuDe = khoiDoc[0].Lines[0];
+                        capTieuDe = 1;
+                        khoiDoc = khoiDoc.Skip(1).ToList();
+                    }
                 }
                 @if (tieuDe is not null)
                 {
-                    <h3 class="reader-h">@tieuDe</h3>
+                    if (capTieuDe == 1) { <h2 class="reader-title">@tieuDe</h2> }
+                    else if (capTieuDe == 3) { <h4 class="reader-h is-sub">@tieuDe</h4> }
+                    else { <h3 class="reader-h">@tieuDe</h3> }
                 }
-                @foreach (var khoi in Zenith.Application.Features.Documents.ReaderFormat.Blocks(noiDung))
+                @foreach (var khoi in khoiDoc)
                 {
                     switch (khoi.Kind)
                     {
@@ -180,7 +195,10 @@
                             </ul>
                             break;
                         default:
-                            <p>@string.Join("\n", khoi.Lines)</p>
+                            var vanBan = string.Join("\n", khoi.Lines);
+                            var dan = khoi.Lines.Count == 1 ? Zenith.Application.Features.Documents.ReaderHeadings.LeadIn(vanBan) : null;
+                            if (dan is { } d) { <p><b>@d.LeadIn</b>@d.Body</p> }
+                            else { <p>@vanBan</p> }
                             break;
                     }
                 }

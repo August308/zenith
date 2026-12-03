@@ -778,6 +778,9 @@ html.td-vt-theme::view-transition-old(root), html.td-vt-theme::view-transition-n
   background: var(--grad-brand-soft); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 22%, transparent);
   display: none;
 }
+/* 🆕 (2026-12-02, đợt 47) Nút "?" đặt ngay trong tiêu đề trang (câu dẫn đã bỏ) — luật trên ẩn mọi .icon trong tiêu đề, phải
+   trả lại hình dấu hỏi của nút này. */
+.td-h1 .td-tip .icon, .page-header h1 .td-tip .icon { display: block; width: 15px; height: 15px; padding: 0; border-radius: 0; background: none; box-shadow: none; color: inherit; }
 /* Chữ gradient — CHỈ cho một cụm quan trọng mỗi trang (tên người học ở lời chào, con số điểm). */
 .td-grad { -webkit-background-clip: text; background-clip: text; background: none; color: inherit; -webkit-text-fill-color: currentColor; }
 .td-h2, .section-title { font-size: var(--fs-xl); font-weight: 700; letter-spacing: -.015em; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: var(--sp-4); }
@@ -1060,7 +1063,9 @@ a.td-list-row:hover { text-decoration: none; background: none; }
   margin: 0; border: 1px solid var(--border-strong); background: var(--bg-elevated); color: var(--text-secondary);
   box-shadow: var(--shadow-lg); text-align: left; text-transform: none; letter-spacing: 0;
 }
-[popover].td-tip-pop { width: max-content; max-width: min(340px, calc(100vw - 24px)); padding: 12px 14px; border-radius: var(--radius-md); font: 400 var(--fs-xs)/1.6 var(--font-main); white-space: normal; }
+[popover].td-tip-pop { width: max-content; max-width: min(340px, calc(100vw - 24px)); padding: 12px 14px; border-radius: var(--radius-md); font: 400 var(--fs-xs)/1.6 var(--font-main); white-space: normal; text-transform: none; letter-spacing: normal; }
+/* 🔧 (2026-12-02, đợt 47) Nút "?" nay có thể nằm ngay trong tiêu đề trang (câu dẫn bị bỏ) — bong bóng không được kế thừa
+   chữ IN HOA / giãn chữ của tiêu đề. */
 [popover].td-tip-pop::backdrop, [popover].td-menu-pop::backdrop { background: transparent; }
 [popover].td-menu-pop { min-width: 220px; max-width: calc(100vw - 24px); padding: 6px; border-radius: var(--radius-lg); color: var(--text-primary); font: 400 var(--fs-sm)/1.4 var(--font-main); }
 [popover].td-menu-pop:popover-open { display: grid; gap: 2px; }
@@ -1404,6 +1409,11 @@ figure.td-sky-page:only-of-type { display: block; }   /* 🔧 (đợt 43) một 
 .reader-chunk-text p:last-child { margin-bottom: 0; }
 .reader-chunk-text p.is-pre { white-space: pre; overflow-x: auto; font: var(--fs-xs)/1.45 var(--font-mono); color: var(--text-secondary); background: var(--bg-tertiary); padding: 10px 12px; border-radius: var(--radius-md); }
 .reader-h { margin: 0 0 .5em; font-size: var(--fs-lg); font-weight: 700; line-height: 1.4; }
+/* 🆕 (2026-12-02, đợt 47) Phân cấp tiêu đề trong trình đọc (ReaderHeadings): tên tài liệu to nhất, đậm, căn giữa; mục con
+   nhỏ hơn chương. Trước đây tên tài liệu nằm như đoạn văn thường — August chụp trên web thật. */
+.reader-title { margin: .15em 0 .9em; text-align: center; font: 700 var(--fs-2xl)/1.25 var(--font-main); text-wrap: balance; }
+.reader-h.is-sub { font-size: var(--fs-md); }
+.reader-chunk-text p > b:first-child { font-weight: 700; color: var(--text-primary); }
 .reader-chunk-text p + .reader-h, .reader-chunk-text .reader-list + p { margin-top: .6em; }
 .reader-list { margin: 0 0 .9em; padding-left: 1.3em; list-style: disc; display: grid; gap: .25em; }
 .reader-list li::marker { color: var(--accent); }
@@ -2763,6 +2773,45 @@ a.row-title:hover { color: var(--accent-text); text-decoration: none; }
 .tt-branch:hover { border-color: var(--accent); color: var(--text-primary); }
 .tt-free { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: end; }
 .tt-free .td-field { margin: 0; }
+/* 🆕 (2026-12-02, đợt 47) GIA SƯ — bài giảng, bài kiểm tra, kết quả. tutor.js dựng các lớp tt-* này từ lâu nhưng tệp CSS chưa
+   từng có luật cho chúng ⇒ trên web thật cả bài kiểm tra chạy thành một dòng: câu hỏi IN HOA giãn chữ (luật chung của
+   <legend>), phương án nối đuôi nhau, phần xem lại là chữ trơn (ảnh August chụp 02/12). */
+.tt-lesson-head { display: grid; gap: 6px; margin-bottom: var(--sp-4); }
+.tt-lesson-mini { margin: 0 0 var(--sp-5); padding: 10px 14px; border: 1px solid var(--border); }
+.tt-lesson-mini > summary, .tt-review > summary { cursor: pointer; font-weight: 600; color: var(--text-primary); }
+.tt-lesson-mini[open] > summary { margin-bottom: 10px; }
+.tt-sources { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: var(--sp-4); }
+.tt-q { min-width: 0; margin: 0; padding: var(--sp-4) 0; border: 0; border-top: 1px solid var(--border); }
+.tt-q > .tt-q-title.tt-q-title { float: left; width: 100%; margin: 0 0 12px; padding: 0; font: 700 var(--fs-md)/1.5 var(--font-read); letter-spacing: 0; text-transform: none; color: var(--text-primary); }
+.tt-q > .tt-q-title + * { clear: both; }
+.tt-opt { display: flex; align-items: flex-start; gap: 12px; margin-top: -1px; padding: 11px 14px; border: 1px solid var(--border); cursor: pointer; font: 400 var(--fs-md)/1.5 var(--font-read); color: var(--text-primary); }
+.tt-opt input { flex: none; margin: .3em 0 0; accent-color: var(--text-primary); }
+.tt-opt:hover { border-color: var(--border-strong); position: relative; z-index: 1; }
+.tt-opt:has(input:checked) { border-color: var(--text-primary); background: var(--bg-secondary); position: relative; z-index: 2; }
+.tt-opt:has(input:focus-visible) { outline: 2px solid var(--text-primary); outline-offset: 2px; }
+.tt-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: var(--sp-5); }
+.tt-wait { display: flex; align-items: center; gap: 14px; }
+.tt-spinner { flex: none; width: 22px; height: 22px; border: 2px solid var(--border-strong); border-top-color: var(--text-primary); border-radius: 50%; animation: ttXoay .8s linear infinite; }
+@keyframes ttXoay { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .tt-spinner { animation-duration: 3s; } }
+.tt-result-head { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--sp-5); align-items: start; margin-bottom: var(--sp-4); }
+.tt-score { display: grid; justify-items: center; min-width: 104px; padding: 14px 12px; border: 1px solid var(--border-strong); }
+.tt-score b { font: 700 var(--fs-3xl)/1 var(--font-main); font-variant-numeric: tabular-nums; color: var(--text-primary); }
+.tt-score small { margin-top: 6px; font-size: var(--fs-xs); color: var(--text-secondary); }
+.tt-reinforce:empty { display: none; }
+.tt-review { margin-top: var(--sp-4); }
+.tt-rv { margin-top: 10px; padding: 10px 0 10px 14px; border-left: 3px solid var(--border-strong); }
+.tt-rv.is-ok { border-left-color: var(--success); }
+.tt-rv.is-bad { border-left-color: var(--danger); }
+.tt-rv-q { margin: 0 0 6px; font-weight: 700; color: var(--text-primary); }
+.tt-rv-tag { display: inline-block; margin-right: 8px; padding: 1px 8px; border: 1px solid currentColor; font: 600 var(--fs-xs)/1.5 var(--font-main); letter-spacing: .06em; text-transform: uppercase; vertical-align: 1px; }
+.tt-rv.is-ok .tt-rv-tag { color: var(--success); }
+.tt-rv.is-bad .tt-rv-tag { color: var(--danger); }
+.tt-rv-a { margin: 2px 0; color: var(--text-secondary); }
+.tt-rv-a b { color: var(--text-primary); }
+.tt-rv-x { margin: 6px 0 0; font-size: var(--fs-sm); color: var(--text-secondary); }
+.tt-summary-list { margin: var(--sp-3) 0 0; padding-left: 1.2em; display: grid; gap: 6px; }
+@media (max-width: 560px) { .tt-result-head { grid-template-columns: 1fr; } .tt-score { justify-items: start; } }
 @media (max-width: 980px) { .tt-layout { grid-template-columns: 1fr; } .tt-side { position: static; order: 2; } }
 @media (max-width: 560px) { .tt-free { grid-template-columns: 1fr; } }
 @media print { .tt-side { display: none; } }
@@ -3780,6 +3829,11 @@ input[type="range"].ac-accent { accent-color: var(--text-primary); background: t
   -webkit-text-stroke: 1px var(--border-strong);
 }
 .question-text { font: 600 clamp(28px, 3.6vw, 52px)/1.16 var(--font-main); max-width: 22ch; margin: 18px 0 34px; text-wrap: balance; }
+/* 🔧 (2026-12-02, đợt 47) Câu dài thì chữ nhỏ lại và dòng rộng ra — 22ch ở cỡ 52px chỉ hợp câu ngắn; câu 170+ ký tự thành
+   7 dòng hẹp, nửa phải trống (thấy trên web thật). Cùng luật cho mặt trước thẻ ôn (thẻ sinh từ câu sai là cả câu hỏi). */
+.question-text.is-long { font-size: clamp(22px, 2.5vw, 34px); line-height: 1.28; max-width: 40ch; text-wrap: pretty; }
+.question-text.is-xlong { font-size: clamp(20px, 2vw, 28px); line-height: 1.35; max-width: 56ch; text-wrap: pretty; }
+.flashcard-face:not(.back) .flashcard-content.is-long { font-size: clamp(22px, 2.6vw, 34px); line-height: 1.28; max-width: 36ch; text-wrap: pretty; }
 .option-btn.option-btn { min-height: 66px; padding: 16px 20px; margin-top: -1px; gap: 18px; font: 400 var(--fs-md)/1.5 var(--font-read); border-width: 1px; }
 .option-btn:hover, .option-btn.selected.option-btn { position: relative; z-index: 1; }
 .option-label { width: 34px; height: 34px; border: 1px solid var(--border-strong); font: 600 var(--fs-sm)/1 var(--font-main); letter-spacing: .04em; }
@@ -3812,6 +3866,7 @@ input[type="range"].ac-accent { accent-color: var(--text-primary); background: t
 @media (max-width: 560px) {
 .cz-qno { font-size: 150px; top: -.3em; }
 .question-text { font-size: clamp(24px, 7vw, 32px); margin-bottom: 24px; }
+.question-text.is-long, .question-text.is-xlong, .flashcard-face:not(.back) .flashcard-content.is-long { font-size: clamp(19px, 5.2vw, 24px); max-width: none; }
 .option-btn.option-btn { min-height: 58px; padding: 13px 14px; font-size: var(--fs-md); }
 .flashcard-inner.is-3d > .flashcard-face.flashcard-face { min-height: 46vh; padding: 30px 20px; }
 .rating-btn.rating-btn { margin-left: 0; margin-top: -1px; }

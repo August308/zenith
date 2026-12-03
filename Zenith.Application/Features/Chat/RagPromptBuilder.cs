@@ -41,7 +41,14 @@ public static class RagPromptBuilder
         // đúng đoạn nguồn của riêng ý đó.
         "QUAN TRONG: sau MOI y lay tu tai lieu, ghi ngay so hieu doan nguon trong ngoac vuong, " +
         "vi du: \"TCP la giao thuc huong ket noi [1].\" Neu mot y dua tren nhieu doan thi ghi [1][2]. " +
-        "Chi dung dung so hieu doan da duoc cung cap trong NGU CANH, KHONG duoc bia so.";
+        "Chi dung dung so hieu doan da duoc cung cap trong NGU CANH, KHONG duoc bia so. " +
+        // 🔧 (2026-12-02, đợt 47) Hai điều thấy khi chạy thử trên web thật:
+        //  ① Mô hình chép nhãn của ngữ cảnh thành "[Đoạn 1]" thay vì "[1]" — giao diện chỉ biến "[1]" thành nút bấm (giờ
+        //    nhận cả hai, xem linkifyCitations), nhưng ghi đúng dạng ngắn thì câu trả lời gọn hơn.
+        //  ② Mở đầu bằng "Chào bạn, tôi là trợ lý học tập AI của Zenith…" — câu thừa, và bộ kiểm bám nguồn đếm nó là một
+        //    "ý không có trong tài liệu" ⇒ hiện cảnh báo "2/4 ý có trong tài liệu" cho một câu trả lời đúng hoàn toàn.
+        "Ghi so trong ngoac vuong dang ngan [1], KHONG ghi chu \"Doan\". " +
+        "KHONG chao hoi, KHONG tu gioi thieu, KHONG mo dau kieu \"Duoi day la cau tra loi\" — vao thang noi dung.";
 
     /// <summary>
     /// 🆕 (2026-09-03, đợt 5) SYSTEM PROMPT CHO CHẾ ĐỘ SOCRATIC.

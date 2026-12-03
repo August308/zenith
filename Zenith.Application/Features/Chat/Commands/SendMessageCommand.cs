@@ -73,14 +73,18 @@ public class SendMessageCommandHandler
         // hỏi hai lần và dễ trả về nguyên văn thay vì giải nghĩa đại từ.
         var retrieval = await _retrieval.RetrieveAsync(command.UserId, session, dto.Content.Trim(), ct);
 
-        // 1. Lưu tin nhắn của user
+        // 1. Dựng tin nhắn của user NGAY lúc nhận câu hỏi (CreatedAt = thời điểm hỏi).
+        // 🔧 (2026-12-03, đợt 48) Nhưng chỉ GHI vào phiên SAU khi đã có câu trả lời (bước 5b).
+        // Bản cũ ghi ở đây, nên khi mô hình sinh văn bản hỏng thì lịch sử còn lại một câu hỏi
+        // không có lời đáp — lần hỏi sau ConversationMemory đọc nó như một lượt hội thoại dở.
+        // Đường streaming (SendMessageStreamCommand) vốn đã "hỏng thì không lưu gì"; giờ hai
+        // đường giống nhau.
         var userMessage = new ChatMessage
         {
             SessionId = session.Id,
             Role = MessageRole.User,
             Content = dto.Content.Trim()
         };
-        await _uow.Chats.AddMessageAsync(userMessage, ct);
 
         string answer;
         List<string> sourceChunks;
@@ -116,7 +120,21 @@ public class SendMessageCommandHandler
                 var loiDanHeThong = session.IsSocratic
                     ? RagPromptBuilder.SocraticSystemPrompt
                     : RagPromptBuilder.SystemPrompt;
-                answer = await _ai.GenerateTextAsync(prompt, loiDanHeThong, ct);
+                // 🔧 (2026-12-03, đợt 48) Bọc try/catch. IAiService NÉM khi OpenRouter lỗi (hết lượt,
+                // quá tải, đứt mạng) để bên gọi phân biệt được "AI trả rỗng" với "API chết" — mọi
+                // handler gọi AI khác đều đã bắt, riêng chỗ này sót. Hệ quả cũ: ngoại lệ lên tới
+                // middleware thành HTTP 500, trình duyệt rơi vào khối catch và báo "Không thể kết
+                // nối" — sai lý do, người học tưởng mạng hỏng. Giờ trả thông báo chung ThongBaoAi
+                // như tạo quiz. Huỷ do người dùng đóng trang (ct đã huỷ) thì vẫn để ngoại lệ đi lên.
+                try
+                {
+                    answer = await _ai.GenerateTextAsync(prompt, loiDanHeThong, ct);
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
+                {
+                    _logger.LogWarning(ex, "SendMessage: mô hình sinh văn bản lỗi — trả thông báo thay vì 500");
+                    return Result<ChatMessageDto>.Failure(ThongBaoAi.KhongGoiDuoc("trả lời"), 503);
+                }
             }
 
             // 🔧 (2026-09-01, đợt 2) Lưu KÈM documentId theo dạng "{documentId}:{chunkIndex}"
@@ -132,6 +150,9 @@ public class SendMessageCommandHandler
             _retrieval.RememberAnswer(command.UserId, RagRetrievalService.CacheScopeOf(session), retrieval.QueryVector,
                                       dto.Content.Trim(), answer, sourceChunks);
         }
+
+        // 5b. Đã có câu trả lời ⇒ giờ mới ghi câu hỏi vào phiên (xem chú thích ở bước 1).
+        await _uow.Chats.AddMessageAsync(userMessage, ct);
 
         // 6. Lưu tin nhắn trả lời của AI
         var assistantMessage = new ChatMessage

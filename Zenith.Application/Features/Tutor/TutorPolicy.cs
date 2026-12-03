@@ -187,29 +187,31 @@ public static class TutorPolicy
         var conSai = dung < tong;
         var diem = $"{dung}/{tong} câu";
 
+        // 🔧 (2026-12-02, đợt 47) Rút gọn lời nhận xét: chỉ còn kết quả + việc tiếp theo. Bản cũ kể lể ("đó là lỗi của cách
+        // giảng chứ không phải của bạn", "cho đầu óc nghỉ một chút") — August nhận xét đọc như văn AI, không giúp người học.
         if (tong > 0 && tiLe >= MasteredRatio)
             return new TutorVerdict(TutorDecision.Advance, lan, StyleFor(lan), conSai,
                 "Đã nắm vững",
                 conSai
-                    ? $"Đúng {diem}. Câu còn sai được làm thành thẻ để ôn lại sau vài ngày — giờ sang chủ đề tiếp theo."
-                    : $"Đúng {diem} — trọn vẹn! Sang chủ đề tiếp theo nhé.");
+                    ? $"Đúng {diem}. Câu sai đã thành thẻ ôn."
+                    : $"Đúng {diem}.");
 
         if (tong > 0 && tiLe >= PassRatio)
             return new TutorVerdict(TutorDecision.Reinforce, lan, StyleFor(lan), true,
                 "Gần nắm rồi",
-                $"Đúng {diem}. Mình biến các câu sai thành thẻ ghi nhớ — ôn ngắt quãng vài lần là chắc. Sau đó sang chủ đề tiếp.");
+                $"Đúng {diem}. Câu sai được làm thành thẻ ôn.");
 
         if (lan < MaxTeachAttempts)
         {
             var ke = lan + 1;
             return new TutorVerdict(TutorDecision.Reteach, ke, StyleFor(ke), false,
                 "Giảng lại theo cách khác",
-                $"Đúng {diem} — chưa ổn, và đó là lỗi của cách giảng chứ không phải của bạn. Lần này mình thử kiểu \"{StyleLabel(StyleFor(ke))}\", nhắm đúng các câu vừa sai.");
+                $"Đúng {diem}. Giảng lại kiểu \"{StyleLabel(StyleFor(ke))}\", tập trung vào các câu sai.");
         }
 
         return new TutorVerdict(TutorDecision.Escalate, lan, StyleFor(lan), true,
             "Chuyển sang ôn dài hạn",
-            $"Đúng {diem} sau {lan} cách giảng. Chủ đề này cần thời gian thấm: mình tạo thẻ từ các câu sai để ôn theo lịch, và bạn nên đọc lại nguyên văn các đoạn nguồn bên dưới. Ta sang chủ đề khác cho đầu óc nghỉ một chút.");
+            $"Đúng {diem} sau {lan} lần giảng. Câu sai đã thành thẻ ôn theo lịch; nên đọc lại đoạn nguồn.");
     }
 
     // ── tiện ích ──────────────────────────────────────────────────────────────────────────────

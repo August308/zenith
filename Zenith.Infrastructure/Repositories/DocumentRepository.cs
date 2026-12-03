@@ -34,6 +34,25 @@ public class DocumentRepository : BaseRepository<Document>, IDocumentRepository
         => await _set.Include(d => d.Chunks).FirstOrDefaultAsync(d => d.Id == documentId, ct);
 
     /// <summary>
+    /// 🆕 (2026-12-03, đợt 48) Xem IDocumentRepository.DetachDependentsAsync.
+    ///
+    /// ━━ VÌ SAO PHẢI TẢI KÈM THEO DÕI ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    /// Bản cũ (trong DeleteDocumentCommandHandler) đọc bằng FindAsync — AsNoTracking — rồi gắn lại bằng Update(). Update
+    /// coi giá trị HIỆN TẠI là giá trị gốc, nên EF không biết các dòng đó TỪNG trỏ vào tài liệu: không có cạnh phụ thuộc
+    /// nào giữa "UPDATE Quizzes" và "DELETE Documents", và EF xếp câu DELETE lên trước. Câu DELETE chạy khi quiz vẫn còn
+    /// trỏ vào tài liệu ⇒ vi phạm khoá ngoại ⇒ HTTP 500 — tức là xoá tài liệu nào đã có quiz, thẻ hay phiên hỏi đáp
+    /// đều hỏng (bắt được nhờ test quét POST đợt 48). Tải KÈM theo dõi thì EF giữ giá trị gốc = documentId, thấy phụ
+    /// thuộc và tự đưa UPDATE lên trước, vẫn trong MỘT lần SaveChanges (một giao dịch ngầm) — không cần giao dịch
+    /// tường minh, thứ mà EnableRetryOnFailure của SQL Server không cho mở tuỳ ý.
+    /// </summary>
+    public async Task DetachDependentsAsync(Guid documentId, CancellationToken ct = default)
+    {
+        foreach (var q in await _db.Quizzes.Where(x => x.DocumentId == documentId).ToListAsync(ct)) q.DocumentId = null;
+        foreach (var s in await _db.ChatSessions.Where(x => x.DocumentId == documentId).ToListAsync(ct)) s.DocumentId = null;
+        foreach (var f in await _db.Flashcards.Where(x => x.DocumentId == documentId).ToListAsync(ct)) f.DocumentId = null;
+    }
+
+    /// <summary>
     /// 🆕 (2026-11-17, đợt 42) Xem IDocumentRepository.GetForReadingAsync.
     ///
     /// ━━ VÌ SAO KHÔNG DÙNG LẠI GetWithChunksAsync ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -139,7 +158,10 @@ SELECT CASE WHEN SERVERPROPERTY('IsFullTextInstalled') = 1
              AND OBJECTPROPERTY(OBJECT_ID('dbo.DocumentChunks'), 'TableHasActiveFulltextIndex') = 1
             THEN 1 ELSE 0 END AS Value";
 
-            var co = await _db.Database.SqlQueryRaw<int>(sqlDo).FirstOrDefaultAsync(ct);
+            // 🔧 (2026-12-03, đợt 48) ToListAsync rồi mới lấy phần tử đầu: câu dò luôn trả đúng MỘT dòng, nhưng ghép
+            // FirstOrDefault lên SqlQueryRaw làm EF bọc thêm TOP(1) không ORDER BY và ghi cảnh báo "unpredictable
+            // results" vào nhật ký mỗi lần khởi động — cảnh báo giả dễ che mất cảnh báo thật.
+            var co = (await _db.Database.SqlQueryRaw<int>(sqlDo).ToListAsync(ct)).FirstOrDefault();
             _coChiMucToanVan = co == 1;
         }
         catch (Exception ex)

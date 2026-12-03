@@ -31,8 +31,8 @@
         <h2 class="wp-verdict" id="wp-title">@Model.Verdict</h2>
         @* 🔧 (2026-11-30, đợt 46) 7 yếu tố (thêm "thuộc đáp án"); số % là ƯỚC LƯỢNG đã trừ may rủi trên câu gặp LẦN ĐẦU —
            cùng con số với radar bên dưới (trước đây trang này dùng tỉ lệ thô của mọi lần trả lời). *@
-        <p class="wp-sub">Mỗi chủ đề yếu được xét theo 7 yếu tố — chưa nắm, hiểu nhầm, quên, hổng nền, vội, lung lay, thuộc đáp án — và chỉ được tính là
-            <b>đã khắc phục</b> khi qua đủ 3 lần kiểm lại bằng câu hỏi mới
+        @* 🔧 (2026-12-02, đợt 47) Bỏ câu liệt kê 7 yếu tố — các yếu tố đã hiện ngay trong từng ca bên dưới. *@
+        <p class="wp-sub">Chủ đề chỉ tính là <b>đã khắc phục</b> sau 3 lần kiểm lại bằng câu hỏi mới
             @Hint.Tip("Làm lại cùng bộ câu chỉ đo trí nhớ đáp án. Vòng chữa kiểm bằng câu MỚI, đổi dạng, có câu vận dụng, rồi kiểm lại sau 1 · 3 · 7 ngày.", "khắc phục bền")</p>
     </div>
 

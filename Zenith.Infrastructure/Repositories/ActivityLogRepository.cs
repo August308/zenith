@@ -44,10 +44,15 @@ public class ActivityLogRepository : BaseRepository<UserActivityLog>, IActivityL
 
         if (khungGio.Count == 0) return null;
 
-        return khungGio
+        // 🔧 (2026-12-02, đợt 47) Timestamp lưu theo UTC, nên giờ gom được ở trên là GIỜ UTC. Bản cũ trả thẳng con số đó:
+        // học lúc 19:50 tối (giờ Việt Nam) thì trang Điểm yếu ghi "Giờ học hiệu quả nhất: 12h – 13h" — thấy ngay khi chạy thử
+        // trên web thật. Gợi ý giờ đặt lịch học (PlanSuggester) dùng cùng con số nên cũng lệch 7 tiếng. Đổi sang giờ Việt Nam
+        // ở đây, một chỗ cho mọi nơi dùng. Việt Nam không có giờ mùa hè nên đổi theo một mốc bất kỳ là đúng quanh năm.
+        var gioUtc = khungGio
             .OrderByDescending(x => x.SoLan)
             .ThenBy(x => x.Gio)
             .First().Gio;
+        return VietnamTime.FromUtc(new DateTime(2000, 1, 1, gioUtc, 0, 0, DateTimeKind.Utc)).Hour;
     }
     public async Task LogAsync(Guid userId, string action, string? metadataJson = null, CancellationToken ct = default)
         => await _set.AddAsync(new UserActivityLog { UserId = userId, Action = action, MetadataJson = metadataJson, Timestamp = DateTime.UtcNow }, ct);

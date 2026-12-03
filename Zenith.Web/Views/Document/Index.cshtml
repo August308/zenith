@@ -8,7 +8,7 @@
    danh sách và hộp thoại tải lên giữ nguyên cấu trúc: bộ lọc và kéo–thả ở cuối tệp bám vào nó. *@
 <div class="td-page-head">
     <div>
-        <div class="td-eyebrow">Kho của bạn</div>
+        @* 🔧 (2026-12-02, đợt 47) Bỏ nhãn trên và câu dẫn kiểu khẩu hiệu — August: chữ không giúp người dùng làm việc thì bỏ (đọc như văn AI). *@
         <h1 class="td-h1">Tài liệu</h1>
         @* 🔧 (2026-10-22, đợt 28) Lời dẫn rút còn một dòng; phần giải thích vào nút "?". *@
         <p class="td-lead is-short">PDF, DOCX hoặc PPTX @Hint.Tip("Zenith đọc, lập chỉ mục, rồi bạn hỏi đáp, tạo quiz và thẻ ghi nhớ từ chính nội dung đó. Tệp phải có chữ bôi đen được (không phải ảnh chụp).")</p>
@@ -34,7 +34,7 @@
 {
     @await Html.PartialAsync("_EmptyState", new Zenith.Web.Models.EmptyStateViewModel(
         "📂", "Chưa có tài liệu nào",
-        "Mọi thứ trong Zenith bắt đầu từ một tài liệu: giáo trình, slide bài giảng, đề cương. Tải lên một tệp có chữ bôi đen được (không phải ảnh chụp) — xử lý xong trong khoảng một phút.",
+        "Tải lên giáo trình, slide hoặc đề cương có chữ bôi đen được (không phải ảnh chụp).",
         "Tải tài liệu đầu tiên →", ActionAct: "openUploadModal"))
 }
 else

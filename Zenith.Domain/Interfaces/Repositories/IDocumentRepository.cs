@@ -9,6 +9,13 @@ public interface IDocumentRepository : IRepository<Document>
     Task<Document?> GetWithChunksAsync(Guid documentId, CancellationToken ct = default);
 
     /// <summary>
+    /// 🆕 (2026-12-03, đợt 48) Gỡ liên kết Quiz / ChatSession / Flashcard khỏi tài liệu sắp xoá (DocumentId = null),
+    /// theo cách để lần SaveChanges kế tiếp chạy UPDATE TRƯỚC DELETE. Ba khoá ngoại này là NoAction (giữ quiz,
+    /// phiên hỏi đáp, thẻ lại khi xoá tài liệu), nên thứ tự câu lệnh quyết định xoá được hay lỗi khoá ngoại.
+    /// </summary>
+    Task DetachDependentsAsync(Guid documentId, CancellationToken ct = default);
+
+    /// <summary>
     /// 🆕 (2026-11-17, đợt 42) Tài liệu + đoạn văn CHỈ ĐỂ ĐỌC (trình đọc, dàn ý, màn Đọc + hỏi) — vẫn một câu SQL,
     /// nhưng chỉ mang những cột các màn đó dùng.
     ///

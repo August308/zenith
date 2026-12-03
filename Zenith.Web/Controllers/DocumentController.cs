@@ -329,7 +329,7 @@ public class DocumentController : ZenithControllerBase
             {
                 Messages = d.Messages,
                 ShowDocumentNames = false,
-                Greeting = "Đọc tới đâu thắc mắc tới đó cứ hỏi. Mỗi câu trả lời kèm số đoạn nguồn — bấm vào là tài liệu bên trái cuộn tới đúng đoạn đó.",
+                Greeting = "Hỏi về nội dung tài liệu. Bấm số nguồn trong câu trả lời để xem đoạn gốc.",   // 🔧 (2026-12-02, đợt 47) Rút gọn chữ — August: câu không giúp dùng ứng dụng thì bỏ (đọc như văn AI).
                 InputPlaceholder = "Hỏi về tài liệu đang đọc..."
             }
         });
@@ -355,10 +355,20 @@ public class DocumentController : ZenithControllerBase
             success = true,
             page = result.Data.Page,
             totalPages = result.Data.TotalPages,
-            chunks = result.Data.Chunks.Select(c => new
+            chunks = result.Data.Chunks.Select(c =>
             {
-                index = c.ChunkIndex,
-                paragraphs = Zenith.Application.Features.Documents.TextCleanup.SplitParagraphs(c.Content)
+                // 🆕 (2026-12-02, đợt 47) Gửi kèm CẤP tiêu đề (ReaderHeadings) để study.js dựng đúng phân cấp: tên tài liệu
+                // to nhất ở giữa, chương đậm, mục con nhỏ hơn. "paragraphs" giữ nguyên như cũ — chỉ số đoạn văn phải khớp
+                // với câu bằng chứng máy chủ trả về (tô sáng), nên trình duyệt tự tách nhãn chứ máy chủ không cắt.
+                var doanVan = Zenith.Application.Features.Documents.TextCleanup.SplitParagraphs(c.Content);
+                var nhan = Zenith.Application.Features.Documents.DocumentOutline.HeadingOf(c.Content);
+                return new
+                {
+                    index = c.ChunkIndex,
+                    paragraphs = doanVan,
+                    headingLevel = nhan is null ? 0 : Zenith.Application.Features.Documents.ReaderHeadings.LevelOf(nhan, c.ChunkIndex),
+                    titleFirst = nhan is null && Zenith.Application.Features.Documents.ReaderHeadings.FirstParagraphIsTitle(doanVan, c.ChunkIndex)
+                };
             })
         });
     }

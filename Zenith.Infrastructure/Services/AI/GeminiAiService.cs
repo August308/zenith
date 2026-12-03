@@ -486,8 +486,14 @@ public class GeminiAiService : IAiService
         // 🔧 (2026-10-26, đợt 29) Topic phải là một KHÁI NIỆM của môn học, không phải nhãn của tài liệu. Ảnh August gửi
         // trang Phân tích: chủ đề yếu nhất là "Thông tin tài liệu" — một nhãn vô nghĩa, không chữa được. TopicFilter lọc
         // các nhãn đó ở phía chẩn đoán; dòng dặn này giảm chúng ngay từ lúc sinh câu.
+        // 🔧 (2026-12-02, đợt 47) Topic phải viết TIẾNG VIỆT CÓ DẤU. Chạy thử trên web thật: mọi chủ đề ra "Mo hinh quan he",
+        // "Chuan hoa", "Giao tac"… — mô hình chép đúng kiểu hai ví dụ không dấu cũ ("Khoa ngoai", "Bat tay ba buoc"). Hậu quả
+        // không chỉ là xấu ở trang Điểm yếu: DocumentOutline khớp chủ đề với tiêu đề mục CÓ GIỮ DẤU (xem chú thích lớp đó), nên
+        // Lộ trình học không bao giờ đo được tiến độ; và cùng một khái niệm tách làm hai chủ đề khi câu khác có dấu. Ví dụ giờ
+        // viết có dấu (chuỗi Unicode đi qua JSON UTF-8 bình thường — nhánh Đúng/Sai bên dưới vẫn gửi "Đúng"/"Sai" từ lâu).
         var topicInstruction = string.IsNullOrWhiteSpace(focusTopic)
-            ? "Topic toi da 4 tu, la TEN MOT KHAI NIEM cu the cua mon hoc ma cau hoi kiem tra (vi du: \"Khoa ngoai\", \"Bat tay ba buoc\"). "
+            ? "Topic toi da 4 tu, la TEN MOT KHAI NIEM cu the cua mon hoc ma cau hoi kiem tra, viet bang tieng Viet CO DAU dung chinh ta "
+              + "nhu trong tai lieu (vi du: \"Khoá ngoại\", \"Bắt tay ba bước\", \"Chuẩn hoá dữ liệu\"). "
               + "KHONG dung nhan chung chung nhu \"Thong tin tai lieu\", \"Gioi thieu\", \"Tong quan\", \"Muc luc\", \"Chuong 1\". "
               + "Cac cau ve cung mot khai niem phai dung CUNG mot chuoi topic. "
             : "TAT CA cau hoi PHAI xoay quanh dung chu de: \"" + focusTopic + "\". "
@@ -517,7 +523,7 @@ public class GeminiAiService : IAiService
                 + "ngan cach bang dau gach dung, vi du: \"giao thuc TCP|TCP\". "
                 + "Tra ve JSON THUAN TUY (khong markdown, khong giai thich them) dang: "
                 + "{\"questions\":[{\"content\":\"... ___ ...\",\"options\":[],"
-                + "\"correctAnswer\":\"...\",\"explanation\":\"...\",\"topic\":\"ten khai niem, toi da 4 tu\"," + difficultyField + "}]}\n\n"
+                + "\"correctAnswer\":\"...\",\"explanation\":\"...\",\"topic\":\"tên khái niệm có dấu, tối đa 4 từ\"," + difficultyField + "}]}\n\n"
                 + content[..Math.Min(content.Length, 6000)];
 
             return NormalizeToArray(await GenerateJsonAsync(promptDien, ct, QuizJsonMaxTokens(count)), "questions");
@@ -534,7 +540,7 @@ public class GeminiAiService : IAiService
               + "Moi cau co dung 2 dap an, ghi CO DAU chinh xac la: \"Đúng\" va \"Sai\", chi 1 dap an dung. "
               + "Tra ve JSON THUAN TUY (khong markdown, khong giai thich them) dang: "
               + "{\"questions\":[{\"content\":\"...\",\"options\":[\"Đúng\",\"Sai\"],"
-              + "\"correctAnswer\":\"Đúng\",\"explanation\":\"...\",\"topic\":\"ten khai niem, toi da 4 tu\"," + difficultyField + "}]}\n\n"
+              + "\"correctAnswer\":\"Đúng\",\"explanation\":\"...\",\"topic\":\"tên khái niệm có dấu, tối đa 4 từ\"," + difficultyField + "}]}\n\n"
               + content[..Math.Min(content.Length, 6000)]
             : "Tao " + count + " cau hoi trac nghiem bang tieng Viet tu noi dung sau. " + difficultyInstruction + topicInstruction
               + "Moi cau co dung 4 dap an A/B/C/D (dap an bat dau bang 'A. ', 'B. ', v.v.), chi 1 dap an dung. "
@@ -548,7 +554,7 @@ public class GeminiAiService : IAiService
               + "nhan ngan (toi da 10 tu, co dau) mo ta cach hieu sai, vd \"Nhầm TCP với UDP\". "
               + "Tra ve JSON THUAN TUY (khong markdown, khong giai thich them) dang: "
               + "{\"questions\":[{\"content\":\"...\",\"options\":[\"A. ...\",\"B. ...\",\"C. ...\",\"D. ...\"],"
-              + "\"correctAnswer\":\"A. ...\",\"misconceptions\":[null,\"...\",\"...\",\"...\"],\"explanation\":\"...\",\"topic\":\"ten khai niem, toi da 4 tu\"," + difficultyField + "}]}\n\n"
+              + "\"correctAnswer\":\"A. ...\",\"misconceptions\":[null,\"...\",\"...\",\"...\"],\"explanation\":\"...\",\"topic\":\"tên khái niệm có dấu, tối đa 4 từ\"," + difficultyField + "}]}\n\n"
               + content[..Math.Min(content.Length, 6000)];
 
         var raw = await GenerateJsonAsync(prompt, ct, QuizJsonMaxTokens(count));

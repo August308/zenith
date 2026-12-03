@@ -1,7 +1,7 @@
 # 📋 BÀN GIAO — Dự án Zenith
 
 > **Dành cho phiên trò chuyện MỚI.** Đọc hết file này trước khi làm bất cứ việc gì.
-> Cập nhật: 02/12/2026 · Sau đợt 47 + rà soát toàn hệ thống 02/12 (mục 6zd, 6zd.4) · Phiên bản service worker `zenith-v40-2026-12-02-dot47`
+> Cập nhật: 03/12/2026 · Sau đợt 48 (mục 6zd.7) — trên đợt 47 + rà soát 02/12 + dùng thật trên web (6zd, 6zd.4–6zd.6) · Phiên bản service worker `zenith-v42-2026-12-03-dot48`
 
 ---
 
@@ -2401,6 +2401,97 @@ tạo quiz từ tài liệu mẫu, bộ cũ một-quiz gieo lại ngay) · `chec
 `HoiQuyDot47Tests.cs`, `HUONG-DAN-DEPLOY-RENDER.md`, `BAN-GIAO.md`, `DAY-LEN-GITHUB.cmd` (sửa lỗi cắt cụt do chính Claude gây ra
 ngày 30/11 + chặn chạy khi tiến trình test khác còn giữ DLL).
 
+### 6zd.7 🆕 Đợt 48 — rà soát lại toàn hệ thống sáng ngày chấm (03/12)
+
+Lượt rà 02/12 ghi lại 3 lỗi; sáng 03/12 sửa cả 3, rồi viết thêm **một test quét mới** đi đúng đường của người dùng thật — nó tìm
+ra thêm một lỗi 🔴 có từ lâu.
+
+| Mức | Lỗi | Nguyên nhân | Sửa |
+|---|---|---|---|
+| 🔴 | **Xoá tài liệu đã có quiz / thẻ / phiên hỏi đáp ⇒ 500** (vi phạm khoá ngoại) | `DeleteDocumentCommandHandler` đọc Quiz/ChatSession/Flashcard bằng `FindAsync` (AsNoTracking) rồi `Update()` để gán `DocumentId = null`. Update coi giá trị hiện tại là giá trị gốc ⇒ EF không biết các dòng đó từng trỏ vào tài liệu ⇒ xếp `DELETE Documents` trước `UPDATE Quizzes` | `IDocumentRepository.DetachDependentsAsync`: tải KÈM theo dõi rồi gán null ⇒ EF tự đưa UPDATE lên trước, vẫn một lần SaveChanges (không cần giao dịch tường minh — EnableRetryOnFailure không cho) |
+| 🟡 | Hỏi tài liệu khi OpenRouter lỗi ⇒ `/chat/send` 500, giao diện báo "Không thể kết nối" (sai lý do); câu hỏi còn bị lưu không có lời đáp | `SendMessageCommand` là handler gọi AI duy nhất không bọc try/catch | Bọc, trả `ThongBaoAi.KhongGoiDuoc("trả lời")`; câu hỏi chỉ ghi vào phiên SAU khi có lời đáp (giống đường streaming) |
+| 🟢 | Tạo quiz bắt gõ "Tên bài quiz" dù máy chủ tự lấy tên tài liệu khi trống; bong bóng "Please fill out this field" tiếng Anh | `required` trên ô nhập | Bỏ `required`, thêm `maxlength` = `MaxTitleLength`, nhãn "(không bắt buộc)", gợi ý "Để trống sẽ lấy tên tài liệu" |
+| 🟢 | Hình minh hoạ trang chủ: chữ 9px / 9.5px, ba ô KPI gãy dòng ("THẺ / CẦN / ÔN") | Cột phụ của khung minh hoạ chỉ ~185px mà chia 3 cột | KPI xếp dọc "nhãn ··· số", chữ 11px một dòng; nhãn trên bầu trời sao 9 → 11 |
+| 🟢 | Nhật ký: cảnh báo EF "FirstOrDefault without OrderBy" mỗi lần khởi động | Ghép `FirstOrDefaultAsync` lên `SqlQueryRaw` dò Full-Text | `ToListAsync()` rồi `FirstOrDefault()` |
+| 🟢 | `check_all.sh` không còn SẠCH: 3 báo nhầm (`Elements<Style>`, `new Document(new Body())` của OpenXml; hàm `Set<T>`) | Trình kiểm chỉ biết kiểu trong repo | `resolve_check.py`: bảng tên kiểu thư viện ngoài (`NGOAI`) + bỏ qua khai báo hàm generic; `ctor_check_m.py` dùng chung bảng đó |
+
+**Test mới:** `QuetPostChuSoHuuTests` — gọi MỌI action POST bằng chính chủ dữ liệu (sinh viên A / quản trị) với ID thật, trong khi
+AI/vector/rerank đều "sập"; không được 5xx, không được lộ thông điệp exception. Chạy trên ứng dụng RIÊNG (collection riêng,
+`DisableParallelization`) vì nó gọi cả action xoá. Các test quét cũ chỉ đi GET (`TrangTests`) hoặc đi bằng tài khoản lạ
+(`IdorTests`, dừng ở cửa "không tìm thấy") nên không chạm tới hai lỗi trên. `HoiQuyDot48Tests` (4) giữ từng lỗi.
+
+**Đã kiểm:** build 0 lỗi, 0 cảnh báo mã · **1.973 + 68 test** · `check_all.sh` sạch · rà lại 150 trang × 3 chế độ (sáng, tối,
+390px): 0 lỗi JS, 0 lỗi 5xx, không còn chữ dưới 10px · bấm thử mọi nút trên 17 trang người học: 0 lỗi · luồng làm bài → nộp →
+"Vì sao mình sai?" → làm lại câu sai → tạo quiz khi AI sập → hỏi tài liệu khi AI sập (nay báo "AI đang bận") → ôn thẻ → truy gốc rễ.
+**Tệp:** `SendMessageCommand.cs`, `DeleteDocumentCommand.cs`, `IDocumentRepository.cs`, `DocumentRepository.cs`,
+`Views/Quiz/Create.cshtml`, `Views/Home/Index.cshtml`, `landing.css`, `sw.js` (v42), `resolve_check.py`, `ctor_check_m.py`,
+mới `HoiQuyDot48Tests.cs`, `QuetPostChuSoHuuTests.cs`; `README.md`, `BAN-GIAO.md`. Không migration.
+
+**Log `DAY-LEN-GITHUB.cmd` 03/12 10:54 — chưa đẩy được:** build xanh, 1.973 test đơn vị xanh, nhưng `Zenith.Web.Tests` đỏ toàn bộ vì
+`Zenith.Web/appsettings.json` trên máy August **hỏng cú pháp JSON** (sửa chiều 02/12): 3 dòng `"_comment"` (dòng 13, 18, 31) có giá
+trị không nằm trong ngoặc kép và thiếu dấu phẩy cuối. Test tích hợp chạy đúng Program.cs nên đọc tệp này và ngã ngay lúc khởi động —
+ứng dụng chạy trên máy cũng sẽ ngã y như vậy. Render KHÔNG bị (tệp nằm trong .gitignore, Render đọc biến môi trường). Claude không
+sửa tệp này (luật: không ghi đè appsettings.json); August tự sửa 3 dòng. Kèm theo: `UngDungFixture.DisposeAsync` không còn ném
+NullReferenceException khi ứng dụng không khởi động được — trước đó mỗi collection đẻ thêm dòng "Cleanup Failure" che mất lỗi gốc.
+
+### 6zd.6 🆕 Góp ý giao diện của August sau khi dùng thật (02/12, 20:38)
+
+| # | August thấy | Sửa |
+|---|---|---|
+| 1 | Câu hỏi quiz dài bị bẻ thành 7 dòng hẹp, nửa phải trống | `.question-text` bó `max-width: 22ch` ở cỡ 52px — chỉ hợp câu ngắn. Nay câu > 80 ký tự (`is-long`) và > 170 ký tự (`is-xlong`) nhỏ chữ lại, rộng 40ch/56ch; cùng luật cho mặt trước thẻ ôn |
+| 2 | Tài khoản Admin để làm gì | Trả lời trong chat (không đổi mã) |
+| 3 | Đọc tài liệu: tên tài liệu không nổi bật, chương/mục không đậm | `ReaderHeadings` (Application, có test): tên tài liệu = cấp 1 (to nhất, đậm, căn giữa), "1. …"/"Chương …" = cấp 2, "2.1 …" = cấp 3; câu dẫn "Thuật ngữ: …" in đậm phần thuật ngữ. Áp cho cả Đọc + hỏi (`study.js`, endpoint `/document/chunks` gửi thêm `headingLevel`, `titleFirst`) và Đọc + ghi chú (`Read.cshtml`). Rút chữ DOCX nay giữ tiêu đề Word (kiểu Title/Heading theo TÊN kiểu — Word tiếng Việt đặt mã kiểu khác —, OutlineLevel, hoặc đoạn ngắn in đậm toàn bộ; ≥ 16pt = cấp 1) thành "# "/"## " cho SemanticChunker. Tài liệu cũ cần "Xử lý lại" |
+| 4 | Gia sư AI: bài kiểm tra chạy thành một dòng, không có chữ đậm | `tutor.js` dựng các lớp `tt-q`, `tt-opt`, `tt-rv`… nhưng CSS chưa từng có luật cho chúng ⇒ câu hỏi ăn luật IN HOA giãn chữ của `<legend>`, phương án nối đuôi. Thêm trọn khối CSS (câu hỏi đậm chữ thường, phương án xếp dọc có viền, chọn thì đậm viền; kết quả có ô điểm; xem lại từng câu có nhãn Đúng/Sai bằng chữ, "Bạn chọn"/"Đáp án đúng" in đậm). Sửa điểm "20" dính "1/5 câu" thành "201/5" ⇒ "20%" / "1/5 câu đúng" |
+| 5 | Chữ thừa, đọc như văn AI | Bỏ nhãn-khẩu-hiệu và câu dẫn ở đầu Gia sư, Tài liệu, Quiz, Ôn thẻ, Khoá học, Lịch học, Hồ sơ (giải thích cần thiết giữ trong nút "?" cạnh tiêu đề); rút gọn lời chào khung hỏi đáp, lời nhận xét của Gia sư (`TutorPolicy`), chuỗi ngày, việc hôm nay, "học tiếp phần mới", đoạn 7 yếu tố, bài làm lại, trạng thái trống của Tài liệu/Khoá học/Sơ đồ; bỏ "Mẹo spaced repetition", "Tự nhớ lại đáp án trước…" |
+
+**Đã kiểm:** build 0 lỗi · **1.973 + 63 test** (+15 `Dot47ReaderHeadingTests`, +2 `HoiQuyDot47DocxTests` dựng tệp Word trong bộ nhớ) ·
+xem tận mắt trên máy chủ thử (sáng/tối): trang làm bài với câu 165 ký tự, Đọc + hỏi và Đọc + ghi chú có tên tài liệu/chương/mục con/
+câu dẫn, tiêu đề trang có nút "?"; bài kiểm tra và kết quả Gia sư dựng bằng đúng `zenith-ui.css` · rà 90 trang sáng 1280px + 61
+trang tối 390px: 0 lỗi JS, 0 tràn ngang · `check_all.sh` sạch.
+**Tệp:** mới `Features/Documents/ReaderHeadings.cs`, `HoiQuyDot47DocxTests.cs`; sửa `DocumentTextExtractor.cs`,
+`DocumentController.cs`, `TutorPolicy.cs`, `StudyStreak.cs`, `TodaySession.cs`, `NextBestAction.cs`, `Dot47DungThatTests.cs`,
+Views (`Quiz/Take`, `Quiz/Index`, `Quiz/Result`, `Flashcard/Review`, `Flashcard/Index`, `Flashcard/Complete`, `Document/Read`,
+`Document/Study`, `Document/Index`, `Document/MindMap`, `Tutor/Index`, `Course/Index`, `Reminder/Index`, `Profile/Index`,
+`Dashboard/Index`, `Analysis/_WeaknessProfile`), `study.js`, `tutor.js`, `zenith-ui.css`, `sw.js` (v41), `README.md`, `BAN-GIAO.md`.
+
+### 6zd.5 🆕 Dùng thật trên web online (02/12 tối)
+
+Sau khi bản 6zd.4 lên Render (commit `7a6e114`, CI xanh, kho đã công khai), Claude dùng tài khoản thật của August trên
+https://zenith-fnon.onrender.com đi hết luồng của người học: tải một tệp DOCX ôn tập CSDL (5 chương) → xử lý xong ~20 giây, 6 đoạn,
+tóm lược AI → Đọc + hỏi (câu trong tài liệu: trả lời đúng, có nguồn; câu ngoài tài liệu "Docker Compose": từ chối, không bịa) →
+sinh quiz 10 câu → làm bài (cố ý sai 2 câu, một câu "Chắc chắn") → "Vì sao mình sai?" → làm lại 2 câu sai → biến câu sai thành
+thẻ → ôn thẻ → sinh 10 thẻ từ tài liệu → sơ đồ tư duy → Lộ trình học → Điểm yếu → Tổng quan. Mọi bước chạy và lưu đúng; dưới
+đây là những gì SAI.
+
+| Mức | Thấy trên web thật | Nguyên nhân | Sửa |
+|---|---|---|---|
+| 🔴 | Quiz AI sinh: đáp án đúng ở **A cả 10/10 câu** — bấm A cả bài là 100% | Mẫu JSON trong prompt ghi `"correctAnswer":"A. ..."`, mô hình chép theo | `OptionShuffler` xáo vị trí phương án ở máy chủ (GenerateQuiz + ôn nhắm chủ đề); không xáo khi có "Cả A và B"/"Tất cả…" hoặc không xác định chắc đáp án; nhãn hiểu nhầm đọc trước khi xáo |
+| 🔴 | Trang tài liệu: "KHÔNG kết nối được máy chủ vector (Qdrant)… SSL connection… Connection reset by peer"; bảng "Vì sao AI trả lời vậy" ghi **0 đoạn theo ngữ nghĩa** | Cụm Qdrant không với tới được từ Render (thường là cụm miễn phí bị tạm dừng) | **August kiểm cloud.qdrant.io**, bật lại cụm, rồi bấm "Xử lý lại". Mã: bỏ nguyên văn ngoại lệ khỏi câu hiện cho người học (đã có trong nhật ký) + nút "Xử lý lại" ngay trong cảnh báo (trước chỉ có "Xử lý lại tất cả") |
+| 🟠 | Chủ đề câu hỏi không dấu: "Mo hinh quan he", "Chuan hoa", "Giao tac"… khắp trang Điểm yếu, Tổng quan; **Lộ trình học không bao giờ đo được tiến độ** | Hai ví dụ topic trong prompt viết không dấu; DocumentOutline khớp chủ đề với tiêu đề mục có giữ dấu | Prompt yêu cầu tiếng Việt có dấu, ví dụ có dấu |
+| 🟠 | Câu trả lời hỏi đáp ghi "[Đoạn 1]" — **không bấm được**, và "1" dễ đọc nhầm thành đoạn số 1 của trình đọc (thật ra là đoạn #3) | Giao diện chỉ nhận "[1]"; mô hình chép nhãn ngữ cảnh | `linkifyCitations` nhận "[Đoạn 1]", "[Đoạn 1, 2]", "[1, 2]"; prompt yêu cầu dạng ngắn |
+| 🟡 | Câu trả lời mở đầu "Chào bạn, tôi là trợ lý học tập AI của Zenith…" và bị gắn cảnh báo "2/4 ý có trong tài liệu" dù đúng hoàn toàn | Lời chào bị bộ kiểm bám nguồn đếm là ý không có nguồn | Prompt: không chào, không tự giới thiệu |
+| 🟡 | "Giờ học hiệu quả nhất: 12h – 13h" khi học lúc 19:50 | `GetBestStudyHourAsync` gom theo giờ UTC | Đổi sang giờ Việt Nam ngay tại kho dữ liệu (gợi ý lịch học dùng chung) |
+| 🟡 | Tổng quan › Gần đây in "RetryQuiz" | 3 mã hành động học thiếu câu dịch | Thêm câu dịch + test quét mọi mã trong StudyStreak |
+| 🟡 | Dòng trích tóm tắt ở danh sách Tài liệu dính chữ: "…dữ liệu.Thứ nhất…" | `textContent` nối các đoạn không có khoảng trắng | Chèn dấu cách sau mỗi khối trước khi lấy chữ |
+| 🟡 | Màn Đọc + hỏi: mỗi đoạn mở đầu bằng "[1. Mô hình quan hệ và khoá]" nguyên ngoặc vuông | `study.js` không tách nhãn tiêu đề như trang Đọc + ghi chú vẫn làm | Nhãn thành `<h3 class="reader-h">`; giữ đúng số `<p>` để tô sáng câu bằng chứng không lệch |
+| 🟡 | Thẻ sinh từ câu sai: mặt trước là câu hỏi nhưng ghi "Thuật ngữ / Định nghĩa" | Nhãn mặt thẻ cố định | Mặt trước kết thúc bằng "?" hoặc có "___" ⇒ "Câu hỏi / Đáp án" |
+
+Không phải lỗi (đã kiểm lại): con số "0 tài liệu · Lv.0" trên Tổng quan là hiệu ứng đếm lên lúc đọc giữa chừng — dừng hẳn thì
+đúng "1 tài liệu · 2 quiz · 12 thẻ · Lv.1".
+
+**Đã kiểm:** build 0 lỗi · **1.958 + 61 test** (`Dot47DungThatTests` 15 ca: phân bố vị trí đáp án sau 400 lần xáo, giữ nội dung,
+đáp án ghi không nhãn, không xáo khi có phương án nói vị trí / không xác định được đáp án / trùng nội dung, phương án không nhãn,
+nhãn hiểu nhầm vẫn tra đúng, lời nhắc hỏi đáp, câu dịch mọi mã hành động học; `HoiQuyDot47Tests` +1 ca giờ học theo giờ Việt
+Nam) · `linkifyCitations` chạy thử bằng Node với 6 mẫu · tiêu đề đoạn ở màn Đọc + hỏi và nhãn thẻ câu hỏi xem tận mắt trên máy
+chủ thử (Chrome, 0 lỗi JS) · `check_all.sh` sạch.
+**Chưa kiểm:** chất lượng chủ đề có dấu và câu trả lời không lời chào trên mô hình thật — chỉ kiểm được sau khi deploy (sinh
+một quiz mới, hỏi một câu).
+**Tệp:** mới `Features/Quizzes/OptionShuffler.cs`, `Zenith.Application.Tests/Dot47DungThatTests.cs`; sửa
+`GenerateQuizCommand.cs`, `GenerateTargetedPracticeCommand.cs`, `GeminiAiService.cs`, `RagPromptBuilder.cs`, `ActivityText.cs`,
+`ActivityLogRepository.cs`, `DocumentProcessingJob.cs`, `Views/Document/Detail.cshtml`, `Views/Flashcard/Review.cshtml`, `zenith.js`,
+`study.js`, `sw.js` (v41),
+`HoiQuyDot47Tests.cs`, `README.md`, `HUONG-DAN-DEPLOY-RENDER.md`, `BAN-GIAO.md`.
+
 ---
 
 ## 7. BỘ KIỂM TRA — `tools/kiem-tra/`
@@ -2796,6 +2887,7 @@ Sau khi đổi CSS/JS nhớ **Ctrl + Shift + R** một lần (service worker gi�
 | 44 | **Soát lại logic phần đợt 43** (mục 6zb): chặn nộp trắng ở Gia sư xét giá trị chứ không đếm khoá (ô điền khuyết rỗng vẫn lọt) · phản hồi nộp quiz trùng đủ nhận xét như lần đầu, kiểm trùng cả ca song song · `/admin/users?page` khổng lồ không tràn số · Back sau khi nộp không kẹt nút · 6 + 5 test mới (đỏ trên mã cũ) |
 | 46 | **Phân tích điểm yếu bản hoàn thiện** (mục 6zc): lớp bằng chứng (lần đầu / gặp lại / trong ngày, câu gốc) · một thước đo + mức "Chưa chắc" · đoán bừa theo kiểm định nhị thức, không gắn oan người giỏi · tự báo độ chắc chắn · nhãn hiểu nhầm · FSRS theo chủ đề · yếu tố "Thuộc đáp án" · việc nên làm ngay + dự báo điểm · Admin › Mô hình điểm yếu · +34 test · `sw.js` v39 · migration `Dot46BangChungHoc` |
 | 47 | **Sẵn sàng chấm online** (mục 6zd): tài khoản thử nghiệm Sinh viên + Admin tự tạo lúc khởi động (`DemoAccounts__*`) kèm 30 ngày dữ liệu mẫu và khoá học mẫu · chặn "Xử lý lại" tài liệu không có tệp gốc (lỗi có sẵn làm hỏng tài liệu mẫu) · README viết lại theo yêu cầu · `database/schema.sql` · quét khoá API toàn bộ lịch sử trước khi push · +13 test. Không migration. **02/12:** rà 149 trang × 4 chế độ, sửa chữ vô hình ở bộ lọc Tài liệu + 6 lỗi giao diện nhỏ, dữ liệu mẫu viết lại để trang Điểm yếu đủ bằng chứng, tên tài khoản thật, gieo lại không còn bị khoá ngoại chặn · +4 test · `sw.js` v40 |
+| 48 | **Rà soát lại sáng ngày chấm** (mục 6zd.7): 🔴 xoá tài liệu có quiz/thẻ/phiên hỏi đáp ⇒ 500 (thứ tự UPDATE/DELETE của EF) · hỏi tài liệu khi AI sập không còn 500 · Tên bài quiz không bắt buộc · trang chủ hết chữ 9px · `check_all.sh` sạch lại · test quét mọi POST bằng chủ dữ liệu khi AI sập · +5 test · `sw.js` v42. Không migration |
 | 32 | **Giao diện Aurora + tối ưu hiệu năng**: nền quầng tĩnh, bề mặt hơi trong, một gradient thương hiệu cho điểm nhấn, thang chữ mới, thẻ nổi bật viền gradient · quầng sáng theo chuột, gợn sóng khi bấm · nền sao canvas → CSS (Tổng quan ~30 → ~40 khung/giây khi CPU chậm 4×), chỉ hoạt cảnh transform/opacity, luồng chính giảm 10–49% (Tổng quan ≈ ngang) · máy chủ nén CSS/JS + cache dài hạn (~460 → ~120 KB lần đầu). Không migration. Chưa có `dotnet build` thật |
 | 18 | **21 lỗi từ ba lượt soi độc lập** — không thêm tính năng. Kế hoạch ôn tập chưa bao giờ chạy đúng · hai màn hình nói hai con số · ô tìm kiếm tài liệu làm mất cả danh sách · mọi lỗi 500 nền báo thành "lỗi kết nối" · 5 nơi vi phạm luật cận trên · lỗi tương phản màu đo được · **4 lỗi do chính đợt 17 tạo ra**, 2 lỗi do chính đợt 18 tạo ra |
 

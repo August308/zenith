@@ -360,13 +360,17 @@ html:has(> body.lp-c-body) { scrollbar-gutter: auto; }
 .lp-c-mock-sky { position: relative; border: 1px solid color-mix(in srgb, var(--lpc-white) 8%, transparent); background: radial-gradient(80% 80% at 50% 40%, var(--lpc-sky-1), var(--lpc-sky-2)); overflow: hidden; }
 .lp-c-mock-sky svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 .lp-c-mock-side { display: grid; grid-template-rows: auto auto 1fr; gap: 10px; min-height: 0; }
-.lp-c-mock-kpis { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-.lp-c-mock-kpi { padding: 10px; border: 1px solid color-mix(in srgb, var(--lpc-white) 8%, transparent); }
-.lp-c-mock-kpi small { display: block; font-size: 9.5px; color: var(--lpc-fg-dim); text-transform: uppercase; letter-spacing: .08em; }
-.lp-c-mock-kpi b { display: block; margin-top: 4px; font: 600 clamp(14px, 1.8vw, 24px)/1 var(--lpc-font); color: var(--lpc-fg); }
+/* 🔧 (2026-12-03, đợt 48) Ba ô KPI chuyển từ 3 cột sang danh sách dọc "nhãn ··· số".
+   Cột phụ của khung minh hoạ chỉ rộng ~185px: chia 3 cột thì mỗi ô còn ~40px chữ, nên bản cũ phải hạ nhãn xuống
+   9.5px (gần như không đọc được, nhất là qua máy chiếu) mà vẫn gãy dòng. Xếp dọc thì nhãn có cả bề ngang, giữ được
+   11px trên một dòng và số vẫn nổi bật bên phải. */
+.lp-c-mock-kpis { display: grid; grid-template-columns: 1fr; gap: 4px; }
+.lp-c-mock-kpi { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding: 5px 10px; border: 1px solid color-mix(in srgb, var(--lpc-white) 8%, transparent); }
+.lp-c-mock-kpi small { font-size: 11px; color: var(--lpc-fg-dim); text-transform: uppercase; letter-spacing: .06em; white-space: nowrap; }
+.lp-c-mock-kpi b { font: 600 clamp(15px, 1.3vw, 20px)/1 var(--lpc-font); color: var(--lpc-fg); }
 .lp-c-mock-kpi b.is-acc { color: var(--lpc-accent); }
 .lp-c-mock-rows { display: grid; gap: 7px; padding: 10px; border: 1px solid color-mix(in srgb, var(--lpc-white) 8%, transparent); }
-.lp-c-mock-row { display: grid; grid-template-columns: 1fr 44% 30px; align-items: center; gap: 8px; font-size: 10.5px; color: var(--lpc-fg-dim); }
+.lp-c-mock-row { display: grid; grid-template-columns: 1fr 44% 30px; align-items: center; gap: 8px; font-size: 11px; color: var(--lpc-fg-dim); }
 .lp-c-mock-row em { font-style: normal; text-align: right; color: var(--lpc-fg); }
 .lp-c-mock-track { height: 4px; background: color-mix(in srgb, var(--lpc-white) 8%, transparent); }
 .lp-c-mock-track i { display: block; height: 100%; background: var(--lpc-fg); }

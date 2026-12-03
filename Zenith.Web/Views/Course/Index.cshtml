@@ -6,11 +6,9 @@
 @* 🆕 (2026-09-12, đợt 10) Danh mục khoá học. Khoá đã ghi danh đứng đầu — xem CourseController.Index. *@
 <div class="td-page-head">
     <div>
-        <div class="td-eyebrow">Học cùng cả lớp</div>
-        <h1 class="td-h1">Khoá học</h1>
-        @* 🔧 (2026-10-22, đợt 28) Lời dẫn một dòng + nút "?". *@
-        <p class="td-lead is-short">Ghi danh để học tài liệu và làm quiz đã được kiểm duyệt
-            @Hint.Tip("Tài liệu mẫu và quiz do Admin kiểm duyệt. Ghi danh để đọc tài liệu, hỏi AI và làm bài — tài liệu riêng của bạn vẫn tải lên như bình thường ở trang Tài liệu.", "khoá học")</p>
+        @* 🔧 (2026-12-02, đợt 47) Bỏ nhãn trên và câu dẫn kiểu khẩu hiệu — August: chữ không giúp người dùng làm việc thì bỏ (đọc như văn AI). *@
+        <h1 class="td-h1">Khoá học
+            @Hint.Tip("Khoá học do Admin soạn: tài liệu chung và quiz có thứ tự. Ghi danh để đọc tài liệu, hỏi AI và làm bài.", "khoá học")</h1>
     </div>
 </div>
 
@@ -21,7 +19,7 @@
 {
     @await Html.PartialAsync("_EmptyState", new Zenith.Web.Models.EmptyStateViewModel(
         "🎓", "Chưa có khoá học nào được mở",
-        "Khoá học do giảng viên soạn: tài liệu chung và các bài quiz có thứ tự. Khi có khoá mở, nó hiện ở đây để bạn ghi danh. Trong lúc chờ, bạn vẫn học được với tài liệu của riêng mình.",
+        "Khi Admin mở khoá học, khoá sẽ hiện ở đây để bạn ghi danh.",
         "Tải tài liệu của tôi →", "/document"))
 }
 else

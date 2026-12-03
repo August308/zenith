@@ -68,15 +68,10 @@ public class DeleteDocumentCommandHandler
             _logger.LogWarning(ex, "DeleteDocumentCommandHandler: xóa file Cloudinary thất bại cho document {DocId}", document.Id);
         }
 
-        // Bước 4: null hóa FK ở các bảng liên quan (Quiz/ChatSession/Flashcard giữ lại, chỉ gỡ liên kết)
-        var quizzes = await _uow.Quizzes.FindAsync(q => q.DocumentId == document.Id, ct);
-        foreach (var quiz in quizzes) { quiz.DocumentId = null; await _uow.Quizzes.UpdateAsync(quiz, ct); }
-
-        var sessions = await _uow.Chats.FindAsync(s => s.DocumentId == document.Id, ct);
-        foreach (var session in sessions) { session.DocumentId = null; await _uow.Chats.UpdateAsync(session, ct); }
-
-        var flashcards = await _uow.Flashcards.FindAsync(f => f.DocumentId == document.Id, ct);
-        foreach (var card in flashcards) { card.DocumentId = null; await _uow.Flashcards.UpdateAsync(card, ct); }
+        // Bước 4: null hóa FK ở các bảng liên quan (Quiz/ChatSession/Flashcard giữ lại, chỉ gỡ liên kết).
+        // 🔧 (2026-12-03, đợt 48) Chuyển xuống repository và tải KÈM theo dõi — bản đọc AsNoTracking rồi Update() làm EF
+        // xếp DELETE Documents trước UPDATE Quizzes ⇒ lỗi khoá ngoại, xoá tài liệu có quiz là 500. Xem DocumentRepository.
+        await _uow.Documents.DetachDependentsAsync(document.Id, ct);
 
         // Bước 5-6: xóa Document (Chunks cascade tự động vì đã track qua GetWithChunksAsync's Include)
         await _uow.Documents.DeleteAsync(document, ct);

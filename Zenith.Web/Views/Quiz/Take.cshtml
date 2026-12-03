@@ -80,7 +80,10 @@
                 @nhanKho
             </span>
         </div>
-        <div class="question-text">@Model.Question.Content</div>
+        @* 🔧 (2026-12-02, đợt 47) Cỡ chữ theo độ dài câu: kiểu tiêu đề lớn 22ch chỉ hợp câu ngắn — câu AI sinh dài 150–200
+           ký tự bị bẻ thành 7 dòng hẹp trong khi nửa phải khung còn trống (August chụp màn hình trên web thật). *@
+        @{ var doDaiCau = Model.Question.Content?.Length ?? 0; }
+        <div class="question-text@(doDaiCau > 170 ? " is-xlong" : doDaiCau > 80 ? " is-long" : "")">@Model.Question.Content</div>
 
         @* 🆕 (2026-09-02, đợt 4) Câu ĐIỀN KHUYẾT không có gì để chọn — người học phải TỰ NHỚ
            RA và gõ. Đó chính là điểm khác biệt so với trắc nghiệm: trắc nghiệm đo khả năng

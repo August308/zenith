@@ -86,9 +86,10 @@ public static class NextBestAction
                 $"Ước lượng khoảng {chuaChac.AdjustedPercent:0}% nhưng khoảng tin cậy còn rộng ({chuaChac.LowerBound:0}–{chuaChac.UpperBound:0}%). Vài câu MỚI là đủ biết bạn đã vững hay cần ôn.",
                 "Làm 5 câu mới", PracticeTopic: chuaChac.Topic, Caution: luuY);
 
-        return new Choice(Kind.HocTiep, "Không có gì gấp — học tiếp phần mới",
+        // 🔧 (2026-12-02, đợt 47) Rút gọn chữ — August: câu không giúp dùng ứng dụng thì bỏ (đọc như văn AI).
+        return new Choice(Kind.HocTiep, "Học tiếp phần mới",
             ds.Any(d => d.Enough)
-                ? "Mọi chủ đề đủ dữ liệu đều đang ở mức vững và chưa có gì sắp quên. Đây là lúc tốt để học tài liệu mới hoặc thử đề khó hơn."
+                ? "Các chủ đề đã đo đều vững, chưa có gì sắp quên."
                 : "Chưa đủ dữ liệu để chỉ ra điểm yếu. Làm thêm một bài quiz là có số liệu đầu tiên.",
             "Tạo quiz", Href: "/quiz/create", Caution: luuY);
     }

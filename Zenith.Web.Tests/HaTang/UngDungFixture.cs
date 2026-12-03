@@ -32,7 +32,10 @@ public sealed class UngDungFixture : IAsyncLifetime
 
     public Task DisposeAsync()
     {
-        Client.Dispose();
+        // 🔧 (2026-12-03, đợt 48) Client có thể chưa được tạo: khi ứng dụng KHÔNG khởi động được (vd appsettings.json
+        // hỏng cú pháp), InitializeAsync ném trước dòng gán Client. Gọi thẳng Client.Dispose() khi đó ném thêm
+        // NullReferenceException — mỗi collection đẻ thêm một dòng "Cleanup Failure" che mất lỗi gốc trong log-test.txt.
+        Client?.Dispose();
         Factory.Dispose();
         return Task.CompletedTask;
     }
