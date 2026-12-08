@@ -9,10 +9,10 @@
 
 <div class="td-page-head">
     <div>
-        <div class="td-eyebrow">Quản trị</div>
-        <h1 class="td-h1">Người dùng</h1>
-        @* 🔧 (2026-10-22, đợt 28) Rút gọn: giải thích vào nút "?". *@
-        <p class="td-lead is-short">Cấp/thu quyền Admin, khoá tài khoản vi phạm @Hint.Tip("Hệ thống luôn giữ ít nhất một Admin đang hoạt động — bạn không thể tự hạ quyền hay tự khoá mình.", "quản lý người dùng")</p>
+        @* 🔧 (2026-12-07, đợt 49) Bỏ nhãn trên và câu dẫn — cùng luật đợt 47: chữ không giúp người dùng làm việc thì bỏ;
+           phần giải thích cần thiết chuyển vào nút "?" cạnh tiêu đề. *@
+        <h1 class="td-h1">Người dùng
+            @Hint.Tip("Cấp/thu quyền Admin, khoá tài khoản vi phạm. Hệ thống luôn giữ ít nhất một Admin đang hoạt động — bạn không thể tự hạ quyền hay tự khoá mình.", "quản lý người dùng")</h1>
     </div>
     <form method="get" class="td-search-inline" role="search">
         <input name="q" value="@Model.Query" class="td-input" placeholder="Tìm theo tên hoặc email…" aria-label="Tìm người dùng" />

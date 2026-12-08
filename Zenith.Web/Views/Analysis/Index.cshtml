@@ -108,9 +108,12 @@
    tải về là tệp rỗng, và nút nằm ngay trên ô "Chưa có dữ liệu để phân tích". *@
 <div class="td-page-head">
     <div>
-        <div class="td-eyebrow">Phân tích</div>
-        <h1 class="td-h1">Điểm yếu</h1>
-        <p class="td-lead">Dựa trên @totalQuestions câu hỏi đã làm · Cập nhật @(Zenith.Application.Common.VietnamTime.FromUtc(Model.GeneratedAt).ToString("HH:mm dd/MM"))</p>
+        @* 🔧 (2026-12-07, đợt 49) Bỏ nhãn "Phân tích" (lặp lại tiêu đề) — cùng luật đợt 47 cho các trang khác. Câu dẫn cũ
+           "Dựa trên 46 câu hỏi đã làm" đứng ngay trên "Hồ sơ điểm yếu · 105 câu trả lời": hai con số khác nhau cùng nói về
+           "câu đã làm" nên đọc như lỗi. Thật ra là hai thước đo khác nhau — gọi đúng tên từng thước đo. *@
+        <h1 class="td-h1">Điểm yếu
+            @Hint.Tip("Mức thành thạo chỉ tính lần đầu gặp mỗi câu: làm lại câu vừa xem đáp án là đo trí nhớ đáp án, không đo mức hiểu. Các lần làm lại vẫn được dùng để phát hiện “thuộc đáp án” và “lung lay”.", "điểm yếu")</h1>
+        <p class="td-lead">@totalQuestions câu gặp lần đầu · cập nhật @(Zenith.Application.Common.VietnamTime.FromUtc(Model.GeneratedAt).ToString("HH:mm dd/MM"))</p>
     </div>
     @* 🆕 (2026-09-13, đợt 12) Mang dữ liệu ra khỏi màn hình: trước kỳ thi người ta ôn trên giấy,
        trên điện thoại, trong lớp — không ngồi trước trang phân tích này. *@
@@ -123,9 +126,10 @@
 @if (totalQuestions == 0)
 {
     @* 🔧 (2026-10-07, đợt 23) Trạng thái rỗng dùng chung — xem Shared/_EmptyState.cshtml. *@
+    @* 🔧 (2026-12-07, đợt 49) Bỏ câu tả trang ("Trang này đo mức nắm vững…") — tiêu đề và nút "?" đã nói; chỉ giữ việc cần làm. *@
     @await Html.PartialAsync("_EmptyState", new Zenith.Web.Models.EmptyStateViewModel(
         "📊", "Chưa có dữ liệu để phân tích",
-        "Trang này đo mức nắm vững theo từng chủ đề từ các câu bạn đã trả lời. Làm ít nhất một bài quiz để có số liệu đầu tiên.",
+        "Làm ít nhất một bài quiz để có số liệu đầu tiên.",
         "Làm quiz đầu tiên →", "/quiz/create"))
 }
 else
@@ -140,7 +144,7 @@ else
 
     @* 🔧 (2026-10-26, đợt 29) Bỏ hàng "độ chính xác · rủi ro · số chủ đề": ba con số chung chung, không nói được bạn
        yếu Ở ĐÂU và VÌ SAO (August: "không liên quan gì tới điểm yếu của người dùng"). Thay bằng HỒ SƠ ĐIỂM YẾU — chẩn
-       đoán 6 yếu tố + ca chữa + lịch kiểm lại (Analysis/_WeaknessProfile.cshtml). Các phần bên dưới (kế hoạch, xu
+       đoán 7 yếu tố + ca chữa + lịch kiểm lại (Analysis/_WeaknessProfile.cshtml). Các phần bên dưới (kế hoạch, xu
        hướng, radar, hiểu nhầm, gốc rễ) giữ nguyên làm số liệu bổ trợ. *@
     @* Đang ở NGỮ CẢNH MÃ (thân else, ngay sau các câu var) ⇒ viết if/await trơn, không có "@" đứng trước. *@
     @* ══ 🆕 (2026-11-30, đợt 46) MỘT VIỆC NÊN LÀM NGAY + DỰ BÁO ĐIỂM ═══════════════════════════════════════════════

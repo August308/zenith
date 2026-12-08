@@ -22,7 +22,9 @@ public class ChatPanelViewModel
     public bool ShowDocumentNames { get; set; }
 
     /// <summary>Lời chào khi phiên chưa có tin nhắn nào.</summary>
-    public string Greeting { get; set; } = "Xin chào! Tôi là AI học tập của bạn. Hãy hỏi tôi bất cứ điều gì về tài liệu của bạn!";
+    // 🔧 (2026-12-07, đợt 49) Đợt 47 rút gọn lời chào ở màn Đọc + hỏi nhưng sót câu mặc định này — trang Hỏi tài liệu (/chat) vẫn
+    // chào "Xin chào! Tôi là AI học tập của bạn…". Dùng đúng câu của màn Đọc + hỏi: nói cách dùng, không tự giới thiệu.
+    public string Greeting { get; set; } = "Hỏi về nội dung tài liệu. Bấm số nguồn trong câu trả lời để xem đoạn gốc.";
 
     public string InputPlaceholder { get; set; } = "Hỏi AI về tài liệu của bạn...";
 

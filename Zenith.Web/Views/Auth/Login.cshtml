@@ -23,8 +23,9 @@
         </div>
 
         @* 🔧 (2026-11-06, đợt 38) h2 → h1: trang chưa có thẻ h1 nào, trình đọc màn hình và Lighthouse ("page-has-heading-one") coi như trang không có tiêu đề chính. Cỡ chữ do lớp quyết định nên giao diện giữ nguyên. *@
-        <h1 class="auth-title">Chào mừng trở lại</h1>
-        <p class="auth-subtitle">Đăng nhập để tiếp tục học tập</p>
+        @* 🔧 (2026-12-07, đợt 49) Tiêu đề nói thẳng việc của trang; bỏ dòng phụ "Đăng nhập để tiếp tục học tập" — lặp lại
+           đúng điều tiêu đề và nút bấm đã nói. "Chào mừng trở lại" cũng sai với người mở trang lần đầu. *@
+        <h1 class="auth-title">Đăng nhập</h1>
 
         @if (!ViewData.ModelState.IsValid)
         {

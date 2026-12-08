@@ -9,11 +9,10 @@
 
 <div class="td-page-head">
     <div>
-        <div class="td-eyebrow">Kiểm tra</div>
-        <h1 class="td-h1">Ca thi</h1>
-        @* 🔧 (2026-10-22, đợt 28) Lời dẫn một dòng + nút "?". *@
-        <p class="td-lead is-short">Bài kiểm tra do giảng viên mở
-            @Hint.Tip("Có giờ bắt đầu và kết thúc. Mỗi người làm một lượt; đồng hồ do máy chủ giữ nên tải lại trang không làm mất giờ.", "ca thi")</p>
+        @* 🔧 (2026-12-07, đợt 49) Bỏ nhãn trên và câu dẫn — cùng luật đợt 47: chữ không giúp người dùng làm việc thì bỏ;
+           phần giải thích cần thiết chuyển vào nút "?" cạnh tiêu đề. *@
+        <h1 class="td-h1">Ca thi
+            @Hint.Tip("Bài kiểm tra do giảng viên mở, có giờ bắt đầu và kết thúc. Mỗi người làm một lượt; đồng hồ do máy chủ giữ nên tải lại trang không làm mất giờ.", "ca thi")</h1>
     </div>
     <form method="post" action="/exam/join" class="td-search-inline td-thi-join">
         @Html.AntiForgeryToken()

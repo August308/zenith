@@ -1,7 +1,7 @@
 # 📋 BÀN GIAO — Dự án Zenith
 
 > **Dành cho phiên trò chuyện MỚI.** Đọc hết file này trước khi làm bất cứ việc gì.
-> Cập nhật: 03/12/2026 · Sau đợt 48 (mục 6zd.7) — trên đợt 47 + rà soát 02/12 + dùng thật trên web (6zd, 6zd.4–6zd.6) · Phiên bản service worker `zenith-v42-2026-12-03-dot48`
+> Cập nhật: 07/12/2026 · Sau đợt 49 (mục 6zd.8) — trên đợt 48 (6zd.7) + đợt 47 (6zd, 6zd.4–6zd.6) · Phiên bản service worker `zenith-v43-2026-12-07-dot49`
 
 ---
 
@@ -2401,6 +2401,43 @@ tạo quiz từ tài liệu mẫu, bộ cũ một-quiz gieo lại ngay) · `chec
 `HoiQuyDot47Tests.cs`, `HUONG-DAN-DEPLOY-RENDER.md`, `BAN-GIAO.md`, `DAY-LEN-GITHUB.cmd` (sửa lỗi cắt cụt do chính Claude gây ra
 ngày 30/11 + chặn chạy khi tiến trình test khác còn giữ DLL).
 
+### 6zd.8 🆕 Đợt 49 — rà soát BE → FE và bỏ nốt chữ thừa (07/12)
+
+August yêu cầu rà toàn bộ từ backend tới giao diện và xem chữ thừa đã bỏ hết chưa; sau khi nhận danh sách, chọn **"sửa tất cả"**.
+
+| Mức | Lỗi | Nguyên nhân | Sửa |
+|---|---|---|---|
+| 🟠 | **Dữ liệu trình diễn học lúc 2–5 giờ sáng**: trang Điểm yếu ghi "Giờ học hiệu quả nhất: 2h – 3h", gợi ý lịch học 02:00, báo cáo tiến bộ có lượt làm bài **sau giờ hiện tại** | `DemoSeeder` đặt giờ `AddHours(19–22)` trên ngày UTC = 2–5h sáng Việt Nam; đợt 47 đổi `GetBestStudyHourAsync` sang giờ VN nên lỗi lộ ra. Lượt `DayOffset 0` lúc 20h UTC nằm ở tương lai khi gieo buổi sáng | `DemoSeeder.MocUtc(now, dayOffset, gioVn, phut)`: đặt mốc theo **ngày và giờ Việt Nam** rồi đổi về UTC; ngày hôm nay co các mốc vào khoảng từ 0h tới "bây giờ" theo đúng tỉ lệ trong ngày, nên không mốc nào ở tương lai. Tài khoản sinh viên thử nghiệm trên Render **tự gieo lại** ở lần khởi động đầu tiên khi bộ dữ liệu đang có đã quá một ngày (`DemoAccountSeeder.EnsureDemoDataAsync`) — không cần bấm gì; trang Chế độ trình diễn chỉ gieo cho chính tài khoản đang đăng nhập |
+| 🟡 | Hộp thư hỗ trợ (học viên + Admin) in emoji 🛟 / 💡 | `SupportRules.KindIcon` trả emoji, view in thẳng | In qua `@Icon.Emoji(…)` → SVG Lucide (lifebuoy / lightbulb); tiêu đề trang thư bỏ emoji |
+| 🟡 | Trang chủ ghi "8 mẫu" | Số cũ từ trước đợt 46 | "14 mẫu nhận dạng" (14 luật trong `GetWeaknessReportQuery`) |
+| 🟡 | Trang Điểm yếu nói hai con số khác nhau: đầu trang "N câu đã trả lời", hồ sơ "M lượt" | Hai cách đếm (câu gặp lần đầu / mọi lượt trả lời) cùng một chữ | Đầu trang: "N câu gặp lần đầu" + nút "?" giải thích vì sao chỉ tính lần đầu; hồ sơ: "M lượt trả lời" |
+| 🟢 | Tệp chết | Không còn nơi nào dùng | Xoá `Models/TakeQuizViewModel.cs`, 3 phông JetBrains Mono `.woff2`, `lib/licenses/jetbrains-mono-OFL.txt`; bỏ dòng JetBrains trong `THIRD-PARTY-NOTICES.md` |
+
+**Chữ thừa bỏ nốt** (cùng luật đợt 47: chữ không giúp người dùng làm việc thì bỏ; giải thích cần thiết vào nút "?" trong thẻ h1):
+nhãn + câu dẫn ở Kiểm lại đến hạn, Lịch ôn thi, Ca thi, Thi đấu 1-1, Bắn Chữ, Bắn Chữ đấu tay đôi, Nhắn Admin, Chế độ trình diễn và
+8 trang quản trị (Giám sát, Người dùng, Khoá học, Hộp thư, Đánh giá truy hồi, Đánh giá mô hình, Ngân hàng câu hỏi, Đề thi) · nhãn
+"Phân tích" ở Điểm yếu · trang con Gia sư chỉ còn "← Điểm yếu" · lời chào `/chat` ("Xin chào! Tôi là AI học tập…") và các câu nhắc lại
+phạm vi ngay dưới dòng phạm vi (`GetChatPageQuery`) · Đăng nhập: tiêu đề "Đăng nhập", bỏ dòng phụ; Đăng ký bỏ khẩu hiệu; cột trái bỏ
+dòng nhãn (xoá luật `.cz-auth-eyebrow`; khoảng 30px dưới tiêu đề chuyển sang `.auth-title`) · trạng thái trống Quiz, Tổng quan, Điểm
+yếu, Bảng xếp hạng, Lộ trình rút còn việc cần làm · đuôi quảng cáo ở Tổng quan âm thanh · Tổng quan của người mới từng nhắc
+"tải tài liệu lên" bốn lần (dòng dẫn, thẻ Bước 1/3, mô tả bước trong "Ba bước đầu tiên", trạng thái trống bầu trời): bỏ dòng dẫn khi
+nó trùng thẻ bước (giữ dòng "Chưa có tài liệu nào sẵn sàng…" vì tài liệu có thể đã xử lý lỗi), mô tả bước chỉ in cho bước đang chờ.
+**Nút "?" trong h1:** h1 là flex + wrap nên ở 390px tiêu đề vừa kín một dòng thì "?" rơi xuống đứng một mình — `.td-h1:has(> .td-tip)`
+chạy như dòng chữ thường (block) để nút luôn nằm sau chữ cuối.
+
+**Test mới:** `HoiQuyDot49Tests` (25): mốc dữ liệu trình diễn không ở tương lai và rơi vào 19–22h giờ VN (gieo lúc 08:30 và 23:10),
+giờ học hiệu quả nhất là buổi tối, hộp thư không còn emoji, trang chủ "14 mẫu", `/chat` không tự giới thiệu nhưng vẫn chỉ việc cần làm,
+Tổng quan người mới không nhắc việc tải lên nhiều lần, 18 trang không còn chữ thừa và trang học viên/quản trị vẫn có nút "?" trong h1. So khớp sau khi giải mã HTML (Razor mã hoá chữ có
+dấu trong biểu thức).
+
+**Đã kiểm:** build 0 lỗi, 0 cảnh báo mã · **1.973 + 93 test** · `check_all.sh` sạch · rà lại 150 trang × 4 chế độ (sáng/tối × 1280/390px).
+**Tệp:** `DemoSeeder.cs`, `GetChatPageQuery.cs`, `ChatViewModels.cs`, 29 view (Auth ×2, `_AuthAside`, Support ×2, AdminSupport, Home,
+Analysis ×2, Tutor ×2, Reminder/Exam, Exam, Duel, WordShooter ×2, Demo, Admin ×2, AdminCourse, AdminEval, AdminModelEval, AdminBank,
+AdminExam, Quiz, Dashboard, Leaderboard, Document/Outline, Document/AudioOverview), `zenith-ui.css`, `sw.js` (v43),
+`THIRD-PARTY-NOTICES.md`, mới `HoiQuyDot49Tests.cs`; `BAN-GIAO.md`. Không migration.
+**August tự xoá trên máy** (Claude không xoá được tệp): `Zenith.Web/Models/TakeQuizViewModel.cs`,
+`Zenith.Web/wwwroot/fonts/jetbrains-mono-*.woff2` (3 tệp), `Zenith.Web/wwwroot/lib/licenses/jetbrains-mono-OFL.txt`.
+
 ### 6zd.7 🆕 Đợt 48 — rà soát lại toàn hệ thống sáng ngày chấm (03/12)
 
 Lượt rà 02/12 ghi lại 3 lỗi; sáng 03/12 sửa cả 3, rồi viết thêm **một test quét mới** đi đúng đường của người dùng thật — nó tìm
@@ -2888,6 +2925,7 @@ Sau khi đổi CSS/JS nhớ **Ctrl + Shift + R** một lần (service worker gi�
 | 46 | **Phân tích điểm yếu bản hoàn thiện** (mục 6zc): lớp bằng chứng (lần đầu / gặp lại / trong ngày, câu gốc) · một thước đo + mức "Chưa chắc" · đoán bừa theo kiểm định nhị thức, không gắn oan người giỏi · tự báo độ chắc chắn · nhãn hiểu nhầm · FSRS theo chủ đề · yếu tố "Thuộc đáp án" · việc nên làm ngay + dự báo điểm · Admin › Mô hình điểm yếu · +34 test · `sw.js` v39 · migration `Dot46BangChungHoc` |
 | 47 | **Sẵn sàng chấm online** (mục 6zd): tài khoản thử nghiệm Sinh viên + Admin tự tạo lúc khởi động (`DemoAccounts__*`) kèm 30 ngày dữ liệu mẫu và khoá học mẫu · chặn "Xử lý lại" tài liệu không có tệp gốc (lỗi có sẵn làm hỏng tài liệu mẫu) · README viết lại theo yêu cầu · `database/schema.sql` · quét khoá API toàn bộ lịch sử trước khi push · +13 test. Không migration. **02/12:** rà 149 trang × 4 chế độ, sửa chữ vô hình ở bộ lọc Tài liệu + 6 lỗi giao diện nhỏ, dữ liệu mẫu viết lại để trang Điểm yếu đủ bằng chứng, tên tài khoản thật, gieo lại không còn bị khoá ngoại chặn · +4 test · `sw.js` v40 |
 | 48 | **Rà soát lại sáng ngày chấm** (mục 6zd.7): 🔴 xoá tài liệu có quiz/thẻ/phiên hỏi đáp ⇒ 500 (thứ tự UPDATE/DELETE của EF) · hỏi tài liệu khi AI sập không còn 500 · Tên bài quiz không bắt buộc · trang chủ hết chữ 9px · `check_all.sh` sạch lại · test quét mọi POST bằng chủ dữ liệu khi AI sập · +5 test · `sw.js` v42. Không migration |
+| 49 | **Rà soát BE → FE, bỏ nốt chữ thừa** (mục 6zd.8): 🟠 dữ liệu trình diễn đặt giờ theo UTC ⇒ "giờ học hiệu quả nhất 2h–3h" và lượt làm bài ở tương lai — nay theo giờ VN, không mốc nào sau hiện tại · hộp thư hỗ trợ hết emoji · trang chủ "14 mẫu" · Điểm yếu tách "câu gặp lần đầu" / "lượt trả lời" · bỏ nhãn/câu dẫn ở 16 trang (8 trang quản trị), lời chào /chat, khẩu hiệu đăng nhập/đăng ký, trạng thái trống dài, lời nhắc trùng ở Tổng quan người mới · nút "?" không còn rơi dòng ở 390px · xoá 5 tệp chết · +25 test · `sw.js` v43. Không migration |
 | 32 | **Giao diện Aurora + tối ưu hiệu năng**: nền quầng tĩnh, bề mặt hơi trong, một gradient thương hiệu cho điểm nhấn, thang chữ mới, thẻ nổi bật viền gradient · quầng sáng theo chuột, gợn sóng khi bấm · nền sao canvas → CSS (Tổng quan ~30 → ~40 khung/giây khi CPU chậm 4×), chỉ hoạt cảnh transform/opacity, luồng chính giảm 10–49% (Tổng quan ≈ ngang) · máy chủ nén CSS/JS + cache dài hạn (~460 → ~120 KB lần đầu). Không migration. Chưa có `dotnet build` thật |
 | 18 | **21 lỗi từ ba lượt soi độc lập** — không thêm tính năng. Kế hoạch ôn tập chưa bao giờ chạy đúng · hai màn hình nói hai con số · ô tìm kiếm tài liệu làm mất cả danh sách · mọi lỗi 500 nền báo thành "lỗi kết nối" · 5 nơi vi phạm luật cận trên · lỗi tương phản màu đo được · **4 lỗi do chính đợt 17 tạo ra**, 2 lỗi do chính đợt 18 tạo ra |
 

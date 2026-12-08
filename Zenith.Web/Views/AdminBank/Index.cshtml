@@ -15,10 +15,10 @@
 
 <div class="td-page-head">
     <div>
-        <div class="td-eyebrow">Quản trị · Ra đề</div>
-        <h1 class="td-h1">Ngân hàng câu hỏi</h1>
-        @* 🔧 (2026-10-22, đợt 28) Rút gọn: giải thích vào nút "?". *@
-        <p class="td-lead is-short">Câu phải được <b class="td-em">duyệt</b> mới rút vào đề @Hint.Tip("Câu hỏi được phân theo chủ đề và mức độ nhận thức. Sửa một câu ở đây không làm đổi các đề đã ra — đề giữ bản chụp riêng.", "ngân hàng câu hỏi")</p>
+        @* 🔧 (2026-12-07, đợt 49) Bỏ nhãn trên và câu dẫn — cùng luật đợt 47: chữ không giúp người dùng làm việc thì bỏ;
+           phần giải thích cần thiết chuyển vào nút "?" cạnh tiêu đề. *@
+        <h1 class="td-h1">Ngân hàng câu hỏi
+            @Hint.Tip("Câu phải được duyệt mới rút vào đề. Câu hỏi được phân theo chủ đề và mức độ nhận thức. Sửa một câu ở đây không làm đổi các đề đã ra — đề giữ bản chụp riêng.", "ngân hàng câu hỏi")</h1>
     </div>
     <form method="get" action="/admin/bank" class="td-search-inline">
         <select name="courseId" class="td-input" aria-label="Chọn ngân hàng" data-act-change="submitForm">

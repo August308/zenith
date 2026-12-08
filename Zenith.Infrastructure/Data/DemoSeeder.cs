@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using Zenith.Application.Common;
 using Zenith.Application.Features.Demo;
 using Zenith.Domain.Entities;
 using Zenith.Domain.Enums;
@@ -57,6 +58,34 @@ public static class DemoSeeder
         1 => "ReviewFlashcard:demo",
         _ => "RagChat:demo"
     };
+
+    /// <summary>
+    /// 🆕 (2026-12-07, đợt 49) MỐC GIỜ của một buổi học mẫu: buổi tối theo GIỜ VIỆT NAM, đổi ra UTC để lưu.
+    ///
+    /// Bản cũ viết <c>nowUtc.AddDays(-n).Date.AddHours(19)</c> — "19 giờ" ấy là 19 giờ UTC, tức 2 giờ sáng ở Việt Nam.
+    /// Khi đợt 47 sửa "giờ học hiệu quả nhất" sang giờ Việt Nam cho đúng, tài khoản thử nghiệm mà giảng viên dùng để
+    /// chấm hiện ngay "Giờ học hiệu quả nhất: 2h – 3h", gợi ý lịch học lúc 02:00 và bài làm lúc 03:18. Tệ hơn: buổi của
+    /// HÔM NAY rơi vào 19–22 giờ UTC, tức sau thời điểm gieo, nên báo cáo tuần có bài làm ở TƯƠNG LAI ("08/12 03:18"
+    /// khi đang là sáng 07/12).
+    ///
+    /// Buổi hôm nay chưa tới giờ tối thì CO cả buổi vào khoảng từ 0 giờ tới trước lúc gieo 1 phút, theo cùng tỉ lệ: giữ
+    /// đúng thứ tự trước–sau giữa các mốc (quiz tạo trước, bài nộp sau), vẫn nằm trong HÔM NAY để chuỗi ngày và bản đồ
+    /// nhiệt tính đúng, và không mốc nào vượt quá hiện tại. Không dời sang hôm qua: kịch bản DemoPlan nói hôm nay có học.
+    /// </summary>
+    internal static DateTime MocUtc(DateTime nowUtc, int dayOffset, int gioVn, int phut = 0)
+    {
+        var bayGioVn = VietnamTime.FromUtc(nowUtc);
+        var ngayVn = bayGioVn.Date.AddDays(-dayOffset);
+        var mocVn = ngayVn.AddHours(gioVn).AddMinutes(phut);
+        if (dayOffset == 0)
+        {
+            // Áp cho MỌI mốc của hôm nay (không chỉ mốc đã quá giờ) — co một nửa, để nguyên một nửa là đảo thứ tự.
+            var conLai = Math.Max(0, (bayGioVn - ngayVn).TotalMinutes - 1);
+            var tiLe = (mocVn - ngayVn).TotalMinutes / (24 * 60);
+            mocVn = ngayVn.AddMinutes(conLai * tiLe);
+        }
+        return VietnamTime.ToUtc(mocVn);
+    }
 
     /// <summary>Gieo lại từ đầu. Trả về số lượng từng loại đã tạo.</summary>
     public static async Task<Summary> SeedAsync(AppDbContext db, Guid userId, DateTime nowUtc, CancellationToken ct = default)
@@ -152,7 +181,7 @@ public static class DemoSeeder
                 DocumentId = doc.Id,
                 Title = $"{DemoPlan.Marker} Luyện tập {a.Topic} — buổi {k + 1}",
                 IsActive = true,
-                CreatedAt = nowUtc.AddDays(-a.DayOffset).Date.AddHours(19)
+                CreatedAt = MocUtc(nowUtc, a.DayOffset, 19)
             };
             db.Quizzes.Add(quiz); soQuiz++;
 
@@ -214,9 +243,9 @@ public static class DemoSeeder
                 AnswersJson = JsonSerializer.Serialize(traLoi),
                 QuestionTimingsJson = JsonSerializer.Serialize(thoiGian),
                 ConfidenceJson = chacChan.Count > 0 ? JsonSerializer.Serialize(chacChan) : null,
-                // Rải trong buổi tối như nhật ký hoạt động (mục ⑤).
-                CompletedAt = nowUtc.AddDays(-a.DayOffset).Date.AddHours(20).AddMinutes(rnd.Next(90)),
-                CreatedAt = nowUtc.AddDays(-a.DayOffset).Date.AddHours(20)
+                // Rải trong buổi tối (giờ Việt Nam) như nhật ký hoạt động (mục ⑤). Xem MocUtc.
+                CompletedAt = MocUtc(nowUtc, a.DayOffset, 20, rnd.Next(90)),
+                CreatedAt = MocUtc(nowUtc, a.DayOffset, 20)
             });
         }
 
@@ -257,9 +286,9 @@ public static class DemoSeeder
                 {
                     UserId = userId,
                     Action = ActionFor(dem++),
-                    // Rải trong ngày (19h–22h) để khung "giờ học hiệu quả nhất" có dữ liệu thật
-                    // mà tính, thay vì mọi hoạt động rơi đúng một mốc giờ.
-                    Timestamp = nowUtc.AddDays(-d.DayOffset).Date.AddHours(19 + (k % 4)),
+                    // Rải trong buổi tối (19h–22h GIỜ VIỆT NAM) để khung "giờ học hiệu quả nhất" có dữ liệu thật
+                    // mà tính, thay vì mọi hoạt động rơi đúng một mốc giờ. Xem MocUtc.
+                    Timestamp = MocUtc(nowUtc, d.DayOffset, 19 + (k % 4)),
                     MetadataJson = null
                 });
                 soLog++;

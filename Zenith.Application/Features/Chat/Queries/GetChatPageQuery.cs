@@ -172,22 +172,24 @@ public class GetChatPageQueryHandler
             var soTl = soTaiLieuTheoKhoa.GetValueOrDefault(maKhoaDangMo);
             trang.ScopeDescription = $"Đang hỏi trên cả khoá học: {current.CourseTitle} — {soTl} tài liệu đã sẵn sàng";
             trang.ShowDocumentNames = true;
+            // 🔧 (2026-12-07, đợt 49) Lời chào không nhắc lại phạm vi — dòng ScopeDescription ngay trên đã ghi tên khoá và số
+            // tài liệu. Bản cũ nói hai lần cùng một ý, và xưng "mình" trong khi trang khác không xưng.
             trang.Greeting = soTl == 0
-                ? "Khoá học này chưa có tài liệu nào ở trạng thái Sẵn sàng, nên mình chưa có gì để tra. Bạn quay lại khi khoá có tài liệu nhé."
-                : $"Mình sẽ tra trong cả {soTl} tài liệu của khoá \"{current.CourseTitle}\" và ghi rõ mỗi ý lấy từ tài liệu nào.";
+                ? "Khoá học này chưa có tài liệu nào sẵn sàng để hỏi."
+                : "Câu trả lời ghi rõ mỗi ý lấy từ tài liệu nào; bấm số nguồn để xem đoạn gốc.";
             trang.InputPlaceholder = "Hỏi về nội dung của cả khoá học...";
         }
         else
         {
             trang.CurrentScope = "all";
             trang.ScopeDescription = cuaToi.Count == 0
-                ? "Bạn chưa có tài liệu nào sẵn sàng — tải một tài liệu lên để bắt đầu hỏi"
+                ? "Chưa có tài liệu nào sẵn sàng"
                 : $"Đang hỏi trên mọi tài liệu của bạn ({cuaToi.Count})";
             trang.ShowDocumentNames = true;
             if (cuaToi.Count > 1)
-                trang.Greeting = $"Mình sẽ tra trong cả {cuaToi.Count} tài liệu của bạn và ghi rõ mỗi ý lấy từ tài liệu nào. Muốn hỏi sâu một tài liệu, chọn nó ở ô Phạm vi phía trên.";
+                trang.Greeting = "Câu trả lời ghi rõ mỗi ý lấy từ tài liệu nào. Muốn hỏi sâu một tài liệu, chọn nó ở ô Phạm vi.";
             else if (cuaToi.Count == 0)
-                trang.Greeting = "Bạn chưa có tài liệu nào ở trạng thái Sẵn sàng. Hãy vào trang Tài liệu để tải lên — mình chỉ trả lời dựa trên tài liệu của bạn, không bịa từ kiến thức bên ngoài.";
+                trang.Greeting = "Tải tài liệu lên ở trang Tài liệu để bắt đầu hỏi. Câu trả lời chỉ dựa trên tài liệu của bạn.";
         }
     }
 }

@@ -8,11 +8,10 @@
    phản hồi) — tách loại để Admin lọc được, vì hai loại cần hai kiểu phản hồi khác nhau. *@
 <div class="td-page-head">
     <div>
-        <div class="td-eyebrow">Hỗ trợ &amp; góp ý</div>
-        <h1 class="td-h1">Nhắn Admin</h1>
-        @* 🔧 (2026-10-22, đợt 28) Lời dẫn một dòng + nút "?". *@
-        <p class="td-lead is-short">Báo lỗi, hỏi cách dùng hay góp ý
-            @Hint.Tip("Câu trả lời hiện ngay nếu bạn đang mở trang, và luôn có trong chuông thông báo.", "hỗ trợ")</p>
+        @* 🔧 (2026-12-07, đợt 49) Bỏ nhãn trên và câu dẫn — cùng luật đợt 47: chữ không giúp người dùng làm việc thì bỏ;
+           phần giải thích cần thiết chuyển vào nút "?" cạnh tiêu đề. *@
+        <h1 class="td-h1">Nhắn Admin
+            @Hint.Tip("Báo lỗi, hỏi cách dùng hay góp ý. Câu trả lời hiện ngay nếu bạn đang mở trang, và luôn có trong chuông thông báo.", "hỗ trợ")</h1>
     </div>
 </div>
 
@@ -44,7 +43,8 @@
                 <li>
                     <a class="td-list-row td-thread-link @(t.UserUnread ? "is-unread" : "")" href="/support/thread/@t.Id">
                         <span class="td-list-main">
-                            <b>@SupportRules.KindIcon(t.Kind) @t.Subject</b>
+                            @* 🔧 (2026-12-07, đợt 49) KindIcon trả emoji (🛟/💡) và trước đây in thẳng ra — trái luật chỉ dùng icon SVG một nét. *@
+                            <b>@Icon.Emoji(SupportRules.KindIcon(t.Kind), "icon-sm") @t.Subject</b>
                             <small>@SupportRules.KindLabel(t.Kind) · @SupportRules.StatusLabel(t.Status) · @Zenith.Application.Common.VietnamTime.FromUtc(t.LastMessageAtUtc).ToString("HH:mm dd/MM")</small>
                         </span>
                         @if (t.UserUnread) { <span class="td-chip is-hot">Có trả lời mới</span> }

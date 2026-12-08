@@ -18,11 +18,10 @@
 
 <div class="td-page-head">
     <div>
-        <div class="td-eyebrow">Đếm ngược tới ngày thi</div>
-        <h1 class="td-h1">Lịch ôn thi</h1>
-        @* 🔧 (2026-10-22, đợt 28) Lời dẫn một dòng + nút "?". *@
-        <p class="td-lead is-short">Chọn ngày thi — lịch ôn tự chia ngược từ hôm nay
-            @Hint.Tip("Chủ đề yếu nhất học trước, gặp lại sau vài ngày, và để dành hai buổi cuối cho tổng ôn.", "lịch ôn thi")</p>
+        @* 🔧 (2026-12-07, đợt 49) Bỏ nhãn trên và câu dẫn — cùng luật đợt 47: chữ không giúp người dùng làm việc thì bỏ;
+           phần giải thích cần thiết chuyển vào nút "?" cạnh tiêu đề. *@
+        <h1 class="td-h1">Lịch ôn thi
+            @Hint.Tip("Chọn ngày thi, lịch ôn tự chia ngược từ hôm nay: chủ đề yếu nhất học trước, gặp lại sau vài ngày, và để dành hai buổi cuối cho tổng ôn.", "lịch ôn thi")</h1>
     </div>
     <a class="btn btn-secondary btn-sm" asp-controller="Reminder" asp-action="Index">← Lịch học</a>
 </div>

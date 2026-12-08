@@ -19,7 +19,8 @@
 // 🔧 (2026-09-11, đợt 9) Nâng phiên bản cache. Lớp giao diện Thiên đỉnh sửa token trong
 // zenith.css; giữ tên cũ thì service worker trả zenith.css BẢN CŨ từ cache trước (chiến
 // lược stale-while-revalidate ở dưới) và giao diện mới hiện ra lẫn màu cũ ở lần tải đầu.
-const CACHE_VERSION = 'zenith-v42-2026-12-03-dot48';   // 🔧 v42: đợt 48 — landing.css: ô KPI của hình minh hoạ xếp dọc, chữ 11px (trước 9.5px, gãy dòng)
+const CACHE_VERSION = 'zenith-v43-2026-12-07-dot49';   // 🔧 v43: đợt 49 — zenith-ui.css: bỏ .cz-auth-eyebrow, khoảng dưới tiêu đề Đăng nhập/Đăng ký chuyển từ dòng phụ sang .auth-title
+// v42:  đợt 48 — landing.css: ô KPI của hình minh hoạ xếp dọc, chữ 11px (trước 9.5px, gãy dòng)
 // v41:  đợt 47 (dùng thật) — zenith.js: trích dẫn dạng [Đoạn 1] cũng thành nút bấm; dòng trích tóm tắt ở danh sách Tài liệu không còn dính chữ giữa hai đoạn; study.js: phân cấp tiêu đề (tên tài liệu / chương / mục) + in đậm câu dẫn ở màn Đọc + hỏi; tutor.js + CSS Gia sư: bài kiểm tra và phần xem lại có bố cục; zenith-ui.css: câu hỏi quiz dài không còn bó 22ch
 // v38: đợt 45 — gộp cinema.css vào zenith-ui.css, màu biểu đồ theo token, vùng chạm link; zenith.js (gợi ý chat đổi sang POST)
 // v37: đợt 43 — CSS (cỡ chạm, thang chữ, phông dự phòng, vòng tiêu điểm), fonts.css, zenith.js (nút khoá aria-disabled)

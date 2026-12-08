@@ -10,9 +10,10 @@
 
 <div class="td-page-head">
     <div>
-        <div class="td-eyebrow">Quản trị</div>
-        <h1 class="td-h1">Hộp thư hỗ trợ &amp; góp ý</h1>
-        <p class="td-lead">Thư chưa đọc đứng đầu. Mặc định ẩn thư đã xong — chọn bộ lọc "Đã xong" để xem lại.</p>
+        @* 🔧 (2026-12-07, đợt 49) Bỏ nhãn trên và câu dẫn — cùng luật đợt 47: chữ không giúp người dùng làm việc thì bỏ;
+           phần giải thích cần thiết chuyển vào nút "?" cạnh tiêu đề. *@
+        <h1 class="td-h1">Hộp thư hỗ trợ &amp; góp ý
+            @Hint.Tip("Thư chưa đọc đứng đầu. Mặc định ẩn thư đã xong — chọn bộ lọc “Đã xong” để xem lại.", "hộp thư")</h1>
     </div>
     <form method="get" class="td-filter">
         <select name="kind" class="td-input" aria-label="Loại" data-act-change="submitForm">
@@ -41,7 +42,7 @@
             <tr>
                 <td><a href="/admin/support/@t.Id"><b>@t.Subject</b></a> @if (t.AdminUnread) { <span class="td-chip is-hot">Mới</span> }</td>
                 <td>@ten.GetValueOrDefault(t.UserId, "(đã xoá)")</td>
-                <td>@SupportRules.KindIcon(t.Kind) @SupportRules.KindLabel(t.Kind)</td>
+                <td>@Icon.Emoji(SupportRules.KindIcon(t.Kind), "icon-sm") @SupportRules.KindLabel(t.Kind)</td>
                 <td><span class="td-state @(t.Status == 2 ? "is-ok" : t.Status == 1 ? "is-warn" : "is-bad")">@SupportRules.StatusLabel(t.Status)</span></td>
                 <td class="td-num">@Zenith.Application.Common.VietnamTime.FromUtc(t.LastMessageAtUtc).ToString("HH:mm dd/MM")</td>
             </tr>

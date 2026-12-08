@@ -23,7 +23,7 @@
        nhau (khung chat, trình đọc) mà Lenis sẽ giành mất cú cuộn.
     ② Chữ "I" trong ZENITH thay bằng dấu sao — tên sản phẩm và logo là một.
     ③ Mọi con số ở mục số liệu vẫn là HẰNG SỐ TRONG MÃ (21 tham số FSRS-6, ngưỡng 90%, 2 nhánh tìm kiếm,
-       8 mẫu hành vi). Không bịa "10.000 người dùng" hay giải thưởng — hội đồng hỏi thì chỉ vào tệp nguồn.
+       14 mẫu hành vi). Không bịa "10.000 người dùng" hay giải thưởng — hội đồng hỏi thì chỉ vào tệp nguồn.
     ④ Hai lớp hoà trộn "difference" (thanh trên, lưới kẻ dọc) để cùng một lớp tự đổi trắng↔đen khi cuộn
        qua mục nền kem — không phải viết JS đổi màu theo vị trí cuộn.
     ⑤ Kiểu dáng ở css/landing.css (tiền tố lp-c-), phông Barlow Condensed tự lưu ở css/fonts.css.
@@ -218,7 +218,8 @@
                         <span class="lp-c-svc-no">/04</span>
                         <h3>Chỉ ra chỗ đang hổng</h3>
                         <p>Phát hiện đoán mò, chủ đề yếu và giai đoạn chững lại, kèm việc nên làm tiếp theo.</p>
-                        <span class="lp-c-svc-tag">8 mẫu nhận dạng</span>
+                        @* 🔧 (2026-12-07, đợt 49) 8 → 14: GetWeaknessReportQuery.BuildPatterns có 14 luật (13 tên mẫu, DetectScoreTrend tách giảm/tăng). *@
+                        <span class="lp-c-svc-tag">14 mẫu nhận dạng</span>
                     </li>
                     <li>
                         <span class="lp-c-svc-no">/05</span>

@@ -26,10 +26,11 @@
 
 @if (!Model.Any())
 {
-    @* 🔧 (2026-10-07, đợt 23) Trạng thái rỗng dùng chung — xem Shared/_EmptyState.cshtml. *@
+    @* 🔧 (2026-10-07, đợt 23) Trạng thái rỗng dùng chung — xem Shared/_EmptyState.cshtml.
+       🔧 (2026-12-07, đợt 49) Bỏ câu "mỗi chủ đề sẽ thành một ngôi sao…": nói về trang khác, không giúp tạo quiz. *@
     @await Html.PartialAsync("_EmptyState", new Zenith.Web.Models.EmptyStateViewModel(
         "🧠", "Chưa có quiz nào",
-        "Chọn một tài liệu đã tải lên, Zenith sinh câu hỏi từ chính nội dung đó. Mỗi chủ đề bạn làm sẽ thành một ngôi sao trên trang Tổng quan.",
+        "Chọn một tài liệu đã tải lên, Zenith sinh câu hỏi từ chính nội dung đó.",
         "Tạo quiz đầu tiên →", "/quiz/create"))
 }
 else

@@ -41,12 +41,9 @@
         <div class="u-empty">
             <div class="u-empty-art">@Icon.Show("map")</div>
             <h3>Tài liệu này chưa dựng được mục lục</h3>
-            <p>
-                Lộ trình được dựng từ các dòng tiêu đề trong tài liệu (dạng “2.1 Tên mục”, tiêu đề
-                in hoa, hoặc tiêu đề Markdown). Tài liệu này không có dòng nào nhận ra được như
-                vậy — thường gặp với bản scan đã nhận dạng chữ, hoặc ghi chép viết liền một mạch.
-                Bạn vẫn đọc và hỏi bài bình thường được.
-            </p>
+            @* 🔧 (2026-12-07, đợt 49) Rút còn hai câu: lý do (không có dòng tiêu đề nhận ra được) + việc vẫn làm được. Ví dụ
+               "bản scan / ghi chép viết liền" bỏ — người dùng biết tài liệu của mình, không cần đoán hộ. *@
+            <p>Không tìm thấy dòng tiêu đề nào (dạng “2.1 Tên mục”, chữ in hoa hoặc Markdown). Bạn vẫn đọc và hỏi bài bình thường.</p>
             <a href="/document/read/@Model.DocumentId" class="btn btn-primary">@Icon.Show("book") Mở trình đọc</a>
             @* Vẫn cho xuất đề cương ở đây: không dựng được mục lục KHÔNG có nghĩa là không có
                ghi chú. Khi đó đề cương gom hết vào phần "chưa xếp được vào mục" — vẫn là một

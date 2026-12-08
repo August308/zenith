@@ -15,7 +15,8 @@
 <div class="td-page-head">
     <div>
         <div class="td-eyebrow"><a href="@(laAdmin ? "/admin/support" : "/support")">← Hộp thư</a></div>
-        <h1 class="td-h1">@SupportRules.KindIcon(Model.Kind) @Model.Subject</h1>
+        @* 🔧 (2026-12-07, đợt 49) Bỏ emoji 🛟/💡 khỏi tiêu đề: dòng ngay dưới đã ghi loại thư bằng chữ. *@
+        <h1 class="td-h1">@Model.Subject</h1>
         <p class="td-lead">
             @SupportRules.KindLabel(Model.Kind) · <span id="support-status">@SupportRules.StatusLabel(Model.Status)</span>
             @if (laAdmin) { <span> · với <b>@ViewBag.PeerName</b> @(ViewBag.PeerEmail != null ? $"({ViewBag.PeerEmail})" : "")</span> }

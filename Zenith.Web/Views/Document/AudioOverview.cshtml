@@ -171,7 +171,8 @@ else
             @if (kb == null)
             {
                 @* 🔧 (2026-10-22, đợt 28) Hai đoạn giới thiệu rút còn một dòng + nút "?". *@
-                <p class="td-lead is-short">@AudioOverview.NameA hỏi, @AudioOverview.NameB giải thích — nghe lúc đi đường, lúc nghỉ tay
+                @* 🔧 (2026-12-07, đợt 49) Bỏ đuôi "nghe lúc đi đường, lúc nghỉ tay" — lời quảng cáo, không giúp chọn độ dài hay bấm tạo. *@
+                <p class="td-lead is-short">@AudioOverview.NameA hỏi, @AudioOverview.NameB giải thích
                     @Hint.Tip("Hai người dẫn trò chuyện về những ý chính của tài liệu; kịch bản hiện song song để đọc theo, câu nào cũng dẫn về đoạn nguồn.\nTạo một lần rồi lưu lại, cả lớp nghe chung. Giọng đọc dùng giọng tiếng Việt có sẵn trên máy bạn — không tải tệp âm thanh nào.", "tổng quan âm thanh")</p>
             }
             <form asp-action="GenerateAudio" asp-route-id="@maTL" method="post" class="ao-form u-mb-0"

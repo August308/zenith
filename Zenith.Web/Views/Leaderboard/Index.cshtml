@@ -27,9 +27,10 @@
 @if (Model.TopEntries.Count == 0)
 {
     @* 🔧 (2026-10-07, đợt 23) Trạng thái rỗng dùng chung — xem Shared/_EmptyState.cshtml. *@
+    @* 🔧 (2026-12-07, đợt 49) Luật xếp hạng đã ở dòng dẫn + nút "?" phía trên — không nhắc lại trong trạng thái rỗng. *@
     @await Html.PartialAsync("_EmptyState", new Zenith.Web.Models.EmptyStateViewModel(
         "🏆", "Chưa có ai lên bảng trong kỳ này",
-        "Bảng xếp theo điểm trung bình lượt làm ĐẦU TIÊN của mỗi bài. Làm một bài là bạn có mặt trên bảng kỳ này.",
+        "Làm một bài quiz là bạn có mặt trên bảng kỳ này.",
         "Làm quiz ngay →", "/quiz/create"))
 }
 else

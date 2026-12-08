@@ -19,10 +19,10 @@
    JS điền sẵn tên và chủ đề yếu của đúng dòng được bấm để Admin chỉ việc sửa câu chữ. *@
 <div class="td-page-head">
     <div>
-        <div class="td-eyebrow">Quản trị</div>
-        <h1 class="td-h1">Giám sát học tập</h1>
-        @* 🔧 (2026-10-22, đợt 28) Rút gọn: giải thích vào nút "?". *@
-        <p class="td-lead is-short">Điểm, chủ đề yếu và chuyên cần của từng sinh viên @Hint.Tip("Gửi cảnh báo để sinh viên thấy popup nhắc làm lại ngay lần mở trang kế tiếp.", "giám sát")</p>
+        @* 🔧 (2026-12-07, đợt 49) Bỏ nhãn trên và câu dẫn — cùng luật đợt 47: chữ không giúp người dùng làm việc thì bỏ;
+           phần giải thích cần thiết chuyển vào nút "?" cạnh tiêu đề. *@
+        <h1 class="td-h1">Giám sát học tập
+            @Hint.Tip("Điểm, chủ đề yếu và chuyên cần của từng sinh viên. Gửi cảnh báo để sinh viên thấy popup nhắc làm lại ngay lần mở trang kế tiếp.", "giám sát")</h1>
     </div>
     @if (Model.Courses.Any())
     {

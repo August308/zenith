@@ -21,10 +21,10 @@
 
 <div class="td-page-head">
     <div>
-        <div class="td-eyebrow">Quản trị</div>
-        <h1 class="td-h1">Đánh giá truy hồi &amp; hiệu năng</h1>
-        @* 🔧 (2026-10-22, đợt 28) Rút gọn: giải thích vào nút "?". *@
-        <p class="td-lead is-short">Mỗi tầng truy hồi tìm đúng hơn bao nhiêu, chậm thêm bao nhiêu @Hint.Tip("Đo từng tầng của đường truy hồi (vector → lai → xếp hạng lại): tìm đúng đoạn tài liệu nhiều hơn bao nhiêu và tốn thêm bao nhiêu mili-giây. Số ở trang này dùng thẳng cho chương thực nghiệm của báo cáo.", "trang đánh giá")</p>
+        @* 🔧 (2026-12-07, đợt 49) Bỏ nhãn trên và câu dẫn — cùng luật đợt 47: chữ không giúp người dùng làm việc thì bỏ;
+           phần giải thích cần thiết chuyển vào nút "?" cạnh tiêu đề. *@
+        <h1 class="td-h1">Đánh giá truy hồi &amp; hiệu năng
+            @Hint.Tip("Đo từng tầng của đường truy hồi (vector → lai → xếp hạng lại): tìm đúng đoạn tài liệu nhiều hơn bao nhiêu và tốn thêm bao nhiêu mili-giây. Số ở trang này dùng thẳng cho chương thực nghiệm của báo cáo.", "trang đánh giá")</h1>
     </div>
     @if (Model.Documents.Count > 0)
     {

@@ -33,6 +33,13 @@
         @* 🔧 (2026-10-27, đợt 32) Tên người học bằng chữ gradient — điểm nhấn màu đầu tiên của trang (zenith-ui.css .td-grad). *@
         @* 🔧 (2026-11-11, đợt 40) .is-hero: lời chào là chỗ DUY NHẤT giữ cỡ tiêu đề khổng lồ — các trang làm việc khác đã nhỏ lại (cinema.css). *@
         <h1 class="td-h1 is-hero">@loiChao, <span class="td-grad">@firstName</span></h1>
+        @* 🔧 (2026-12-07, đợt 49) Người mới (chế độ "Ba bước đầu tiên") chưa có tài liệu, hoặc đã có tài liệu sẵn sàng nhưng chưa
+           có sao: không in dòng dẫn — "Tải tài liệu đầu tiên lên…" / "Làm một bài quiz ngắn…" nói đúng điều thẻ "Bước n/3 để bắt
+           đầu" ngay bên dưới đã nói, kèm nút bấm (trang người mới từng nhắc việc tải lên bốn lần). GIỮ dòng "Chưa có tài liệu
+           nào sẵn sàng…": thẻ bước 1 khi đó ghi "đang được xử lý", nhưng tài liệu cũng có thể đã xử lý LỖI (xem ghi chú đợt 41). *@
+        @if (!(Model.Today is { IsOnboarding: true } && soSaoMo == 0 && Model.FlashcardsDueToday == 0 && !Model.Stars.Any()
+               && (Model.TotalDocuments == 0 || Model.ReadyDocuments > 0)))
+        {
         <p class="td-lead is-short">
             @if (soSaoMo > 0 && Model.FlashcardsDueToday > 0) { <text><b class="td-em">@Model.FlashcardsDueToday thẻ</b> đến hạn · <b class="td-em is-warn">@soSaoMo chủ đề</b> đang mờ</text> }
             else if (soSaoMo > 0) { <text><b class="td-em is-warn">@soSaoMo chủ đề</b> đang mờ — bấm một ngôi sao để xem nên ôn gì</text> }
@@ -46,6 +53,7 @@
             else if (Model.ReadyDocuments == 0) { <text>Chưa có tài liệu nào sẵn sàng — mở mục Tài liệu để xem tiến độ xử lý</text> }
             else { <text>Làm một bài quiz ngắn để bầu trời tri thức bắt đầu sáng</text> }
         </p>
+        }
     </div>
     <div class="td-mini-stats" aria-label="Tổng quan số liệu">
         <span><b>@Model.TotalDocuments</b> tài liệu</span>
@@ -181,7 +189,8 @@
             <div class="td-empty td-sky-empty">
                 <div class="td-empty-art" aria-hidden="true">@Icon.Show("sparkle")</div>
                 <b>Bầu trời còn trống</b>
-                <p>Mỗi chủ đề bạn làm quiz sẽ thành một ngôi sao. Bắt đầu với một tài liệu nhé.</p>
+                @* 🔧 (2026-12-07, đợt 49) Bỏ "Bắt đầu với một tài liệu nhé" — nút ngay dưới đã nói đúng việc đó. *@
+                <p>Mỗi chủ đề bạn làm quiz sẽ thành một ngôi sao.</p>
                 <a href="/document" class="btn btn-primary">Tải tài liệu lên</a>
             </div>
         }
@@ -202,7 +211,9 @@
                     var lopBuoc = buoc.Done ? "is-done" : laViecChinh ? "is-next" : "is-wait";
                     <li class="td-onboard-step @lopBuoc">
                         <span class="td-onboard-no" aria-hidden="true">@(buoc.Done ? "✓" : (i + 1).ToString())</span>
-                        <span class="td-onboard-tx"><b>@buoc.Title</b><small>@buoc.Detail</small></span>
+                        @* 🔧 (2026-12-07, đợt 49) Dòng mô tả chỉ in cho bước ĐANG CHỜ ("Mở được sau khi có tài liệu"): bước đang làm đã có
+                           đúng câu đó trong thẻ "Bước n/3" phía trên, bước xong đã có nhãn "Xong". *@
+                        <span class="td-onboard-tx"><b>@buoc.Title</b>@if (lopBuoc == "is-wait") { <small>@buoc.Detail</small> }</span>
                         @if (buoc.Done) { <span class="td-state is-ok">Xong</span> }
                     </li>
                 }
