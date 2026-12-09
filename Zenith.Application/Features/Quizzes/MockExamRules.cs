@@ -70,6 +70,23 @@ public static class MockExamRules
         => $"Đề thi thử — {nowVn:dd/MM/yyyy HH:mm}";
 
     /// <summary>
+    /// 🆕 (2026-12-09, đợt 50) Gộp kho câu hỏi theo CÂU GỐC: mỗi câu gốc chỉ còn một đại diện, ưu tiên chính câu gốc.
+    ///
+    /// ━━ VÌ SAO ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    /// Bài "làm lại câu sai", thử thách hằng ngày và đề thi thử đều là BẢN SAO câu gốc (khác Id, cùng SourceQuestionId).
+    /// Đợt 5 chỉ loại đề thi thử cũ ra khỏi kho, còn hai loại kia vẫn lọt vào — nên người vừa làm thử thách hôm nay rồi
+    /// bấm Thi thử có thể gặp CÙNG MỘT CÂU hai lần trong một đề (PickQuestions chỉ chống trùng theo Id), và câu từng sai
+    /// nhiều lần (nhiều bản làm lại) được bốc nhiều hơn câu khác. Giữ câu gốc làm đại diện vì độ khó đã hiệu chuẩn
+    /// (ItemCalibration) và nhãn hiểu nhầm nằm trên câu gốc; chỉ khi quiz gốc đã bị xoá mới dùng một bản sao.
+    /// Dùng chung cho đề thi thử và thử thách hằng ngày.
+    /// </summary>
+    public static List<Question> DistinctBySource(IEnumerable<Question> pool)
+        => pool
+            .GroupBy(q => q.SourceQuestionId ?? q.Id)
+            .Select(g => g.FirstOrDefault(q => q.SourceQuestionId == null) ?? g.First())
+            .ToList();
+
+    /// <summary>
     /// Chọn câu hỏi cho đề thi thử.
     ///
     /// ━━ THUẬT TOÁN: PHỦ ĐỀU CHỦ ĐỀ TRƯỚC, RỒI MỚI CÂN ĐỘ KHÓ ━━━━━━━━━━━━━━━━━━━━━━━━

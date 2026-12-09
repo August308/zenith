@@ -65,22 +65,43 @@ public class GenerateFlashcardsCommandHandler
             _logger?.LogWarning(ex, "GenerateFlashcardsCommandHandler: lỗi dịch vụ ngoài/đọc dữ liệu");
             return Result<List<FlashcardDto>>.Failure(ThongBaoAi.KhongGoiDuoc("tạo thẻ"));
         }
-        var cards = new List<Flashcard>();
+        List<(string Front, string Back)> theDoc;
         try
         {
-            // 🔧 (2026-09-03) `using` — JsonDocument mượn bộ đệm từ ArrayPool, không dispose
-            // thì bộ đệm không được trả lại pool. Sinh flashcard là đường chạy thường xuyên.
-            using var parsed = JsonDocument.Parse(json);
-            foreach (var item in parsed.RootElement.EnumerateArray())
-                cards.Add(new Flashcard { UserId = command.UserId, DocumentId = dto.DocumentId, Front = item.GetProperty("front").GetString() ?? "", Back = item.GetProperty("back").GetString() ?? "", NextReviewAt = DateTime.UtcNow, Interval = 1, EaseFactor = 2.5, Repetitions = 0 });
+            theDoc = DocThe(json);
         }
-        catch (Exception)
+        catch (JsonException ex)
         {
             // 🔧 (2026-10-04, đợt 22) Bản cũ dán nguyên ex.Message của System.Text.Json lên màn
             // hình ("Loi parse: '<' is an invalid start of a value…"). Người học không làm gì
             // được với câu đó; thứ họ cần biết là "bấm lại".
+            _logger?.LogWarning(ex, "GenerateFlashcardsCommandHandler: AI trả JSON không đọc được");
             return Result<List<FlashcardDto>>.Failure("AI trả về dữ liệu không đọc được. Bạn bấm tạo lại một lần nữa nhé.");
         }
+
+        // 🔧 (2026-12-09, đợt 50) Ba lỗi của bản cũ, cùng một chỗ:
+        //   ① AI trả mảng RỖNG (NormalizeToArray cũng trả "[]" khi JSON lệch khuôn) ⇒ báo XANH "Đã tạo 0 thẻ ghi nhớ"
+        //     mà không có thẻ nào. Luồng tạo quiz và luồng thẻ từ đoạn bôi đen đều báo lỗi ở trường hợp này; ở đây thì không.
+        //   ② Thẻ có mặt trước/mặt sau RỖNG vẫn được lưu ("?? \"\"") — thành thẻ trắng trong phiên ôn.
+        //   ③ Bấm tạo hai lần trên cùng tài liệu ⇒ hai thẻ cùng thuật ngữ cùng đến hạn. Luồng thẻ từ đoạn bôi đen đã bỏ
+        //     trùng theo mặt trước; dùng lại đúng cách đó.
+        if (theDoc.Count == 0)
+            return Result<List<FlashcardDto>>.Failure("AI chưa rút được thuật ngữ nào từ tài liệu này. Bấm tạo lại, hoặc chọn tài liệu khác.");
+
+        var daCo = new HashSet<string>(
+            (await _uow.Flashcards.GetByUserIdAsync(command.UserId, dto.DocumentId, ct)).Select(c => (c.Front ?? string.Empty).Trim()),
+            StringComparer.OrdinalIgnoreCase);
+        var cards = theDoc
+            .Where(t => daCo.Add(t.Front))   // Add trả false nếu đã có ⇒ bỏ cả trùng với thẻ cũ lẫn trùng trong chính lô này
+            .Select(t => new Flashcard
+            {
+                UserId = command.UserId, DocumentId = dto.DocumentId, Front = t.Front, Back = t.Back,
+                NextReviewAt = DateTime.UtcNow, Interval = 1, EaseFactor = 2.5, Repetitions = 0
+            })
+            .ToList();
+        if (cards.Count == 0)
+            return Result<List<FlashcardDto>>.Failure("Các thuật ngữ AI rút ra lần này đều đã có thẻ rồi — bấm tạo lại để lấy thuật ngữ khác.");
+        var soTrung = theDoc.Count - cards.Count;
 
         foreach (var card in cards) await _uow.Flashcards.AddAsync(card, ct);
         await _uow.SaveChangesAsync(ct);
@@ -96,6 +117,37 @@ public class GenerateFlashcardsCommandHandler
         var nowUtc = DateTime.UtcNow;
         return Result<List<FlashcardDto>>.Success(
             cards.Select(c => FlashcardMapper.ToDto(c, nowUtc)).ToList(),
-            "Đã tạo " + cards.Count + " thẻ ghi nhớ");
+            soTrung > 0
+                ? $"Đã tạo {cards.Count} thẻ ghi nhớ (bỏ {soTrung} thẻ trùng thuật ngữ đã có)"
+                : "Đã tạo " + cards.Count + " thẻ ghi nhớ");
+    }
+
+    /// <summary>
+    /// 🆕 (2026-12-09, đợt 50) Đọc mảng thẻ AI trả về thành các cặp (mặt trước, mặt sau) đã cắt khoảng trắng.
+    ///
+    /// Bỏ qua TỪNG MỤC hỏng (không phải đối tượng, thiếu trường, giá trị không phải chuỗi, chuỗi rỗng) thay vì loại cả lô:
+    /// bản cũ gọi GetProperty/GetString nên chỉ một thẻ thiếu "back" là cả 10 thẻ còn lại cũng mất. Gốc không phải mảng ⇒
+    /// danh sách rỗng. Chỉ ném JsonException khi chuỗi không phải JSON — người gọi đổi thành câu "bấm tạo lại".
+    /// </summary>
+    public static List<(string Front, string Back)> DocThe(string? json)
+    {
+        var ketQua = new List<(string Front, string Back)>();
+        using var taiLieu = JsonDocument.Parse(string.IsNullOrWhiteSpace(json) ? "[]" : json);
+        if (taiLieu.RootElement.ValueKind != JsonValueKind.Array) return ketQua;
+
+        foreach (var muc in taiLieu.RootElement.EnumerateArray())
+        {
+            if (muc.ValueKind != JsonValueKind.Object) continue;
+            var truoc = ChuoiCua(muc, "front");
+            var sau = ChuoiCua(muc, "back");
+            if (truoc.Length == 0 || sau.Length == 0) continue;
+            ketQua.Add((truoc, sau));
+        }
+        return ketQua;
+
+        static string ChuoiCua(JsonElement muc, string ten)
+            => muc.TryGetProperty(ten, out var giaTri) && giaTri.ValueKind == JsonValueKind.String
+                ? (giaTri.GetString() ?? string.Empty).Trim()
+                : string.Empty;
     }
 }

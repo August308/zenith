@@ -2401,6 +2401,49 @@ tạo quiz từ tài liệu mẫu, bộ cũ một-quiz gieo lại ngay) · `chec
 `HoiQuyDot47Tests.cs`, `HUONG-DAN-DEPLOY-RENDER.md`, `BAN-GIAO.md`, `DAY-LEN-GITHUB.cmd` (sửa lỗi cắt cụt do chính Claude gây ra
 ngày 30/11 + chặn chạy khi tiến trình test khác còn giữ DLL).
 
+### 6zd.9 🆕 Đợt 50 — rà soát toàn bộ mã + bấm thử bằng trình duyệt trước buổi báo cáo (09/12)
+
+August yêu cầu xem lại toàn bộ mã, **vừa xem vừa sửa**, cuối cùng rà lại lần nữa để mai báo cáo.
+
+**Cách rà (lặp lại được):** build + chạy test NGAY trong môi trường Claude (NuGet bị proxy chặn ⇒ lấy DLL từ `bin` của máy
+August, dựng csproj offline) — mốc ban đầu 1.973 + 93 xanh, trùng log 08/12 · `check_all.sh` · bộ phân tích .NET (Reliability/
+Usage/Security) · năm bộ quét tự viết: `asp-action`/`Url.Action`/`RedirectToAction` trỏ action có thật, `View("…")` có tệp,
+`getElementById` có id trong view, form POST có token chống CSRF, tên ô form khớp tham số action — tất cả sạch (cảnh báo nhầm đã
+kiểm tay) · đọc tay các luồng demo (đăng nhập, tài liệu, RAG/chat, quiz, thẻ, thi, gia sư, hub SignalR, middleware, Program.cs) ·
+**chạy app thật trong bộ nhớ** (SQLite + dịch vụ ngoài giả, như integration test) sau một reverse proxy Kestrel và mở **49 trang ×
+2 khổ (1366px, 390px)** bằng Chrome headless: 0 lỗi JS, 0 phản hồi 5xx · bấm thử luồng: làm quiz → nộp, lật + chấm thẻ, chat
+(AI lỗi và AI trả lời có trích dẫn), chuông, đổi sáng/tối, Ctrl+K, tạo thẻ, tạo quiz.
+
+| Mức | Lỗi | Nguyên nhân | Sửa |
+|---|---|---|---|
+| 🟡 | **Tải tệp tên có `#`, `&`, `+`, `%`, `?`, dấu phẩy… lên bị từ chối** ("Lập trình C#.pdf", "Hỏi & đáp.docx") — người dùng chỉ thấy "thử lại sau ít phút", thử lại vẫn hỏng | `CloudinaryStorageService` dán nguyên tên tệp vào public id; Cloudinary cấm `? & # \ % < > +` và khoảng trắng đầu/cuối | `TaoPublicId`: giữ chữ (mọi ngôn ngữ, chuẩn hoá NFC — tên tệp macOS là NFD) + số + `-_`, ký tự khác gộp thành `-`, cắt 80 ký tự, rỗng ⇒ `tep`, đuôi Guid như cũ. Áp cho cả tài liệu lẫn ảnh đại diện |
+| 🟡 | **Tài liệu xử lý hỏng hiện `ex.Message` tiếng Anh** ("Cohere embed API failed after 3 attempts", lỗi PdfPig) trên trang Tài liệu và thông báo | Đợt 43 thêm `ThongBaoAi` nhưng sót `DocumentProcessingJob` | `ThongBaoAi.XuLyTaiLieuHong(bước)`: bước 1 (tải tệp về) / bước 2 (đọc chữ — khuyên lưu lại tệp, không khuyên "Xử lý lại") / còn lại (AI, CSDL). Job ghi nhớ bước qua `BaoTienDoAsync`. Sửa luôn chú thích `[AutomaticRetry]` nói "catch ném lại" trong khi mã không ném |
+| 🟡 | **Tạo flashcard báo XANH "Đã tạo 0 thẻ"** khi AI trả rỗng; thẻ mặt trước/sau rỗng vẫn lưu; một thẻ thiếu trường làm mất cả lô; bấm hai lần ra thẻ trùng | `GenerateFlashcardsCommand` dùng `GetProperty(...) ?? ""`, không kiểm số thẻ | `DocThe(json)` bỏ từng mục hỏng; 0 thẻ ⇒ báo lỗi; bỏ trùng mặt trước với thẻ cũ cùng tài liệu và trong cùng lô (như luồng thẻ từ đoạn bôi đen); báo số thẻ bị bỏ |
+| 🟡 | **Đề Thi thử / Thử thách hôm nay có thể lặp cùng một câu** | Kho gom mọi quiz; bài làm lại và thử thách cũ là BẢN SAO (khác Id, cùng `SourceQuestionId`); đợt 5 chỉ loại đề thi thử cũ | `MockExamRules.DistinctBySource`: mỗi câu gốc một đại diện, ưu tiên chính câu gốc (giữ độ khó đã hiệu chuẩn); dùng ở cả hai handler |
+| 🟡 | **Nút ⧉ (sao chép) đè số trích dẫn ở dòng đầu câu trả lời** — bấm số nguồn thành bấm Sao chép (Playwright bắt được: "copy-btn intercepts pointer events") | Nút tuyệt đối ở góc phải trên, vẫn nhận cú bấm khi `opacity: 0`; chữ chạy tới mép | `.bubble.assistant:has(> .copy-btn) { padding-right: 36px; }` (đã thử khối float rỗng: Chrome không cộng float vào bề rộng tự co ⇒ câu ngắn gãy dòng — bỏ) · `sw.js` v44 |
+| 🟡 | **Mở lại phiên chat: mọi câu hỏi cũ cao gấp đôi** (104px so với 49px), chữ lọt giữa hai dòng trống | `.bubble.user` là `white-space: pre-wrap`; Razor để xuống dòng + thụt lề quanh `@msg.Content` | `_ChatPanel.cshtml`: bong bóng người dùng vẽ sát nội dung (`<div class="bubble user">@msg.Content</div>`) |
+| 🟢 | Gửi thư hỗ trợ rỗng bằng form thường (khi JS hỏng) quay lại trang im lặng | Thiếu `TempData["Error"]` ở nhánh không phải JSON | Thêm ở `SupportController.Send` và `AdminSupportController.Send` |
+| 🟢 | `GetChatPageQuery` không chuyển `ct` cho hai handler con (CA2016) | — | Chuyển `ct` |
+
+**Đã xem và KHÔNG sửa (có lý do):** hai quiz-handler bỏ qua mục JSON hỏng theo kiểu khác nhau (tạo quiz loại cả lô) — bộ lọc
+`QuestionQualityValidator` phía sau đã chặn câu sai; `ReminderController.Index/ApplySuggestion` lặp lại thân `ThuThapDuLieuAsync` —
+chỉ là trùng mã, sửa ngay trước buổi báo cáo không đáng rủi ro; `ForgotPassword` không `Trim()` email — ô `type="email"` của trình
+duyệt đã cắt khoảng trắng.
+
+**Test mới:** `Dot50Tests` (17, hàm thuần: câu báo theo bước không lộ tên nhà cung cấp, `DocThe` bỏ từng mục hỏng, gộp kho theo câu
+gốc + 50 đề không lặp câu) · `HoiQuyDot50Tests` (14: job hỏng ở bước 1 và bước 2 ghi đúng câu tiếng Việt, tạo thẻ khi AI trả rỗng /
+thẻ rỗng / trùng, public id với 6 tên tệp có ký tự cấm + NFD + tên dài, lịch sử chat không có khoảng trắng quanh câu hỏi, gửi thư
+rỗng có thông báo). Đã chạy các test tích hợp mới trên MÃ CŨ: 6 ca đỏ đúng lỗi (job hỏng bước 1, bước 2, tạo thẻ khi AI trả mảng
+rỗng, tạo thẻ rỗng/trùng, lịch sử chat, thư rỗng); ca hàm thuần, gộp kho và public id kiểm hàm MỚI nên không chạy được trên mã cũ.
+
+**Đã kiểm:** build 0 lỗi · **1.990 + 107 test** xanh · `check_all.sh` sạch · 49 trang × 2 khổ + các luồng bấm thử: 0 lỗi JS.
+**Tệp:** `ThongBaoAi.cs`, `GenerateFlashcardsCommand.cs`, `GetChatPageQuery.cs`, `MockExamRules.cs`, `GenerateMockExamCommand.cs`,
+`GenerateDailyChallengeCommand.cs`, `DocumentProcessingJob.cs`, `CloudinaryStorageService.cs`, `SupportController.cs`,
+`AdminSupportController.cs`, `_ChatPanel.cshtml`, `zenith-ui.css`, `sw.js` (v44), mới `Dot50Tests.cs` + `HoiQuyDot50Tests.cs`;
+`README.md` (số test), `BAN-GIAO.md`, `DAY-LEN-GITHUB.cmd` (lời commit — ba lần đẩy 02/12, 03/12, 08/12 đều mang nhầm lời
+"Dot 45 + 46 + 47"). Không migration.
+**Báo cáo ĐACN cần sửa theo:** số test ở chương 3 (Bảng 3.7–3.8) đổi 1.973 → **1.990** và 93 → **107**.
+
 ### 6zd.8 🆕 Đợt 49 — rà soát BE → FE và bỏ nốt chữ thừa (07/12)
 
 August yêu cầu rà toàn bộ từ backend tới giao diện và xem chữ thừa đã bỏ hết chưa; sau khi nhận danh sách, chọn **"sửa tất cả"**.

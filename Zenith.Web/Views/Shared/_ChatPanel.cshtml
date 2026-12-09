@@ -54,6 +54,16 @@
             : null;
 
         <div class="message-group @role">
+            @if (role == "user")
+            {
+                @* 🔧 (2026-12-09, đợt 50) Bong bóng câu hỏi vẽ SÁT nội dung. .bubble.user dùng white-space: pre-wrap (giữ xuống dòng
+                   người dùng gõ), nên xuống dòng + thụt lề của mã Razor quanh @msg.Content cũng hiện ra: mở lại một phiên chat là mọi
+                   câu hỏi cũ thành khối cao gấp đôi, chữ lọt thỏm giữa hai dòng trống (bong bóng do JS vẽ lúc vừa gửi thì gọn — hai
+                   cách vẽ lệch nhau). Câu hỏi không có nguồn, không có kiểm chứng, không có nút sao chép nên không cần phần dưới. *@
+                <div class="bubble user">@msg.Content</div>
+            }
+            else
+            {
             <div class="bubble @role" data-sources="@nguonAttr">
                 @* 🆕 (2026-08-25) Nút copy — chỉ bubble AI, ♻️ cùng class .copy-btn mà
                    appendBubble() dùng cho tin nhắn mới gửi trong phiên, để 1 listener
@@ -124,6 +134,7 @@
                     </details>
                 }
             </div>
+            }
             <span class="bubble-time">@time</span>
         </div>
     }

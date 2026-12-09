@@ -1583,6 +1583,12 @@ mark.td-evidence { background: var(--tdm-evidence); color: inherit; border-radiu
 .bubble.assistant:hover .copy-btn, .copy-btn:focus-visible { opacity: 1; }
 .copy-btn:hover { background: var(--bg-hover); color: var(--text-primary); }
 .copy-btn.copied { color: var(--success); opacity: 1; }
+/* 🔧 (2026-12-09, đợt 50) Nút ⧉ nằm tuyệt đối ở góc phải trên và vẫn nhận cú bấm khi đang mờ (opacity 0), còn dòng chữ đầu
+   chạy tràn tới mép phải ⇒ số trích dẫn / chữ cuối dòng đầu nằm DƯỚI nút: bấm số nguồn hoá ra bấm "Sao chép", bôi đen cũng
+   không được (bắt được khi bấm thử bằng Playwright). Chừa lề phải đủ cho nút (6px + 26px + 4px) ở ĐÚNG những bong bóng có nút:
+   padding được tính vào bề rộng tự co nên câu trả lời ngắn không bị gãy dòng (đã thử khối float rỗng — Chrome không cộng nó
+   vào bề rộng tự co, câu ngắn xuống dòng). Lời chào không có nút ⧉ nên giữ lề cũ. Trình duyệt chưa có :has() giữ cách cũ. */
+.bubble.assistant:has(> .copy-btn) { padding-right: 36px; }
 .bubble-sources { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border); font-size: var(--fs-xs); color: var(--text-muted); white-space: normal; }
 .source-chip { display: inline-flex; align-items: center; height: 24px; padding: 0 9px; border-radius: var(--radius-full); background: var(--bg-tertiary); border: 1px solid var(--border); color: var(--text-secondary); font-size: var(--fs-2xs); font-weight: 550; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .source-chip-btn { cursor: pointer; }

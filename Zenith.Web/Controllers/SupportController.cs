@@ -72,7 +72,13 @@ public class SupportController : ZenithControllerBase
         var t = await Uow.SupportThreads.GetByIdAsync(id, ct);
         if (t == null || t.UserId != userId) return NotFound();
         var loi = SupportRules.Validate(null, body, false);
-        if (loi.Count > 0) return LaJson() ? BadRequest(new { error = string.Join(" ", loi) }) : RedirectToAction(nameof(Thread), new { id });
+        // 🔧 (2026-12-09, đợt 50) Đường form thường (khi JS hỏng) trước đây quay lại trang mà không nói gì — người dùng tưởng đã gửi.
+        if (loi.Count > 0)
+        {
+            if (LaJson()) return BadRequest(new { error = string.Join(" ", loi) });
+            TempData["Error"] = string.Join(" ", loi);
+            return RedirectToAction(nameof(Thread), new { id });
+        }
 
         var msg = await SupportMessaging.AppendAsync(Uow, _hub, t, userId, fromAdmin: false, body!.Trim(), CurrentUserEntity?.FullName ?? "Sinh viên", ct);
         return LaJson() ? Json(msg) : RedirectToAction(nameof(Thread), new { id });

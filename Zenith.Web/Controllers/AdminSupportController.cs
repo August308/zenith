@@ -58,7 +58,13 @@ public class AdminSupportController : AdminControllerBase
         if (t == null) return NotFound();
         var loi = SupportRules.Validate(null, body, false);
         var laJson = Request.IsBackgroundFetch();
-        if (loi.Count > 0) return laJson ? BadRequest(new { error = string.Join(" ", loi) }) : Redirect($"/admin/support/{id}");
+        // 🔧 (2026-12-09, đợt 50) Như SupportController.Send: đường form thường phải báo lỗi, không quay lại trang im lặng.
+        if (loi.Count > 0)
+        {
+            if (laJson) return BadRequest(new { error = string.Join(" ", loi) });
+            TempData["Error"] = string.Join(" ", loi);
+            return Redirect($"/admin/support/{id}");
+        }
         var msg = await SupportMessaging.AppendAsync(Uow, _hub, t, CurrentUser.UserId!.Value, fromAdmin: true, body!.Trim(), "Admin · " + (CurrentUserEntity?.FullName ?? ""), ct);
         return laJson ? Json(msg) : Redirect($"/admin/support/{id}");
     }

@@ -42,6 +42,10 @@ public class GenerateDailyChallengeCommandHandler
             if (full != null) pool.AddRange(full.Questions);
         }
 
+        // 🔧 (2026-12-09, đợt 50) Thử thách cũ, bài làm lại và đề thi thử đều là bản sao câu gốc — gộp theo câu gốc để
+        // 5 câu hôm nay không có câu lặp, và câu từng sai nhiều lần không được bốc nhiều hơn. Xem MockExamRules.DistinctBySource.
+        pool = MockExamRules.DistinctBySource(pool);
+
         if (pool.Count == 0)
             return Result<Guid>.Failure("Chưa có câu hỏi nào để tạo thử thách — hãy tạo quiz trước");
 

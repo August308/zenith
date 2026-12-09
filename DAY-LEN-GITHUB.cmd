@@ -80,17 +80,16 @@ rem 🔧 (2026-12-02, đợt 47) Khối commit + push phía trên từng bị M�
 rem ":viet_loi_commit" và khớp nhầm vào dòng "call :viet_loi_commit" (chuỗi con), nên cắt bỏ từ đó tới nhãn. Hậu quả:
 rem "call" không thấy nhãn, tệp chạy thẳng tới "exit /b 0" và tự đóng — không commit, không push, không báo lỗi.
 :viet_loi_commit
-> "%TEMP%\zenith-msg.txt" echo Dot 45 + 46 + 47: chong gian lan diem, phan tich diem yeu ban hoan thien, san sang cham online
+> "%TEMP%\zenith-msg.txt" echo Dot 50: ra soat toan bo ma truoc buoi bao cao - sua 6 loi nghiep vu/giao dien, them 31 test
 >> "%TEMP%\zenith-msg.txt" echo.
->> "%TEMP%\zenith-msg.txt" echo Dot 45: chan farm XP bang nop lai, chan do dap an bai thich ung (migration Dot45ChongGianLan).
->> "%TEMP%\zenith-msg.txt" echo Dot 46: lop bang chung hoc (lan dau / gap lai / trong ngay, cau goc); mot thuoc do muc nam + muc Chua chac;
->> "%TEMP%\zenith-msg.txt" echo doan bua theo kiem dinh nhi thuc, khong gan oan nguoi gioi lam nhanh; tu bao do chac chan; nhan hieu nham;
->> "%TEMP%\zenith-msg.txt" echo FSRS theo chu de; yeu to Thuoc dap an; viec nen lam ngay + du bao diem; Admin - Mo hinh diem yeu
->> "%TEMP%\zenith-msg.txt" echo (AUC/LogLoss/Brier/ECE + hoc sinh mo phong). Migration Dot46BangChungHoc. sw.js v39.
->> "%TEMP%\zenith-msg.txt" echo Dot 47: tai khoan thu nghiem moi vai tro tu tao luc khoi dong (DemoAccounts__*) kem du lieu mau 30 ngay
->> "%TEMP%\zenith-msg.txt" echo va khoa hoc mau; chan Xu ly lai tai lieu khong co tep goc; README theo yeu cau nop bai;
->> "%TEMP%\zenith-msg.txt" echo database/schema.sql; quet khoa API toan bo lich su truoc khi day. Khong migration moi.
+>> "%TEMP%\zenith-msg.txt" echo - Tai tep ten co #, dau phay, dau cong... bi Cloudinary tu choi: loc ky tu public id (TaoPublicId).
+>> "%TEMP%\zenith-msg.txt" echo - Tai lieu xu ly hong hien loi tieng Anh: cau bao tieng Viet theo buoc hong (ThongBaoAi.XuLyTaiLieuHong).
+>> "%TEMP%\zenith-msg.txt" echo - Tao flashcard: bao loi khi AI tra rong, bo the rong, bo the trung thuat ngu.
+>> "%TEMP%\zenith-msg.txt" echo - Thi thu va Thu thach hom nay khong con lap cau (gop kho theo cau goc).
+>> "%TEMP%\zenith-msg.txt" echo - Nut Sao chep khong de so trich dan; cau hoi cu trong lich su chat khong con cao gap doi.
+>> "%TEMP%\zenith-msg.txt" echo - Gui thu ho tro rong bang form co thong bao loi; GetChatPageQuery chuyen ct.
+>> "%TEMP%\zenith-msg.txt" echo Test: 1.990 + 107. sw.js v44. Khong migration.
 >> "%TEMP%\zenith-msg.txt" echo.
 >> "%TEMP%\zenith-msg.txt" echo Co-Authored-By: Claude Opus 5.5 ^<noreply@anthropic.com^>
->> "%TEMP%\zenith-msg.txt" echo Claude-Session: https://claude.ai/code/session_01NTxmemvUenGw6KawoDEbsK
+>> "%TEMP%\zenith-msg.txt" echo Claude-Session: https://claude.ai/code/session_01NTxmek5ekXLT2R8ZD2BG4K
 exit /b 0

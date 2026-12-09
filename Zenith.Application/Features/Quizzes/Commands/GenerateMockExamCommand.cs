@@ -59,6 +59,10 @@ public class GenerateMockExamCommandHandler
             pool.AddRange(full.Questions);
         }
 
+        // 🔧 (2026-12-09, đợt 50) Bản sao từ bài làm lại / thử thách hằng ngày cùng câu gốc ⇒ chỉ giữ một câu, để một đề
+        // không có câu lặp và số câu báo "trong kho" là số câu THẬT khác nhau. Xem MockExamRules.DistinctBySource.
+        pool = MockExamRules.DistinctBySource(pool);
+
         if (pool.Count < MockExamRules.MinQuestions)
             return Result<Guid>.Failure(
                 $"Cần ít nhất {MockExamRules.MinQuestions} câu hỏi trong kho để tạo đề thi thử — " +

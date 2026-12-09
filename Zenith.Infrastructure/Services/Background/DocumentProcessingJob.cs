@@ -74,15 +74,28 @@ public class DocumentProcessingJob
     /// hoặc tải lên lần nữa. Hub thông báo đã có sẵn, chỉ thiếu người gửi.
     ///
     /// NotifyUserAsync tự nuốt lỗi SignalR, nên lời gọi này không bao giờ làm hỏng việc xử lý.
+    ///
+    /// 🔧 (2026-12-09, đợt 50) Ghi nhớ luôn bước đang chạy vào <see cref="_buocDangChay"/>: khối catch cuối hàm cần biết
+    /// hỏng ở bước nào để chọn câu báo cho người dùng (ThongBaoAi.XuLyTaiLieuHong) thay vì dán ex.Message.
     /// </summary>
     private Task BaoTienDoAsync(Zenith.Domain.Entities.Document doc, int buoc, string nhan)
-        => _notify.NotifyUserAsync(doc.UserId, "DocumentProgress", new
+    {
+        _buocDangChay = buoc;
+        return _notify.NotifyUserAsync(doc.UserId, "DocumentProgress", new
         {
             documentId = doc.Id,
             step = buoc,
             total = TongSoBuoc,
             label = nhan
         });
+    }
+
+    /// <summary>
+    /// 🆕 (2026-12-09, đợt 50) Bước đang chạy (0 = chưa bắt đầu: còn ở phần dọn chỉ mục cũ). Trường của đối tượng là đủ:
+    /// Hangfire dựng một DocumentProcessingJob mới trong phạm vi DI riêng cho MỖI lượt chạy, không dùng chung giữa hai
+    /// tài liệu.
+    /// </summary>
+    private int _buocDangChay;
 
     private bool DescribeImagesEnabled =>
         !bool.TryParse(_config["Documents:DescribeImages"], out var bat) || bat;
@@ -104,6 +117,11 @@ public class DocumentProcessingJob
     /// MƯỜI lần — mà bản thân lời gọi embedding lại có sẵn 3 lần thử, thành ra tối đa 30 lượt
     /// tính phí cho đúng một tài liệu. Hai lần là đủ để vượt qua một trục trặc mạng thoáng qua;
     /// hỏng quá hai lần thì đó là hỏng thật, và tài liệu đã được đánh dấu Failed kèm lý do.
+    ///
+    /// 🔧 (2026-12-09, đợt 50) Ghi chú cho đúng mã hiện tại: khối catch cuối hàm KHÔNG còn ném lại (nó ghi Failed, dọn
+    /// vector và báo người dùng), nên lượt chạy hỏng kết thúc "thành công" trong mắt Hangfire và không có lần chạy lại
+    /// tự động nào. Thuộc tính này giữ làm lưới an toàn cho lỗi lọt ra ngoài khối try (ví dụ nạp tài liệu ở dòng đầu).
+    /// Người dùng thử lại bằng nút "Xử lý lại".
     /// </summary>
     [AutomaticRetry(Attempts = 2, OnAttemptsExceeded = AttemptsExceededAction.Fail)]
     public async Task ProcessAsync(Guid documentId)
@@ -410,7 +428,11 @@ public class DocumentProcessingJob
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Failed to process document {Id}", documentId);
+            _logger.LogError(ex, "Failed to process document {Id} (bước {Step}/{Total})", documentId, _buocDangChay, TongSoBuoc);
+
+            // 🔧 (2026-12-09, đợt 50) Người dùng đọc câu báo theo bước hỏng, KHÔNG đọc ex.Message (tiếng Anh, lộ tên nhà
+            // cung cấp — xem ThongBaoAi.XuLyTaiLieuHong). Lỗi gốc đầy đủ đã nằm ở dòng nhật ký ngay trên.
+            var loiChoNguoiDung = Zenith.Application.Common.ThongBaoAi.XuLyTaiLieuHong(_buocDangChay);
 
             // 🆕 (2026-10-21, đợt 25) Dọn các vector của lượt hỏng (xem diemDaGhi ở đầu hàm).
             if (diemDaGhi.Count > 0)
@@ -445,7 +467,7 @@ public class DocumentProcessingJob
                 if (docLoi != null)
                 {
                     docLoi.Status = DocumentStatus.Failed;
-                    docLoi.ErrorMessage = ex.Message;
+                    docLoi.ErrorMessage = loiChoNguoiDung;
                     await _uow.Documents.UpdateAsync(docLoi);
                     await _uow.SaveChangesAsync();
                 }
@@ -461,7 +483,7 @@ public class DocumentProcessingJob
 
             // Thông báo nằm NGOÀI khối try trên: dù ghi trạng thái có hỏng thì người dùng vẫn
             // phải được biết là tài liệu này đã thất bại, thay vì nhìn vòng quay vô tận.
-            try { await _notify.NotifyDocumentFailedAsync(doc.UserId, doc.Id, ex.Message); }
+            try { await _notify.NotifyDocumentFailedAsync(doc.UserId, doc.Id, loiChoNguoiDung); }
             catch (Exception exBao) { _logger.LogWarning(exBao, "Document {Id}: không gửi được thông báo lỗi", documentId); }
         }
     }

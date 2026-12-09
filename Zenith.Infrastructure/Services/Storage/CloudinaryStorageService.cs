@@ -49,7 +49,7 @@ public class CloudinaryStorageService : IStorageService
         {
             File     = new FileDescription(fileName, stream),
             Folder   = folder,
-            PublicId = Path.GetFileNameWithoutExtension(fileName) + "_" + Guid.NewGuid().ToString("N"),
+            PublicId = TaoPublicId(fileName),   // 🔧 (2026-12-09, đợt 50) không dán thẳng tên tệp — xem TaoPublicId
         };
 
         // 🔧 (2026-09-04) ĐỔI TỪ Task.Run(() => Upload(...)) SANG UploadAsync THẬT.
@@ -81,6 +81,39 @@ public class CloudinaryStorageService : IStorageService
             throw new Exception("Cloudinary không trả về SecureUrl dù không báo lỗi");
 
         return result.SecureUrl.ToString();
+    }
+
+    /// <summary>Độ dài tối đa phần lấy từ tên tệp trong public id (Cloudinary cho cả đường dẫn tối đa 255 ký tự).</summary>
+    public const int MaxTenTrongPublicId = 80;
+
+    /// <summary>
+    /// 🆕 (2026-12-09, đợt 50) Public id cho tệp tải lên: phần tên tệp đã lọc ký tự + "_" + Guid.
+    ///
+    /// ━━ VÌ SAO ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    /// Bản cũ dán NGUYÊN tên tệp vào public id. Tài liệu Upload API của Cloudinary ghi public id không được chứa
+    /// ? &amp; # \ % &lt; &gt; + và không được bắt đầu hay kết thúc bằng dấu cách — nên "Lập trình C#.pdf", "Hỏi &amp; đáp.pdf",
+    /// "Chương 1+2.docx" bị Cloudinary từ chối, người học chỉ thấy "Không tải được tệp lên. Hãy thử lại sau ít phút" và
+    /// thử lại bao nhiêu lần cũng vậy. Tên quá dài còn vượt trần 255 ký tự của cả đường dẫn.
+    ///
+    /// Cách lọc: giữ chữ cái (mọi ngôn ngữ — tên tiếng Việt vẫn đọc được trong kho Cloudinary) và chữ số, cùng "-" và
+    /// "_"; mọi ký tự khác (dấu cách, dấu câu, ký tự cấm) gộp thành MỘT dấu "-". Chuẩn hoá về dạng dựng sẵn (NFC) trước,
+    /// vì tên tệp từ macOS là dạng tổ hợp (NFD): dấu thanh khi đó là ký tự riêng, không phải chữ cái, và sẽ bị cắt mất.
+    /// Guid ở đuôi giữ public id duy nhất như cũ; tên tệp GỐC vẫn đi kèm FileDescription và tiêu đề tài liệu không đổi.
+    /// </summary>
+    public static string TaoPublicId(string? fileName)
+    {
+        var goc = Path.GetFileNameWithoutExtension(fileName ?? string.Empty)
+            .Normalize(System.Text.NormalizationForm.FormC);
+        var sb = new System.Text.StringBuilder(goc.Length);
+        foreach (var c in goc)
+        {
+            if (char.IsLetterOrDigit(c) || c == '-' || c == '_') sb.Append(c);
+            else if (sb.Length > 0 && sb[^1] != '-') sb.Append('-');
+        }
+        var ten = sb.ToString().Trim('-', '_');
+        if (ten.Length > MaxTenTrongPublicId) ten = ten[..MaxTenTrongPublicId].TrimEnd('-', '_');
+        if (ten.Length == 0) ten = "tep";
+        return ten + "_" + Guid.NewGuid().ToString("N");
     }
 
     public async Task DeleteAsync(string publicId, CancellationToken ct = default)

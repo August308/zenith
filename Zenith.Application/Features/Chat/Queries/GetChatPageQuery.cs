@@ -65,7 +65,9 @@ public class GetChatPageQueryHandler
     /// </summary>
     public async Task<Result<ChatPageDto>> HandleAsync(GetChatPageQuery query, CancellationToken ct = default)
     {
-        var sessions = (await _sessions.HandleAsync(new GetChatSessionsQuery { UserId = query.UserId })).Data ?? new List<ChatSessionDto>();
+        // 🔧 (2026-12-09, đợt 50) Chuyển `ct` cho hai handler con (danh sách phiên, lịch sử tin nhắn) — trước đây chỉ các
+        // truy vấn trực tiếp ở dưới nhận ct, nên người dùng rời trang giữa chừng thì hai truy vấn này vẫn chạy hết (CA2016).
+        var sessions = (await _sessions.HandleAsync(new GetChatSessionsQuery { UserId = query.UserId }, ct)).Data ?? new List<ChatSessionDto>();
 
         // Chưa chọn phiên cụ thể: dùng phiên gần nhất trùng PHẠM VI (tài liệu + khoá), KHÔNG lấy phiên Socratic —
         // mở /chat trần mà nhặt lại phiên hỏi ngược của hôm qua là trái ý người học (lịch sử: đợt 5, đợt 23).
@@ -105,7 +107,7 @@ public class GetChatPageQueryHandler
             sessions.Insert(0, current);
         }
 
-        var tinNhan = (await _history.HandleAsync(new GetChatHistoryQuery { SessionId = current.Id, UserId = query.UserId })).Data
+        var tinNhan = (await _history.HandleAsync(new GetChatHistoryQuery { SessionId = current.Id, UserId = query.UserId }, ct)).Data
                       ?? new List<ChatMessageDto>();
         var trang = new ChatPageDto { Sessions = sessions, Current = current, Messages = tinNhan };
         await DungPhamViAsync(trang, query, ct);
