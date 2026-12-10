@@ -79,7 +79,8 @@ public static class StudyPlanBuilder
         double? PreviousAccuracyPercent = null,
         Guid? DocumentId = null,
         string? DocumentTitle = null,
-        double? AdjustedPercent = null)
+        double? AdjustedPercent = null,
+        bool IsConfident = true)
     {
         /// <summary>Con số dùng để QUYẾT ĐỊNH. Không có bản hiệu chỉnh thì lùi về tỉ lệ thô.</summary>
         public double DecisionPercent => AdjustedPercent ?? AccuracyPercent;
@@ -100,7 +101,11 @@ public static class StudyPlanBuilder
         foreach (var signal in signals)
         {
             // ── Nguyên tắc ① — bỏ qua chủ đề dữ liệu mỏng ──────────────────────────────────
-            if (signal.TotalQuestions < MinQuestionsForConfidence)
+            // 🔧 (2026-12-10, đợt 51) Thêm cổng IsConfident — CÙNG luật "đủ chứng cứ" với radar, nhãn mức và hồ sơ điểm yếu
+            // (MasteryEstimate: trọng số hiệu dụng sau khi giảm theo thời gian). Chỉ đếm "≥ 3 câu" thì 3 câu làm từ 11 ngày
+            // trước vẫn lọt vào: bấm thử thấy "Chuan hoa ~11% — phần nền chưa vững" đứng ĐẦU kế hoạch, trong khi radar và
+            // danh sách chi tiết ngay bên dưới ghi "Chưa rõ" cho chính chủ đề đó. Mặc định true để nơi gọi cũ không đổi.
+            if (signal.TotalQuestions < MinQuestionsForConfidence || !signal.IsConfident)
             {
                 plan.SkippedThinDataTopics++;
                 continue;
@@ -126,11 +131,13 @@ public static class StudyPlanBuilder
             {
                 Topic = signal.Topic,
                 AccuracyPercent = signal.AccuracyPercent,
+                EstimatePercent = signal.DecisionPercent,
                 TotalQuestions = signal.TotalQuestions,
                 WrongCount = Math.Max(0, signal.TotalQuestions - signal.CorrectCount),
                 Priority = Priority(signal.DecisionPercent, daysSince, delta),
                 Action = ChooseAction(signal.DecisionPercent, daysSince),
-                Reason = Reason(signal.Topic, signal.DecisionPercent, daysSince, delta, signal.AccuracyPercent),
+                // 🔧 (đợt 51) Câu lý do nói CÙNG con số với radar và hồ sơ (ước lượng) — xem StudyPlanItemDto.EstimatePercent.
+                Reason = Reason(signal.Topic, signal.DecisionPercent, daysSince, delta),
                 DocumentId = signal.DocumentId,
                 DocumentTitle = signal.DocumentTitle,
                 DeltaVsPrevious = delta,

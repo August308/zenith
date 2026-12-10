@@ -2401,6 +2401,49 @@ tạo quiz từ tài liệu mẫu, bộ cũ một-quiz gieo lại ngay) · `chec
 `HoiQuyDot47Tests.cs`, `HUONG-DAN-DEPLOY-RENDER.md`, `BAN-GIAO.md`, `DAY-LEN-GITHUB.cmd` (sửa lỗi cắt cụt do chính Claude gây ra
 ngày 30/11 + chặn chạy khi tiến trình test khác còn giữ DLL).
 
+### 6zd.10 🆕 Đợt 51 — rà riêng chức năng ĐIỂM YẾU (10/12, sáng ngày bảo vệ)
+
+August gửi ảnh trang Điểm yếu trên web thật và hỏi "có thật sự hoạt động không", rồi yêu cầu làm phần này thật tốt và kiểm
+lại toàn bộ. **Cách rà:** đối chiếu từng con số trên ảnh với code tính ra nó · dựng một tài khoản MÔ PHỎNG đúng dữ liệu
+trên ảnh (câu cũ nhãn không dấu, không ghi giờ; câu mới có dấu, có ghi giờ; ảnh chụp cũ tách đôi chủ đề) trong app chạy
+bộ nhớ + Chrome headless · bấm hết trang Điểm yếu (hai nút AI, gói ôn thi, xu hướng) và **đi hết vòng chữa** (mở ca → giảng
+→ kiểm câu mới → kết quả → trang Điểm yếu cập nhật) · ảnh sáng/tối/điện thoại 390px.
+
+| Mức | Lỗi | Nguyên nhân | Sửa |
+|---|---|---|---|
+| 🔴 | **Vòng chữa không bao giờ qua được bước kiểm** — đúng 5/5 câu vẫn "Chưa đạt — chưa đúng được ở 2 dạng câu, chưa làm đúng câu vận dụng"; "Khắc phục bền (0 ca)" mãi | Kho chữa là quiz `IsAdaptive`; từ **đợt 45** `SubmitQuiz` chấm bài thích ứng theo tiến trình máy chủ ở `QuizStart` và bỏ đáp án trình duyệt gửi. Lượt kiểm của vòng chữa không qua bộ máy thích ứng ⇒ tiến trình rỗng ⇒ 0 câu được chấm. Test đợt 44 dùng quiz THƯỜNG làm kho nên không lộ | `RemediationService.GhiTienTrinhKiemAsync`: trước khi chấm, máy chủ ghi đáp án của ĐÚNG các câu đã hỏi (`PendingCheckJson`) vào mốc bắt đầu (mất mốc thì tạo mốc lùi đúng số giây). Luật chống sửa đáp án của bài thích ứng thật giữ nguyên |
+| 🟠 | Radar có **cả "Truy van SQL" ≈100% lẫn "Truy vấn SQL" 0%**, "Chi muc"/"Chỉ mục"…; "10 chủ đề" thật ra ~6; "yếu nhất 0%" chỉ tính 8 câu mới | Câu sinh trước đợt 47 mang nhãn không dấu (đợt 47 chỉ sửa prompt cho câu MỚI); `TopicCanonicalizer.Key` giữ dấu. Thêm: "hoá"/"hóa", "khoá"/"khóa" là hai kiểu đặt dấu — FormC KHÔNG gộp được như chú thích cũ tưởng | Tầng ③: khi ĐÚNG MỘT nhãn không dấu thì so thêm bản bỏ dấu của cả hai (hai nhãn đều có dấu thì không — "Khoá học"/"Khoa học" vẫn khác). Tầng ④: Key đưa kiểu đặt dấu cũ (òa, úy…) về kiểu mới. Nhãn hiển thị ưu tiên bản có dấu |
+| 🟠 | Tiêu đề "**Bạn yếu chủ yếu vì vội — không phải vì chưa học**" ngay trên dòng "Chưa nắm: sai 4/5 câu dễ" | "Vội" chấm 100 điểm từ 2/2 câu sai CÓ GHI GIỜ (6 câu sai, 4 câu không có số liệu giờ), thắng "Chưa nắm" 80 | Vội chấm trên TẤT CẢ câu sai (câu không có giờ = không có bằng chứng vội); câu bằng chứng nói rõ bao nhiêu câu không có số liệu. "— không phải vì chưa học" chỉ nói khi không chủ đề yếu nào có dấu hiệu Chưa nắm ≥ 35. Kết luận đọc trọn câu ("chưa nắm phần nền", "làm vội"…) |
+| 🟠 | Cùng "Truy vấn SQL": hồ sơ ghi **~0%**, "Việc nên làm tiếp theo" ghi **25%** | Đợt 19 cho thẻ việc hiện tỉ lệ thô để khớp radar thô; đợt 46 đổi radar sang ước lượng mà quên thẻ việc | `StudyPlanItemDto.EstimatePercent` — số lớn, màu, câu lý do dùng ước lượng; dòng phụ "Đúng x/y câu lần đầu gặp" (đếm tay được) |
+| 🟡 | "Việc nên làm" xếp "Chuan hoa ~11%" lên ĐẦU trong khi radar/chi tiết ghi "Chưa rõ" cho chính nó | Kế hoạch chỉ đòi ≥ 3 câu; radar đòi đủ chứng cứ (trọng số giảm theo thời gian) | `TopicSignal.IsConfident` — cùng cổng với radar |
+| 🟡 | Radar vẽ chủ đề 1–2 câu ở 100 hoặc 0; "Yếu nhất" có thể rơi vào chủ đề "Chưa rõ" | Vẽ mọi chủ đề | Chủ đề chưa đủ chứng cứ: trục giữ, không có điểm, nhãn "(chưa đủ dữ liệu)" nhạt hơn + dòng "x/y chủ đề đủ dữ liệu để vẽ"; nhãn vừa khung ở 390px |
+| 🟡 | Xu hướng báo "**Tụt nhiều nhất: −44%**" cho chủ đề chưa từng đo được; sau khi gộp nhãn sẽ hiện mũi tên "↑ 30%" bịa | Ảnh chụp lưu cả chủ đề "100% từ 2 câu"; ảnh cũ còn tách đôi chủ đề | Ảnh chụp chỉ lưu chủ đề đủ chứng cứ. Xu hướng gom khoá qua bộ gom (ảnh còn hai mảnh thì bỏ điểm đó); kế hoạch + báo cáo tuần so mốc cũ qua `TopicCanonicalizer.TryPreviousScore` (chỉ nhận khi đúng MỘT khoá khớp) |
+| 🟡 | Vừa "Đạt tạm — kiểm lại ngày mai", ô "Việc nên làm ngay" lại khuyên "**Chữa hiểu nhầm «Truy vấn SQL»**" | Ca "Đạt tạm" không tính là đang chữa (đúng) nên rơi xuống nhánh "chủ đề yếu" | Bỏ chủ đề đã có ca khỏi nhánh đó; chỉ còn ca chờ ⇒ "Chờ kiểm lại «X» — 10:42 11/12" |
+| 🟢 | Giảng đủ 3 cách vẫn hiện "Giảng theo cách khác" — bấm chỉ sinh lại "cách 3" (tốn lượt AI) | Máy chủ kẹp ở cách 3 | Ẩn nút, thay bằng một dòng dẫn sang phần kiểm |
+
+**Đã xem và KHÔNG sửa:** nhãn chỉ có bản KHÔNG dấu (vd. "Mo hinh quan he" khi chưa có câu mới nào cùng chủ đề) vẫn hiện
+không dấu — không có nguồn đáng tin để tự thêm dấu; sẽ tự đổi khi có câu mới có dấu. Ảnh chụp cũ (trước đợt 51) vẫn chứa
+điểm của chủ đề chưa đủ dữ liệu — biểu đồ xu hướng có thể lệch ở các điểm cũ đó cho tới khi có ảnh mới. Chrome ghi
+"Transition was aborted… ViewTransition opt-in disabled" khi chuyển trang sau form POST — lỗi nội bộ của hiệu ứng chuyển
+trang (`@view-transition`), trang vẫn chuyển bình thường, có từ trước, không liên quan điểm yếu.
+
+**Test mới:** `Dot51Tests` (25: gộp nhãn không dấu/kiểu đặt dấu + 4 ca KHÔNG được gộp nhầm, nhãn hiển thị có dấu, tra mốc
+cũ, báo cáo gộp câu cũ + mới, kế hoạch không có mũi tên bịa, "Vội" đúng số trên ảnh, câu kết luận, thẻ việc hiện ước lượng,
+xu hướng, cổng đủ chứng cứ, ảnh chụp, việc nên làm ngay) · `HoiQuyDot51Tests` (6: vòng chữa đúng hết ⇒ Đạt tạm — có mốc và mất
+mốc, sai hết vẫn chưa đạt, không chèn được đáp án câu không được hỏi, kiểm trễ tăng vòng không tính tái phát, trang Điểm yếu
+hiện một chủ đề có dấu). Chạy trên MÃ CŨ: 17/21 test hàm thuần + 5/6 test tích hợp đỏ đúng lỗi (các ca "không gộp nhầm",
+"sai hết vẫn chưa đạt" phải xanh ở cả hai bản).
+
+**Đã kiểm:** build 0 lỗi · **2.015 + 113 test** xanh · `check_all.sh` sạch · bộ quét tự viết: số mục y hệt bản trước
+(cảnh báo nhầm đã kiểm tay ở đợt 50) · 49 trang + các luồng bấm thử: 0 lỗi JS/5xx · vòng chữa đi hết tới "Đạt tạm — 5/5
+câu mới", lịch kiểm lại 1/3.
+**Tệp:** `TopicCanonicalizer.cs`, `WeaknessDiagnosis.cs`, `StudyPlanBuilder.cs`, `NextBestAction.cs`, `GetStudyPlanQuery.cs`,
+`GetWeaknessReportQuery.cs`, `GetWeaknessTrendQuery.cs`, `RemediationService.cs`, `WeeklyReport.cs`, `StudyPlanDto.cs`,
+`AnalysisController.cs`, `Views/Analysis/Index.cshtml`, `Views/Analysis/_WeaknessProfile.cshtml`, `Views/Tutor/Case.cshtml`,
+mới `Dot51Tests.cs` + `HoiQuyDot51Tests.cs`; `README.md`, `BAN-GIAO.md`, `DAY-LEN-GITHUB.cmd`. Không migration, không đổi
+CSS/JS tĩnh (không cần tăng `sw.js`).
+**Báo cáo ĐACN cần sửa theo:** Bảng 3.7–3.8 ghi **2.015** test đơn vị và **113** test tích hợp (thay cho 1.990/107 của đợt 50).
+
 ### 6zd.9 🆕 Đợt 50 — rà soát toàn bộ mã + bấm thử bằng trình duyệt trước buổi báo cáo (09/12)
 
 August yêu cầu xem lại toàn bộ mã, **vừa xem vừa sửa**, cuối cùng rà lại lần nữa để mai báo cáo.

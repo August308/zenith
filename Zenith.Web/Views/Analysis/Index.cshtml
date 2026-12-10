@@ -8,10 +8,11 @@
     // chủ đề ĐỦ CHỨNG CỨ. Bản cũ sắp theo tỉ lệ thô, nên một chủ đề đúng 0/2 câu luôn leo lên
     // đầu trang với huy hiệu đỏ "0%", trong khi danh sách chi tiết ngay bên dưới lại gắn đúng
     // cho nó nhãn xám "Chưa rõ" — hai kết luận trái ngược trên cùng một màn hình.
+    // 🔧 (2026-12-10, đợt 51) Bỏ nhánh lùi về chủ đề CHƯA đủ chứng cứ: radar nay không vẽ điểm cho những chủ đề đó, nên gọi
+    // một trong số chúng là "yếu nhất" là kết luận từ thứ chính trang vừa nói là chưa đo được.
     var weakestTopic = Model.TopicStats.Where(t => t.IsConfident)
                             .OrderBy(t => t.UpperBound)
-                            .FirstOrDefault()
-                        ?? Model.TopicStats.OrderBy(t => t.UpperBound).FirstOrDefault();
+                            .FirstOrDefault();
 
     // 🆕 (2026-09-01) Dữ liệu xu hướng theo thời gian — đọc từ bảng WeaknessSnapshots, bảng
     // vốn đã được ghi hằng đêm suốt từ đầu nhưng chưa từng có màn hình nào đọc ra.
@@ -54,8 +55,13 @@
     // vẫn ghép tay suốt từ đó (chỉ đổi dấu nháy kép thành nháy đơn). Một tên chủ đề do AI sinh có
     // dấu \ ở cuối, hoặc có ký tự xuống dòng, là cả khối script của trang vỡ cú pháp: KHÔNG biểu
     // đồ nào vẽ được, nút "Giải thích" và "Truy gốc rễ" cùng chết — mà trang vẫn hiện bình thường.
+    // 🔧 (2026-12-10, đợt 51) Chủ đề CHƯA ĐỦ chứng cứ không có điểm trên radar (null) và nhãn trục ghi thêm dòng "chưa đủ
+    // dữ liệu". Ảnh web thật: "Chi muc" 1/1 câu được vẽ ở 100 trong khi danh sách ngay bên phải gắn nhãn "Chưa rõ" — một
+    // câu trả lời đúng thành đỉnh nhọn nhất của biểu đồ. Trục vẫn giữ để người học thấy chủ đề đó CÓ mặt, chỉ chưa đo được.
     var radarLabels = System.Text.Json.JsonSerializer.Serialize(
-        Model.TopicStats.Select(t => t.Topic).ToList());
+        Model.TopicStats.Select(t => t.IsConfident ? (object)t.Topic : new[] { t.Topic, "(chưa đủ dữ liệu)" }).ToList());
+    var radarDuDuLieu = System.Text.Json.JsonSerializer.Serialize(Model.TopicStats.Select(t => t.IsConfident).ToList());
+    var soChuDeDuDuLieu = Model.TopicStats.Count(t => t.IsConfident);
 
     var trendLabels = System.Text.Json.JsonSerializer.Serialize(
         trend.Points.Select(p => p.Date.ToString("dd/MM")).ToList());
@@ -277,15 +283,17 @@ else
 
             @foreach (var item in studyPlan.Items)
             {
-                var mucClass = item.AccuracyPercent < 40 ? "is-critical"
-                             : item.AccuracyPercent < 70 ? "is-warning"
+                @* 🔧 (2026-12-10, đợt 51) Con số lớn + màu theo ƯỚC LƯỢNG (EstimatePercent) — cùng số với radar, "Yếu nhất" và
+                   hồ sơ điểm yếu phía trên. Trước đó thẻ này ghi 25% (tỉ lệ thô) trong khi hồ sơ ghi ~0% cho cùng chủ đề. *@
+                var mucClass = item.EstimatePercent < 40 ? "is-critical"
+                             : item.EstimatePercent < 70 ? "is-warning"
                              : "is-ok";
                 var laFlashcard = item.Action == StudyActionKind.OnFlashcard
                                   || item.Action == StudyActionKind.ChongQuen;
                 var nhanNut = Zenith.Application.Features.Analysis.StudyPlanBuilder.ActionLabel(item.Action);
 
                 <div class="study-plan-item @mucClass">
-                    <div class="study-plan-rank">@item.AccuracyPercent.ToString("F0")<span>%</span></div>
+                    <div class="study-plan-rank" title="Mức nắm ước lượng sau khi trừ phần đoán trúng — đúng @(item.TotalQuestions - item.WrongCount)/@item.TotalQuestions câu (@item.AccuracyPercent.ToString("F0")%)">~@item.EstimatePercent.ToString("F0")<span>%</span></div>
 
                     <div class="study-plan-body">
                         <div class="study-plan-topic">
@@ -301,7 +309,7 @@ else
                         </div>
                         <div class="study-plan-reason">@item.Reason</div>
                         <div class="study-plan-meta">
-                            Sai @item.WrongCount/@item.TotalQuestions câu
+                            Đúng @(item.TotalQuestions - item.WrongCount)/@item.TotalQuestions câu lần đầu gặp
                             @if (item.DocumentTitle != null)
                             {
                                 <span>· @Icon.Show("doc") @item.DocumentTitle</span>
@@ -345,7 +353,7 @@ else
             {
                 <p class="study-plan-note">
                     +@studyPlan.SkippedThinDataTopics chủ đề chưa đủ dữ liệu
-                    @Hint.Tip("Chủ đề có dưới " + Zenith.Application.Features.Analysis.StudyPlanBuilder.MinQuestionsForConfidence + " câu đã làm chưa được đưa vào kế hoạch: sai một hai câu chưa đủ để kết luận là yếu.", "chủ đề chưa đủ dữ liệu")
+                    @Hint.Tip("Chủ đề chưa đủ câu gặp lần đầu (câu làm đã lâu được tính nhẹ đi) chưa được đưa vào kế hoạch: sai một hai câu chưa đủ để kết luận là yếu. Đây cũng là những chủ đề radar để trống.", "chủ đề chưa đủ dữ liệu")
                 </p>
             }
         }
@@ -464,8 +472,14 @@ else
         <!-- RADAR CHART -->
         <div class="card chart-card">
             <div class="chart-card-canvas-wrap">
-                <canvas id="radar-chart"></canvas>
+                <canvas id="radar-chart" role="img" aria-label="Mức nắm ước lượng theo chủ đề: @string.Join(", ", Model.TopicStats.Select(t => t.Topic + " " + (t.IsConfident ? t.AdjustedPercent.ToString("F0") + "%" : "chưa đủ dữ liệu")))"></canvas>
             </div>
+            @if (soChuDeDuDuLieu < Model.TopicStats.Count)
+            {
+                @* 🆕 (đợt 51) Nói rõ vì sao có trục không có điểm. *@
+                <p class="chart-note u-center">@soChuDeDuDuLieu/@Model.TopicStats.Count chủ đề đủ dữ liệu để vẽ
+                    @Hint.Tip("Chủ đề cần đủ số câu gặp lần đầu thì ước lượng mới đáng tin. Một hai câu đúng không có nghĩa là vững 100%, nên trục đó để trống cho tới khi bạn làm thêm câu mới về chủ đề ấy.", "chủ đề chưa đủ dữ liệu")</p>
+            }
             @if (weakestTopic != null)
             {
                 <div class="u-mt-sm u-center">
@@ -746,6 +760,7 @@ else
             // màu viết cứng. Dự phòng chỉ dùng khi tệp CSS chưa tải được — trang vẫn vẽ, không vỡ.
             return {
                 chu: lay('--text-secondary', '#8A97AB'),
+                mo: lay('--text-muted', '#9AA3B2'),
                 luoi: lay('--border', 'rgba(120,160,230,.16)'),
                 chuoi: [1, 2, 3, 4, 5].map(i => lay('--chart-' + i, '#3AA8E8')),
                 nen1: lay('--chart-1-fill', 'rgba(58,168,232,.14)'),
@@ -771,7 +786,7 @@ else
             const m = mauBieuDo();
             if (radarChart) {
                 const r = radarChart.options.scales.r;
-                r.ticks.color = m.chu; r.pointLabels.color = m.chu;
+                r.ticks.color = m.chu;   // pointLabels.color là hàm (đợt 51) — tự đọc token mới khi vẽ lại
                 r.grid.color = m.luoi; r.angleLines.color = m.luoi;
                 toMauDuLieuRadar(radarChart.data.datasets[0], m);
                 radarChart.update('none');
@@ -802,27 +817,40 @@ else
                 @* 🔧 (2026-09-18, đợt 15) Vẽ theo điểm ĐÃ TRỪ MAY RỦI và có trọng số thời
                    gian, không phải tỉ lệ thô — nếu không, người tung đồng xu ở câu
                    Đúng/Sai vẫn vẽ ra một hình ngũ giác đẹp đẽ ở mức 50%. *@
-                data: [@string.Join(",", Model.TopicStats.Select(t => t.AdjustedPercent.ToString("F0", System.Globalization.CultureInfo.InvariantCulture)))],
+                @* 🔧 (đợt 51) null cho chủ đề chưa đủ chứng cứ (xem radarLabels); spanGaps nối các điểm đã đo qua trục trống. *@
+                data: [@string.Join(",", Model.TopicStats.Select(t => t.IsConfident ? t.AdjustedPercent.ToString("F0", System.Globalization.CultureInfo.InvariantCulture) : "null"))],
+                spanGaps: true,
                 borderWidth: 2,
                 pointRadius: 4,
             };
+            const radarDu = @Html.Raw(radarDuDuLieu);
+            // 🔧 (đợt 51) Màn hẹp: chữ trục nhỏ hơn và dòng phụ rút gọn — bấm thử ở 390px thấy "Mo hinh quan he" và "Dạng
+            // chuẩn" bị cắt ở hai mép khung. Đọc bề rộng KHUNG biểu đồ (không phải cửa sổ) mỗi lần vẽ ⇒ xoay máy vẫn đúng.
+            const hep = () => canvasEl.clientWidth < 420;
+            const nhanGoc = @Html.Raw(radarLabels);
+            const nhanRadar = nhanGoc.map(l => Array.isArray(l) && hep() ? [l[0], "(chưa đủ)"] : l);
             toMauDuLieuRadar(radarDs, mau);   // 🔧 (đợt 45) màu từ token, không còn rgba tím viết cứng
             radarChart = new Chart(ctx, {
                 type: "radar",
                 data: {
-                    labels: @Html.Raw(radarLabels),
+                    labels: nhanRadar,
                     datasets: [radarDs]
                 },
                 options: {
                     responsive: true,
                     maintainAspectRatio: false,
+                    // 🔧 (đợt 51) Đệm hai bên ở màn hẹp: phép "co bán kính cho vừa nhãn" của Chart.js vẫn hụt vài px với nhãn
+                    // hai dòng, chữ cuối bị cắt ở mép khung (bấm thử 390px).
+                    layout: { padding: { left: hep() ? 14 : 4, right: hep() ? 14 : 4 } },
                     scales: {
                         r: {
                             min: 0, max: 100,
                             ticks: { stepSize: 20, backdropColor: 'transparent', color: labelColor },
                             grid: { color: gridColor },
                             angleLines: { color: gridColor },
-                            pointLabels: { font: { size: 12 }, color: labelColor }
+                            // 🔧 (đợt 51) Nhãn trục của chủ đề chưa đủ dữ liệu nhạt hơn — màu đọc lại từ token mỗi lần vẽ
+                            // (đổi sáng/tối vẫn đúng), không lưu sẵn một mã màu.
+                            pointLabels: { font: () => ({ size: hep() ? 10 : 12 }), color: (c) => radarDu[c.index] ? mauBieuDo().chu : mauBieuDo().mo }
                         }
                     },
                     plugins: { legend: { display: false } }

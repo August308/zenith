@@ -396,6 +396,17 @@ public class RemediationService
         // Mọi câu của lượt đều được chấm: bỏ trống = sai (khác quiz thích ứng — ở đây câu ĐÃ được hỏi).
         var tl = dangCho.ToDictionary(id => id, id => answers is not null && answers.TryGetValue(id, out var v) ? (v ?? "") : "");
         var lanDau = ca.Stage != (int)RemediationPolicy.Stage.DatTam;
+
+        // 🔧 (2026-12-10, đợt 51) GHI TIẾN TRÌNH CỦA LƯỢT KIỂM VÀO MỐC BẮT ĐẦU trước khi chấm.
+        // Kho chữa là quiz IsAdaptive (câu chưa hỏi không bị tính sai). Từ đợt 45, SubmitQuiz chấm bài thích ứng theo tiến
+        // trình MÁY CHỦ lưu ở QuizStart và BỎ đáp án trình duyệt gửi lên (chống sửa đáp án cũ). Lượt kiểm của vòng chữa
+        // không đi qua bộ máy thích ứng nên tiến trình đó luôn rỗng ⇒ đáp án bị thay bằng danh sách rỗng ⇒ 0 câu được chấm
+        // ⇒ mọi lượt kiểm đều "Chưa đạt — chưa đúng được ở 2 dạng câu, chưa làm đúng câu vận dụng", kể cả khi đúng hết.
+        // Bấm thử trên trình duyệt (10/12) mới lộ ra: từ 25/11 không ca nào lên được "Đạt tạm" — đúng con số "Khắc phục bền
+        // (0 ca)" trên ảnh web thật. Sửa ở đây chứ không nới luật của SubmitQuiz: máy chủ BIẾT CHÍNH XÁC câu nào đã hỏi
+        // (PendingCheckJson), nên ghi đúng những câu đó, theo đúng thứ tự đã hỏi; mọi khoá khác trình duyệt gửi vẫn bị bỏ.
+        await GhiTienTrinhKiemAsync(ca.UserId, kho.Id, dangCho, tl, seconds, ct);
+
         var nop = await _submit.HandleAsync(new SubmitQuizCommand
         {
             UserId = ca.UserId,
@@ -439,6 +450,35 @@ public class RemediationService
         var xem = nop.Data.Questions.Where(q => theoId.ContainsKey(q.QuestionId))
             .Select(q => new ReviewItem(q.Content, q.SelectedAnswer, q.CorrectAnswer, q.Explanation, q.IsCorrect, theoId[q.QuestionId].CognitiveLevel, q.Type)).ToList();
         return Result<CheckResult>.Success(new CheckResult(kq, xem, rote));
+    }
+
+    /// <summary>
+    /// 🆕 (đợt 51) Đặt đáp án của lượt kiểm (đúng các câu đang chờ, theo thứ tự đã hỏi) làm tiến trình của mốc bắt đầu đang mở
+    /// của kho — xem chú thích ở ChamLuotKiemAsync. Không còn mốc mở (lượt kiểm mở từ trước khi có mốc, hoặc mốc đã bị dùng)
+    /// thì tạo mốc mới lùi đúng số giây đã làm, để phép tính thời gian của SubmitQuiz vẫn có điểm tựa.
+    /// </summary>
+    private async Task GhiTienTrinhKiemAsync(Guid userId, Guid quizId, IReadOnlyList<Guid> dangCho,
+        IReadOnlyDictionary<Guid, string> traLoi, int seconds, CancellationToken ct)
+    {
+        var tienTrinh = Zenith.Application.Features.Quizzes.AdaptiveProgress.Write(
+            dangCho.Select(id => new Zenith.Application.Features.Quizzes.AdaptiveProgress.Answer(id, traLoi.TryGetValue(id, out var v) ? v : "")));
+        var mo = (await _uow.QuizStarts.FindAsync(s => s.UserId == userId && s.QuizId == quizId && s.ConsumedAt == null, ct))
+            .OrderByDescending(s => s.StartedAt).FirstOrDefault();
+        // FindAsync đọc AsNoTracking ⇒ lấy bản THEO DÕI để cập nhật (cùng cách SubmitQuizCommand đóng mốc).
+        if (mo is not null && await _uow.QuizStarts.GetByIdAsync(mo.Id, ct) is { } theoDoi)
+        {
+            theoDoi.AdaptiveAnswersJson = tienTrinh;
+            theoDoi.ServedQuestionId = null;
+        }
+        else
+        {
+            await _uow.QuizStarts.AddAsync(new QuizStart
+            {
+                UserId = userId, QuizId = quizId, StartedAt = DateTime.UtcNow.AddSeconds(-Math.Max(1, seconds)),
+                AdaptiveAnswersJson = tienTrinh,
+            }, ct);
+        }
+        await _uow.SaveChangesAsync(ct);
     }
 
     public async Task<WeaknessCase?> GetCaseAsync(Guid userId, Guid id, CancellationToken ct)

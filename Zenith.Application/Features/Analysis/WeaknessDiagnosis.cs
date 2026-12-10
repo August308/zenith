@@ -243,13 +243,22 @@ public static class WeaknessDiagnosis
                 }
 
                 // ⑤ Vội: câu sai trả lời nhanh hơn thời gian đọc đề, hoặc nhanh hơn hẳn nhịp của chính mình.
+                // 🔧 (2026-12-10, đợt 51) Chấm trên TẤT CẢ câu sai, không chỉ câu sai có ghi giờ. Ảnh web thật: "Truy vấn SQL"
+                // sai 6 câu, chỉ 2 câu có số liệu thời gian và cả 2 nhanh ⇒ "Vội" 100 điểm, thắng "Chưa nắm" (sai 4/5 câu dễ,
+                // 80 điểm), rồi câu kết luận đầu trang khẳng định "không phải vì chưa học" — ngay trên dòng "sai 4/5 câu dễ".
+                // Câu không có giờ là KHÔNG có bằng chứng vội, chứ không phải bằng chứng vội. Câu chữ vẫn nói đúng mẫu số
+                // đã đo được, và nói rõ bao nhiêu câu sai không có số liệu.
                 var saiCoGio = sai.Where(a => a.Seconds is > 0 || a.AttemptRapid).ToList();
                 var voi = saiCoGio.Count(a => a.IsRapid || (trungVi is double tv0 && a.Seconds is > 0 && a.Seconds.Value < tv0 * RushRatio));
                 if (voi >= 2)
-                    yeuTo.Add(new FactorScore(Factor.Voi, Kep(100.0 * voi / saiCoGio.Count),
-                        trungVi is double tv1
-                            ? $"{voi}/{saiCoGio.Count} câu sai trả lời trong dưới {So(tv1 * RushRatio)} giây (bình thường bạn mất {So(tv1)} giây)"
-                            : $"{voi}/{saiCoGio.Count} câu sai trả lời nhanh hơn cả thời gian đọc hết đề"));
+                {
+                    var khongGio = sai.Count - saiCoGio.Count;
+                    yeuTo.Add(new FactorScore(Factor.Voi, Kep(100.0 * voi / sai.Count),
+                        (trungVi is double tv1
+                            ? $"{voi}/{saiCoGio.Count} câu sai có ghi giờ trả lời trong dưới {So(tv1 * RushRatio)} giây (bình thường bạn mất {So(tv1)} giây)"
+                            : $"{voi}/{saiCoGio.Count} câu sai có ghi giờ trả lời nhanh hơn cả thời gian đọc hết đề")
+                        + (khongGio > 0 ? $"; {khongGio} câu sai khác không có số liệu thời gian" : "")));
+                }
 
                 // ⑥ Lung lay: ĐÚNG rồi lại SAI khi gặp lại; đúng nhưng chậm gấp rưỡi; đúng mà tự báo phân vân.
                 var dao = lai.Count(l => l.PrevCorrect == true && !l.A.Correct);
@@ -298,11 +307,27 @@ public static class WeaknessDiagnosis
         var yeu = d.Where(x => x.IsWeak && x.Primary.HasValue).ToList();
         if (yeu.Count == 0)
             return d.Any(x => x.Enough) ? "Chưa có chủ đề nào dưới mức vững — giữ nhịp ôn là đủ" : "Chưa đủ dữ liệu để chẩn đoán — làm thêm vài bài quiz nhé";
-        var top = yeu.GroupBy(x => x.Primary!.Value).OrderByDescending(x => x.Count()).ThenBy(x => x.Key).Take(2).Select(x => Label(x.Key).ToLowerInvariant()).ToList();
-        var ly = top.Count == 2 ? $"{top[0]} và {top[1]}" : top[0];
-        var khongPhai = yeu.All(x => x.Primary == Factor.ChuaNam) ? "" : " — không phải vì chưa học";
+        var top = yeu.GroupBy(x => x.Primary!.Value).OrderByDescending(x => x.Count()).ThenBy(x => x.Key).Take(2).Select(x => x.Key).ToList();
+        var ly = top.Count == 2 ? $"{LyDo(top[0])} và {LyDo(top[1])}" : LyDo(top[0]);
+        // 🔧 (đợt 51) "— không phải vì chưa học" là một KHẲNG ĐỊNH, chỉ được nói khi không chủ đề yếu nào có bằng chứng
+        // "Chưa nắm" đạt ngưỡng yếu tố chính. Bản cũ nói nó bất cứ khi nào yếu tố chính không phải Chưa nắm — kể cả khi
+        // ngay dòng dưới ghi "Chưa nắm: sai 4/5 câu dễ".
+        var coChuaNam = yeu.Any(x => x.Factors.Any(f => f.Factor == Factor.ChuaNam && f.Score >= PrimaryThreshold));
+        var khongPhai = coChuaNam || top.Contains(Factor.ChuaNam) ? "" : " — không phải vì chưa học";
         return $"Bạn yếu chủ yếu vì {ly}{khongPhai}";
     }
+
+    /// <summary>🆕 (đợt 51) Lý do đọc trọn câu sau "Bạn yếu chủ yếu vì …" — nhãn ngắn "chưa nắm" đứng một mình thì cụt.</summary>
+    private static string LyDo(Factor f) => f switch
+    {
+        Factor.ChuaNam => "chưa nắm phần nền",
+        Factor.HieuNham => "hiểu nhầm một ý cụ thể",
+        Factor.Quen => "quên sau một thời gian không ôn",
+        Factor.HongNen => "hổng kiến thức nền",
+        Factor.Voi => "làm vội",
+        Factor.ThuocDapAn => "nhớ đáp án thay vì nắm chủ đề",
+        _ => "biết mang máng",
+    };
 
     /// <summary>
     /// 🆕 (đợt 46) Tỉ trọng của từng yếu tố CHÍNH trong các điểm yếu (0–100, cộng lại 100) — cho biểu đồ "yếu vì đâu".

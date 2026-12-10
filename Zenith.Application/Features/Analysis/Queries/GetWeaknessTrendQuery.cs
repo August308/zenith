@@ -99,6 +99,20 @@ public class GetWeaknessTrendQueryHandler
             });
         }
 
+        // 🔧 (2026-12-10, đợt 51) Gom khoá chủ đề GIỮA các ảnh chụp bằng cùng bộ gom với trang Phân tích. Ảnh chụp trước đợt
+        // 51 có thể lưu một chủ đề thành hai mảnh ("Truy van SQL" 100 · "Truy vấn SQL" 0); ảnh sau lưu số đã gộp. Không gom
+        // thì biểu đồ vẽ hai đường cho một chủ đề và đường có dấu "nhảy" từ 0 lên — một tiến bộ không có thật. Ảnh nào còn
+        // hai mảnh cho cùng một chủ đề thì bỏ điểm của chủ đề đó ở ảnh ấy: không có cách trung thực để gộp hai con số mà
+        // không biết mỗi mảnh bao nhiêu câu.
+        var bangChuDe = TopicCanonicalizer.BuildMap(trend.Points.SelectMany(p => p.TopicScores.Keys));
+        foreach (var point in trend.Points)
+        {
+            var gop = new Dictionary<string, double>(StringComparer.Ordinal);
+            foreach (var nhom in point.TopicScores.GroupBy(kv => TopicCanonicalizer.Canonical(bangChuDe, kv.Key), StringComparer.Ordinal))
+                if (nhom.Count() == 1) gop[nhom.Key] = nhom.First().Value;
+            point.TopicScores = gop;
+        }
+
         // ── Chủ đề nào vẽ được đường ──────────────────────────────────────────────────────
         // Chỉ giữ chủ đề có mặt ở ít nhất 2 mốc; một điểm đơn lẻ không thành xu hướng, mà vẽ
         // ra thì Chart.js nối bừa qua các khoảng trống và tạo ra một đường hoàn toàn bịa.

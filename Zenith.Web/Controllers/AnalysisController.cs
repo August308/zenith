@@ -154,7 +154,8 @@ public class AnalysisController : ZenithControllerBase
         // Ca "Đạt tạm" đang chờ tới hạn kiểm lại thì chưa có gì để làm ⇒ không tính là "đang chữa dở".
         ViewBag.NextAction = Zenith.Application.Features.Analysis.NextBestAction.Choose(result.Data, hoSo.Diagnoses,
             hoSo.OpenCases.Select(c => new Zenith.Application.Features.Analysis.NextBestAction.CaseRef(
-                c.Case.Id, c.Case.Topic, c.Due, c.Stage != Zenith.Application.Features.Analysis.RemediationPolicy.Stage.DatTam)).ToList());
+                c.Case.Id, c.Case.Topic, c.Due, c.Stage != Zenith.Application.Features.Analysis.RemediationPolicy.Stage.DatTam,
+                c.Case.NextCheckAt)).ToList());
 
         return View(result.Data);
     }

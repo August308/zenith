@@ -120,10 +120,13 @@ public class GetStudyPlanQueryHandler
                 TotalQuestions: t.TotalQuestions,
                 CorrectCount: t.CorrectCount,
                 LastPracticedAt: t.LastSeenUtc,
-                PreviousAccuracyPercent: previousTopicScores.TryGetValue(t.Topic, out var prev) ? prev : null,
+                // 🔧 (đợt 51) Tra qua bộ gom chủ đề, chỉ nhận khi đúng MỘT khoá cũ khớp: ảnh chụp trước đợt 51 có thể
+                // tách một chủ đề thành nhãn không dấu + có dấu — so với một mảnh là in ra mũi tên tăng/giảm bịa.
+                PreviousAccuracyPercent: TopicCanonicalizer.TryPreviousScore(previousTopicScores, t.Topic, out var prev) ? prev : null,
                 DocumentId: docId,
                 DocumentTitle: docTitle,
-                AdjustedPercent: t.TotalQuestions > 0 ? Math.Round(t.AdjustedPercent, 1) : t.AccuracyPercent));
+                AdjustedPercent: t.TotalQuestions > 0 ? Math.Round(t.AdjustedPercent, 1) : t.AccuracyPercent,
+                IsConfident: t.IsConfident));   // 🆕 (đợt 51) cùng cổng "đủ chứng cứ" với radar — xem StudyPlanBuilder
         }
 
         return signals;

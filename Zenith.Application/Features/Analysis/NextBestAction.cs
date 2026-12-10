@@ -22,7 +22,8 @@ public static class NextBestAction
     public enum Kind { KiemLai = 0, TiepTucChua = 1, ChuaDiemYeu = 2, OnChongQuen = 3, XacNhan = 4, HocTiep = 5 }
 
     /// <summary>Ca chữa rút gọn (để hàm thuần không phụ thuộc entity).</summary>
-    public sealed record CaseRef(Guid Id, string Topic, bool Due, bool Open);
+    /// <param name="NextCheckAt">🆕 (đợt 51) Hẹn kiểm lại (UTC) của ca "Đạt tạm" — để nói rõ đang chờ tới khi nào.</param>
+    public sealed record CaseRef(Guid Id, string Topic, bool Due, bool Open, DateTime? NextCheckAt = null);
 
     /// <summary>
     /// Việc được chọn. Đúng MỘT trong ba đích: <see cref="Href"/> (liên kết), <see cref="OpenCaseTopic"/> (POST mở ca chữa),
@@ -56,7 +57,12 @@ public static class NextBestAction
                 "Ca chữa này đang dở. Đi hết vòng (giảng → tự giải thích → kiểm bằng câu mới) thì kết quả mới bền.",
                 "Tiếp tục", Href: $"/tutor/case/{dangChua.Id}", Caution: luuY);
 
-        var yeu = ds.Where(d => d.IsWeak).ToList();
+        // 🔧 (2026-12-10, đợt 51) Bỏ chủ đề ĐÃ CÓ ca chữa. Ca "Đạt tạm" đang chờ hạn kiểm lại không tính là "đang chữa dở"
+        // (đúng — chưa có gì để làm), nhưng trước đây nó rơi xuống nhánh này và trang khuyên "Chữa hiểu nhầm «Truy vấn SQL»"
+        // ngay dưới dòng "Đạt tạm — kiểm lại ngày mai" của chính chủ đề đó (bấm thử 10/12). Chủ đề đã có ca thì việc tiếp
+        // theo của nó là lượt kiểm lại đúng hạn — chen thêm bài luyện vào lúc này là làm hỏng phép đo trí nhớ của lượt đó.
+        bool CoCa(string chuDe) => ca.Any(c => TopicCanonicalizer.SameTopic(c.Topic, chuDe));
+        var yeu = ds.Where(d => d.IsWeak && !CoCa(d.Topic)).ToList();
         if (yeu.Count > 0)
         {
             // Tác động: ưu tiên chủ đề mà dự báo điểm nói là "kéo tổng xuống" nhiều nhất; không có thì yếu nhất.
@@ -80,11 +86,19 @@ public static class NextBestAction
                 $"Bạn đã vững chủ đề này, nhưng mô hình trí nhớ ước bạn chỉ còn nhớ khoảng {sapQuen.RetentionPercent:0}%. Một lượt flashcard ngắn bây giờ giữ được lâu hơn nhiều so với để quên rồi học lại.",
                 "Ôn bằng flashcard", PracticeTopic: sapQuen.Topic, AsFlashcards: true, Caution: luuY);
 
-        var chuaChac = report?.TopicStats.Where(t => t.Level == "Chưa chắc").OrderBy(t => t.AdjustedPercent).FirstOrDefault();
+        var chuaChac = report?.TopicStats.Where(t => t.Level == "Chưa chắc" && !CoCa(t.Topic)).OrderBy(t => t.AdjustedPercent).FirstOrDefault();
         if (chuaChac is not null)
             return new Choice(Kind.XacNhan, $"Chốt mức nắm «{chuaChac.Topic}»",
                 $"Ước lượng khoảng {chuaChac.AdjustedPercent:0}% nhưng khoảng tin cậy còn rộng ({chuaChac.LowerBound:0}–{chuaChac.UpperBound:0}%). Vài câu MỚI là đủ biết bạn đã vững hay cần ôn.",
                 "Làm 5 câu mới", PracticeTopic: chuaChac.Topic, Caution: luuY);
+
+        // 🆕 (đợt 51) Còn ca đang chờ kiểm lại ⇒ nói thẳng là đang chờ tới khi nào, thay vì "các chủ đề đều vững".
+        var cho = ca.Where(c => !c.Open && !c.Due).OrderBy(c => c.NextCheckAt ?? DateTime.MaxValue).FirstOrDefault();
+        if (cho is not null)
+            return new Choice(Kind.HocTiep, $"Chờ kiểm lại «{cho.Topic}»",
+                (cho.NextCheckAt is DateTime hen ? $"Lượt kiểm lại tiếp theo: {Zenith.Application.Common.VietnamTime.FromUtc(hen):HH:mm dd/MM}. " : "")
+                + "Trong lúc chờ, học tiếp phần mới — làm thêm bài về chủ đề này bây giờ sẽ làm hỏng phép đo trí nhớ của lượt kiểm lại.",
+                "Tạo quiz", Href: "/quiz/create", Caution: luuY);
 
         // 🔧 (2026-12-02, đợt 47) Rút gọn chữ — August: câu không giúp dùng ứng dụng thì bỏ (đọc như văn AI).
         return new Choice(Kind.HocTiep, "Học tiếp phần mới",

@@ -106,7 +106,14 @@
         {
             <p class="td-muted-note">Gia sư giảng từ chính tài liệu của bạn, nhắm đúng những câu bạn từng sai.</p>
         }
-        @if (Model.Stage != RemediationPolicy.Stage.DaVung)
+        @* 🔧 (2026-12-10, đợt 51) Đã giảng đủ MaxTeachAttempts cách thì thôi hiện "Giảng theo cách khác": máy chủ kẹp ở cách
+           cuối, nên bấm thêm chỉ sinh lại đúng kiểu bài giảng đó (tốn một lượt AI) mà tiêu đề vẫn ghi "cách 3" — bấm thử trên
+           trình duyệt thấy người học bấm mãi không có gì đổi. Trượt lượt kiểm thì phần giảng được xoá và nút hiện lại. *@
+        @if (Model.Stage != RemediationPolicy.Stage.DaVung && daGiang && ca.LessonAttempt >= Zenith.Application.Features.Tutor.TutorPolicy.MaxTeachAttempts)
+        {
+            <p class="td-muted-note">Đã giảng đủ @Zenith.Application.Features.Tutor.TutorPolicy.MaxTeachAttempts cách — làm phần kiểm bằng câu mới bên dưới để biết cách nào hiệu quả với bạn.</p>
+        }
+        else if (Model.Stage != RemediationPolicy.Stage.DaVung)
         {
             <form method="post" action="/tutor/case/@ca.Id/teach" class="rc-actions">
                 @Html.AntiForgeryToken()

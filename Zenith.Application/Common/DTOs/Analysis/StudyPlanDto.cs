@@ -39,7 +39,15 @@ public class StudyPlanDto
 public class StudyPlanItemDto
 {
     public string Topic { get; set; } = string.Empty;
+    /// <summary>Tỉ lệ đúng THÔ của các lần đầu gặp câu (đếm tay được: đúng/tổng).</summary>
     public double AccuracyPercent { get; set; }
+    /// <summary>
+    /// 🆕 (2026-12-10, đợt 51) Mức nắm ƯỚC LƯỢNG (đã trừ phần đoán trúng) — CÙNG con số với radar, "Yếu nhất" và hồ sơ
+    /// điểm yếu trên cùng trang. Đợt 19 cho thẻ việc hiện tỉ lệ thô để khớp radar khi radar còn vẽ tỉ lệ thô; đợt 46 đổi
+    /// radar sang ước lượng nhưng thẻ việc vẫn hiện số thô ⇒ ảnh web thật: hồ sơ ghi "~0%", thẻ việc ghi "25%" cho cùng
+    /// "Truy vấn SQL". Thẻ việc nay hiện con số này, còn số câu đúng/sai đếm tay vẫn ở dòng phụ.
+    /// </summary>
+    public double EstimatePercent { get; set; }
     public int TotalQuestions { get; set; }
     public int WrongCount { get; set; }
 

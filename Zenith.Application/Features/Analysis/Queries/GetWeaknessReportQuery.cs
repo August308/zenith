@@ -124,7 +124,10 @@ public class GetWeaknessReportQueryHandler
         // 🔧 (đợt 46) "Yếu" = NeedsWork — cùng định nghĩa với hồ sơ điểm yếu (trước: cận trên < 70, chặt hơn hồ sơ).
         WeakTopicsJson = JsonSerializer.Serialize(report.TopicStats.Where(t => t.NeedsWork)
             .Select(t => new { topic = t.Topic, accuracyPct = t.AdjustedPercent })),
-        TopicScoresJson = JsonSerializer.Serialize(report.TopicStats.ToDictionary(t => t.Topic, t => t.AdjustedPercent)),
+        // 🔧 (2026-12-10, đợt 51) Chỉ lưu chủ đề ĐỦ chứng cứ. Ảnh chụp là mốc so sánh của biểu đồ xu hướng, mũi tên ↑↓ ở kế
+        // hoạch ôn tập và báo cáo tuần — lưu cả "100% từ 2 câu" thì lần sau biểu đồ báo "tụt nhiều nhất: −44%" cho một chủ
+        // đề chưa từng đo được. Radar cũng không vẽ những chủ đề đó (đợt 51).
+        TopicScoresJson = JsonSerializer.Serialize(report.TopicStats.Where(t => t.IsConfident).ToDictionary(t => t.Topic, t => t.AdjustedPercent)),
         RiskScore = report.RiskScore,
         RiskLevel = report.RiskLevel,
         SuggestionsJson = JsonSerializer.Serialize(report.Suggestions),

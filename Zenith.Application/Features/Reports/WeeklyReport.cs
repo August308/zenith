@@ -182,10 +182,13 @@ public static class WeeklyReport
 
         // Chủ đề.
         var coLichSu = input.TopicsBefore != null && input.TopicsNow != null;
+        // 🔧 (đợt 51) Ghép chủ đề hai ảnh chụp qua bộ gom (TopicCanonicalizer.TryPreviousScore), không so khoá nguyên văn:
+        // ảnh cũ có thể tách "Truy van SQL" / "Truy vấn SQL" làm hai — so số đã gộp với một mảnh là báo "tiến bộ" bịa.
         var dichChuyen = coLichSu
             ? input.TopicsNow!
-                .Where(kv => input.TopicsBefore!.ContainsKey(kv.Key))
-                .Select(kv => new TopicMove(kv.Key, Lam1(input.TopicsBefore![kv.Key]), Lam1(kv.Value)))
+                .Select(kv => Zenith.Application.Features.Analysis.TopicCanonicalizer.TryPreviousScore(input.TopicsBefore, kv.Key, out var truoc)
+                    ? new TopicMove(kv.Key, Lam1(truoc), Lam1(kv.Value)) : null)
+                .Where(t => t is not null).Select(t => t!)
                 .ToList()
             : new List<TopicMove>();
         var tienBo = dichChuyen.Where(t => t.Delta >= TopicMoveThreshold)
