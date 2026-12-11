@@ -24,6 +24,10 @@ yếu ở đâu, và ôn dồn sát ngày thi rồi quên nhanh. **Zenith** gom 
    "làm nhanh vì giỏi", phát hiện quên, hiểu nhầm, học thuộc đáp án — rồi đề xuất việc nên làm ngay và lộ trình chữa.
 5. **Khoá học và ra đề thi** cho vai trò quản trị: giao tài liệu/quiz cho lớp, theo dõi chuyên cần, ma trận đề, nhiều mã đề, ca thi có
    đồng hồ phía máy chủ, phân tích câu hỏi sau thi.
+6. **Bộ lọc tin nhắn tự huấn luyện**: một mô hình phân loại (TF-IDF n-gram ký tự + hồi quy logistic, huấn luyện bằng Python,
+   suy luận bằng C# thuần, < 1 ms/tin) đọc từng tin chat trước khi tin tốn lượt gọi AI — xã giao, lạc đề và chèn lệnh nhận
+   câu trả lời mẫu. Đánh giá trên tập niêm phong viết trước khi huấn luyện; xem
+   [tools/ml/phan-loai-tin-nhan](tools/ml/phan-loai-tin-nhan/README.md).
 
 Danh mục đầy đủ từng tính năng kèm tệp nguồn: [TINH-NANG.md](TINH-NANG.md).
 
@@ -85,6 +89,7 @@ Các chức năng gọi AI (hỏi đáp, sinh quiz/thẻ, sơ đồ tư duy) có
 | Khoá học | Tạo/ẩn/công khai khoá, giao tài liệu và quiz, bảng theo dõi chuyên cần, cảnh báo học viên |
 | Ra đề thi | Ngân hàng câu hỏi 4 mức nhận thức, ma trận đề, trộn nhiều mã đề, bản in + Word, ca thi vào bằng mã, phân tích câu hỏi (độ khó, độ phân biệt, KR-20) |
 | Hỗ trợ | Hộp thư trả lời sinh viên thời gian thực |
+| Bộ lọc tin nhắn | Bật/tắt/chạy bóng bộ phân loại tin chat lúc đang chạy, thử một câu xem xác suất từng nhãn, số liệu và tin bị gắn cờ 30 ngày, xuất CSV để gán nhãn huấn luyện lại |
 | Đánh giá mô hình | Đo chất lượng hỏi đáp (bộ câu hỏi đánh giá), đo mô hình điểm yếu trên dữ liệu thật và học sinh mô phỏng (AUC, LogLoss, Brier, ECE) |
 | Trình diễn | Gieo/dọn bộ dữ liệu mẫu 30 ngày cho một tài khoản |
 
@@ -99,6 +104,7 @@ Các chức năng gọi AI (hỏi đáp, sinh quiz/thẻ, sơ đồ tư duy) có
 | Frontend | Razor Views, JavaScript thuần (không framework), CSS tự thiết kế bằng design token (sáng/tối), icon SVG, Chart.js tự host, PWA (service worker) |
 | AI sinh văn bản | Gemini qua OpenRouter |
 | Embedding + rerank | Cohere `embed-v4.0` (1024 chiều) + `rerank-v3.5` |
+| Mô hình tự huấn luyện | scikit-learn (huấn luyện, Python) → trọng số JSON nhúng trong DLL → suy luận C# thuần (phân loại tin nhắn chat) |
 | Vector DB | Qdrant (Qdrant Cloud khi chạy online, Docker khi chạy máy cá nhân) |
 | Lưu tệp | Cloudinary |
 | Việc nền | Hangfire (lưu trên SQL Server) |
@@ -234,8 +240,8 @@ dotnet test                         # toàn bộ
 bash tools/kiem-tra/check_all.sh    # bộ kiểm tĩnh + mô phỏng thuật toán (cần Python 3)
 ```
 
-- **2.015** test đơn vị (`Zenith.Application.Tests`) cho luật nghiệp vụ và thuật toán (IRT, FSRS, phân tích điểm yếu, chấm điểm, ...).
-- **113** test tích hợp (`Zenith.Web.Tests`) chạy cả ứng dụng: phân quyền mọi trang, CSRF mọi POST, IDOR mọi action, mọi POST của
+- **2.073** test đơn vị (`Zenith.Application.Tests`) cho luật nghiệp vụ và thuật toán (IRT, FSRS, phân tích điểm yếu, chấm điểm, ...).
+- **123** test tích hợp (`Zenith.Web.Tests`) chạy cả ứng dụng: phân quyền mọi trang, CSRF mọi POST, IDOR mọi action, mọi POST của
   chủ dữ liệu khi AI sập, kiến trúc, hồi quy từng lỗi đã sửa, tài khoản thử nghiệm.
 - CI (`.github/workflows/ci.yml`) build bản Release, chạy toàn bộ test, dựng image Docker và mở thử các trang trên một SQL Server 2022 trống.
 
@@ -251,6 +257,7 @@ bash tools/kiem-tra/check_all.sh    # bộ kiểm tĩnh + mô phỏng thuật to
 | [database/README.md](database/README.md) | Script CSDL, cách tạo lại, dữ liệu mẫu |
 | [BAN-GIAO.md](BAN-GIAO.md) | Nhật ký phát triển theo từng đợt, quyết định kỹ thuật, số đo |
 | [tools/kiem-tra/README.md](tools/kiem-tra/README.md) | Bộ kiểm tra tĩnh và mô phỏng |
+| [tools/ml/phan-loai-tin-nhan/README.md](tools/ml/phan-loai-tin-nhan/README.md) | Mô hình phân loại tin nhắn: dữ liệu, huấn luyện, đánh giá, gán nhãn tin thật |
 
 ### Nguồn kế thừa
 

@@ -9,6 +9,12 @@
     <ProjectReference Include="../Zenith.Domain/Zenith.Domain.csproj" />
   </ItemGroup>
   <ItemGroup>
+    <!-- 🆕 (2026-12-10, đợt 52) Trọng số bộ phân loại tin nhắn chat, sinh bởi tools/ml/phan-loai-tin-nhan/huan_luyen.py.
+         Nhúng vào DLL (không để ở wwwroot/App_Data) để mô hình luôn đi cùng đúng bản mã suy luận đã test với nó —
+         không có chuyện deploy mã mới mà quên chép tệp trọng số, hay ai đó tải tệp về qua đường dẫn tĩnh. -->
+    <EmbeddedResource Include="Features/Chat/Intent/mo-hinh-y-dinh.json" LogicalName="Zenith.Application.MoHinhYDinh.json" />
+  </ItemGroup>
+  <ItemGroup>
     <!-- 🔧 (2026-11-11, đợt 39) Bỏ gói FluentValidation 11.9.2: không tệp nào trong 5 project dùng nó (không
          AbstractValidator, không using FluentValidation). Kiểm tra đầu vào nằm ở các lớp luật thuần và handler. -->
     <!-- 🔧 (2026-08-25) Thêm để dùng ILogger<T> trong RegisterCommand/ForgotPasswordCommand/

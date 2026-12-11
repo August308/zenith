@@ -80,15 +80,15 @@ rem 🔧 (2026-12-02, đợt 47) Khối commit + push phía trên từng bị M�
 rem ":viet_loi_commit" và khớp nhầm vào dòng "call :viet_loi_commit" (chuỗi con), nên cắt bỏ từ đó tới nhãn. Hậu quả:
 rem "call" không thấy nhãn, tệp chạy thẳng tới "exit /b 0" và tự đóng — không commit, không push, không báo lỗi.
 :viet_loi_commit
-> "%TEMP%\zenith-msg.txt" echo Dot 51: chuc nang diem yeu - vong chua qua duoc buoc kiem, gop chu de co dau/khong dau, so lieu thong nhat
+> "%TEMP%\zenith-msg.txt" echo Dot 52: mo hinh tu huan luyen - bo phan loai tin nhan chat truoc duong RAG
 >> "%TEMP%\zenith-msg.txt" echo.
->> "%TEMP%\zenith-msg.txt" echo - Vong chua: luot kiem bi cham 0 cau tu dot 45 (kho chua IsAdaptive) - nay ghi tien trinh kiem vao QuizStart truoc khi cham.
->> "%TEMP%\zenith-msg.txt" echo - Gop nhan chu de khong dau (cau cu) voi nhan co dau va hai kieu dat dau thanh (kieu cu/kieu moi); nhan hien thi uu tien ban co dau.
->> "%TEMP%\zenith-msg.txt" echo - Yeu to Voi cham tren moi cau sai; ket luan khong noi "khong phai vi chua hoc" khi co bang chung Chua nam.
->> "%TEMP%\zenith-msg.txt" echo - Ke hoach on tap hien cung uoc luong voi radar va dung cung cong du chung cu; radar bo trong chu de chua du du lieu.
->> "%TEMP%\zenith-msg.txt" echo - Anh chup chi luu chu de du chung cu; xu huong, mui ten tang giam, bao cao tuan khong so voi anh cu tach doi chu de.
->> "%TEMP%\zenith-msg.txt" echo - Viec nen lam ngay khong khuyen chua lai chu de dang cho kiem lai; an nut giang lai khi da du 3 cach.
->> "%TEMP%\zenith-msg.txt" echo Test: 2.015 + 113. Khong migration.
+>> "%TEMP%\zenith-msg.txt" echo - 4 nhan hoc_tap / xa_giao / lac_de / chen_lenh; TF-IDF n-gram ky tu 1-4 + hoi quy logistic, huan luyen bang Python ^(tools/ml/phan-loai-tin-nhan^).
+>> "%TEMP%\zenith-msg.txt" echo - Suy luan C# thuan doc trong so JSON nhung trong DLL, khop Python duoi 1e-9; 14 micro giay moi tin.
+>> "%TEMP%\zenith-msg.txt" echo - ChatIntentGate tren ca /chat/send va /chat/stream: Off / Shadow mac dinh / Enforce, fail-open, cau tra loi mau, chen lenh luu cau thay the.
+>> "%TEMP%\zenith-msg.txt" echo - Du doan ghi vao MetadataJson cua dong nhat ky RagChat san co; trang Quan tri - Bo loc tin nhan: doi che do, thu mot cau, so lieu, xuat CSV.
+>> "%TEMP%\zenith-msg.txt" echo - Tap niem phong: F1 0.839, chan nham cau hoi hoc 3.2 phan tram - chua dat 1 phan tram nen mac dinh chi chay bong.
+>> "%TEMP%\zenith-msg.txt" echo - Ban 2 chi de so sanh: huan_luyen_bert.py fine-tune ViSoBERT tren GPU, do cung tap va cung luat chan voi ban 1.
+>> "%TEMP%\zenith-msg.txt" echo Test: 2.073 + 123. Khong migration.
 >> "%TEMP%\zenith-msg.txt" echo.
 >> "%TEMP%\zenith-msg.txt" echo Co-Authored-By: Claude Opus 5.5 ^<noreply@anthropic.com^>
 >> "%TEMP%\zenith-msg.txt" echo Claude-Session: https://claude.ai/code/session_01NTxmek5ekXLT2R8ZD2BG4K

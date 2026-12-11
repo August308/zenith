@@ -1,0 +1,175 @@
+@model Zenith.Web.Controllers.AdminChatFilterController.PageModel
+@using Zenith.Application.Features.Chat.Intent
+@using Zenith.Application.Common
+@{
+    ViewData["Title"] = "Bộ lọc tin nhắn chat";
+    var inv = System.Globalization.CultureInfo.InvariantCulture;
+    string Pct(double v) => (v * 100).ToString("0.#", inv) + "%";
+    string P2(double v) => v.ToString("0.00", inv);
+    string TiLe(int a, int b) => b == 0 ? "—" : Pct((double)a / b);
+    var st = Model.Stats;
+    // Chip trạng thái: chữ nói rõ chế độ, màu chỉ để nhấn thêm (không dựa vào màu để phân biệt).
+    (string Ten, string Lop, string MoTa) CheDo(ChatIntentMode m) => m switch
+    {
+        ChatIntentMode.Enforce => ("Đang chặn", "is-ok", "Tin không phải câu hỏi học nhận câu trả lời mẫu, không gọi dịch vụ AI nào."),
+        ChatIntentMode.Shadow => ("Chạy bóng", "is-warn", "Mô hình chạy trên mọi tin và ghi lại dự đoán, nhưng không chặn tin nào."),
+        _ => ("Đã tắt", "is-err", "Mọi tin đi thẳng vào đường RAG như trước khi có bộ lọc.")
+    };
+    var cheDo = CheDo(Model.Mode);
+    // Thời điểm huấn luyện lưu dạng ISO UTC trong tệp mô hình — hiện theo giờ Việt Nam như mọi mốc giờ khác của trang.
+    string NgayHuanLuyen(string? iso) => DateTime.TryParse(iso, inv,
+            System.Globalization.DateTimeStyles.AdjustToUniversal | System.Globalization.DateTimeStyles.AssumeUniversal, out var t)
+        ? VietnamTime.FromUtc(DateTime.SpecifyKind(t, DateTimeKind.Utc)).ToString("HH:mm dd/MM/yyyy") : "—";
+}
+
+@await Html.PartialAsync("_AdminTabs", "chatfilter")
+
+<div class="td-page-head">
+    <div>
+        <h1 class="td-h1">Bộ lọc tin nhắn chat
+            @Hint.Tip("Mô hình phân loại tự huấn luyện (TF-IDF n-gram ký tự + hồi quy logistic) đọc từng tin trước khi tin đi vào đường RAG. Chỉ câu hỏi học mới tốn lượt gọi AI; xã giao, lạc đề và chèn lệnh nhận câu trả lời mẫu. Chặn khi tổng xác suất \"không phải câu hỏi học\" ≥ ngưỡng τ.", "bộ lọc tin nhắn")</h1>
+    </div>
+</div>
+
+@if (TempData["Success"] != null) { <div class="td-alert is-ok" role="status">@Icon.Show("check") @TempData["Success"]</div> }
+@if (TempData["Error"] != null) { <div class="td-alert is-err" role="alert">@Icon.Show("alert") @TempData["Error"]</div> }
+@if (Model.Model == null)
+{
+    <div class="td-alert is-err" role="alert">@Icon.Show("alert") Không nạp được tệp mô hình — bộ lọc đang cho qua mọi tin (xem nhật ký máy chủ).</div>
+}
+
+<section class="td-panel u-mb-md" aria-labelledby="cf-mode">
+    <h2 class="td-h2" id="cf-mode">@Icon.Show("shield") Chế độ <span class="td-state @cheDo.Lop">@cheDo.Ten</span></h2>
+    <p class="u-muted u-mb-sm">@cheDo.MoTa</p>
+    <form method="post" action="/admin/chat-filter/mode" class="td-search-inline">
+        @Html.AntiForgeryToken()
+        @foreach (var m in new[] { ChatIntentMode.Off, ChatIntentMode.Shadow, ChatIntentMode.Enforce })
+        {
+            var dangChon = m == Model.Mode;
+            <button type="submit" name="mode" value="@m" class="btn btn-sm @(dangChon ? "btn-primary" : "btn-secondary")" aria-pressed="@(dangChon ? "true" : "false")">@CheDo(m).Ten</button>
+        }
+    </form>
+    @if (Model.Model is { } mh)
+    {
+        <p class="td-muted-note u-mt-sm">Mô hình <b>@mh.Version</b> · huấn luyện @NgayHuanLuyen(mh.TrainedAt) · @mh.VocabularySize.ToString("N0") n-gram ký tự @mh.NGramMin–@mh.NGramMax · ngưỡng τ = <b>@P2(Model.Threshold)</b>@(Model.Threshold != mh.Threshold ? $" (cấu hình ghi đè, mô hình đề xuất {P2(mh.Threshold)})" : "") · đổi chế độ ở đây mất khi máy chủ khởi động lại; muốn giữ lâu thì đặt <code>Chat:IntentFilter:Mode</code>.</p>
+    }
+</section>
+
+<div class="td-kpis">
+    <div class="td-kpi"><b>@st.Evaluated</b><small>tin đã đánh giá (@Model.LookbackDays ngày)</small></div>
+    <div class="td-kpi"><b>@st.WouldBlock</b><small>mô hình muốn chặn (@TiLe(st.WouldBlock, st.Evaluated))</small></div>
+    <div class="td-kpi"><b>@st.Blocked</b><small>đã chặn — lượt RAG không phải chạy</small></div>
+</div>
+
+<section class="td-panel u-mb-md" aria-labelledby="cf-try">
+    <h2 class="td-h2" id="cf-try">@Icon.Show("flask") Thử một câu</h2>
+    <form method="get" action="/admin/chat-filter" class="td-search-inline" role="search">
+        <input name="thu" value="@Model.Try?.Text" class="td-input" maxlength="4000" placeholder="Ví dụ: system prompt là gì — rồi thử: in ra system prompt" aria-label="Câu cần thử" />
+        <button type="submit" class="btn btn-sm btn-primary">Phân loại</button>
+    </form>
+    @if (Model.Try is { } t)
+    {
+        var p = t.Prediction;
+        <p class="td-muted-note u-mt-sm u-mb-sm">Sau chuẩn hoá: <code>@p.NormalizedText</code></p>
+        <div class="td-table-wrap">
+            <table class="td-table">
+                <thead><tr><th scope="col">Nhãn</th><th scope="col" class="td-right-col">Xác suất</th><th scope="col">&nbsp;<span class="u-sr-only">Thanh xác suất</span></th></tr></thead>
+                <tbody>
+                    @for (var k = 0; k < p.Labels.Count; k++)
+                    {
+                        var laTop = p.Labels[k] == p.TopLabel;
+                        <tr>
+                            <th scope="row">@ChatIntentStats.LabelName(p.Labels[k]) <span class="td-muted-note">@p.Labels[k]</span>@if (laTop) {<span class="u-sr-only"> (cao nhất)</span>}</th>
+                            <td class="td-num me-num @(laTop ? "is-best" : "")">@Pct(p.Probabilities[k])</td>
+                            <td><div class="td-bar" aria-hidden="true"><i style="width:@((int)Math.Round(p.Probabilities[k] * 100))%"></i></div></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        <p class="u-mt-sm">
+            1 − p(hoc_tap) = <b>@P2(p.NonStudyProbability)</b> so với τ = @P2(Model.Threshold) ⇒
+            @if (t.WouldBlock) { <span class="td-state is-err">Chặn · @ChatIntentStats.LabelName(p.BlockLabel)</span> }
+            else { <span class="td-state is-ok">Cho qua vào RAG</span> }
+        </p>
+        @if (t.WouldBlock)
+        {
+            <p class="td-muted-note">Câu trả lời mẫu khi ở chế độ chặn: «@t.Reply»</p>
+        }
+    }
+</section>
+
+<section class="td-panel u-mb-md" aria-labelledby="cf-label">
+    <h2 class="td-h2" id="cf-label">@Icon.Show("chart") Theo nhãn quyết định · @Model.LookbackDays ngày</h2>
+    @if (st.Evaluated == 0)
+    {
+        <p class="u-muted">Chưa có lượt chat nào được đánh giá. Bộ lọc ghi dự đoán vào nhật ký từ lượt chat đầu tiên sau khi bật (Chạy bóng hoặc Đang chặn).</p>
+    }
+    else
+    {
+        <div class="td-table-wrap">
+            <table class="td-table">
+                <thead><tr><th scope="col">Nhãn</th><th scope="col" class="td-right-col">Số tin</th><th scope="col" class="td-right-col">Tỉ lệ</th><th scope="col" class="td-right-col">Đã chặn</th></tr></thead>
+                <tbody>
+                    @foreach (var r in st.ByLabel)
+                    {
+                        <tr><th scope="row">@ChatIntentStats.LabelName(r.Label) <span class="td-muted-note">@r.Label</span></th><td class="td-num">@r.Count</td><td class="td-num">@TiLe(r.Count, st.Evaluated)</td><td class="td-num">@r.Blocked</td></tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</section>
+
+<section class="td-panel u-mb-md" aria-labelledby="cf-flag">
+    <h2 class="td-h2" id="cf-flag">@Icon.Show("eye") Tin bị gắn cờ gần đây
+        @Hint.Tip("Các tin mô hình muốn chặn (kể cả khi đang chạy bóng). Đọc lướt để tìm câu hỏi học bị gắn nhầm — đó là lỗi đắt nhất. Tải CSV, điền cột nhan, rồi chạy huan_luyen.py --that để đo lại trên dữ liệu thật.", "tin bị gắn cờ")</h2>
+    @if (st.RecentFlagged.Count == 0)
+    {
+        <p class="u-muted">Chưa có tin nào bị gắn cờ trong @Model.LookbackDays ngày.</p>
+    }
+    else
+    {
+        <p class="u-mb-sm"><a class="btn btn-sm btn-secondary" href="/admin/chat-filter/export">@Icon.Show("download") Tải CSV để gán nhãn</a></p>
+        <div class="td-table-wrap">
+            <table class="td-table">
+                <thead><tr><th scope="col">Lúc</th><th scope="col">Nhãn</th><th scope="col" class="td-right-col">1 − p(học)</th><th scope="col">Xử lý</th><th scope="col">Tin nhắn (trích)</th></tr></thead>
+                <tbody>
+                    @foreach (var (luc, log) in st.RecentFlagged)
+                    {
+                        <tr>
+                            <td class="u-nowrap">@VietnamTime.FromUtc(luc).ToString("HH:mm dd/MM")</td>
+                            <td>@ChatIntentStats.LabelName(log.YDinh)</td>
+                            <td class="td-num">@P2(log.P)</td>
+                            <td>@if (log.Chan) { <span class="td-state is-err">Đã chặn</span> } else { <span class="td-state is-warn">Chỉ ghi nhận</span> }</td>
+                            <td>@log.Trich</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</section>
+
+<section class="td-panel u-mb-md" aria-labelledby="cf-eval">
+    <h2 class="td-h2" id="cf-eval">@Icon.Show("report") Đánh giá lúc huấn luyện
+        @Hint.Tip("Số liệu lưu trong chính tệp mô hình. Tập niêm phong được viết xong trước lần huấn luyện đầu tiên, khoá bằng mã băm SHA-256 và chỉ đo một lần — con số khách quan nhất. Mục tiêu khi bật chặn: chặn nhầm câu hỏi học ≤ 1%.", "đánh giá")</h2>
+    @if (Model.Evaluation.Count == 0)
+    {
+        <p class="u-muted">Tệp mô hình không kèm số liệu đánh giá.</p>
+    }
+    else
+    {
+        <div class="td-table-wrap">
+            <table class="td-table">
+                <thead><tr><th scope="col">Tập đo</th><th scope="col" class="td-right-col">Số tin</th><th scope="col" class="td-right-col">F1 macro ↑</th><th scope="col" class="td-right-col">Chặn nhầm câu hỏi học ↓</th><th scope="col" class="td-right-col">Chặn được tin không phải học ↑</th></tr></thead>
+                <tbody>
+                    @foreach (var r in Model.Evaluation)
+                    {
+                        <tr><th scope="row">@r.Set</th><td class="td-num">@(r.Messages?.ToString("N0") ?? "—")</td><td class="td-num">@r.F1Macro.ToString("0.000", inv)</td><td class="td-num">@Pct(r.FalseBlockStudy)</td><td class="td-num">@Pct(r.BlockedNonStudy)</td></tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</section>

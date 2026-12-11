@@ -9,6 +9,13 @@ public interface IActivityLogRepository : IRepository<UserActivityLog>
     Task LogAsync(Guid userId, string action, string? metadataJson = null, CancellationToken ct = default);
 
     /// <summary>
+    /// 🆕 (2026-12-10, đợt 52) Dòng nhật ký "RagChat:*" CÓ kèm dự đoán của bộ phân loại tin nhắn (MetadataJson khác null),
+    /// mới nhất trước, tối đa <paramref name="max"/> dòng — trang Quản trị → Bộ lọc tin nhắn. Không trả UserId: trang
+    /// đó chỉ cần biết mô hình chặn đúng hay sai, không cần biết ai gõ.
+    /// </summary>
+    Task<IReadOnlyList<(DateTime Timestamp, string MetadataJson)>> GetChatIntentLogsAsync(DateTime sinceUtc, int max, CancellationToken ct = default);
+
+    /// <summary>
     /// 🆕 (2026-09-02, đợt 4) Lịch sử ôn flashcard của một người, sắp TĂNG dần theo thời gian
     /// — dữ liệu đầu vào để huấn luyện bộ tham số FSRS riêng cho họ.
     ///

@@ -1,0 +1,6 @@
+# Bản 2 (BERT, chỉ để so sánh) — cài SAU khi đã cài PyTorch có CUDA (xem README.md mục "Bản 2").
+# Không đưa torch vào đây: pip mặc định kéo bản không có CUDA trên Windows, chạy được nhưng không dùng GPU.
+-r requirements.txt
+transformers>=4.44
+sentencepiece
+protobuf

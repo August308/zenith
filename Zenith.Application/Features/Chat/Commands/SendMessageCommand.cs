@@ -3,6 +3,7 @@ using Microsoft.Extensions.Logging;
 using Zenith.Application.Common;
 using Zenith.Application.Common.DTOs.Chat;
 using Zenith.Application.Common.Interfaces;
+using Zenith.Application.Features.Chat.Intent;
 using Zenith.Domain.Entities;
 using Zenith.Domain.Enums;
 using Zenith.Domain.Interfaces;
@@ -39,14 +40,17 @@ public class SendMessageCommandHandler
     private readonly IAiService _ai;
     private readonly RagRetrievalService _retrieval;
     private readonly ILogger<SendMessageCommandHandler> _logger;
+    // 🆕 (2026-12-10, đợt 52) Cổng phân loại tin nhắn — tuỳ chọn, giống handler streaming.
+    private readonly ChatIntentGate? _intent;
 
     public SendMessageCommandHandler(
         IUnitOfWork uow,
         IAiService ai,
         RagRetrievalService retrieval,
-        ILogger<SendMessageCommandHandler> logger)
+        ILogger<SendMessageCommandHandler> logger,
+        ChatIntentGate? intent = null)
     {
-        _uow = uow; _ai = ai; _retrieval = retrieval; _logger = logger;
+        _uow = uow; _ai = ai; _retrieval = retrieval; _logger = logger; _intent = intent;
     }
 
     public async Task<Result<ChatMessageDto>> HandleAsync(SendMessageCommand command, CancellationToken ct = default)
@@ -68,10 +72,17 @@ public class SendMessageCommandHandler
             session = await _uow.Chats.GetOrCreateSessionAsync(command.UserId, dto.DocumentId, ct);
         }
 
+        // 🆕 (2026-12-10, đợt 52) Phân loại TRƯỚC truy hồi — đường dự phòng phải chặn giống hệt đường streaming,
+        // không thì kẻ spam chỉ cần gọi thẳng /chat/send là vòng qua được cổng.
+        var yDinh = _intent?.Evaluate(dto.Content) ?? ChatIntentVerdict.Skipped(ChatIntentMode.Off);
+
         // ⚠️ Truy hồi TRƯỚC khi lưu câu hỏi của người dùng. Nếu lưu trước, câu hỏi vừa gõ sẽ
         // nằm trong lịch sử mà chính nó dùng để tự giải nghĩa — mô hình viết lại sẽ thấy câu
         // hỏi hai lần và dễ trả về nguyên văn thay vì giải nghĩa đại từ.
-        var retrieval = await _retrieval.RetrieveAsync(command.UserId, session, dto.Content.Trim(), ct);
+        // Tin bị chặn thì không truy hồi gì cả (null) — nhánh đầu tiên bên dưới trả câu mẫu.
+        var retrieval = yDinh.Blocked
+            ? null
+            : await _retrieval.RetrieveAsync(command.UserId, session, dto.Content.Trim(), ct);
 
         // 1. Dựng tin nhắn của user NGAY lúc nhận câu hỏi (CreatedAt = thời điểm hỏi).
         // 🔧 (2026-12-03, đợt 48) Nhưng chỉ GHI vào phiên SAU khi đã có câu trả lời (bước 5b).
@@ -83,13 +94,20 @@ public class SendMessageCommandHandler
         {
             SessionId = session.Id,
             Role = MessageRole.User,
-            Content = dto.Content.Trim()
+            // 🆕 (đợt 52) Chèn lệnh bị chặn ⇒ lưu câu thay thế (xem ChatIntentGate.StoredUserContent).
+            Content = ChatIntentGate.StoredUserContent(yDinh, dto.Content.Trim())
         };
 
         string answer;
         List<string> sourceChunks;
 
-        if (retrieval.CachedAnswer is { } daDem)
+        if (retrieval == null)
+        {
+            // 🆕 (đợt 52) Cổng phân loại đã chặn ⇒ câu trả lời mẫu, không gọi dịch vụ nào, không đệm.
+            answer = _intent!.ReplyFor(yDinh, dto.Content);
+            sourceChunks = new List<string>();
+        }
+        else if (retrieval.CachedAnswer is { } daDem)
         {
             // 🆕 (2026-09-01, đợt 2) Câu hỏi này (hoặc một cách diễn đạt gần như y hệt) đã được
             // trả lời trong 30 phút qua ⇒ trả lại luôn, KHÔNG gọi mô hình sinh văn bản.
@@ -167,7 +185,8 @@ public class SendMessageCommandHandler
         await _uow.SaveChangesAsync(ct);
 
         // 7. Log hoạt động — WeaknessEngine/BestHourDetection dùng để tính pattern IsBursting, BestHour
-        await _uow.ActivityLogs.LogAsync(command.UserId, $"RagChat:{session.Id}", null, ct);
+        // 🆕 (đợt 52) Kèm dự đoán của bộ phân loại vào MetadataJson của chính dòng này (null khi không chạy cổng).
+        await _uow.ActivityLogs.LogAsync(command.UserId, $"RagChat:{session.Id}", yDinh.ToMetadataJson(dto.Content.Trim()), ct);
         await _uow.SaveChangesAsync(ct);
 
         return Result<ChatMessageDto>.Success(new ChatMessageDto

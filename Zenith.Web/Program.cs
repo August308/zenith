@@ -462,6 +462,14 @@ builder.Services.AddSingleton(new Zenith.Application.Common.AiDailyQuota(
     Zenith.Application.Common.AiQuotaRules.ResolveLimit(builder.Configuration["Ai:DailyQuotaPerUser"]),
     Zenith.Application.Common.AiQuotaRules.ResolveGlobalLimit(builder.Configuration["Ai:GlobalDailyQuota"])));
 
+// 🆕 (2026-12-10, đợt 52) Cổng phân loại tin nhắn chat (mô hình tự huấn luyện, xem tools/ml/phan-loai-tin-nhan).
+// Singleton: mô hình ~660 KB nạp một lần, chế độ đổi được lúc chạy từ trang Quản trị. "Chat:IntentFilter:Mode" trống
+// ⇒ Shadow (chỉ ghi nhận, không chặn). Hai handler chat nhận cổng qua tham số tuỳ chọn của constructor.
+builder.Services.AddSingleton(sp => new Zenith.Application.Features.Chat.Intent.ChatIntentGate(
+    Zenith.Application.Features.Chat.Intent.ChatIntentGate.ParseMode(builder.Configuration["Chat:IntentFilter:Mode"]),
+    Zenith.Application.Features.Chat.Intent.ChatIntentGate.ParseThreshold(builder.Configuration["Chat:IntentFilter:Threshold"]),
+    logger: sp.GetService<ILogger<Zenith.Application.Features.Chat.Intent.ChatIntentGate>>()));
+
 // 🆕 (2026-09-19, đợt 16) Kho đồ thị tiên quyết. Singleton vì nó là BỘ NHỚ ĐỆM dùng chung —
 // đăng ký Scoped thì mỗi request có một kho rỗng riêng và lượt gọi mô hình không bao giờ được
 // tiết kiệm, tức là mất trắng lý do tồn tại của lớp này.

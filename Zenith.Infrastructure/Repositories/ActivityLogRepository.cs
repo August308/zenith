@@ -57,6 +57,19 @@ public class ActivityLogRepository : BaseRepository<UserActivityLog>, IActivityL
     public async Task LogAsync(Guid userId, string action, string? metadataJson = null, CancellationToken ct = default)
         => await _set.AddAsync(new UserActivityLog { UserId = userId, Action = action, MetadataJson = metadataJson, Timestamp = DateTime.UtcNow }, ct);
 
+    // 🆕 (2026-12-10, đợt 52) Lọc + sắp + cắt dưới SQL; chỉ kéo hai cột cần dùng.
+    public async Task<IReadOnlyList<(DateTime Timestamp, string MetadataJson)>> GetChatIntentLogsAsync(
+        DateTime sinceUtc, int max, CancellationToken ct = default)
+    {
+        var ds = await _set.AsNoTracking()
+            .Where(x => x.Action.StartsWith("RagChat:") && x.MetadataJson != null && x.Timestamp >= sinceUtc)
+            .OrderByDescending(x => x.Timestamp)
+            .Take(max)
+            .Select(x => new { x.Timestamp, x.MetadataJson })
+            .ToListAsync(ct);
+        return ds.Select(x => (x.Timestamp, x.MetadataJson!)).ToList();
+    }
+
     // 🆕 (2026-09-02, đợt 4) AsNoTracking vì job huấn luyện chỉ ĐỌC — không bắt EF theo dõi
     // hàng nghìn thực thể mà nó sẽ không bao giờ sửa.
     public async Task<IReadOnlyList<UserActivityLog>> GetReviewLogsAsync(

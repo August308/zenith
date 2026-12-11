@@ -80,6 +80,14 @@ public class ChatStreamPreparation
     public bool AnswerIncomplete { get; set; }
 
     /// <summary>
+    /// 🆕 (2026-12-10, đợt 52) Kết quả của cổng phân loại tin nhắn (ChatIntentGate) cho câu hỏi này.
+    /// Blocked = true ⇒ <see cref="DirectAnswer"/> là câu trả lời mẫu, bước Prepare đã bỏ qua toàn bộ truy hồi;
+    /// FinalizeAsync dựa vào đây để không đệm câu trả lời mẫu và để ghi dự đoán vào nhật ký hoạt động.
+    /// Null = handler được dựng không kèm cổng (test cũ dựng tay).
+    /// </summary>
+    public Zenith.Application.Features.Chat.Intent.ChatIntentVerdict? Intent { get; set; }
+
+    /// <summary>
     /// 🆕 (2026-09-03, đợt 5) NỘI DUNG các đoạn đã đưa vào prompt, đúng thứ tự.
     ///
     /// Khác với SourceChunks ở trên — cái đó chỉ là các THAM CHIẾU dạng "docId:chunkIndex" để

@@ -3,6 +3,7 @@ using Microsoft.Extensions.Logging;
 using Zenith.Application.Common;
 using Zenith.Application.Common.DTOs.Chat;
 using Zenith.Application.Common.Interfaces;
+using Zenith.Application.Features.Chat.Intent;
 using Zenith.Domain.Entities;
 using Zenith.Domain.Enums;
 using Zenith.Domain.Interfaces;
@@ -39,15 +40,17 @@ public class SendMessageStreamCommandHandler
     // 🆕 (2026-09-03, đợt 5) Kiểm chứng câu trả lời có bám vào tài liệu không.
     private readonly GroundednessChecker _grounding;
     private readonly ILogger<SendMessageStreamCommandHandler> _logger;
+    // 🆕 (2026-12-10, đợt 52) Cổng phân loại tin nhắn — tham số TUỲ CHỌN để các test dựng handler bằng tay vẫn chạy.
+    private readonly ChatIntentGate? _intent;
 
     // 🔧 (2026-09-01) IVectorService không còn được tiêm thẳng vào đây nữa — toàn bộ đường
     // truy hồi (viết lại câu hỏi, tìm ngữ nghĩa, tìm từ khoá, trộn RRF, xếp hạng lại) nằm
     // trong RagRetrievalService và được DÙNG CHUNG với handler không streaming, để hai đường
     // không thể trả lời khác nhau cho cùng một câu hỏi.
     public SendMessageStreamCommandHandler(IUnitOfWork uow, IAiService ai, RagRetrievalService retrieval,
-        GroundednessChecker grounding, ILogger<SendMessageStreamCommandHandler> logger)
+        GroundednessChecker grounding, ILogger<SendMessageStreamCommandHandler> logger, ChatIntentGate? intent = null)
     {
-        _uow = uow; _ai = ai; _retrieval = retrieval; _grounding = grounding; _logger = logger;
+        _uow = uow; _ai = ai; _retrieval = retrieval; _grounding = grounding; _logger = logger; _intent = intent;
     }
 
     /// <summary>
@@ -75,6 +78,21 @@ public class SendMessageStreamCommandHandler
         // ChatStreamPreparation.UserMessageContent. Tóm tắt: lưu ngay ở bước này sẽ khiến câu
         // hỏi bị lưu 2 lần nếu streaming hỏng và client lùi về /chat/send.
 
+        // 🆕 (2026-12-10, đợt 52) Phân loại TRƯỚC truy hồi: bị chặn thì không viết lại câu hỏi (LLM), không embedding,
+        // không rerank, không sinh — trả câu mẫu qua DirectAnswer, client nhận trên cùng luồng SSE như mọi lần.
+        // Kiểm sau bước xác thực phiên để tin bị chặn vẫn lưu đúng phiên của người dùng.
+        var yDinh = _intent?.Evaluate(dto.Content) ?? ChatIntentVerdict.Skipped(ChatIntentMode.Off);
+        if (yDinh.Blocked)
+            return Result<ChatStreamPreparation>.Success(new ChatStreamPreparation
+            {
+                SessionId = session.Id,
+                UserMessageContent = dto.Content.Trim(),
+                AskedAt = DateTime.UtcNow,
+                DocumentId = RagRetrievalService.CacheScopeOf(session),
+                DirectAnswer = _intent!.ReplyFor(yDinh, dto.Content),
+                Intent = yDinh
+            });
+
         // 🔧 (2026-09-01) Một lời gọi duy nhất thay cho 2 dòng embed + Qdrant top-5 trước đây.
         // Bên trong là cả đường truy hồi lai đã mô tả ở RagRetrievalService.
         var retrieval = await _retrieval.RetrieveAsync(command.UserId, session, dto.Content.Trim(), ct);
@@ -87,7 +105,8 @@ public class SendMessageStreamCommandHandler
             QueryVector = retrieval.QueryVector,
             // 🔧 (đợt 23) Khoá PHẠM VI (tài liệu hoặc khoá học), không còn là DocumentId trần.
             DocumentId = RagRetrievalService.CacheScopeOf(session),
-            Explain = retrieval.Explain
+            Explain = retrieval.Explain,
+            Intent = yDinh
         };
 
         if (retrieval.CachedAnswer is { } daDem)
@@ -154,7 +173,8 @@ public class SendMessageStreamCommandHandler
         {
             SessionId = prep.SessionId,
             Role = MessageRole.User,
-            Content = prep.UserMessageContent,
+            // 🆕 (đợt 52) Chèn lệnh bị chặn ⇒ lưu câu thay thế, không đưa lệnh vào lịch sử của lượt sau.
+            Content = prep.Intent is { } yd ? ChatIntentGate.StoredUserContent(yd, prep.UserMessageContent) : prep.UserMessageContent,
             CreatedAt = prep.AskedAt   // giữ đúng mốc thời gian lúc người dùng bấm gửi
         }, ct);
 
@@ -183,11 +203,15 @@ public class SendMessageStreamCommandHandler
         // chiếm chỗ của những câu hỏi khác.
         // 🔧 (2026-10-21, đợt 25) Thêm điều kiện !AnswerIncomplete: câu trả lời bị đứt giữa chừng
         // vẫn lưu vào lịch sử ở trên, nhưng không được đệm — xem ChatStreamPreparation.AnswerIncomplete.
-        if (!prep.AnswerCameFromCache && !prep.AnswerIncomplete)
+        // 🆕 (đợt 52) Và không đệm câu trả lời mẫu của cổng phân loại (không có vector câu hỏi, không thuộc tài liệu nào).
+        if (!prep.AnswerCameFromCache && !prep.AnswerIncomplete && prep.Intent?.Blocked != true)
             _retrieval.RememberAnswer(userId, prep.DocumentId, prep.QueryVector,
                                       prep.UserMessageContent, fullAnswer, prep.SourceChunks);
 
-        await _uow.ActivityLogs.LogAsync(userId, $"RagChat:{prep.SessionId}", null, ct);
+        // 🆕 (đợt 52) Dự đoán của bộ phân loại đi vào MetadataJson của CHÍNH dòng nhật ký này — xem
+        // ChatIntentVerdict.ToMetadataJson về lý do không ghi thêm dòng riêng.
+        await _uow.ActivityLogs.LogAsync(userId, $"RagChat:{prep.SessionId}",
+            prep.Intent?.ToMetadataJson(prep.UserMessageContent), ct);
         await _uow.SaveChangesAsync(ct);
 
         return Result<ChatMessageDto>.Success(new ChatMessageDto
