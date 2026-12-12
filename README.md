@@ -75,7 +75,7 @@ Các chức năng gọi AI (hỏi đáp, sinh quiz/thẻ, sơ đồ tư duy) có
 | Tài liệu | Tải PDF/DOCX/PPTX, xử lý nền có thanh tiến độ thời gian thực, đọc theo trang kèm mục lục, ghi chú theo đoạn, bản tóm lược, sơ đồ tư duy, tổng quan dạng âm thanh |
 | Hỏi đáp có dẫn nguồn | Hỏi trên một tài liệu, mọi tài liệu hoặc cả khoá học; tìm kiếm lai vector + từ khoá, xếp hạng lại; câu trả lời kèm trích dẫn bấm được và kiểm tra bám nguồn |
 | Quiz | Sinh từ tài liệu (trắc nghiệm, đúng/sai, điền khuyết), quiz thích ứng theo năng lực, thi thử có đếm giờ, làm lại câu sai, "vì sao mình sai?", tự báo độ chắc chắn |
-| Thẻ ghi nhớ | Tạo từ tài liệu hoặc đoạn bôi đen, ôn theo FSRS, tham số được huấn luyện lại theo chính người học |
+| Thẻ ghi nhớ | Tạo từ tài liệu hoặc đoạn bôi đen, ôn theo FSRS, tham số được huấn luyện lại theo chính người học (chỉ dùng khi chắc chắn tốt hơn lịch chung — kiểm định thống kê); ô "Nhịp quên của bạn" cho người học thấy trạng thái mô hình riêng của mình |
 | Phân tích điểm yếu | Mức nắm theo chủ đề, 7 nhóm nguyên nhân yếu, đoán bừa theo kiểm định nhị thức, quên theo FSRS, hiểu nhầm theo phương án sai, dự báo điểm thi, lộ trình chữa điểm yếu |
 | Lịch học | Nhắc lịch, lịch ôn ngược từ ngày thi, kế hoạch học đề xuất |
 | Động lực | XP/cấp độ, chuỗi ngày + bản đồ nhiệt, huy hiệu, bảng xếp hạng, thử thách hằng ngày, thi đấu 1-1 thời gian thực, trò chơi luyện từ |
@@ -89,6 +89,7 @@ Các chức năng gọi AI (hỏi đáp, sinh quiz/thẻ, sơ đồ tư duy) có
 | Khoá học | Tạo/ẩn/công khai khoá, giao tài liệu và quiz, bảng theo dõi chuyên cần, cảnh báo học viên |
 | Ra đề thi | Ngân hàng câu hỏi 4 mức nhận thức, ma trận đề, trộn nhiều mã đề, bản in + Word, ca thi vào bằng mã, phân tích câu hỏi (độ khó, độ phân biệt, KR-20) |
 | Hỗ trợ | Hộp thư trả lời sinh viên thời gian thực |
+| Cá nhân hoá FSRS | Số người đang dùng lịch ôn riêng trên dữ liệu thật; phòng thử nghiệm chạy đúng bộ huấn luyện trên người học mô phỏng (quên nhanh / trung bình / nhớ lâu) và so với đáp án |
 | Bộ lọc tin nhắn | Bật/tắt/chạy bóng bộ phân loại tin chat lúc đang chạy, thử một câu xem xác suất từng nhãn, số liệu và tin bị gắn cờ 30 ngày, xuất CSV để gán nhãn huấn luyện lại |
 | Đánh giá mô hình | Đo chất lượng hỏi đáp (bộ câu hỏi đánh giá), đo mô hình điểm yếu trên dữ liệu thật và học sinh mô phỏng (AUC, LogLoss, Brier, ECE) |
 | Trình diễn | Gieo/dọn bộ dữ liệu mẫu 30 ngày cho một tài khoản |
@@ -240,8 +241,8 @@ dotnet test                         # toàn bộ
 bash tools/kiem-tra/check_all.sh    # bộ kiểm tĩnh + mô phỏng thuật toán (cần Python 3)
 ```
 
-- **2.073** test đơn vị (`Zenith.Application.Tests`) cho luật nghiệp vụ và thuật toán (IRT, FSRS, phân tích điểm yếu, chấm điểm, ...).
-- **123** test tích hợp (`Zenith.Web.Tests`) chạy cả ứng dụng: phân quyền mọi trang, CSRF mọi POST, IDOR mọi action, mọi POST của
+- **2.106** test đơn vị (`Zenith.Application.Tests`) cho luật nghiệp vụ và thuật toán (IRT, FSRS, phân tích điểm yếu, chấm điểm, ...).
+- **136** test tích hợp (`Zenith.Web.Tests`) chạy cả ứng dụng: phân quyền mọi trang, CSRF mọi POST, IDOR mọi action, mọi POST của
   chủ dữ liệu khi AI sập, kiến trúc, hồi quy từng lỗi đã sửa, tài khoản thử nghiệm.
 - CI (`.github/workflows/ci.yml`) build bản Release, chạy toàn bộ test, dựng image Docker và mở thử các trang trên một SQL Server 2022 trống.
 

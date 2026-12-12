@@ -31,7 +31,12 @@ public class AdminChatFilterController : AdminControllerBase
     public AdminChatFilterController(ICurrentUserService currentUser, IUnitOfWork uow, ChatIntentGate gate)
         : base(currentUser, uow) => _gate = gate;
 
-    public sealed record TryResult(string Text, MessageIntentPrediction Prediction, bool WouldBlock, string Reply);
+    /// <param name="FollowUpInSession">
+    /// 🆕 (đợt 53, rà soát) Câu này khớp quy tắc câu nối tiếp: gõ giữa một phiên đã có hội thoại thì cổng cho qua.
+    /// Ô thử không có phiên nên vẫn hiện quyết định "tin đầu phiên", kèm ghi chú này.
+    /// </param>
+    public sealed record TryResult(string Text, MessageIntentPrediction Prediction, bool WouldBlock, string Reply,
+        bool FollowUpInSession = false);
 
     public sealed record PageModel(
         ChatIntentMode Mode, double Threshold, MessageIntentModel? Model,
@@ -53,7 +58,8 @@ public class AdminChatFilterController : AdminControllerBase
             var muonChan = p.NonStudyProbability >= _gate.Threshold;
             var gia = new ChatIntentVerdict(ChatIntentMode.Enforce, muonChan ? p.BlockLabel : model.PassLabel, p.TopLabel,
                 p.NonStudyProbability, _gate.Threshold, muonChan, muonChan, model.Version);
-            thuCau = new TryResult(cau, p, muonChan, muonChan ? _gate.ReplyFor(gia, cau) : "");
+            thuCau = new TryResult(cau, p, muonChan, muonChan ? _gate.ReplyFor(gia, cau) : "",
+                _gate.IsFollowUpCandidate(gia, cau));
         }
 
         return View("~/Views/AdminChatFilter/Index.cshtml", new PageModel(

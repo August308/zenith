@@ -10,10 +10,12 @@ public static class ChatIntentStats
 {
     public sealed record LabelRow(string Label, int Count, int WouldBlock, int Blocked);
 
+    /// <param name="FollowUpPasses">🆕 (đợt 53, rà soát) Số tin mô hình muốn chặn nhưng được cho qua vì là câu nối tiếp.</param>
     public sealed record Summary(
         int Evaluated, int WouldBlock, int Blocked,
         IReadOnlyList<LabelRow> ByLabel,
-        IReadOnlyList<(DateTime At, IntentLog Log)> RecentFlagged);
+        IReadOnlyList<(DateTime At, IntentLog Log)> RecentFlagged,
+        int FollowUpPasses = 0);
 
     /// <summary>Một dòng bảng đánh giá đọc từ khối "chi_so" của tệp mô hình.</summary>
     public sealed record EvalRow(string Set, int? Messages, double F1Macro, double FalseBlockStudy, double BlockedNonStudy);
@@ -35,7 +37,7 @@ public static class ChatIntentStats
     {
         // Đủ 4 nhãn ngay từ đầu (kể cả số 0) để bảng luôn cùng hình dạng; nhãn lạ từ tệp mô hình đời sau vẫn được đếm.
         var dem = LabelOrder.ToDictionary(l => l, _ => new int[3]);   // [số tin, muốn chặn, đã chặn]
-        var tong = 0; var muon = 0; var chan = 0;
+        var tong = 0; var muon = 0; var chan = 0; var noiTiep = 0;
         var ganDay = new List<(DateTime, IntentLog)>();
         foreach (var (luc, json) in logs)
         {
@@ -44,6 +46,7 @@ public static class ChatIntentStats
             tong++;
             if (log.MuonChan) muon++;
             if (log.Chan) chan++;
+            if (log.NoiTiep) noiTiep++;
             if (!dem.TryGetValue(log.YDinh, out var o)) dem[log.YDinh] = o = new int[3];
             o[0]++;
             if (log.MuonChan) o[1]++;
@@ -53,7 +56,7 @@ public static class ChatIntentStats
         var hang = dem.Select(kv => new LabelRow(kv.Key, kv.Value[0], kv.Value[1], kv.Value[2]))
             .OrderBy(r => Array.IndexOf(LabelOrder, r.Label) is var i && i < 0 ? int.MaxValue : i)
             .ToList();
-        return new Summary(tong, muon, chan, hang, ganDay);
+        return new Summary(tong, muon, chan, hang, ganDay, noiTiep);
     }
 
     /// <summary>

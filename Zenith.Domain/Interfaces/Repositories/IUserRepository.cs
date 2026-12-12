@@ -29,6 +29,9 @@ public interface IUserRepository : IRepository<User>
     /// bộ nhớ rồi mới lọc — mỗi lần mở trang tốn đúng bằng số người dùng của hệ thống.
     /// </summary>
     Task<UserSearchPage> SearchAsync(string? query, int skip, int take, CancellationToken ct = default);
+
+    /// <summary>🆕 (2026-12-11, đợt 53) Số người đang dùng bộ tham số FSRS riêng (FsrsParametersJson khác null).</summary>
+    Task<int> CountFsrsPersonalizedAsync(CancellationToken ct = default);
 }
 
 /// <summary>Một dòng ở trang quản trị người dùng — không có cột bí mật nào.</summary>

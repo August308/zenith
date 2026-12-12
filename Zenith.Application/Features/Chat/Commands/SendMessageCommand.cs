@@ -74,7 +74,12 @@ public class SendMessageCommandHandler
 
         // 🆕 (2026-12-10, đợt 52) Phân loại TRƯỚC truy hồi — đường dự phòng phải chặn giống hệt đường streaming,
         // không thì kẻ spam chỉ cần gọi thẳng /chat/send là vòng qua được cổng.
-        var yDinh = _intent?.Evaluate(dto.Content) ?? ChatIntentVerdict.Skipped(ChatIntentMode.Off);
+        // 🔧 (đợt 53, rà soát) Xét theo PHIÊN: "tiếp đi"/"sai rồi" sau một câu trả lời là câu nối tiếp, không phải xã
+        // giao — xem quy tắc câu nối tiếp trong ChatIntentGate. Lịch sử chỉ được tra khi tin đã khớp các điều kiện rẻ.
+        var maPhien = session.Id;
+        var yDinh = _intent is null
+            ? ChatIntentVerdict.Skipped(ChatIntentMode.Off)
+            : await _intent.EvaluateInSessionAsync(dto.Content, c => ChatRules.PhienCoLichSuAsync(_uow, maPhien, c), ct);
 
         // ⚠️ Truy hồi TRƯỚC khi lưu câu hỏi của người dùng. Nếu lưu trước, câu hỏi vừa gõ sẽ
         // nằm trong lịch sử mà chính nó dùng để tự giải nghĩa — mô hình viết lại sẽ thấy câu

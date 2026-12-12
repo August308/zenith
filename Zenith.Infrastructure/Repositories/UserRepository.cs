@@ -31,6 +31,10 @@ public class UserRepository : BaseRepository<User>, IUserRepository
     public async Task<bool> EmailExistsAsync(string email, CancellationToken ct = default)
         => await _set.AnyAsync(u => u.Email == email, ct);   // xem chú thích GetByEmailAsync
 
+    // 🆕 (2026-12-11, đợt 53) Trang Quản trị → Cá nhân hoá FSRS.
+    public async Task<int> CountFsrsPersonalizedAsync(CancellationToken ct = default)
+        => await _set.AsNoTracking().CountAsync(u => u.FsrsParametersJson != null, ct);
+
     /// <summary>
     /// 🆕 (2026-11-16, đợt 41) Xem IUserRepository.GetPageFrameAsync.
     ///

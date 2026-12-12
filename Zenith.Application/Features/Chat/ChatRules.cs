@@ -41,4 +41,11 @@ public static class ChatRules
         var taiLieu = await uow.Documents.GetByIdAsync(ma, ct);
         return taiLieu != null && await CourseRules.CanReadDocumentAsync(uow, taiLieu, userId, ct);
     }
+
+    /// <summary>
+    /// 🆕 (đợt 53, rà soát) Phiên đã có tin nhắn nào chưa — cho quy tắc câu nối tiếp của ChatIntentGate. Lấy 1 dòng
+    /// mới nhất là đủ; hàm chỉ được gọi khi tin đã khớp các điều kiện rẻ, nên tin bình thường không tốn truy vấn này.
+    /// </summary>
+    public static async Task<bool> PhienCoLichSuAsync(IUnitOfWork uow, Guid sessionId, CancellationToken ct = default)
+        => (await uow.Chats.GetRecentMessagesAsync(sessionId, 1, ct)).Count > 0;
 }

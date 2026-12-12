@@ -59,6 +59,8 @@
     <div class="td-kpi"><b>@st.Evaluated</b><small>tin đã đánh giá (@Model.LookbackDays ngày)</small></div>
     <div class="td-kpi"><b>@st.WouldBlock</b><small>mô hình muốn chặn (@TiLe(st.WouldBlock, st.Evaluated))</small></div>
     <div class="td-kpi"><b>@st.Blocked</b><small>đã chặn — lượt RAG không phải chạy</small></div>
+    @* 🆕 (đợt 53, rà soát) Mô hình muốn chặn nhưng cổng cho qua vì là câu nối tiếp trong phiên đang có hội thoại. *@
+    <div class="td-kpi"><b>@st.FollowUpPasses</b><small>cho qua vì là câu nối tiếp</small></div>
 </div>
 
 <section class="td-panel u-mb-md" aria-labelledby="cf-try">
@@ -79,7 +81,7 @@
                     {
                         var laTop = p.Labels[k] == p.TopLabel;
                         <tr>
-                            <th scope="row">@ChatIntentStats.LabelName(p.Labels[k]) <span class="td-muted-note">@p.Labels[k]</span>@if (laTop) {<span class="u-sr-only"> (cao nhất)</span>}</th>
+                            <th scope="row">@ChatIntentStats.LabelName(p.Labels[k]) <code>@p.Labels[k]</code>@if (laTop) {<span class="u-sr-only"> (cao nhất)</span>}</th>
                             <td class="td-num me-num @(laTop ? "is-best" : "")">@Pct(p.Probabilities[k])</td>
                             <td><div class="td-bar" aria-hidden="true"><i style="width:@((int)Math.Round(p.Probabilities[k] * 100))%"></i></div></td>
                         </tr>
@@ -95,6 +97,10 @@
         @if (t.WouldBlock)
         {
             <p class="td-muted-note">Câu trả lời mẫu khi ở chế độ chặn: «@t.Reply»</p>
+            @if (t.FollowUpInSession)
+            {
+                <p class="td-muted-note">Đây là câu nối tiếp: quyết định trên áp dụng khi nó là tin <b>đầu</b> phiên. Gõ giữa một phiên đã có hội thoại thì cổng cho qua để bước viết lại câu hỏi theo lịch sử xử lý.</p>
+            }
         }
     }
 </section>
@@ -113,7 +119,7 @@
                 <tbody>
                     @foreach (var r in st.ByLabel)
                     {
-                        <tr><th scope="row">@ChatIntentStats.LabelName(r.Label) <span class="td-muted-note">@r.Label</span></th><td class="td-num">@r.Count</td><td class="td-num">@TiLe(r.Count, st.Evaluated)</td><td class="td-num">@r.Blocked</td></tr>
+                        <tr><th scope="row">@ChatIntentStats.LabelName(r.Label) <code>@r.Label</code></th><td class="td-num">@r.Count</td><td class="td-num">@TiLe(r.Count, st.Evaluated)</td><td class="td-num">@r.Blocked</td></tr>
                     }
                 </tbody>
             </table>

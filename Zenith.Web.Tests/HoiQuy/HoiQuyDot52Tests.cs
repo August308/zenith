@@ -134,6 +134,88 @@ public class HoiQuyDot52Tests
         Assert.NotEmpty(NhatKyDichVu.TuLan(truoc));
     }
 
+    // 🆕 (đợt 53, rà soát) Câu nối tiếp: mô hình đọc "tiếp đi" thành xã giao vì không thấy hội thoại.
+
+    [Fact]
+    public async Task Enforce_CauNoiTiep_GiuaPhien_ChatSend_DiVaoRag_NhatKyGhiNoiTiep()
+    {
+        var nguoi = await _app.NguoiMoiAsync();
+        var docId = await TaiLieuCoDoanAsync(nguoi.UserId);
+        // Lượt 1 (bị chặn, câu mẫu) để phiên có lịch sử — giống người học vừa nói chuyện xong.
+        await VoiCheDo(ChatIntentMode.Enforce, () => nguoi.PostJsonAsync("/chat/send",
+            new { sessionId = Guid.NewGuid(), documentId = docId, content = "cảm ơn bạn nhiều nha" }));
+        var phien = await _app.DocCsdlAsync(db => db.ChatSessions.Where(s => s.UserId == nguoi.UserId).Select(s => s.Id).SingleAsync());
+
+        var truoc = NhatKyDichVu.SoLan;
+        var res = await VoiCheDo(ChatIntentMode.Enforce, () => nguoi.PostJsonAsync("/chat/send",
+            new { sessionId = phien, documentId = docId, content = "tiếp đi" }));
+
+        // Đi vào RAG: bước viết lại câu hỏi theo lịch sử gọi AI (dịch vụ giả ⇒ có dòng nhật ký dịch vụ). Lịch sử ở đây
+        // chỉ là một câu cảm ơn nên truy hồi không ra đoạn nào ⇒ câu "chưa tìm thấy nội dung" của RAG — điều cần
+        // chứng minh là KHÔNG phải câu mẫu "Mình đây…" của cổng.
+        Assert.Equal(HttpStatusCode.OK, res.StatusCode);
+        var than = await res.Content.ReadAsStringAsync();
+        Assert.DoesNotContain("Mình đây", than);
+        Assert.NotEmpty(NhatKyDichVu.TuLan(truoc));
+
+        var logs = await _app.DocCsdlAsync(async db => (await db.UserActivityLogs
+                .Where(l => l.UserId == nguoi.UserId && l.Action.StartsWith("RagChat:")).Select(l => l.MetadataJson).ToListAsync())
+            .Select(ChatIntentVerdict.ParseLog).Where(x => x != null).ToList());
+        var noiTiep = Assert.Single(logs, l => l!.NoiTiep);
+        Assert.False(noiTiep!.Chan);
+        Assert.Equal("enforce", noiTiep.CheDo);
+        Assert.Equal("xa_giao", noiTiep.Top);
+    }
+
+    [Fact]
+    public async Task Enforce_CauNoiTiep_DauPhien_ChatStream_VanChan_KhongGoiDichVuNao()
+    {
+        var nguoi = await _app.NguoiMoiAsync();
+        var docId = await TaiLieuCoDoanAsync(nguoi.UserId);
+
+        var truoc = NhatKyDichVu.SoLan;
+        var res = await VoiCheDo(ChatIntentMode.Enforce, () => nguoi.PostJsonAsync("/chat/stream",
+            new { sessionId = Guid.NewGuid(), documentId = docId, content = "tiếp đi" }));
+        var than = await res.Content.ReadAsStringAsync();
+
+        // Tin đầu phiên: không có gì để "tiếp" ⇒ quyết định của mô hình giữ nguyên.
+        var chu = string.Concat(than.Split('\n').Where(d => d.StartsWith("data: ")).Select(d => DocJson(d[6..]))
+            .Where(e => e.GetProperty("type").GetString() == "delta").Select(e => e.GetProperty("text").GetString()));
+        Assert.Contains("Mình đây", chu);
+        Assert.Empty(NhatKyDichVu.TuLan(truoc));
+        var log = await NhatKyAsync(nguoi.UserId);
+        Assert.True(log!.Chan);
+        Assert.False(log.NoiTiep);
+    }
+
+    [Fact]
+    public async Task Shadow_CauNoiTiep_GiuaPhien_NhatKyGhiNoiTiep_KhongTinhLaMuonChan()
+    {
+        var nguoi = await _app.NguoiMoiAsync();
+        var docId = await TaiLieuCoDoanAsync(nguoi.UserId);
+        // Cho phiên có lịch sử bằng cách ghi thẳng một lượt hỏi–đáp (Shadow thì lượt nào cũng đi RAG, mà RAG giả thì bận).
+        var phien = await _app.DocCsdlAsync(async db =>
+        {
+            var s = new ChatSession { UserId = nguoi.UserId, DocumentId = docId, Title = "Khoá ngoại" };
+            db.ChatSessions.Add(s);
+            db.ChatMessages.Add(new ChatMessage { SessionId = s.Id, Role = MessageRole.User, Content = "Khoá ngoại là gì?" });
+            db.ChatMessages.Add(new ChatMessage { SessionId = s.Id, Role = MessageRole.Assistant, Content = "Khoá ngoại là cột tham chiếu…" });
+            await db.SaveChangesAsync();
+            return s.Id;
+        });
+
+        await VoiCheDo(ChatIntentMode.Shadow, () => nguoi.PostJsonAsync("/chat/send",
+            new { sessionId = phien, documentId = docId, content = "tiếp đi" }));
+
+        // Shadow ghi nhật ký cả khi RAG giả "bận" (xem Shadow_ChiGhiNhan_TinXaGiaoVanDiVaoRag).
+        var log = await NhatKyAsync(nguoi.UserId);
+        Assert.NotNull(log);
+        Assert.True(log!.NoiTiep);
+        Assert.False(log.MuonChan);              // không đếm vào "mô hình muốn chặn" — Enforce cũng sẽ không chặn
+        Assert.Equal("xa_giao", log.Top);         // nhưng vẫn thấy mô hình đã nghĩ gì
+        Assert.Null(log.Trich);
+    }
+
     [Fact]
     public async Task Shadow_ChiGhiNhan_TinXaGiaoVanDiVaoRag()
     {

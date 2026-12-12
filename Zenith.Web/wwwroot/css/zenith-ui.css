@@ -961,6 +961,14 @@ input[type="checkbox"], input[type="radio"] { width: 16px; height: 16px; accent-
 .td-table td { padding: 12px 16px; border-bottom: 1px solid var(--border); vertical-align: middle; font-variant-numeric: tabular-nums; }
 .td-table tbody tr:last-child td { border-bottom: 0; }
 .td-table tbody tr:hover td { background: var(--bg-hover); }
+/* 🔧 (2026-12-11, đợt 52.1) Ô tiêu đề hàng (<th scope="row">) trong tbody trước đây không được hai luật trên phủ: dòng cuối
+   còn sót một vạch kẻ chỉ dưới cột đầu, và rê chuột thì cả hàng sáng trừ ô đầu. Thấy rõ trên trang Bộ lọc tin nhắn và
+   Mô hình điểm yếu. Cho th đi cùng td. */
+.td-table tbody tr:last-child th { border-bottom: 0; }
+.td-table tbody tr:hover th { background: var(--bg-hover); }
+/* Mã định danh (vd. nhãn hoc_tap) đặt trong <code> giữa ô tiêu đề: giữ nguyên chữ thường — viết hoa thì đọc thành
+   một tên khác với tên thật trong mã và nhật ký. */
+.td-table th code { text-transform: none; letter-spacing: 0; font-weight: 500; }
 .td-table .td-num { text-align: right; }
 .td-row-act { display: inline-flex; gap: 6px; align-items: center; flex-wrap: wrap; }
 .td-row-act form { margin: 0; }

@@ -247,7 +247,11 @@ public class FsrsOptimizerTests
     [Fact]
     public void NguoiHocQuenNhanhHonTrungBinh_ThiHocDuocBoThamSoTotHon()
     {
-        var logs = SinhLichSu(ThamSoQuenNhanh(), soThe: 30, soLan: 8, seed: 12345);
+        // 🔧 (2026-12-11, đợt 53) 30 thẻ × 8 lần → 60 × 12. Đợt 53 thêm cổng kiểm định thống kê (SignificanceZ): với 240
+        // lần ôn, mức cải thiện 0,015 log-loss trên 48 dự đoán kiểm chứng KHÔNG đủ chắc chắn nên nay bị từ chối — đúng ý
+        // đồ (cùng cỡ dữ liệu đó, người học TRUNG BÌNH bị nhận nhầm 8/20 lần trước khi có cổng). Test này giữ nguyên câu
+        // hỏi "người quên nhanh thì học được", chỉ cho đủ dữ liệu để câu trả lời có ý nghĩa thống kê.
+        var logs = SinhLichSu(ThamSoQuenNhanh(), soThe: 60, soLan: 12, seed: 12345);
 
         var result = FsrsOptimizer.Optimize(logs);
 
@@ -278,7 +282,11 @@ public class FsrsOptimizerTests
         // kết quả là mô hình khớp hoàn hảo quá khứ nhưng hẹn lịch ôn 40 000 ngày.
         var logs = SinhLichSu(ThamSoQuenNhanh(), soThe: 30, soLan: 8, seed: 12345);
 
-        var w = FsrsOptimizer.Optimize(logs).Parameters;
+        // 🔧 (đợt 53) Kiểm bộ ỨNG VIÊN bộ tối ưu tìm ra: từ đợt 53 ca này bị từ chối (không đủ chắc chắn) nên Parameters
+        // là bộ mặc định — kiểm nó thì test luôn xanh mà chẳng kiểm được gì về khoảng chặn.
+        var r = FsrsOptimizer.Optimize(logs);
+        var w = r.CandidateParameters ?? r.Parameters;
+        Assert.NotNull(r.CandidateParameters);
 
         Assert.All(w, x => Assert.True(double.IsFinite(x), "tham số phải hữu hạn"));
         Assert.InRange(w[4], 1.0, 10.0);      // độ khó ban đầu
@@ -346,7 +354,8 @@ public class FsrsOptimizerTests
     public void BoThamSoMoiHocDuoc_NamTrongBangChanFsrs6()
     {
         var logs = SinhLichSu(ThamSoQuenNhanh(), soThe: 30, soLan: 8, seed: 12345);
-        var w = FsrsOptimizer.Optimize(logs).Parameters;
+        var r = FsrsOptimizer.Optimize(logs);
+        var w = r.CandidateParameters ?? r.Parameters;   // 🔧 (đợt 53) xem ThamSoHocDuoc_LuonNamTrongKhoangChoPhep
 
         Assert.InRange(w[19], 0.0, 0.8);
         Assert.InRange(w[20], 0.1, 0.8);

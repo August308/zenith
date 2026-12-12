@@ -19,6 +19,8 @@ public class FlashcardController : ZenithControllerBase
     private readonly GetDocumentsQueryHandler         _getDocs;
     // 🆕 (2026-09-03, đợt 5) Xuất bộ thẻ sang định dạng Anki nhập được.
     private readonly Zenith.Application.Features.Export.Queries.ExportFlashcardsQueryHandler _exportCards;
+    // 🆕 (2026-12-11, đợt 53) Trạng thái mô hình trí nhớ riêng — ô "Nhịp quên của bạn".
+    private readonly GetFsrsStatusQueryHandler _fsrsStatus;
 
     public FlashcardController(
         ICurrentUserService currentUser,
@@ -28,10 +30,11 @@ public class FlashcardController : ZenithControllerBase
         GenerateFlashcardsCommandHandler generate,
         RateFlashcardCommandHandler rate,
         GetDocumentsQueryHandler getDocs,
-        Zenith.Application.Features.Export.Queries.ExportFlashcardsQueryHandler exportCards) : base(currentUser, uow)
+        Zenith.Application.Features.Export.Queries.ExportFlashcardsQueryHandler exportCards,
+        GetFsrsStatusQueryHandler fsrsStatus) : base(currentUser, uow)
     {
         _getAll = getAll; _getDue = getDue; _generate = generate; _rate = rate; _getDocs = getDocs;
-        _exportCards = exportCards;
+        _exportCards = exportCards; _fsrsStatus = fsrsStatus;
     }
 
     /// <summary>
@@ -100,6 +103,10 @@ public class FlashcardController : ZenithControllerBase
             documentId.HasValue && (docs.Data ?? new List<DocumentDto>()).Any(d => d.Id == documentId.Value)
                 ? documentId.Value
                 : (Guid?)null;
+
+        // 🆕 (đợt 53) Chỉ hỏi khi người học đã có thẻ — trang rỗng thì ô này không có gì để nói, chỉ tốn hai truy vấn.
+        if (result.Data is { Count: > 0 })
+            ViewBag.FsrsStatus = await _fsrsStatus.HandleAsync(new GetFsrsStatusQuery { UserId = userId.Value });
 
         return View(result.Data ?? new List<FlashcardDto>());
     }

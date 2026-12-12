@@ -81,7 +81,12 @@ public class SendMessageStreamCommandHandler
         // 🆕 (2026-12-10, đợt 52) Phân loại TRƯỚC truy hồi: bị chặn thì không viết lại câu hỏi (LLM), không embedding,
         // không rerank, không sinh — trả câu mẫu qua DirectAnswer, client nhận trên cùng luồng SSE như mọi lần.
         // Kiểm sau bước xác thực phiên để tin bị chặn vẫn lưu đúng phiên của người dùng.
-        var yDinh = _intent?.Evaluate(dto.Content) ?? ChatIntentVerdict.Skipped(ChatIntentMode.Off);
+        // 🔧 (đợt 53, rà soát) Xét theo PHIÊN: "tiếp đi"/"sai rồi" sau một câu trả lời là câu nối tiếp, không phải xã
+        // giao — xem quy tắc câu nối tiếp trong ChatIntentGate. Lịch sử chỉ được tra khi tin đã khớp các điều kiện rẻ.
+        var maPhien = session.Id;
+        var yDinh = _intent is null
+            ? ChatIntentVerdict.Skipped(ChatIntentMode.Off)
+            : await _intent.EvaluateInSessionAsync(dto.Content, c => ChatRules.PhienCoLichSuAsync(_uow, maPhien, c), ct);
         if (yDinh.Blocked)
             return Result<ChatStreamPreparation>.Success(new ChatStreamPreparation
             {

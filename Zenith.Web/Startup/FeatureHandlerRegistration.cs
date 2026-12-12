@@ -102,6 +102,7 @@ public static class FeatureHandlerRegistration
         services.AddScoped<RateFlashcardCommandHandler>();
         services.AddScoped<GetFlashcardsQueryHandler>();
         services.AddScoped<GetDueFlashcardQueryHandler>();
+        services.AddScoped<GetFsrsStatusQueryHandler>();               // đợt 53: ô "Nhịp quên của bạn"
         services.AddScoped<CreateFlashcardsFromSelectionCommandHandler>(); // đợt 4: bôi đen → thẻ
 
         // ── Phân tích điểm yếu + vòng chữa ──────────────────────────────────────────────────────

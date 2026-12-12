@@ -68,6 +68,38 @@
 </div>
 }
 
+@* 🆕 (2026-12-11, đợt 53) NHỊP QUÊN CỦA BẠN — cho người học thấy mô hình trí nhớ RIÊNG của họ (FSRS học từ lịch sử ôn
+   của chính họ, job chạy mỗi Chủ nhật). Nói thật cả khi chưa có: đang dùng lịch chung, còn thiếu bao nhiêu lần ôn. Ô chỉ
+   hiện khi đã có thẻ (controller không hỏi trạng thái cho trang rỗng). *@
+@if (ViewBag.FsrsStatus is Zenith.Application.Features.Flashcards.Queries.FsrsStatusDto fs)
+{
+    <section class="td-panel mb-24" aria-labelledby="fsrs-nhip">
+        <h2 class="td-h2" id="fsrs-nhip">@Icon.Show("activity") Nhịp quên của bạn
+            @Hint.Tip("Mỗi người quên với tốc độ khác nhau. Mỗi Chủ nhật, Zenith thử học 21 tham số trí nhớ riêng của bạn từ chính lịch sử ôn (FSRS-6), rồi kiểm trên phần lịch sử mới nhất: chỉ đổi sang lịch riêng khi nó dự đoán tốt hơn lịch chung một cách chắc chắn về thống kê. Chưa chắc thì giữ lịch chung — lịch chung vẫn tốt, lịch riêng học sai mới có hại.", "nhịp quên")</h2>
+        @if (fs.Personalized)
+        {
+            @* 🔧 (đợt 53, rà soát) Không viết "học từ N lần ôn": N là số lần ôn HIỆN TẠI, còn bộ tham số học từ số lần ôn lúc job chạy
+               — ghép hai con số đó vào một câu là nói sai. *@
+            <p><span class="td-state is-ok">Lịch riêng</span> Lịch ôn đang theo nhịp quên của chính bạn@(fs.UpdatedAtUtc is { } capNhat ? " · cập nhật " + Zenith.Application.Common.VietnamTime.FromUtc(capNhat).ToString("dd/MM/yyyy") : "") · Zenith học lại mỗi Chủ nhật từ lịch sử ôn mới nhất.</p>
+        }
+        else
+        {
+            <p><span class="td-state is-warn">Lịch chung</span>
+                @if (fs.Remaining > 0)
+                {
+                    <text>Đang dùng lịch ôn chung của cộng đồng. Ôn thêm <b>@fs.Remaining lần</b> nữa, Zenith sẽ bắt đầu thử học nhịp quên riêng của bạn mỗi Chủ nhật — và chỉ đổi lịch khi chắc chắn tốt hơn.</text>
+                }
+                else
+                {
+                    <text>Đã đủ lần ôn để thử. Mỗi Chủ nhật Zenith học nhịp quên riêng của bạn nhưng chỉ đổi lịch khi chắc chắn tốt hơn — hiện chưa đủ chứng cứ để đổi, nên vẫn dùng lịch chung.</text>
+                }
+            </p>
+            <div class="td-meter u-mt-sm" role="progressbar" aria-valuemin="0" aria-valuemax="@fs.Threshold" aria-valuenow="@Math.Min(fs.ReviewCount, fs.Threshold)" aria-label="Số lần ôn đã có so với mức cần để thử cá nhân hoá"><i style="width:@(fs.ProgressPercent)%"></i></div>
+            <p class="td-muted-note u-mt-sm">@fs.ReviewCount / @fs.Threshold lần ôn</p>
+        }
+    </section>
+}
+
 @if (dueCount > 0)
 {
     @* 🔧 (2026-10-22, đợt 28) Dải TRỌNG TÂM thay cho khung vàng tự vẽ bằng style nội tuyến. *@

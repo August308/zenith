@@ -18,6 +18,10 @@ public enum ChatIntentMode
 }
 
 /// <summary>Kết quả của cổng cho một tin nhắn. <see cref="Blocked"/> chỉ có thể true ở chế độ Enforce.</summary>
+/// <param name="FollowUpPass">
+/// 🆕 (đợt 53, rà soát) Mô hình muốn chặn nhưng cổng cho qua vì đây là câu nối tiếp ("tiếp đi", "sai rồi") trong một
+/// phiên đã có hội thoại — xem <see cref="ChatIntentGate.EvaluateInSessionAsync"/>.
+/// </param>
 public sealed record ChatIntentVerdict(
     ChatIntentMode Mode,
     string Label,
@@ -26,7 +30,8 @@ public sealed record ChatIntentVerdict(
     double Threshold,
     bool WouldBlock,
     bool Blocked,
-    string? ModelVersion)
+    string? ModelVersion,
+    bool FollowUpPass = false)
 {
     public const string HocTap = "hoc_tap";
     public const string XaGiao = "xa_giao";
@@ -38,6 +43,13 @@ public sealed record ChatIntentVerdict(
         new(mode, HocTap, HocTap, 0, 1, WouldBlock: false, Blocked: false, ModelVersion: null);
 
     public bool Evaluated => ModelVersion != null;
+
+    /// <summary>
+    /// Bản cho qua vì là câu nối tiếp. Giữ <see cref="TopLabel"/> và xác suất gốc để nhật ký vẫn cho thấy mô hình
+    /// nghĩ gì; nhãn quyết định về nhãn cho qua để bảng thống kê "theo nhãn" đếm đúng như những tin được cho qua khác.
+    /// </summary>
+    public ChatIntentVerdict AsFollowUp(string passLabel)
+        => this with { Label = passLabel, WouldBlock = false, Blocked = false, FollowUpPass = true };
 
     /// <summary>Độ dài tối đa đoạn trích lưu kèm nhật ký cho tin BỊ/ĐÁNG chặn — đủ để admin đọc lại và gán nhãn.</summary>
     public const int ExcerptLength = 300;
@@ -57,7 +69,7 @@ public sealed record ChatIntentVerdict(
             : null;
         return JsonSerializer.Serialize(new IntentLog(
             Label, TopLabel, Math.Round(NonStudyProbability, 4), Threshold,
-            Mode.ToString().ToLowerInvariant(), WouldBlock, Blocked, ModelVersion!, trich));
+            Mode.ToString().ToLowerInvariant(), WouldBlock, Blocked, ModelVersion!, trich, FollowUpPass));
     }
 
     /// <summary>Đọc lại JSON nhật ký; null nếu dòng không phải của bộ lọc (dòng cũ trước đợt 52 có metadata null).</summary>
@@ -83,7 +95,12 @@ public sealed record IntentLog(
     [property: System.Text.Json.Serialization.JsonPropertyName("muonChan")] bool MuonChan,
     [property: System.Text.Json.Serialization.JsonPropertyName("chan")] bool Chan,
     [property: System.Text.Json.Serialization.JsonPropertyName("ban")] string Ban,
-    [property: System.Text.Json.Serialization.JsonPropertyName("trich")] string? Trich);
+    [property: System.Text.Json.Serialization.JsonPropertyName("trich")] string? Trich,
+    // 🆕 (đợt 53, rà soát) Chỉ ghi khi true — mỗi lượt chat một dòng, không đáng tốn thêm 16 byte cho giá trị mặc định.
+    // Dòng cũ không có trường này ⇒ đọc ra false.
+    [property: System.Text.Json.Serialization.JsonPropertyName("noiTiep")]
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    bool NoiTiep = false);
 
 /// <summary>
 /// 🆕 (2026-12-10, đợt 52) Cổng phân loại tin nhắn đứng TRƯỚC đường RAG của chat.
@@ -170,6 +187,72 @@ public sealed class ChatIntentGate
         }
     }
 
+    // ── Câu nối tiếp ─────────────────────────────────────────────────────────────────────────────────────────────
+    //
+    // 🆕 (đợt 53, rà soát) Mô hình chỉ thấy MỘT tin, không thấy hội thoại. Dò thử trên mô hình thật: "tiếp đi" (xã giao
+    // 0,97), "còn nữa không" (0,96), "rồi sao nữa" (0,94), "sai rồi" (0,96), "continue" (lạc đề 0,96) đều vượt τ = 0,93.
+    // Ở chế độ Enforce, người học bảo "tiếp đi" sau một câu trả lời sẽ nhận câu "Mình đây…" thay vì phần tiếp theo —
+    // trong khi đường RAG vốn đã có bước viết lại câu nối tiếp theo lịch sử (ConversationMemory) để xử lý đúng loại tin
+    // này. Cổng không được chặn thứ mà phía sau đã được thiết kế để hiểu.
+    //
+    // Quy tắc hẹp có chủ đích — chỉ cho qua khi ĐỦ cả năm điều kiện:
+    //   1. mô hình muốn chặn với nhãn xã giao hoặc lạc đề (chèn lệnh KHÔNG BAO GIỜ được nới);
+    //   2. tin ngắn (≤ FollowUpMaxLength ký tự sau chuẩn hoá) — tin dài tự nó đã đủ nội dung để mô hình xét;
+    //   3. không khớp từ khoá xã giao rõ ràng (cảm ơn, tạm biệt, chào…) — những câu đó câu mẫu vẫn là lời đáp đúng;
+    //   4. có dấu hiệu "làm tiếp / nói thêm / sửa lại";
+    //   5. phiên đã có tin nhắn trước — chỉ tra CSDL khi 1–4 đã đúng, nên tin bình thường không tốn thêm truy vấn nào.
+    // "ok", "hiểu rồi", "vâng" không có dấu hiệu ở (4) ⇒ vẫn nhận câu mẫu, không tốn lượt RAG.
+
+    /// <summary>Tin dài hơn ngưỡng này (sau chuẩn hoá) không được xét là câu nối tiếp.</summary>
+    public const int FollowUpMaxLength = 60;
+
+    // So ở dạng BỎ DẤU, theo ranh giới từ, để bắt cả kiểu gõ không dấu ("tiep di", "con nua khong").
+    // Không dùng "con" trơn: bỏ dấu nó trùng "con" trong "con mèo" — chỉ lấy cụm "con gi", "con khong".
+    private static readonly string[] FollowUpCues =
+    {
+        "tiep", "nua", "con gi", "con khong", "them", "sai", "lai", "roi sao",
+        "continue", "more", "next", "again", "go on"
+    };
+
+    /// <summary>Điều kiện 1–4 của quy tắc câu nối tiếp (không cần CSDL). Không bao giờ ném.</summary>
+    public bool IsFollowUpCandidate(ChatIntentVerdict verdict, string? content)
+    {
+        if (!verdict.WouldBlock || verdict.Label is not (ChatIntentVerdict.XaGiao or ChatIntentVerdict.LacDe)) return false;
+        try
+        {
+            var chuan = Model?.Normalize(content) ?? content?.Trim().ToLowerInvariant() ?? string.Empty;
+            if (chuan.Length == 0 || chuan.Length > FollowUpMaxLength) return false;
+            if (MatchSmallTalk(chuan) != null) return false;
+            var boDau = " " + Zenith.Application.Features.Quizzes.AnswerMatcher.Normalize(chuan) + " ";
+            return FollowUpCues.Any(c => boDau.Contains(" " + c + " ", StringComparison.Ordinal));
+        }
+        catch (Exception ex)
+        {
+            _logger?.LogWarning(ex, "ChatIntentGate: không xét được câu nối tiếp — giữ quyết định của mô hình");
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// Phân loại một tin trong một phiên chat. Giống <see cref="Evaluate"/>, cộng thêm quy tắc câu nối tiếp ở trên.
+    /// <paramref name="sessionHasHistory"/> chỉ được gọi khi điều kiện 1–4 đúng.
+    /// </summary>
+    public async Task<ChatIntentVerdict> EvaluateInSessionAsync(string? content,
+        Func<CancellationToken, Task<bool>> sessionHasHistory, CancellationToken ct = default)
+    {
+        var v = Evaluate(content);
+        if (!IsFollowUpCandidate(v, content)) return v;
+        bool coLichSu;
+        try { coLichSu = await sessionHasHistory(ct); }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            // Không đọc được lịch sử thì giữ quyết định của mô hình — đoán "có lịch sử" là mở cửa cho mọi tin ngắn.
+            _logger?.LogWarning(ex, "ChatIntentGate: không đọc được lịch sử phiên — giữ quyết định của mô hình");
+            return v;
+        }
+        return coLichSu ? v.AsFollowUp(Model?.PassLabel ?? ChatIntentVerdict.HocTap) : v;
+    }
+
     /// <summary>
     /// Nội dung câu hỏi được lưu vào lịch sử chat. Chặn chèn lệnh thì lưu câu thay thế: lịch sử 3 lượt gần nhất được
     /// gửi kèm prompt ở câu hỏi KẾ TIẾP (ConversationMemory), nên lưu nguyên văn là tự tay đưa lệnh chèn vào mô hình
@@ -215,6 +298,11 @@ public sealed class ChatIntentGate
     };
 
     private static string ReplyForSmallTalk(string normalized)
+        => MatchSmallTalk(normalized) ?? "Mình đây. Bạn cứ hỏi tiếp về nội dung tài liệu nhé.";
+
+    // Trả câu đáp của nhóm từ khoá khớp đầu tiên, null nếu không nhóm nào khớp. Tách khỏi ReplyForSmallTalk để quy tắc
+    // câu nối tiếp dùng lại đúng một bộ từ khoá: "có từ khoá xã giao rõ ràng" phải là cùng một nghĩa ở cả hai nơi.
+    private static string? MatchSmallTalk(string normalized)
     {
         // Từ khoá ngắn ("hi", "yo", "run", "off") phải đứng riêng thành một từ — không thì "chính" cũng chứa "hi".
         var tuDon = new HashSet<string>(System.Text.RegularExpressions.Regex.Split(normalized, @"[^\p{L}]+")
@@ -222,7 +310,7 @@ public sealed class ChatIntentGate
         foreach (var (tuKhoa, dap) in XaGiao)
             if (tuKhoa.Any(k => k.Length <= 3 ? tuDon.Contains(k) : normalized.Contains(k)))
                 return dap;
-        return "Mình đây. Bạn cứ hỏi tiếp về nội dung tài liệu nhé.";
+        return null;
     }
 
     /// <summary>Đọc "Chat:IntentFilter:Mode". Trống hoặc giá trị lạ ⇒ Shadow (an toàn: ghi nhận, không chặn).</summary>

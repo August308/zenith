@@ -15,6 +15,15 @@ public interface IActivityLogRepository : IRepository<UserActivityLog>
     /// </summary>
     Task<IReadOnlyList<(DateTime Timestamp, string MetadataJson)>> GetChatIntentLogsAsync(DateTime sinceUtc, int max, CancellationToken ct = default);
 
+    /// <summary>🆕 (2026-12-11, đợt 53) Số dòng nhật ký của MỘT người có Action bắt đầu bằng tiền tố (vd. số lần ôn thẻ).</summary>
+    Task<int> CountByActionPrefixAsync(Guid userId, string actionPrefix, CancellationToken ct = default);
+
+    /// <summary>
+    /// 🆕 (2026-12-11, đợt 53) Số dòng lớn nhất mà MỘT người có với tiền tố này (0 nếu chưa ai có) — trang Quản trị → Cá nhân
+    /// hoá FSRS dùng để nói thật "người ôn nhiều nhất mới có N lần", không trả về ai là người đó.
+    /// </summary>
+    Task<int> GetMaxPerUserCountByActionPrefixAsync(string actionPrefix, CancellationToken ct = default);
+
     /// <summary>
     /// 🆕 (2026-09-02, đợt 4) Lịch sử ôn flashcard của một người, sắp TĂNG dần theo thời gian
     /// — dữ liệu đầu vào để huấn luyện bộ tham số FSRS riêng cho họ.

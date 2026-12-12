@@ -57,6 +57,17 @@ public class ActivityLogRepository : BaseRepository<UserActivityLog>, IActivityL
     public async Task LogAsync(Guid userId, string action, string? metadataJson = null, CancellationToken ct = default)
         => await _set.AddAsync(new UserActivityLog { UserId = userId, Action = action, MetadataJson = metadataJson, Timestamp = DateTime.UtcNow }, ct);
 
+    // 🆕 (2026-12-11, đợt 53) Đếm dưới SQL — trang Ôn thẻ gọi mỗi lần mở, không kéo các dòng về bộ nhớ.
+    public async Task<int> CountByActionPrefixAsync(Guid userId, string actionPrefix, CancellationToken ct = default)
+        => await _set.AsNoTracking().CountAsync(x => x.UserId == userId && x.Action.StartsWith(actionPrefix), ct);
+
+    public async Task<int> GetMaxPerUserCountByActionPrefixAsync(string actionPrefix, CancellationToken ct = default)
+        => await _set.AsNoTracking()
+            .Where(x => x.Action.StartsWith(actionPrefix))
+            .GroupBy(x => x.UserId)
+            .Select(g => (int?)g.Count())
+            .MaxAsync(ct) ?? 0;   // MaxAsync trên tập rỗng ném lỗi; (int?) cho nó trả null thay vì ném
+
     // 🆕 (2026-12-10, đợt 52) Lọc + sắp + cắt dưới SQL; chỉ kéo hai cột cần dùng.
     public async Task<IReadOnlyList<(DateTime Timestamp, string MetadataJson)>> GetChatIntentLogsAsync(
         DateTime sinceUtc, int max, CancellationToken ct = default)

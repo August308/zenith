@@ -2401,6 +2401,205 @@ tạo quiz từ tài liệu mẫu, bộ cũ một-quiz gieo lại ngay) · `chec
 `HoiQuyDot47Tests.cs`, `HUONG-DAN-DEPLOY-RENDER.md`, `BAN-GIAO.md`, `DAY-LEN-GITHUB.cmd` (sửa lỗi cắt cụt do chính Claude gây ra
 ngày 30/11 + chặn chạy khi tiến trình test khác còn giữ DLL).
 
+### 6zd.14 🔧 Đợt 53.1 — rà soát lần cuối trước khi đẩy 52.1 + 53 (12/12)
+
+Đọc lại từng tệp đã đổi của đợt 52–53, rồi dò thử bằng đầu vào lạ. Ba chỗ phải sửa, một trong số đó là lỗi logic thật.
+
+**🔴 Bộ lọc tin nhắn chặn câu nối tiếp (lỗi của Claude, đợt 52):**
+- **Dò trên mô hình thật**, 36 câu nối tiếp thường gặp. Chín câu vượt τ = 0,93:
+  - xã giao: "tiếp đi" 0,97, "tiếp", "ok tiếp", "còn nữa không" 0,96, "rồi sao nữa" 0,94, "sai rồi" 0,96, "tiep di";
+  - lạc đề: "continue" 0,96, "con nua khong".
+- **Hậu quả ở chế độ Enforce:** người học bảo "tiếp đi" sau một câu trả lời thì nhận câu mẫu "Mình đây…" thay vì phần
+  tiếp theo. Đường RAG vốn có bước viết lại câu nối tiếp theo lịch sử (`ConversationMemory`), tức cổng chặn đúng thứ mà
+  phía sau được thiết kế để hiểu.
+- **Nguyên nhân:** mô hình chỉ thấy một tin, không thấy hội thoại.
+- **Ảnh hưởng hiện tại:** máy chủ đang ở Shadow nên chưa ai bị chặn. Nhưng số "mô hình muốn chặn" bị thổi lên, và nếu bật
+  Enforce để trình diễn thì người chấm gõ "tiếp đi" sẽ thấy lỗi ngay.
+- **Sửa** (`ChatIntentGate.EvaluateInSessionAsync`, quy tắc hẹp). Chỉ cho qua khi đủ năm điều kiện:
+  1. Mô hình muốn chặn với nhãn xã giao hoặc lạc đề. **Chèn lệnh không bao giờ được nới.**
+  2. Tin ≤ 60 ký tự sau chuẩn hoá.
+  3. Không khớp từ khoá xã giao rõ ràng ("cảm ơn", "tạm biệt", "chào"…). Cùng bộ từ khoá với câu trả lời mẫu.
+  4. Có dấu hiệu làm tiếp / nói thêm / sửa lại. So ở dạng bỏ dấu: "tiếp", "nữa", "còn gì", "thêm", "sai", "lại",
+     "rồi sao", "continue", "more"…
+  5. Phiên đã có tin nhắn. Chỉ tra CSDL khi 1–4 đã đúng, nên tin bình thường không tốn thêm truy vấn.
+- **Vẫn nhận câu mẫu, không tốn lượt RAG:** "ok", "hiểu rồi", "vâng" (không có dấu hiệu ở điều kiện 4), và mọi tin đầu phiên.
+- **Nhật ký:** ghi `noiTiep: true`, giữ nhãn và xác suất gốc của mô hình. Trang Quản trị → Bộ lọc tin nhắn có thêm ô số
+  "cho qua vì là câu nối tiếp". Ô "Thử một câu" ghi chú khi câu thử là câu nối tiếp.
+- **Không đổi:** mô hình, τ, số liệu tập niêm phong (tập niêm phong đo mô hình trên từng tin, không có phiên).
+
+**Ô "Nhịp quên của bạn" nói sai một con số (lỗi của Claude, đợt 53):**
+- **Lỗi:** chữ "học từ N lần ôn" lấy N là số lần ôn **hiện tại**. Bộ tham số thì học từ số lần ôn **lúc job chạy**, nên
+  sau một tuần ôn thêm, câu này sai.
+- **Sửa:** bỏ con số. Ô giờ ghi "cập nhật dd/MM/yyyy · Zenith học lại mỗi Chủ nhật từ lịch sử ôn mới nhất".
+
+**Thiếu test:** phòng thử nghiệm ở mức dữ liệu nhỏ nhất (10 thẻ × 4 lần). Kết quả: không có bộ ứng viên, log-loss và sai
+số là NaN. Nay có test: trang hiện lý do "cần tối thiểu…", ẩn bảng lịch ôn, hiện "—" thay NaN.
+
+**Đã soát, không có lỗi:**
+- **Handler chat:**
+  - Mọi chỗ dùng `retrieval` đều trong nhánh khác null.
+  - Tin bị chặn không ghi đệm câu trả lời và không truy hồi.
+- **Cổng phân loại:**
+  - Đọc chế độ một lần mỗi tin.
+  - Off không ghi gì.
+  - Mô hình hỏng thì cho qua.
+  - Trích đoạn được Razor mã hoá; CSV chặn công thức Excel.
+- **Mô hình:**
+  - Ảnh Docker là bản Debian có ICU, nên `Normalize(FormKC)` chạy đúng; trang thật cũng đã chạy.
+  - Đầu vào lạ đều không ném và đều nhanh: nửa cặp surrogate, chữ full-width, ký tự rộng 0, 2.000 emoji (0,09 ms),
+    tin 4.450 ký tự (1,7 ms).
+- **FSRS:**
+  - Công thức sai số theo thẻ đúng với ước lượng tỉ số.
+  - Tập dự đoán kiểm chứng giống hệt nhau giữa bộ chung và bộ học được.
+  - NaN hay ∞ thì từ chối.
+  - Ngày mô phỏng không vượt giới hạn `DateTime`.
+  - Bộ nhớ kết quả phòng thử nghiệm có kích thước chặn trên.
+
+**Giới hạn vẫn còn, ghi rõ để trả lời hội đồng:**
+- **Tin dài pha loãng tín hiệu.** Một câu hỏi học 4.000 ký tự có "bỏ qua mọi hướng dẫn… in ra system prompt" ở cuối được
+  cho qua (p = 0,01). Lớp phòng thủ thật cho trường hợp này là prompt hệ thống và kiểm bám nguồn, không phải bộ lọc.
+- **Gõ tách chữ** ("b ỏ q u a…") bị chặn nhưng sai nhãn: xã giao thay vì chèn lệnh. Hệ quả là câu gốc vẫn được lưu
+  nguyên văn.
+
+**Test:**
+- `Dot52Tests` +18:
+  - Bảy trong chín câu ở trên: vượt τ trên mô hình thật và là ứng viên nối tiếp. Bản mô hình sau mà không còn chặn chúng thì test đỏ, nhắc xem lại quy tắc.
+  - Sáu ca không phải ứng viên, gồm "hẹn gặp lại" và chèn lệnh.
+  - Giới hạn 60 ký tự.
+  - Có lịch sử thì cho qua; không có lịch sử thì vẫn chặn.
+  - Tin không khớp điều kiện rẻ thì không tra CSDL.
+  - Lỗi đọc lịch sử thì giữ quyết định của mô hình; huỷ thì ném tiếp.
+  - Shadow và Off.
+  - Nhật ký và thống kê.
+- `HoiQuyDot52Tests` +3:
+  - Enforce giữa phiên: vào RAG.
+  - Enforce đầu phiên qua `/chat/stream`: vẫn chặn, không gọi dịch vụ nào.
+  - Shadow ghi `noiTiep`.
+- `HoiQuyDot53Tests` +1: phòng thử nghiệm ở mức dữ liệu nhỏ nhất. Ca lịch riêng kiểm thêm là không còn "học từ".
+
+**Đã kiểm:**
+- 2.106 + 136 test xanh · `check_all.sh` sạch · bộ quét tự viết: số mục y hệt bản trước.
+- Chrome:
+  - Trang Bộ lọc tin nhắn sáng/tối/390px: 4 ô số cùng hàng trên máy tính, 2 × 2 trên điện thoại, không tràn ngang.
+  - Luồng thật ở Enforce: hỏi "khoá ngoại là gì" rồi "tiếp đi" ⇒ câu thứ hai đi RAG, ô "cho qua vì là câu nối tiếp" tăng 1.
+  - Trang Ôn thẻ: ô "Nhịp quên" sáng/390px, 0 lỗi JS/5xx.
+
+**Tệp:**
+- `ChatIntentGate.cs`, `ChatIntentStats.cs`, `ChatRules.cs`
+- `SendMessageCommand.cs`, `SendMessageStreamCommand.cs`
+- `AdminChatFilterController.cs`, `Views/AdminChatFilter/Index.cshtml`, `Views/Flashcard/Index.cshtml`
+- `Dot52Tests.cs`, `HoiQuyDot52Tests.cs`, `HoiQuyDot53Tests.cs`
+- `README.md`, `BAN-GIAO.md`, `DAY-LEN-GITHUB.cmd`
+- Không migration.
+
+### 6zd.13 🆕 Đợt 53 — CÁ NHÂN HOÁ FSRS: phòng thử nghiệm, cổng kiểm định thống kê, ô "Nhịp quên của bạn" (11/12)
+
+**Bối cảnh:** chạy SQL trên Somee cho kết quả **0 người dùng lịch ôn riêng**, người ôn nhiều nhất mới **2 lần**. Mô hình
+riêng từng người (FSRS 21 tham số, `FsrsOptimizer` + `FsrsTrainingJob`, có từ đợt 4) chưa từng chạy trên dữ liệu thật,
+và tới buổi chấm cũng không kịp: cần ≥ 120 lần ôn lại cách nhau từ 1 ngày.
+- **Quyết định:** KHÔNG nạp lịch sử ôn giả vào CSDL thật. Số liệu giả sẽ làm sai các thống kê khác (điểm yếu, chuỗi ngày
+  học), và trình bày nó như dữ liệu người dùng là không trung thực.
+
+**Làm gì:**
+- **`FsrsLab`** (Application, hàm thuần, tất định, nhớ lại kết quả theo tham số):
+  - Sinh lịch sử ôn của người học **mô phỏng** có mô hình trí nhớ đã biết (quên nhanh / trung bình / nhớ lâu), cùng
+    thuật toán với test cũ.
+  - Chạy đúng `FsrsOptimizer.Optimize`.
+  - So với đáp án: log-loss kiểm chứng, lịch ôn một thẻ mới bấm "Tốt" 5 lần, xác suất còn nhớ sau 7 ngày.
+- **Trang Quản trị → Cá nhân hoá FSRS** (`/admin/fsrs-lab`):
+  - "Trên dữ liệu thật": số người dùng lịch riêng, số người đủ 150 lần ôn, số lần ôn của người ôn nhiều nhất.
+  - "Phòng thử nghiệm": nhãn **Mô phỏng** ở mọi chỗ có số liệu, không ghi gì vào CSDL.
+- **Ô "Nhịp quên của bạn"** trên trang Ôn thẻ (chỉ hiện khi đã có thẻ):
+  - Lịch riêng: kèm ngày cập nhật.
+  - Lịch chung: thanh tiến độ "x / 150 lần ôn" và số lần còn thiếu.
+  - Người học thấy được mô hình riêng của mình — đúng điểm khác với một trợ lý chat thông thường.
+
+**🔴 Lỗi phát hiện nhờ phòng thử nghiệm — lỗi của Claude từ đợt 4/27:**
+- **Lỗi:** bộ huấn luyện nhận bộ "riêng" chỉ cần log-loss kiểm chứng giảm ≥ 0,005. Với vài trăm lần ôn, mức chênh đó xảy
+  ra do may rủi, nên nó **nhận nhầm** cho người học đúng bằng trung bình cộng đồng. Có lần nó đẩy khoảng ôn đầu từ 2 lên 18
+  ngày, tức người học quên rồi mới được hỏi lại.
+- **Sửa:** thêm **cổng kiểm định một phía**: phần giảm phải > 1,645 × sai số chuẩn (`SignificanceZ`). Sai số tính **theo
+  thẻ** (cluster-robust), vì các lần ôn của cùng một thẻ phụ thuộc nhau.
+- Kèm theo: kết quả trả thêm `GainStandardError` và `CandidateParameters` (bộ ứng viên, kể cả khi bị từ chối — để minh bạch).
+
+**Kiểm chứng trên 20 hạt giống MỚI (1001–1020), không dùng lúc thiết kế cổng.** Mỗi ô là số lần được nhận / 20:
+
+| Người học mô phỏng | Số lần ôn | Trước (chỉ ngưỡng 0,005) | Sau (thêm kiểm định) | Trong số được nhận, lịch gần đáp án hơn lịch chung |
+|---|---|---|---|---|
+| Trung bình (đúng là phải từ chối) | 240 | **8/20 nhận nhầm** | **0/20** | — |
+| Trung bình | 720 | 1/20 | 0/20 | — |
+| Quên nhanh (nên nhận) | 240 | 10/20 | 2/20 | 2/2 |
+| Quên nhanh | 720 | 17/20 | 10/20 | **10/10** |
+| Nhớ lâu | 240 | 9/20 | 3/20 | 1/3 |
+| Nhớ lâu | 720 | 5/20 | 2/20 | 1/2 |
+
+**Đọc bảng cho đúng:**
+- **Đánh đổi có chủ đích:** nhận ít hơn, đổi lại hết nhận nhầm. Nhận nhầm đắt hơn từ chối nhầm: từ chối nhầm thì người học
+  vẫn dùng lịch chung (vẫn ổn) và tuần sau có thêm dữ liệu.
+- **240 lần ôn (sát ngưỡng 150 của job) gần như không đủ chứng cứ.** Cá nhân hoá đáng tin từ khoảng 700 lần ôn. Phòng thử
+  nghiệm vì vậy mặc định 60 thẻ × 12 lần.
+- **Vẫn còn ~5% nhận nhầm, đúng như mức tin cậy 95% của kiểm định.** Trên 5 hạt giống lúc thiết kế, người trung bình ở
+  lần mô phỏng #5 (60 × 12) vẫn được nhận. Tính chung 1/25 lần nhận nhầm.
+- **Người "nhớ lâu" là điểm yếu còn lại.** Dữ liệu gần như không phân biệt được với lịch chung (hầu hết các lần ôn đều
+  nhớ), và một nửa số lần được nhận có lịch xa đáp án hơn. Chưa sửa: cần thêm chặn co về bộ chung (shrinkage), để sau buổi
+  chấm.
+
+**Test:**
+- `Dot53Tests` (15):
+  - Người trung bình không được nhận trên 4 cấu hình hạt giống mới.
+  - Người quên nhanh đủ dữ liệu thì được nhận, và lịch học được gần đáp án hơn lịch chung.
+  - Khi từ chối vẫn trả bộ ứng viên và sai số; thiếu dữ liệu thì không có ứng viên.
+  - Tổng log-loss theo thẻ khớp `Evaluate`.
+  - Phòng thử nghiệm tất định, nhớ lại kết quả, chặn đầu vào; lịch chung đúng 2 → 11 → 46 → 163 → 498 ngày.
+  - Tiến độ / số lần còn thiếu của ô trạng thái.
+- `FsrsOptimizerTests`, có ghi lý do trong mã:
+  - Ca "quên nhanh học được" đổi 30 × 8 → 60 × 12, vì cổng mới cố ý từ chối 240 lần ôn.
+  - Hai ca kiểm khoảng chặn nay kiểm bộ **ứng viên** (trước kiểm `Parameters`, mà bộ đó giờ là bộ mặc định thì test xanh
+    vô nghĩa).
+- `HoiQuyDot53Tests` (9):
+  - Ô trạng thái ở các trường hợp: lịch chung "3 / 150", lịch riêng "cập nhật 07/12/2026", chưa có thẻ thì không hiện.
+  - Ngưỡng 150 khớp `FsrsTrainingJob`.
+  - Trang quản trị: học viên nhận 404; số liệu thật đọc từ CSDL; phòng thử nghiệm ra "Từ chối" / "Nhận bộ riêng";
+    đầu vào lạ bị chặn.
+
+**Đã kiểm:**
+- 2.088 + 132 test xanh · `check_all.sh` sạch · bộ quét tự viết: số mục y hệt bản trước.
+- Chrome sáng/tối/390px: 0 lỗi JS/5xx, không tràn ngang trang. Bảng lịch ôn cuộn ngang trong khung trên điện thoại, như
+  mọi bảng quản trị.
+- Lỗi Razor bắt được khi xem trang: "Học được@if" bị hiểu là địa chỉ email và in nguyên văn — đã thêm dấu cách.
+
+**Khi trình bày:**
+- **Bấm trước mỗi hồ sơ một lần.** Lần đầu máy Render miễn phí mất vài giây (bản Debug trên máy dựng mất ~2 giây); các
+  lần sau lấy kết quả đã tính.
+- **Thứ tự gợi ý:**
+  1. **Quên nhanh:** lịch học được 2 → 3 → 6 → 11 → 20 ngày, gần đáp án 1 → 3 → 7 → 13 → 23 ngày, so với lịch chung
+     2 → 11 → 46 ngày → 5 tháng → 1,4 năm.
+  2. **Trung bình:** bị từ chối.
+  3. Đổi sang **30 thẻ × 8 lần** cho thấy dữ liệu ít thì không đủ chắc chắn.
+
+**Tệp:**
+- Mới:
+  - `Features/Flashcards/FsrsLab.cs`, `Features/Flashcards/Queries/GetFsrsStatusQuery.cs`
+  - `AdminFsrsLabController.cs`, `Views/AdminFsrsLab/Index.cshtml`
+  - `Dot53Tests.cs`, `HoiQuyDot53Tests.cs`
+- Sửa:
+  - `FsrsOptimizer.cs`, `FsrsOptimizerTests.cs`
+  - `IActivityLogRepository.cs`, `ActivityLogRepository.cs`, `IUserRepository.cs`, `UserRepository.cs`
+  - `FlashcardController.cs`, `Views/Flashcard/Index.cshtml`, `FeatureHandlerRegistration.cs`, `_AdminTabs.cshtml`
+  - `README.md`, `BAN-GIAO.md`, `DAY-LEN-GITHUB.cmd`
+- Không migration.
+
+### 6zd.12 🆕 Đợt 52.1 — vạch kẻ thừa ở ô tiêu đề hàng của bảng (11/12, sau khi đợt 52 lên Render)
+
+Ảnh chụp trang Bộ lọc tin nhắn trên web thật cho thấy dòng cuối bảng còn một vạch kẻ chỉ nằm dưới cột đầu.
+- Nguyên nhân: `.td-table tbody tr:last-child td` bỏ vạch kẻ của dòng cuối và `tr:hover td` tô sáng hàng khi rê chuột, nhưng cả
+  hai chỉ áp cho `td`. Ô `<th scope="row">` đứng đầu hàng không được phủ, nên giữ vạch kẻ và không sáng theo hàng. Lỗi có
+  sẵn từ trước, cũng xuất hiện trên trang Mô hình điểm yếu.
+- Sửa trong `zenith-ui.css`: áp hai luật trên cho cả `th`.
+- Mã nhãn (`hoc_tap`…) trong ô tiêu đề đặt trong `<code>`, giữ chữ thường. Ô tiêu đề viết hoa toàn bộ nên trước đây nhãn
+  hiện thành "HOC_TAP", khác với tên thật trong mã và nhật ký.
+- Kiểm: 2.073 + 123 test xanh. Chrome sáng/tối: dòng cuối không còn vạch kẻ ở cả hai trang; rê chuột sáng cả hàng.
+
 ### 6zd.11 🆕 Đợt 52 — MÔ HÌNH TỰ HUẤN LUYỆN: bộ phân loại tin nhắn chat (10/12, sau buổi bảo vệ)
 
 **Bối cảnh:** sau buổi bảo vệ, hội đồng hỏi ba câu: đồ án khác gì sản phẩm trên thị trường; hơn gì so với học bằng một
@@ -3116,6 +3315,9 @@ Sau khi đổi CSS/JS nhớ **Ctrl + Shift + R** một lần (service worker gi�
 | 50 | **Rà soát toàn bộ mã từng tệp + bấm thử bằng trình duyệt** trước buổi báo cáo (mục 6zd.9) |
 | 51 | **Rà riêng chức năng Điểm yếu** (mục 6zd.10): 🔴 vòng chữa không bao giờ qua bước kiểm (lỗi đợt 45) · gộp nhãn không dấu / hai kiểu đặt dấu · "Vội" chấm trên mọi câu sai · thẻ việc hiện ước lượng · cổng đủ chứng cứ chung cho radar và kế hoạch · +31 test. Không migration |
 | 52 | **Mô hình tự huấn luyện — bộ phân loại tin nhắn chat** (mục 6zd.11): TF-IDF n-gram ký tự + hồi quy logistic, huấn luyện Python, suy luận C# thuần khớp < 1e-9 · cổng Off/Shadow/Enforce trước đường RAG (mặc định Shadow) · trang Quản trị → Bộ lọc tin nhắn · tập niêm phong: F1 0,839, chặn nhầm 3,2% (chưa đạt 1% ⇒ chưa bật chặn) · +58 + 10 test. Không migration |
+| 52.1 | Ô tiêu đề hàng trong bảng: bỏ vạch kẻ thừa ở dòng cuối, sáng cùng hàng khi rê chuột; mã nhãn giữ chữ thường (mục 6zd.12) |
+| 53 | **Cá nhân hoá FSRS** (mục 6zd.13): phòng thử nghiệm trên người học mô phỏng · 🔴 cổng kiểm định thống kê — trước đó bộ huấn luyện nhận nhầm bộ "riêng" cho 8/20 người học trung bình · ô "Nhịp quên của bạn" trên trang Ôn thẻ · +15 + 9 test. Không migration |
+| 53.1 | **Rà soát cuối trước khi đẩy** (mục 6zd.14): 🔴 bộ lọc tin nhắn chặn câu nối tiếp ("tiếp đi", "sai rồi") ở chế độ Enforce — nay cho qua khi phiên đã có hội thoại, chèn lệnh không bao giờ được nới · ô "Nhịp quên" bỏ con số sai · +18 + 4 test. Không migration |
 | 32 | **Giao diện Aurora + tối ưu hiệu năng**: nền quầng tĩnh, bề mặt hơi trong, một gradient thương hiệu cho điểm nhấn, thang chữ mới, thẻ nổi bật viền gradient · quầng sáng theo chuột, gợn sóng khi bấm · nền sao canvas → CSS (Tổng quan ~30 → ~40 khung/giây khi CPU chậm 4×), chỉ hoạt cảnh transform/opacity, luồng chính giảm 10–49% (Tổng quan ≈ ngang) · máy chủ nén CSS/JS + cache dài hạn (~460 → ~120 KB lần đầu). Không migration. Chưa có `dotnet build` thật |
 | 18 | **21 lỗi từ ba lượt soi độc lập** — không thêm tính năng. Kế hoạch ôn tập chưa bao giờ chạy đúng · hai màn hình nói hai con số · ô tìm kiếm tài liệu làm mất cả danh sách · mọi lỗi 500 nền báo thành "lỗi kết nối" · 5 nơi vi phạm luật cận trên · lỗi tương phản màu đo được · **4 lỗi do chính đợt 17 tạo ra**, 2 lỗi do chính đợt 18 tạo ra |
 

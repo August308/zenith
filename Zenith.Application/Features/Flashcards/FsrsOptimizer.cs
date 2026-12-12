@@ -80,6 +80,18 @@ public static class FsrsOptimizer
     /// </summary>
     public const double MinValidationGain = 0.005;
 
+    /// <summary>
+    /// 🆕 (2026-12-11, đợt 53) Ngưỡng z một phía (≈ độ tin cậy 95%) cho phần cải thiện trên dữ liệu kiểm chứng.
+    ///
+    /// Vì sao cần: phòng thử nghiệm FSRS (<see cref="FsrsLab"/>) chạy người học mô phỏng ĐÚNG BẰNG trung bình cộng đồng
+    /// với 720 lần ôn và 5 hạt giống — 2/5 lần bộ huấn luyện vẫn NHẬN một bộ tham số "riêng", có lần đẩy khoảng ôn đầu
+    /// từ 2 lên 18 ngày. Chỉ đòi log-loss giảm ≥ 0,005 là quá lỏng: với vài trăm dự đoán, mức chênh đó xảy ra do may rủi.
+    /// Nay đòi thêm: phần cải thiện phải lớn hơn 1,645 lần sai số chuẩn của chính nó (kiểm định một phía), sai số tính
+    /// theo TỪNG THẺ (cluster) vì các lần ôn của cùng một thẻ phụ thuộc nhau — tính theo từng lần ôn sẽ đánh giá quá cao
+    /// độ chắc chắn.
+    /// </summary>
+    public const double SignificanceZ = 1.645;
+
     /// <summary>Chặn xác suất để ln() không bao giờ nhận 0.</summary>
     private const double Epsilon = 1e-6;
 
@@ -114,6 +126,16 @@ public static class FsrsOptimizer
         public double ImprovementPercent => BaselineValidationLoss > 0
             ? (BaselineValidationLoss - TrainedValidationLoss) / BaselineValidationLoss * 100.0
             : 0;
+
+        /// <summary>🆕 (đợt 53) Sai số chuẩn của phần giảm log-loss trên kiểm chứng (theo thẻ). NaN khi không tính được.</summary>
+        public double GainStandardError { get; init; } = double.NaN;
+
+        /// <summary>
+        /// 🆕 (đợt 53) Bộ tham số bộ tối ưu tìm ra, KỂ CẢ khi bị từ chối (Parameters lúc đó là bộ mặc định). Chỉ để minh bạch
+        /// — phòng thử nghiệm FSRS cho xem "bộ bị từ chối trông thế nào"; không nơi nào được đem bộ này đi xếp lịch.
+        /// Null khi chưa tới bước huấn luyện (thiếu dữ liệu).
+        /// </summary>
+        public double[]? CandidateParameters { get; init; }
     }
 
     /// <summary>
@@ -158,6 +180,23 @@ public static class FsrsOptimizer
     /// </summary>
     public static EvaluationResult Evaluate(
         IReadOnlyList<ReviewLog> logsAsc, double[] w, DateTime splitAtUtc)
+        => EvaluateCore(logsAsc, w, splitAtUtc, null);
+
+    /// <summary>
+    /// 🆕 (đợt 53) Tổng log-loss KIỂM CHỨNG theo từng thẻ — để tính sai số chuẩn của phần cải thiện. Dùng CHUNG vòng lặp
+    /// với <see cref="Evaluate"/> (cùng một hàm lõi) để hai nơi không thể lệch nhau về lần ôn nào được chấm điểm.
+    /// </summary>
+    public static Dictionary<Guid, (double Sum, int Count)> ValidationLossByCard(
+        IReadOnlyList<ReviewLog> logsAsc, double[] w, DateTime splitAtUtc)
+    {
+        var theoThe = new Dictionary<Guid, (double Sum, int Count)>();
+        EvaluateCore(logsAsc, w, splitAtUtc, theoThe);
+        return theoThe;
+    }
+
+    private static EvaluationResult EvaluateCore(
+        IReadOnlyList<ReviewLog> logsAsc, double[] w, DateTime splitAtUtc,
+        Dictionary<Guid, (double Sum, int Count)>? validationByCard)
     {
         double trainLoss = 0, validationLoss = 0;
         int trainCount = 0, validationCount = 0;
@@ -196,7 +235,15 @@ public static class FsrsOptimizer
                         var loss = -(y * Math.Log(p) + (1 - y) * Math.Log(1 - p));
 
                         if (log.ReviewedAtUtc < splitAtUtc) { trainLoss += loss; trainCount++; }
-                        else { validationLoss += loss; validationCount++; }
+                        else
+                        {
+                            validationLoss += loss; validationCount++;
+                            if (validationByCard != null)
+                            {
+                                var cu = validationByCard.TryGetValue(log.CardId, out var c) ? c : (0.0, 0);
+                                validationByCard[log.CardId] = (cu.Item1 + loss, cu.Item2 + 1);
+                            }
+                        }
                     }
                 }
 
@@ -297,6 +344,7 @@ public static class FsrsOptimizer
         // ── Phán quyết trên phần KIỂM CHỨNG ──────────────────────────────────────────────
         var trainedEval = Evaluate(sorted, w, splitAt);
         var gain = baseEval.ValidationLoss - trainedEval.ValidationLoss;
+        var se = GainStandardError(sorted, baseline, w, splitAt, gain);
 
         if (double.IsNaN(trainedEval.ValidationLoss) || gain < MinValidationGain)
             return new OptimizationResult(
@@ -304,14 +352,52 @@ public static class FsrsOptimizer
                 $"Bộ tham số học được không tốt hơn bộ mặc định trên dữ liệu kiểm chứng " +
                 $"(chênh {gain:F4}, cần tối thiểu {MinValidationGain:F4}) — giữ nguyên bộ mặc định.",
                 baseEval.ValidationLoss, trainedEval.ValidationLoss,
-                baseEval.TrainCount, baseEval.ValidationCount, sweepsDone);
+                baseEval.TrainCount, baseEval.ValidationCount, sweepsDone)
+                { GainStandardError = se, CandidateParameters = (double[])w.Clone() };
+
+        // 🆕 (đợt 53) Tốt hơn nhưng chưa CHẮC tốt hơn ⇒ vẫn giữ bộ mặc định. Nhận nhầm đắt hơn từ chối nhầm: từ chối
+        // nhầm thì người học dùng lịch chung (vẫn ổn) và tuần sau có thêm dữ liệu để thử lại; nhận nhầm thì lịch ôn
+        // riêng của họ có thể lệch hẳn (khoảng ôn dài gấp mấy lần ⇒ quên trước khi được hỏi lại).
+        if (!(gain - SignificanceZ * se > 0))
+            return new OptimizationResult(
+                baseline, false,
+                $"Bộ tham số học được tốt hơn {gain:F4} nhưng chưa đủ chắc chắn (sai số chuẩn {se:F4}, cần chênh > " +
+                $"{SignificanceZ:F3} × sai số) — có thể chỉ do may rủi của dữ liệu; giữ nguyên bộ mặc định, " +
+                "đợi thêm lần ôn.",
+                baseEval.ValidationLoss, trainedEval.ValidationLoss,
+                baseEval.TrainCount, baseEval.ValidationCount, sweepsDone)
+                { GainStandardError = se, CandidateParameters = (double[])w.Clone() };
 
         return new OptimizationResult(
             w, true,
             $"Đã học bộ tham số riêng: log-loss trên dữ liệu kiểm chứng giảm từ " +
-            $"{baseEval.ValidationLoss:F4} xuống {trainedEval.ValidationLoss:F4}.",
+            $"{baseEval.ValidationLoss:F4} xuống {trainedEval.ValidationLoss:F4} " +
+            $"(chênh {gain:F4}, sai số chuẩn {se:F4}).",
             baseEval.ValidationLoss, trainedEval.ValidationLoss,
-            baseEval.TrainCount, baseEval.ValidationCount, sweepsDone);
+            baseEval.TrainCount, baseEval.ValidationCount, sweepsDone)
+            { GainStandardError = se, CandidateParameters = (double[])w.Clone() };
+    }
+
+    /// <summary>
+    /// 🆕 (đợt 53) Sai số chuẩn của phần giảm log-loss trung bình trên kiểm chứng, tính theo THẺ (cluster-robust):
+    /// mỗi thẻ góp D_c = Σ(loss mặc định − loss học được) và m_c dự đoán; với ước lượng tỉ số ḡ = ΣD_c / Σm_c,
+    /// SE = √( k/(k−1) · Σ(D_c − ḡ·m_c)² ) / Σm_c, k = số thẻ. Dưới 2 thẻ thì không ước lượng được ⇒ +∞ (không nhận).
+    /// </summary>
+    private static double GainStandardError(
+        IReadOnlyList<ReviewLog> sorted, double[] baseline, double[] trained, DateTime splitAt, double gain)
+    {
+        var goc = ValidationLossByCard(sorted, baseline, splitAt);
+        var moi = ValidationLossByCard(sorted, trained, splitAt);
+        var k = goc.Count;
+        if (k < 2) return double.PositiveInfinity;
+        double tongBinhPhuong = 0; var tongM = 0;
+        foreach (var (the, (tongGoc, m)) in goc)
+        {
+            var d = tongGoc - (moi.TryGetValue(the, out var x) ? x.Sum : 0);
+            tongBinhPhuong += Math.Pow(d - gain * m, 2);
+            tongM += m;
+        }
+        return tongM == 0 ? double.PositiveInfinity : Math.Sqrt(k / (k - 1.0) * tongBinhPhuong) / tongM;
     }
 
     /// <summary>
