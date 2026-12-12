@@ -29,7 +29,7 @@ yếu ở đâu, và ôn dồn sát ngày thi rồi quên nhanh. **Zenith** gom 
    câu trả lời mẫu. Đánh giá trên tập niêm phong viết trước khi huấn luyện; xem
    [tools/ml/phan-loai-tin-nhan](tools/ml/phan-loai-tin-nhan/README.md).
 
-Danh mục đầy đủ từng tính năng kèm tệp nguồn: [TINH-NANG.md](TINH-NANG.md).
+Quá trình làm từng tính năng, quyết định kỹ thuật và số đo: [BAN-GIAO.md](BAN-GIAO.md).
 
 ---
 
@@ -173,7 +173,7 @@ Mở `Zenith.Web/appsettings.json` và thay mọi chỗ `<DIEN-GIA-TRI-THAT-O-DA
 | `Cloudinary:*` | Cloud name, API key, API secret |
 | `Qdrant:*` | Qdrant cục bộ: `Host=localhost`, `Https=false`, `ApiKey` để trống |
 
-`appsettings.json` đã nằm trong `.gitignore` — **không commit tệp này**. Hướng dẫn chi tiết từng khoá: [SETUP.md](SETUP.md).
+`appsettings.json` đã nằm trong `.gitignore` — **không commit tệp này**. Mẫu đủ mọi khoá: [`Zenith.Web/appsettings.Example.json`](Zenith.Web/appsettings.Example.json).
 
 ### 6.3 Cơ sở dữ liệu
 
@@ -230,7 +230,7 @@ Bản online chạy bằng `Dockerfile` trên Render (gói miễn phí, vùng Si
 2. GitHub Actions chạy CI; Render chỉ deploy khi CI xanh (`autoDeployTrigger: checksPass`).
 3. Lúc khởi động, web tự áp dụng migration (`Database__AutoMigrate=true`), tạo Admin và tài khoản thử nghiệm từ biến môi trường.
 
-Mọi khoá được đặt trong mục Environment của Render, không nằm trong mã. Hướng dẫn từng bước: [HUONG-DAN-DEPLOY-RENDER.md](HUONG-DAN-DEPLOY-RENDER.md).
+Mọi khoá được đặt trong mục Environment của Render, không nằm trong mã. Danh sách biến môi trường, biến nào bí mật: [render.yaml](render.yaml).
 
 ---
 
@@ -252,9 +252,6 @@ bash tools/kiem-tra/check_all.sh    # bộ kiểm tĩnh + mô phỏng thuật to
 
 | Tệp | Nội dung |
 |---|---|
-| [TINH-NANG.md](TINH-NANG.md) | Danh mục tính năng kèm tệp nguồn |
-| [SETUP.md](SETUP.md) | Cài đặt chi tiết, cách lấy từng khoá API |
-| [HUONG-DAN-DEPLOY-RENDER.md](HUONG-DAN-DEPLOY-RENDER.md) | Đưa web lên Render |
 | [database/README.md](database/README.md) | Script CSDL, cách tạo lại, dữ liệu mẫu |
 | [BAN-GIAO.md](BAN-GIAO.md) | Nhật ký phát triển theo từng đợt, quyết định kỹ thuật, số đo |
 | [tools/kiem-tra/README.md](tools/kiem-tra/README.md) | Bộ kiểm tra tĩnh và mô phỏng |

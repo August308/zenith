@@ -6,7 +6,7 @@
 # và kết quả publish — image nhỏ, không mang trình biên dịch hay mã nguồn ra môi trường chạy.
 #
 # Bí mật KHÔNG BAO GIỜ vào image: .dockerignore loại mọi appsettings*.json trừ bản Example. Cấu hình thật đi vào bằng biến
-# môi trường lúc chạy (Render → Environment), xem render.yaml và HUONG-DAN-DEPLOY-RENDER.md.
+# môi trường lúc chạy (Render → Environment), xem render.yaml.
 # Kiểm tra: CI (.github/workflows/ci.yml, job "docker") dựng đúng tệp này và chạy thử trên SQL Server trống mỗi lần đẩy mã.
 # ══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
 

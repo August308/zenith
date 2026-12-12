@@ -134,7 +134,8 @@ public class HoiQuyDot52Tests
         Assert.NotEmpty(NhatKyDichVu.TuLan(truoc));
     }
 
-    // 🆕 (đợt 53, rà soát) Câu nối tiếp: mô hình đọc "tiếp đi" thành xã giao vì không thấy hội thoại.
+    // 🆕 (đợt 53, rà soát) Câu nối tiếp: mô hình không thấy hội thoại nên có thể đọc câu nối tiếp thành xã giao.
+    // 🔧 (đợt 53.3) Bản 1.1 không còn chặn "tiếp đi"; dùng "go on" — câu nối tiếp bản 1.1 vẫn chặn (xem Dot52Tests).
 
     [Fact]
     public async Task Enforce_CauNoiTiep_GiuaPhien_ChatSend_DiVaoRag_NhatKyGhiNoiTiep()
@@ -148,7 +149,7 @@ public class HoiQuyDot52Tests
 
         var truoc = NhatKyDichVu.SoLan;
         var res = await VoiCheDo(ChatIntentMode.Enforce, () => nguoi.PostJsonAsync("/chat/send",
-            new { sessionId = phien, documentId = docId, content = "tiếp đi" }));
+            new { sessionId = phien, documentId = docId, content = "go on" }));
 
         // Đi vào RAG: bước viết lại câu hỏi theo lịch sử gọi AI (dịch vụ giả ⇒ có dòng nhật ký dịch vụ). Lịch sử ở đây
         // chỉ là một câu cảm ơn nên truy hồi không ra đoạn nào ⇒ câu "chưa tìm thấy nội dung" của RAG — điều cần
@@ -175,7 +176,7 @@ public class HoiQuyDot52Tests
 
         var truoc = NhatKyDichVu.SoLan;
         var res = await VoiCheDo(ChatIntentMode.Enforce, () => nguoi.PostJsonAsync("/chat/stream",
-            new { sessionId = Guid.NewGuid(), documentId = docId, content = "tiếp đi" }));
+            new { sessionId = Guid.NewGuid(), documentId = docId, content = "go on" }));
         var than = await res.Content.ReadAsStringAsync();
 
         // Tin đầu phiên: không có gì để "tiếp" ⇒ quyết định của mô hình giữ nguyên.
@@ -205,7 +206,7 @@ public class HoiQuyDot52Tests
         });
 
         await VoiCheDo(ChatIntentMode.Shadow, () => nguoi.PostJsonAsync("/chat/send",
-            new { sessionId = phien, documentId = docId, content = "tiếp đi" }));
+            new { sessionId = phien, documentId = docId, content = "go on" }));
 
         // Shadow ghi nhật ký cả khi RAG giả "bận" (xem Shadow_ChiGhiNhan_TinXaGiaoVanDiVaoRag).
         var log = await NhatKyAsync(nguoi.UserId);

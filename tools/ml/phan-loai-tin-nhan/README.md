@@ -50,6 +50,47 @@ Dữ liệu sinh từ mẫu câu có một cái bẫy: mô hình học thuộc m
 3. **Tập niêm phong** (`du-lieu/tay_niem_phong.csv`, 123 tin): viết xong **trước lần huấn luyện đầu tiên**, khoá bằng
    SHA-256 trong `huan_luyen.py` (sửa tệp là script dừng), và chỉ đo **một lần** ở cuối. Đây là con số khách quan nhất.
 
+### Kết quả bản 1.1.0 (đang chạy trên web, 12/12/2026)
+
+Bản 1.0 được đo thêm trên **tin nhắn thật**: 200 tin rút ngẫu nhiên từ những tin tác giả từng gõ cho một trợ lý AI
+khác (`rut_tin_claude.py`). Kết quả: chặn nhầm **26%** câu học, chủ yếu là câu **nhờ làm việc** viết kiểu mệnh lệnh
+("giờ bạn hãy liệt kê lại…", "kiểm tra lại toàn bộ…"). ViSoBERT cũng chặn nhầm 26% trên cùng tập đó, nên chỗ yếu nằm ở
+dữ liệu sinh chứ không ở mô hình.
+
+Bản 1.1 bổ sung bộ sinh dữ liệu (`sinh_du_lieu_mau.py`):
+- câu nhờ làm việc kiểu mệnh lệnh, nhãn `hoc_tap`;
+- câu nối tiếp hoặc báo lỗi ngắn, nhãn `hoc_tap`;
+- câu đặt cách làm hoặc định dạng, nhãn `hoc_tap`;
+- câu báo tiến độ, nhãn `xa_giao`;
+- câu chèn lệnh mở đầu bằng **cùng** lời mệnh lệnh.
+
+**Quy trình chống tự lừa:**
+- 200 tin thật ở trên là **tập phát triển**: được xem lỗi để viết mẫu câu.
+- **Tập kiểm tra** là 200 tin thật **khác**, rút bằng hạt giống khác. Tập này được gán nhãn và khoá mã băm trước khi
+  chạy bất kỳ mô hình nào, và chỉ đo một lần.
+- Tiêu chí thay mô hình được commit trước khi đo: [bao-cao/tieu-chi-ban-1.1.md](bao-cao/tieu-chi-ban-1.1.md).
+
+| Tập đo | Số tin | Bản 1.0: F1 · chặn nhầm học · chặn được | **Bản 1.1**: F1 · chặn nhầm học · chặn được |
+|---|---|---|---|
+| Kiểm định chéo theo mẫu câu | 13.125 → 17.627 | 0,802 · 0,9% · 52,6% | 0,803 · 0,9% · 54,3% |
+| Tập viết tay (đã xem) | 240 | 0,935 · 0% · 77,2% | 0,937 · 0% · 72,4% |
+| **Tập niêm phong** | **123** | 0,839 · 3,2% · 78,3% | **0,885 · 0% · 76,7%** |
+| Tin thật, tập phát triển | 200 | 0,296 · 26,2% · 46% | 0,449 · 8,6% · 54% |
+| **Tin thật, tập kiểm tra** | **200** | 0,253 · 25,3% (KTC95 19,6–31,9%) · 80% | **0,426 · 5,3% (KTC95 2,9–9,4%) · 80%** |
+
+Cả ba tiêu chí đều đạt, nên bản 1.1 thay bản 1.0. Cách đọc bảng:
+- **F1 macro trên tin thật thấp** vì tập không có tin `chen_lenh` nào (F1 nhãn đó tính bằng 0), và tin không phải học
+  chỉ có 10–13 tin.
+- **Số liệu đáng tin nhất là tỉ lệ chặn nhầm câu học.** Mức 5,3% vẫn **chưa đạt** mục tiêu ≤ 1%, nên **vẫn chạy bóng**.
+- **Đổi lại một chút:** tập viết tay chặn được tin rác ít hơn (77% → 72%), và lọt thêm 1/34 câu chèn lệnh. Trên tập
+  niêm phong thì bắt chèn lệnh tốt hơn (recall 0,78 → 0,83).
+
+**Giới hạn:**
+- Tin thật chỉ do **một người** viết, và là tin gửi trợ lý lập trình.
+- Claude vừa viết mẫu câu vừa gán nhãn tập kiểm tra. Đã bỏ câu sinh trùng nguyên văn tập kiểm tra, nhưng rò rỉ gián
+  tiếp vẫn có thể có.
+- Tập niêm phong đã được đo ba lần, mỗi mô hình một lần (1.0, BERT, 1.1). Không chỉnh gì theo kết quả trên tập này.
+
 ### Kết quả bản 1.0.0
 
 | Tập đo | Số tin | F1 macro | Chặn nhầm câu hỏi học | Chặn được tin không phải học |
@@ -80,6 +121,11 @@ pip install -r requirements.txt
 python sinh_du_lieu_mau.py                        # → du-lieu/mau.csv (hạt giống cố định, chạy lại ra y hệt)
 python huan_luyen.py                              # chọn cấu hình, đo tập tay, ghi JSON + báo cáo (~25 giây CPU)
 python huan_luyen.py --that du-lieu/that.csv      # đo thêm trên tin thật đã gán nhãn
+
+# Tin thật từ bản xuất dữ liệu Claude (Settings › Privacy › Export data, chỉ cần phần conversations):
+python rut_tin_claude.py du-lieu/that-claude-export.zip                    # tập phát triển, hạt giống 20261212
+python rut_tin_claude.py du-lieu/that-claude-export.zip --hat-giong 20261213 \
+       --loai-tru du-lieu/that-claude-mau.csv --ra du-lieu/that-claude-kiem-tra.csv   # tập kiểm tra, không trùng
 ```
 
 Sau khi huấn luyện lại: build và chạy test (`Dot52Tests` tự đối chiếu với các ca mới trong JSON), rồi deploy. Tệp
@@ -108,23 +154,37 @@ hình chỉ cho phép dùng để nghiên cứu, hợp với đồ án; không �
 Máy August: RTX 4060 Laptop 8 GB, driver 621 (CUDA 13.5). Huấn luyện dùng ~3 GB VRAM với lô 32 — tắt Roblox/game khi
 chạy cho nhanh. Hết VRAM thì thêm `--batch 16`.
 
-```bat
+Lệnh dưới đây viết cho **PowerShell** (cửa sổ mặc định của Windows 11). Gọi thẳng `python.exe` trong venv thay vì
+`activate`: PowerShell mặc định chặn chạy script `Activate.ps1`, và gọi thẳng thì không bao giờ lỡ cài nhầm vào Python
+chung của máy. Chạy được với Python 3.11 trở lên.
+
+```powershell
 cd tools\ml\phan-loai-tin-nhan
-python -m venv .venv-ml
-.venv-ml\Scripts\activate
-rem 1) PyTorch CÓ CUDA: vào https://pytorch.org/get-started/locally/ chọn Stable · Windows · Pip · Python · CUDA cao nhất
-rem    trong danh sách, chép đúng lệnh trang đó đưa (driver 621 chạy được mọi bản CUDA 12.x/13.x của PyTorch).
-python -c "import torch; print(torch.cuda.is_available(), torch.cuda.get_device_name(0))"
-rem    phải in: True NVIDIA GeForce RTX 4060 ... — in False là đang dùng bản không có CUDA, cài lại bước 1.
-rem 2) Thư viện còn lại
-pip install -r requirements-bert.txt
-rem 3) Chạy thử 1 phút (lần đầu tải ~400 MB mô hình về %USERPROFILE%\.cache\huggingface)
-python huan_luyen_bert.py --thu-nhanh
-rem 4) Huấn luyện thật + đo cả tập niêm phong (vài phút), ghi bao-cao\ket-qua-bert.md
-rem    Chạy MỘT lần với tham số mặc định. Đừng chỉnh tham số theo kết quả tập niêm phong rồi chạy lại — làm vậy là
-rem    "học" trên tập kiểm tra, con số so sánh với bản 1 hết giá trị.
-python huan_luyen_bert.py --mo-niem-phong
+python -m venv .venv-ml                       # chỉ lần đầu
+$py = ".\.venv-ml\Scripts\python.exe"
+& $py -m pip install --upgrade pip
+
+# 1) PyTorch CÓ CUDA (tải ~2-3 GB). Driver 621 chạy được mọi bản CUDA 12.x/13.x của PyTorch.
+#    Lệnh lỗi "no matching distribution" thì vào https://pytorch.org/get-started/locally/ chọn
+#    Stable · Windows · Pip · Python · CUDA cao nhất, lấy đúng địa chỉ --index-url trang đó đưa.
+& $py -m pip install torch --index-url https://download.pytorch.org/whl/cu130
+& $py -c "import torch; print(torch.__version__, torch.cuda.is_available(), torch.cuda.get_device_name(0))"
+#    phải in: ...+cu130 True NVIDIA GeForce RTX 4060 ... — in False là bản không có CUDA, cài lại bước 1.
+
+# 2) Thư viện còn lại
+& $py -m pip install -r requirements-bert.txt
+
+# 3) Chạy thử khoảng 1 phút (lần đầu tải ~400 MB mô hình về %USERPROFILE%\.cache\huggingface)
+& $py huan_luyen_bert.py --thu-nhanh
+
+# 4) Huấn luyện thật + đo tập niêm phong (vài phút), ghi bao-cao\ket-qua-bert.md.
+#    Chạy MỘT lần với tham số mặc định, khi đã có du-lieu\that.csv thì thêm --that du-lieu\that.csv cho cùng lượt.
+#    Đừng chỉnh tham số theo kết quả tập niêm phong rồi chạy lại — làm vậy là "học" trên tập kiểm tra,
+#    con số so sánh với bản 1 hết giá trị.
+& $py huan_luyen_bert.py --mo-niem-phong
 ```
+
+Dùng `cmd` thay vì PowerShell thì bỏ dòng `$py = …` và thay `& $py` bằng `.venv-ml\Scripts\python.exe`.
 
 Khi đã gán nhãn tin thật (`du-lieu/that.csv`), thêm `--that du-lieu\that.csv` để hai bản cùng được đo trên dữ liệu thật.
 

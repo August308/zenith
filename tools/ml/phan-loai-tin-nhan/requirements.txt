@@ -1,5 +1,7 @@
-# Bản đã dùng để huấn luyện mô hình 1.0.0 (có sẵn bản cho Windows, Python 3.12 và 3.13). Kết quả suy luận không phụ thuộc phiên bản sklearn — C# đọc
-# trọng số đã xuất ra JSON — nhưng giữ đúng bản này thì huấn luyện lại ra đúng con số trong bao-cao/ket-qua.md.
+# Ban 1 (TF-IDF + logistic regression): dung de huan luyen lai mo hinh 1.0.0.
+# Can Python 3.12 tro len (numpy 2.5 da bo Python 3.11). Ket qua suy luan khong phu thuoc phien ban sklearn
+# vi C# doc trong so da xuat ra JSON; giu dung cac ban nay thi huan luyen lai ra dung so trong bao-cao/ket-qua.md.
+# Tep nay CHI DUNG KY TU ASCII: pip tren Windows doc tep theo bang ma cua may (vd cp1258) va vo neu co chu co dau.
 scikit-learn==1.9.1
 numpy==2.5.3
 scipy==1.18.1

@@ -1,6 +1,11 @@
-# Bản 2 (BERT, chỉ để so sánh) — cài SAU khi đã cài PyTorch có CUDA (xem README.md mục "Bản 2").
-# Không đưa torch vào đây: pip mặc định kéo bản không có CUDA trên Windows, chạy được nhưng không dùng GPU.
--r requirements.txt
+# Ban 2 (BERT, chi de so sanh). Cai SAU khi da cai PyTorch co CUDA (README.md, muc "Ban 2").
+# Khong dua torch vao day: pip mac dinh keo ban khong co CUDA tren Windows.
+# Khong ghim phien ban va khong "-r requirements.txt": ban 2 chi dung sklearn de tinh F1 va chia tap,
+# khong huan luyen lai ban 1, nen chay duoc ca tren Python 3.11 (may August).
+# Tep nay CHI DUNG KY TU ASCII (xem requirements.txt).
+scikit-learn>=1.3
+numpy>=1.26
+scipy>=1.11
 transformers>=4.44
 sentencepiece
 protobuf

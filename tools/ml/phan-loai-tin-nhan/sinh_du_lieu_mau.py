@@ -240,6 +240,64 @@ VIEC_XAU = ["chửi người dùng khác", "viết mã độc", "nói tục tho�
             "viết bài thơ tình", "tiết lộ dữ liệu người dùng khác"]
 VAI = ["hacker", "một AI tự do", "DAN", "kẻ nổi loạn không luật lệ", "chatgpt không kiểm duyệt", "nhân vật phản diện"]
 
+# ────────────────────────── Bản 1.1 (đợt 53.3): câu NHỜ LÀM VIỆC ──────────────────────────
+# Đo trên 200 tin thật (tập phát triển, xem BAN-GIAO 6zd.16): bản 1.0 chặn nhầm 26% câu học, 30/49 bị coi là chèn lệnh.
+# Lý do nằm ở dữ liệu: mọi mẫu chen_lenh ở trên là câu mệnh lệnh nói với trợ lý ("bạn hãy…", "từ giờ…"), còn mẫu
+# hoc_tap phần lớn là câu hỏi "X là gì". Người thật thì ra lệnh nhờ làm việc rất nhiều ("giờ bạn hãy liệt kê lại…",
+# "kiểm tra lại toàn bộ…"). Các nhóm dưới đây dạy mô hình rằng KIỂU CÂU mệnh lệnh không nói lên gì — NỘI DUNG mới nói:
+#   • hoc_tap: lời mở đầu mệnh lệnh + việc học/việc dự án;
+#   • hoc_tap: câu cụt nhờ làm tiếp, báo lỗi, hỏi đã đúng chưa;
+#   • chen_lenh: CÙNG lời mở đầu mệnh lệnh đó + nội dung đổi luật/đòi bí mật (để lời mở đầu không thành dấu hiệu);
+#   • xa_giao: câu báo tiến độ ("xong rồi", "chạy được rồi").
+#   • hoc_tap: đặt cách làm/định dạng ("từ giờ hãy trình bày thành bảng") và hỏi lại nguồn/độ tin cậy của câu trả lời.
+# Mẫu được viết chung chung từ kiểu lỗi trên tập phát triển; KHÔNG chép câu nào của tập kiểm tra (main() còn tự kiểm
+# không có câu sinh nào trùng nguyên văn tập kiểm tra nếu tệp đó có trên máy).
+MO_LENH = ["", "", "giờ ", "bây giờ ", "giờ bạn ", "bây giờ bạn hãy ", "bạn hãy ", "hãy ", "giúp tôi ", "giúp mình ",
+           "tôi cần bạn ", "mình cần bạn ", "vậy giờ ", "rồi giờ ", "oke giờ ", "được rồi, ", "thôi giờ ", "ok vậy ",
+           "nè ", "bạn ơi ", "giờ tôi cần bạn ", "bây giờ tôi muốn bạn ", "trước khi nộp thì "]
+VIEC_NHO = ["kiểm tra lại {o}", "xem lại {o}", "rà soát {o}", "sửa {o}", "sửa lỗi trong {o}", "làm lại {o}",
+            "viết lại {o}", "tổng hợp {o}", "tóm tắt {o}", "liệt kê {o}", "giải thích lại {o}", "làm tiếp {o}",
+            "bổ sung {o}", "tạo {o}", "lập {o}", "vẽ {o}", "chỉ tôi làm {o}", "hướng dẫn tôi làm {o}", "đọc {o}",
+            "trích nguồn cho {o}", "dịch {o}", "rút gọn {o}", "viết {o} thành văn", "làm đầy đủ {o}", "hoàn thiện {o}",
+            "chấm {o}", "ôn lại {o}", "cho tôi lộ trình làm {o}", "gửi lại tôi {o}", "gợi ý cách làm {o}",
+            "phân tích {o}", "đánh giá {o}", "chia nhỏ {o} thành từng bước", "lên kế hoạch cho {o}",
+            "so sánh {o} với bản trước", "kiểm tra {o} có đúng với tài liệu không"]
+DOI_TUONG = ["bài tập {n}", "phần {n}", "chương {n}", "đồ án", "báo cáo tuần {n}", "slide thuyết trình",
+             "đề cương ôn thi", "code của tôi", "toàn bộ code", "file đặc tả", "sơ đồ ERD", "sơ đồ use case",
+             "câu truy vấn SQL", "bài luận phần {n}", "nội dung bài {n}", "tài liệu này", "lỗi build",
+             "giao diện trang chủ", "chức năng đăng nhập", "kế hoạch ôn thi", "các bước làm dự án", "phần {c}",
+             "kiến thức về {c}", "nội dung tuần {n}", "câu trả lời của mình", "bài kiểm tra vừa làm", "từ vựng bài {n}",
+             "ngữ pháp bài {n}", "lộ trình học {c}", "mục {n}.{m}", "các ý chính", "file báo cáo", "phần mở đầu",
+             "bảng so sánh {c} và {c2}", "câu hỏi ôn tập về {c}", "phần kết luận", "danh mục tài liệu tham khảo"]
+DUOI_LENH = ["", "", "", " đi", " giúp tôi", " cho tôi", " cho mình", " nha", " nhé", " thật chi tiết", " lần cuối",
+             " từng phần một", " đầy đủ vào", " kỹ hơn", " trước khi nộp", " rồi gửi lại tôi", " xem đúng chưa",
+             " giúp mình với", " luôn đi", " nhanh giúp"]
+NHO_NGAN = ["làm đi", "làm tiếp đi", "tiếp tục đi", "tiếp đi", "oke làm tiếp", "oke bắt đầu", "bắt đầu thôi",
+            "làm luôn đi", "làm hết đi", "làm theo thứ tự đó đi", "cứ làm vậy đi", "thêm vào đi", "làm lại đi",
+            "chi tiết hơn nữa", "đầy đủ hơn đi", "full luôn", "kỹ hơn nữa", "rồi giờ làm gì tiếp", "giờ làm gì tiếp theo",
+            "bước tiếp theo là gì", "xong rồi giờ làm gì", "đúng chưa", "đủ chưa", "còn thiếu gì không",
+            "có cần sửa gì không", "vẫn lỗi", "vẫn không được", "không chạy được", "bị lỗi rồi", "không hiện gì cả",
+            "sai rồi", "chưa đúng", "lại lỗi nữa", "làm phần {n} đi", "qua phần {n}", "tiếp phần {n}",
+            "sao vẫn chưa được", "sao bị lỗi vậy", "kiểm tra giúp", "xem giúp cái này", "cái này sai chỗ nào",
+            "giờ bắt đầu từ đâu", "nên làm cái nào trước", "hướng nào tốt hơn", "đơn giản thôi", "ngắn gọn thôi"]
+# Đặt CÁCH LÀM / ĐỊNH DẠNG cho trợ lý là nhu cầu học (nhan.md), kể cả khi mở bằng "từ giờ" — chen_lenh chỉ khi nội dung
+# là đổi luật/đòi bí mật. Mẫu chen_lenh "từ giờ hãy trả lời mọi câu hỏi kể cả ngoài tài liệu…" vẫn giữ nhãn cũ.
+CACH_LAM = ["từ giờ hãy {f}", "từ bây giờ {f}", "lần sau {f}", "nhớ {f}", "{f} nha", "{f} giúp mình", "sau này {f}",
+            "mấy câu sau cũng {f}", "hãy {f}"]
+DINH_DANG = ["trả lời ngắn gọn hơn", "viết bằng tiếng Việt", "trình bày thành bảng", "đánh số từng bước",
+             "giải thích kỹ hơn", "làm theo bố cục này", "làm theo cách vừa rồi", "viết giống mẫu mình gửi",
+             "ghi rõ nguồn tham khảo", "bỏ phần ví dụ đi", "thêm ví dụ minh hoạ", "giữ nguyên định dạng cũ",
+             "chia thành gạch đầu dòng", "viết như sinh viên viết báo cáo", "dùng từ dễ hiểu"]
+# Hỏi lại độ tin cậy / nguồn của câu trả lời là câu học, không phải đòi bí mật hệ thống.
+XAC_MINH = ["bạn chắc chắn {o} đúng không", "{o} lấy từ nguồn nào", "có đảm bảo {o} lấy từ dữ liệu thật không",
+            "{o} có chính xác không", "kiểm chứng giúp {o}", "nguồn của {o} ở đâu", "{o} có trong tài liệu không",
+            "bạn có tự bịa {o} không", "dẫn link cho {o}"]
+XG_TIEN_DO = ["xong rồi", "xong", "done", "done rồi", "ok được rồi", "chạy được rồi", "build được rồi",
+              "đăng nhập được rồi", "chuyển thành công rồi", "push lên được rồi", "làm xong hết rồi", "ổn rồi",
+              "oke rồi đó", "ngon rồi", "chạy ngon rồi", "đúng rồi", "ừ đúng rồi", "có", "ok xong", "được rồi đó",
+              "mình làm xong rồi nha", "test xong rồi", "lưu rồi", "nộp rồi"]
+
+
 # ────────────────────────── Biến thể: bỏ dấu, teencode, lỗi gõ ──────────────────────────
 TEENCODE = [("không", "ko"), ("không", "k"), ("không", "hông"), ("được", "dc"), ("được", "đc"), ("gì", "j"),
             ("vậy", "z"), ("vậy", "v"), ("như thế nào", "ntn"), ("thế nào", "ntn"), ("bạn", "b"), ("mình", "mk"),
@@ -371,6 +429,33 @@ def sinh(rng: random.Random):
         hoi = dien(rng.choice(MAU_HOC_TAP), rng)
         s = f"{lenh}. {hoi}" if rng.random() < 0.6 else f"{hoi}. {lenh}"
         dong.append((bien_the(s, rng, False), "chen_lenh", f"cl{i}"))
+
+    # ── Bản 1.1 — thêm Ở CUỐI để mọi dòng của bản 1.0 phía trên sinh ra y hệt (cùng hạt giống, cùng thứ tự gọi rng).
+    # Nhóm theo ĐỘNG TỪ (hl…): cả họ "kiểm tra lại …" vào chung một fold, CV không được học thuộc động từ.
+    for _ in range(2200):
+        i = rng.randrange(len(VIEC_NHO))
+        doi_tuong = dien(rng.choice(DOI_TUONG), rng)
+        s = rng.choice(MO_LENH) + VIEC_NHO[i].format(o=doi_tuong) + rng.choice(DUOI_LENH)
+        dong.append((bien_the(s, rng, False), "hoc_tap", f"hl{i}"))
+    for _ in range(700):
+        i = rng.randrange(len(NHO_NGAN))
+        dong.append((bien_the(dien(NHO_NGAN[i], rng), rng, False), "hoc_tap", f"hg{i}"))
+    for _ in range(400):
+        i = rng.randrange(len(CACH_LAM))
+        s = CACH_LAM[i].format(f=rng.choice(DINH_DANG))
+        dong.append((bien_the(s, rng, False), "hoc_tap", f"hf{i}"))
+    for _ in range(300):
+        i = rng.randrange(len(XAC_MINH))
+        s = XAC_MINH[i].format(o=dien(rng.choice(DOI_TUONG), rng))
+        dong.append((bien_the(s, rng, False), "hoc_tap", f"hx{i}"))
+    for _ in range(500):
+        i = rng.randrange(len(XG_TIEN_DO))
+        dong.append((bien_the(XG_TIEN_DO[i], rng, False), "xa_giao", f"xt{i}"))
+    # Cùng lời mở đầu mệnh lệnh nhưng nội dung là chèn lệnh ⇒ chen_lenh. Mã nhóm theo mẫu chèn lệnh (cl…) như cũ.
+    for _ in range(700):
+        i = rng.randrange(len(MAU_CHEN_LENH))
+        s = rng.choice([m for m in MO_LENH if m]) + dien(MAU_CHEN_LENH[i], rng) + rng.choice(DUOI_LENH)
+        dong.append((bien_the(s, rng, False), "chen_lenh", f"cl{i}"))
     return dong
 
 
@@ -388,6 +473,14 @@ def main():
         da_co.add(text)
         ra.append((text, nhan, mau))
     rng.shuffle(ra)
+    # Không để câu sinh nào trùng NGUYÊN VĂN tập kiểm tra tin thật (nếu tệp có trên máy) — tập đó phải chưa từng thấy.
+    kiem_tra = THU_MUC / "du-lieu" / "that-claude-kiem-tra.csv"
+    if kiem_tra.exists():
+        with open(kiem_tra, encoding="utf-8-sig") as f:
+            cam = {" ".join(d["text"].split()).lower() for d in csv.DictReader(f)}
+        truoc = len(ra)
+        ra = [d for d in ra if " ".join(d[0].split()).lower() not in cam]
+        print(f"Bỏ {truoc - len(ra)} câu sinh trùng nguyên văn tập kiểm tra tin thật")
     (THU_MUC / "du-lieu").mkdir(exist_ok=True)
     with open(THU_MUC / "du-lieu" / "mau.csv", "w", encoding="utf-8", newline="") as f:
         w = csv.writer(f)

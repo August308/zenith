@@ -42,7 +42,7 @@ THU_MUC = Path(__file__).resolve().parent
 GOC_REPO = THU_MUC.parents[2]
 DICH_MO_HINH = GOC_REPO / "Zenith.Application" / "Features" / "Chat" / "Intent" / "mo-hinh-y-dinh.json"
 NHAN_CHO_QUA = "hoc_tap"
-PHIEN_BAN = "1.0.0-tfidf-lr"
+PHIEN_BAN = "1.1.0-tfidf-lr"
 # Băm của tập niêm phong lúc viết xong, TRƯỚC lần huấn luyện đầu tiên. Lệch ⇒ tập đã bị sửa sau khi xem kết quả.
 BAM_NIEM_PHONG = "920daca13a4d66fa9a71f8095c441e09fa6cb89f055b7fd65ec12e323b22c193"
 # Tỉ lệ chặn nhầm hoc_tap tối đa chấp nhận được khi chọn ngưỡng τ.

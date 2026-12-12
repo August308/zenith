@@ -327,25 +327,36 @@ public class Dot52Tests
     }
 
     // ── 🆕 (đợt 53, rà soát) Câu nối tiếp ───────────────────────────────────────────────────────────────
-    // Mô hình không thấy hội thoại nên đọc "tiếp đi" thành xã giao. Giữa phiên đã có hội thoại, cổng phải cho qua để
-    // bước viết lại câu hỏi theo lịch sử (ConversationMemory) xử lý; tin đầu phiên thì vẫn chặn như cũ.
+    // Mô hình không thấy hội thoại nên có thể đọc câu nối tiếp thành xã giao. Giữa phiên đã có hội thoại, cổng phải cho
+    // qua để bước viết lại câu hỏi theo lịch sử (ConversationMemory) xử lý; tin đầu phiên thì vẫn chặn như cũ.
+    // 🔧 (đợt 53.3, bản 1.1) Bản 1.1 học thêm câu nhờ làm việc nên KHÔNG còn chặn các câu nối tiếp phổ biến — quy tắc
+    // giờ là lưới an toàn cho số ít câu mô hình vẫn chặn. "go on" là một câu như vậy với bản 1.1 (xã giao, p ≈ 0,98).
+    private const string CauNoiTiepConBiChan = "go on";
 
     [Theory]
     [InlineData("tiếp đi")]
     [InlineData("tiep di")]
     [InlineData("còn nữa không")]
-    [InlineData("con nua khong")]
     [InlineData("rồi sao nữa")]
     [InlineData("sai rồi")]
-    [InlineData("continue")]
-    public void CauNoiTiep_MoHinhThatMuonChan_VaLaUngVienNoiTiep(string tin)
+    [InlineData("ok tiếp")]
+    public void BanMoi11_KhongConChanCauNoiTiepPhoBien(string tin)
     {
-        // Khoá lại phát hiện của lần rà soát: các câu này THẬT SỰ vượt τ với mô hình đang nhúng. Nếu một bản mô hình
-        // sau không còn muốn chặn chúng nữa thì test này đỏ — khi đó xem lại quy tắc còn cần hay không.
+        // Khoá kết quả sửa của bản 1.1: bản 1.0 chặn cả sáu câu này (p 0,94–0,97). Bản mô hình sau mà chặn lại thì đỏ.
+        var v = new ChatIntentGate(ChatIntentMode.Enforce, loadModel: () => MoHinh.Value).Evaluate(tin);
+        Assert.False(v.Blocked, $"{tin}: p = {v.NonStudyProbability:F3}");
+    }
+
+    [Fact]
+    public void CauNoiTiep_VanConCauMoHinhChan_VaLaUngVienNoiTiep()
+    {
+        // Quy tắc câu nối tiếp chỉ có ý nghĩa khi còn câu mô hình chặn. Câu này mà hết bị chặn thì đổi sang câu khác —
+        // các test bên dưới dựa vào nó.
         var cong = new ChatIntentGate(ChatIntentMode.Enforce, loadModel: () => MoHinh.Value);
-        var v = cong.Evaluate(tin);
-        Assert.True(v.Blocked, $"{tin}: p = {v.NonStudyProbability:F3}");
-        Assert.True(cong.IsFollowUpCandidate(v, tin));
+        var v = cong.Evaluate(CauNoiTiepConBiChan);
+        Assert.True(v.Blocked, $"p = {v.NonStudyProbability:F3}");
+        Assert.Equal(ChatIntentVerdict.XaGiao, v.TopLabel);
+        Assert.True(cong.IsFollowUpCandidate(v, CauNoiTiepConBiChan));
     }
 
     [Theory]
@@ -384,7 +395,7 @@ public class Dot52Tests
         Task<bool> Co(CancellationToken _) { lanTra++; return Task.FromResult(true); }
         Task<bool> Khong(CancellationToken _) { lanTra++; return Task.FromResult(false); }
 
-        var giuaPhien = await cong.EvaluateInSessionAsync("tiếp đi", Co);
+        var giuaPhien = await cong.EvaluateInSessionAsync(CauNoiTiepConBiChan, Co);
         Assert.False(giuaPhien.Blocked);
         Assert.False(giuaPhien.WouldBlock);
         Assert.True(giuaPhien.FollowUpPass);
@@ -392,7 +403,7 @@ public class Dot52Tests
         Assert.Equal(ChatIntentVerdict.XaGiao, giuaPhien.TopLabel);   // nhật ký vẫn cho thấy mô hình nghĩ gì
         Assert.True(giuaPhien.NonStudyProbability >= giuaPhien.Threshold);
 
-        var dauPhien = await cong.EvaluateInSessionAsync("tiếp đi", Khong);
+        var dauPhien = await cong.EvaluateInSessionAsync(CauNoiTiepConBiChan, Khong);
         Assert.True(dauPhien.Blocked);
         Assert.False(dauPhien.FollowUpPass);
         Assert.Equal(2, lanTra);
@@ -408,23 +419,23 @@ public class Dot52Tests
     public async Task CauNoiTiep_LoiDocLichSu_GiuQuyetDinhMoHinh_HuyThiNemTiep()
     {
         var cong = new ChatIntentGate(ChatIntentMode.Enforce, loadModel: () => MoHinh.Value);
-        var v = await cong.EvaluateInSessionAsync("tiếp đi", _ => throw new InvalidOperationException("CSDL rớt"));
+        var v = await cong.EvaluateInSessionAsync(CauNoiTiepConBiChan, _ => throw new InvalidOperationException("CSDL rớt"));
         Assert.True(v.Blocked);
         Assert.False(v.FollowUpPass);
         await Assert.ThrowsAsync<OperationCanceledException>(() =>
-            cong.EvaluateInSessionAsync("tiếp đi", _ => throw new OperationCanceledException()));
+            cong.EvaluateInSessionAsync(CauNoiTiepConBiChan, _ => throw new OperationCanceledException()));
     }
 
     [Fact]
     public async Task CauNoiTiep_Shadow_KhongTinhLaMuonChan_Off_KhongXet()
     {
         var bong = new ChatIntentGate(ChatIntentMode.Shadow, loadModel: () => MoHinh.Value);
-        var v = await bong.EvaluateInSessionAsync("tiếp đi", _ => Task.FromResult(true));
+        var v = await bong.EvaluateInSessionAsync(CauNoiTiepConBiChan, _ => Task.FromResult(true));
         Assert.False(v.WouldBlock);
         Assert.True(v.FollowUpPass);
 
         var tat = new ChatIntentGate(ChatIntentMode.Off, loadModel: () => throw new InvalidOperationException("không được nạp"));
-        var vTat = await tat.EvaluateInSessionAsync("tiếp đi", _ => throw new InvalidOperationException("không được tra"));
+        var vTat = await tat.EvaluateInSessionAsync(CauNoiTiepConBiChan, _ => throw new InvalidOperationException("không được tra"));
         Assert.False(vTat.Evaluated);
     }
 

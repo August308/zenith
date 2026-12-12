@@ -14,6 +14,7 @@ Công bằng khi so:
   • Bản 1 chọn τ trên kiểm định chéo 5 phần; bản 2 chỉ một lần chia 85/15 (huấn luyện BERT 5 lần cho 5 phần thì lâu).
 
 Chạy (máy có GPU NVIDIA — xem README.md mục "Bản 2"):
+    (Windows: thay "python" bằng .venv-ml\\Scripts\\python.exe — xem README mục Bản 2)
     python huan_luyen_bert.py --thu-nhanh          # 1 phút: kiểm cài đặt chạy trọn từ đầu tới cuối
     python huan_luyen_bert.py --mo-niem-phong      # huấn luyện thật + đo cả tập niêm phong — MỘT lần, tham số mặc định
     python huan_luyen_bert.py                      # (tuỳ chọn) chỉ đo tập tay, khi thử cấu hình khác
@@ -22,6 +23,7 @@ import argparse
 import hashlib
 import json
 import math
+import os
 import random
 import sys
 import time
@@ -29,9 +31,28 @@ import unicodedata
 from datetime import datetime, timezone
 from pathlib import Path
 
-import numpy as np
-from sklearn.metrics import f1_score
-from sklearn.model_selection import GroupShuffleSplit
+# Windows: khi đẩy kết quả ra tệp (> log.txt), Python ghi theo bảng mã của máy (cp1258) và vỡ ở "τ", "≤", "★"…
+# Ép UTF-8 cho stdout/stderr để chạy được cả khi chuyển hướng; ra cửa sổ console thì vốn đã là Unicode.
+for _luong in (sys.stdout, sys.stderr):
+    if hasattr(_luong, "reconfigure"):
+        _luong.reconfigure(encoding="utf-8", errors="replace")
+
+# transformers 5.x mặc định use_kernels=True: mỗi lần đổi train()/eval() lại hỏi Hugging Face Hub để tải "hub kernels"
+# (mã biên dịch sẵn của bên thứ ba, kernels-community). Hệ quả đã gặp trên máy August: mạng chập một nhịp sau epoch 1
+# là cả lượt huấn luyện đổ (ValueError "could not verify publisher trust status"). Ngoài ra kết quả còn phụ thuộc mạng,
+# và đó là chạy mã tải về mà không ai duyệt. Tắt hẳn: chỉ dùng phép tính chuẩn của PyTorch, lượt chạy chỉ cần mạng ở lần
+# đầu tải trọng số mô hình. transformers 4.x không biết biến này và bỏ qua, nên không phá bản cũ.
+os.environ.setdefault("USE_HUB_KERNELS", "NO")
+os.environ.setdefault("HF_HUB_DISABLE_SYMLINKS_WARNING", "1")   # Windows không bật Developer Mode: cảnh báo vô hại
+
+try:
+    import numpy as np
+    from sklearn.metrics import f1_score
+    from sklearn.model_selection import GroupShuffleSplit
+except ImportError as _loi:
+    # Báo bằng một câu thay vì traceback dài — lỗi này gần như luôn là chưa cài requirements-bert.txt vào đúng venv.
+    raise SystemExit(f"Thiếu thư viện {_loi.name!r}. Chạy: .\\.venv-ml\\Scripts\\python.exe -m pip install -r requirements-bert.txt "
+                     "(README.md, mục Bản 2).")
 
 import huan_luyen as hl  # dùng chung đọc dữ liệu, luật chặn, chọn τ, đánh giá ⇒ hai bản đo bằng một thước
 
@@ -95,8 +116,15 @@ def do_toc_do(mh, tok, X, thiet_bi, max_len, so_tin=200):
 
 
 def huan_luyen_bert(args, X_tr, y_tr, X_va, y_va):
-    import torch
-    from transformers import AutoModelForSequenceClassification, AutoTokenizer
+    try:
+        import torch
+    except ImportError:
+        raise SystemExit("Chưa cài PyTorch trong venv này. Cài bản CÓ CUDA trước, rồi mới cài requirements-bert.txt "
+                         "(README.md, mục Bản 2).")
+    try:
+        from transformers import AutoModelForSequenceClassification, AutoTokenizer
+    except ImportError:
+        raise SystemExit("Chưa cài transformers. Chạy: .\\.venv-ml\\Scripts\\python.exe -m pip install -r requirements-bert.txt")
 
     random.seed(HAT_GIONG); np.random.seed(HAT_GIONG); torch.manual_seed(HAT_GIONG)
     thiet_bi = "cuda" if torch.cuda.is_available() else "cpu"
@@ -303,7 +331,10 @@ def main():
     print(f"Mỗi tin: GPU {tt.get('ms_gpu', float('nan')):.1f} ms · CPU 1 luồng {tt['ms_cpu']:.1f} ms · "
           f"{tt['mb_dia']:.0f} MB. Báo cáo: bao-cao/ket-qua-bert.md")
     if args.thu_nhanh:
-        print("Chạy thử xong — cài đặt ổn. Giờ chạy: python huan_luyen_bert.py")
+        # In đúng Python đang chạy: gõ "python" trơn trên Windows là Python chung của máy, không có thư viện của venv.
+        print("Chạy thử xong — cài đặt ổn. Số F1 ở trên chỉ để kiểm cài đặt (600 tin, 1 epoch), không dùng cho báo cáo.")
+        print(f"Lượt thật, dùng đúng Python này: \"{sys.executable}\" huan_luyen_bert.py"
+              "   (PowerShell: & $py huan_luyen_bert.py — README mục Bản 2)")
 
 
 if __name__ == "__main__":

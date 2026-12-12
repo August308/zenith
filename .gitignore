@@ -49,7 +49,7 @@ nop-bai/
 
 # 🆕 (2026-12-10, đợt 52) Bộ phân loại tin nhắn: tin nhắn THẬT của người dùng xuất từ CSDL để gán nhãn — dữ liệu cá nhân,
 # không bao giờ lên GitHub. Dữ liệu sinh (mau.csv) và hai tập viết tay thì commit để huấn luyện lại ra đúng mô hình.
-tools/ml/**/du-lieu/that*.csv
+tools/ml/**/du-lieu/that*
 tools/ml/**/du-lieu/tin-bi-gan-co*.csv
 # Bản 2 (BERT): mô hình đã train vài trăm MB + môi trường Python riêng — tạo lại được, không commit.
 tools/ml/**/mo-hinh-bert/

@@ -80,14 +80,17 @@ rem 🔧 (2026-12-02, đợt 47) Khối commit + push phía trên từng bị M�
 rem ":viet_loi_commit" và khớp nhầm vào dòng "call :viet_loi_commit" (chuỗi con), nên cắt bỏ từ đó tới nhãn. Hậu quả:
 rem "call" không thấy nhãn, tệp chạy thẳng tới "exit /b 0" và tự đóng — không commit, không push, không báo lỗi.
 :viet_loi_commit
-> "%TEMP%\zenith-msg.txt" echo Dot 52.1 + 53: ca nhan hoa FSRS - phong thu nghiem, cong kiem dinh thong ke, o Nhip quen cua ban
+> "%TEMP%\zenith-msg.txt" echo Dot 53.2-53.4: bo phan loai tin nhan ban 1.1.0 + cai dat BERT tren Windows
 >> "%TEMP%\zenith-msg.txt" echo.
->> "%TEMP%\zenith-msg.txt" echo - FsrsOptimizer: chi nhan bo tham so rieng khi phan giam log-loss lon hon 1.645 lan sai so chuan theo the. Truoc do nhan nham 8/20 nguoi hoc trung binh.
->> "%TEMP%\zenith-msg.txt" echo - Trang Quan tri - Ca nhan hoa FSRS: so lieu that va phong thu nghiem tren nguoi hoc mo phong, khong ghi CSDL.
->> "%TEMP%\zenith-msg.txt" echo - Trang On the: o Nhip quen cua ban - lich chung kem so lan on con thieu, hoac lich rieng kem ngay cap nhat.
->> "%TEMP%\zenith-msg.txt" echo - 52.1: o tieu de hang trong bang bo vach ke thua o dong cuoi, sang cung hang khi re chuot.
->> "%TEMP%\zenith-msg.txt" echo - 53.1: bo loc tin nhan cho qua cau noi tiep (tiep di, sai roi) khi phien da co hoi thoai; chen lenh khong bao gio duoc noi.
->> "%TEMP%\zenith-msg.txt" echo Test: 2.106 + 136. Khong migration.
+>> "%TEMP%\zenith-msg.txt" echo - Ban 1.1.0: them mau cau nho lam viec kieu menh lenh. Tap kiem tra tin that moi (gan nhan, khoa truoc; tieu chi commit truoc khi do): chan nham cau hoc 25,3%% -^> 5,3%%. Niem phong: F1 0,839 -^> 0,885, chan nham 3,2%% -^> 0%%. Van chay bong.
+>> "%TEMP%\zenith-msg.txt" echo - rut_tin_claude.py: rut mau tin that tu ban xuat du lieu Claude (luat co dinh, hat giong co dinh, --loai-tru).
+>> "%TEMP%\zenith-msg.txt" echo - requirements*.txt chi con ky tu ASCII: pip tren Windows doc theo cp1258 va vo vi chu thich co dau.
+>> "%TEMP%\zenith-msg.txt" echo - requirements-bert.txt khong ghim numpy 2.5 nua (ban nay bo Python 3.11); ban 2 khong huan luyen lai ban 1.
+>> "%TEMP%\zenith-msg.txt" echo - huan_luyen_bert.py: bao loi mot cau khi thieu thu vien, ep UTF-8 cho stdout khi chuyen huong ra tep.
+>> "%TEMP%\zenith-msg.txt" echo - README: lenh PowerShell goi thang python.exe trong venv (PowerShell chan Activate.ps1).
+>> "%TEMP%\zenith-msg.txt" echo - huan_luyen_bert.py: tat hub kernels (USE_HUB_KERNELS=NO) - mang chap mot nhip lam do ca luot huan luyen.
+>> "%TEMP%\zenith-msg.txt" echo - export_chat.sql: dem truoc so tin/so nguoi, thay xuong dong trong tin; .gitignore chan moi dang du-lieu/that*.
+>> "%TEMP%\zenith-msg.txt" echo Test: 2.106 + 136. Ma C#: mo hinh nhung 1.1.0, nhan dong tin that tren trang Bo loc tin nhan. Khong migration.
 >> "%TEMP%\zenith-msg.txt" echo.
 >> "%TEMP%\zenith-msg.txt" echo Co-Authored-By: Claude Opus 5.5 ^<noreply@anthropic.com^>
 >> "%TEMP%\zenith-msg.txt" echo Claude-Session: https://claude.ai/code/session_01NTxmek5ekXLT2R8ZD2BG4K

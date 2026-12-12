@@ -7,7 +7,7 @@
 #   • "sync: false"   — BÍ MẬT: Render hỏi giá trị MỘT LẦN lúc tạo Blueprint (dán từ appsettings.json trên máy).
 #                        Giá trị không bao giờ nằm trong Git.
 # Tên biến: dấu hai chấm của cấu hình .NET viết thành HAI dấu gạch dưới (Jwt:Secret → Jwt__Secret).
-# Hướng dẫn từng bước + giải thích từng biến: HUONG-DAN-DEPLOY-RENDER.md.
+# Mỗi biến có chú thích ngay cạnh nó bên dưới.
 # ══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
 services:
   - type: web
