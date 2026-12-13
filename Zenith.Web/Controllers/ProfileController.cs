@@ -26,19 +26,22 @@ public class ProfileController : ZenithControllerBase
         _get = get; _update = update;
     }
 
-    public async Task<IActionResult> Index()
+    // 🔧 (2026-12-13, đợt 54.1) Nhận công tắc nhóm chức năng qua [FromServices] — chỉ action này cần.
+    public async Task<IActionResult> Index([FromServices] Zenith.Application.Common.FeatureFlags tinhNang)
     {
         var userId = CurrentUser.UserId;
         if (userId == null) return RedirectToAction("Login", "Auth");
 
-        var result = await _get.HandleAsync(new GetProfileQuery { UserId = userId.Value });
+        var result = await _get.HandleAsync(new GetProfileQuery { UserId = userId.Value, IncludeGamification = tinhNang.Gamification });
         if (!result.IsSuccess || result.Data == null) return RedirectToAction("Login", "Auth");
 
         // 🆕 (2026-09-13, đợt 12) Bộ sưu tập huy hiệu ĐẦY ĐỦ. Bảng điều khiển chỉ khoe vài cái;
         // đây là nơi xem hết, kể cả những cái còn xa — vào đây là chủ động đi xem, khác với
         // trang đầu tiên sau khi đăng nhập.
-        ViewBag.Badges = Zenith.Application.Features.Dashboard.Achievements.Build(
-            await Zenith.Application.Features.Dashboard.AchievementsLoader.LoadAsync(Uow, userId.Value));
+        // 🔧 (2026-12-13, đợt 54.1) Nhóm game tắt ⇒ không tính: view không vẽ, còn LoadAsync chạy lại cả bộ truy vấn (tài liệu, quiz, lượt làm, thẻ, nhật ký).
+        if (tinhNang.Gamification)
+            ViewBag.Badges = Zenith.Application.Features.Dashboard.Achievements.Build(
+                await Zenith.Application.Features.Dashboard.AchievementsLoader.LoadAsync(Uow, userId.Value));
 
         // 🆕 (2026-10-07, đợt 23) Hạn mức AI hôm nay — cho người học thấy mình còn bao nhiêu lượt
         // TRƯỚC khi bị chặn, thay vì chỉ biết tới hạn mức lúc đã đụng trần.

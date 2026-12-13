@@ -53,7 +53,7 @@ public class DemoController : ZenithControllerBase
 
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Seed(CancellationToken ct)
+    public async Task<IActionResult> Seed([FromServices] Zenith.Application.Common.FeatureFlags tinhNang, CancellationToken ct)
     {
         if (CurrentUser.UserId is not Guid userId) return RedirectToAction("Login", "Auth");
         if (!DuocPhep) return NotFound();
@@ -65,8 +65,9 @@ public class DemoController : ZenithControllerBase
         // phải bản trong bộ nhớ thay vì truy vấn lại — sai lệch rất khó lần ra.
         Uow.ClearTracking();
 
+        // 🔧 (2026-12-13, đợt 54.1) Vế "+N XP" chỉ nói khi nhóm game bật — tắt thì XP không hiện ở đâu, câu này thành số lạ.
         TempData["Success"] = $"Đã tạo dữ liệu trình diễn: {kq.Attempts} lượt làm bài, {kq.Flashcards} thẻ ghi nhớ, "
-                            + $"{kq.Logs} hoạt động trong {DemoPlan.Days} ngày, +{kq.Xp} XP.";
+                            + $"{kq.Logs} hoạt động trong {DemoPlan.Days} ngày" + (tinhNang.Gamification ? $", +{kq.Xp} XP." : ".");
         return RedirectToAction("Index", "Dashboard");
     }
 

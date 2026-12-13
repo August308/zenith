@@ -19,13 +19,17 @@ public class SearchController : ZenithControllerBase
         _handler = handler;
     }
 
+    // 🔧 (2026-12-13, đợt 54.1) Nhận công tắc nhóm chức năng: tắt nhóm game ⇒ ô tìm kiếm ⌘K không trả bài thử thách.
     [HttpGet]
-    public async Task<IActionResult> Query(string q)
+    public async Task<IActionResult> Query(string q, [FromServices] Zenith.Application.Common.FeatureFlags tinhNang)
     {
         var userId = CurrentUser.UserId;
         if (userId == null) return Unauthorized();
 
-        var results = await _handler.HandleAsync(new GlobalSearchQuery { UserId = userId.Value, Query = q ?? string.Empty });
+        var results = await _handler.HandleAsync(new GlobalSearchQuery
+        {
+            UserId = userId.Value, Query = q ?? string.Empty, IncludeGamification = tinhNang.Gamification
+        });
         return Json(new { success = true, results });
     }
 }

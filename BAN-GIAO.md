@@ -2401,6 +2401,76 @@ tạo quiz từ tài liệu mẫu, bộ cũ một-quiz gieo lại ngay) · `chec
 `HoiQuyDot47Tests.cs`, `HUONG-DAN-DEPLOY-RENDER.md`, `BAN-GIAO.md`, `DAY-LEN-GITHUB.cmd` (sửa lỗi cắt cụt do chính Claude gây ra
 ngày 30/11 + chặn chạy khi tiến trình test khác còn giữ DLL).
 
+### 6zd.18 🆕 Đợt 54 — ẨN NHÓM GAME / ĐỘNG LỰC bằng công tắc cấu hình (13/12)
+
+**Yêu cầu của August:** "mấy cái ngoài chức năng chính thì ẩn đi". Chọn ẩn nhóm **game và động lực**: XP/cấp độ, huy hiệu,
+bảng xếp hạng, thử thách hằng ngày, Thi đấu 1-1, Bắn Chữ. Chọn **công tắc cấu hình** thay vì comment mã (comment mã làm vỡ DI,
+hub, job và hàng trăm test; muốn bật lại phải khôi phục tay).
+
+**Công tắc:** `Features:Gamification` (Render: `Features__Gamification`), **mặc định TẮT** — kể cả khi không đặt biến nào.
+Luật đọc ở `FeatureFlags.ParseSwitch`: true/1/on/yes là bật; trống hoặc gõ sai ⇒ giữ mặc định (tắt).
+
+| Chỗ | Khi tắt |
+|---|---|
+| `/duel`, `/wordshooter`, `/leaderboard` (cả POST như `/wordshooter/saverun`) | 404 cho MỌI người — `FeatureGateMiddleware` đứng NGAY SAU `UseRouting`, TRƯỚC `UseAuthentication` (đặt sau thì người lạ bị đẩy sang trang đăng nhập, lộ ra trang có tồn tại). Controller mang `[GamificationFeature]` |
+| Hub `/hubs/duel`, `/hubs/wordshooter` | Không map (negotiate trả 404) |
+| Job `daily-digest` (sinh thử thách 8h sáng) | `RecurringJob.RemoveIfExists` — lịch Hangfire nằm trong CSDL, chỉ bỏ đăng ký thì job cũ vẫn chạy |
+| Khung trang | Vòng XP quanh nút tài khoản, chữ "Lv · XP", ba mục /12–/14 trong MENU; `<body data-game="0">` |
+| Bảng lệnh ⌘K | Ba lệnh mang `game: true` bị lọc (zenith.js); `sw.js` lên **v45** |
+| Tổng quan | Thanh cấp độ, khối Huy hiệu; việc "Thử thách hôm nay" (chặn ở `GetDashboardQuery.IncludeGamification` — lọc ở view thì phiên học còn 2 việc và tổng phút sai) |
+| Chuông thông báo | Không nhắc thử thách (bản đầu còn sót — xem 54.1 bên dưới) |
+| Hồ sơ | Thẻ "Cấp độ", bộ sưu tập Huy hiệu |
+| Kết quả quiz | Bốn băng XP/thử thách. TempData vẫn được ĐỌC cả bốn khoá (không đọc thì khoá nằm mãi trong cookie; chuỗi else-if cũ cũng để sót khoá sau sang trang kết quả kế tiếp) |
+| Danh sách quiz | Ẩn các bài "🎯 Thử thách ngày dd/MM" (job đã sinh mỗi sáng từ đợt 33). Chỉ ẩn khỏi danh sách: bài, lượt làm, phân tích điểm yếu vẫn còn |
+| Quản trị → Người dùng | Cột "Cấp · XP" |
+
+**Giữ nguyên:** chuỗi ngày + bản đồ nhiệt (thói quen học, không phải game); bảng xếp hạng của **đề thi cuối khoá** trong Khoá học
+(thuộc chức năng khoá học); XP vẫn được cộng ngầm khi làm quiz ⇒ bật lại không mất dữ liệu.
+
+**Test:** `Dot54Tests` (18 test luật đọc công tắc); `HoiQuyDot54Tests` dựng **hai ứng dụng** — `UngDungTatGameFixture` (tắt, đúng
+cấu hình deploy: 404 cho trang/hub/POST, không còn link/XP/huy hiệu, danh sách quiz ẩn thử thách) và ứng dụng chính (bật: mọi
+thứ quay lại). `ZenithWebFactory.NhomGame` mặc định **bật** để bộ phân quyền/CSRF/IDOR vẫn chạm được ba trang game.
+
+**Đã kiểm:** build sạch; 2.124 + 156 test qua; bộ quét giữ nguyên (csrf 0 thiếu, defview 2, formbind 10, ids 1, routes 0, urls 5);
+`check_all` PASS. Duyệt trình duyệt 12 trang sinh viên + 6 trang quản trị, sáng/tối và 390px với nhóm tắt: không lỗi JS, không
+tràn ngang, không còn lối vào game; ⌘K gõ "thi dau", "ban chu", "xep hang" không ra gì, "diem yeu" vẫn ra. Bật lại (smoke host
+`SMOKE_GAME=1`): ba trang 200, ⌘K có lại "Thi đấu".
+
+**Bật lại khi cần:** Render → dịch vụ zenith → Environment → `Features__Gamification` = `true` → Save (Render tự khởi động lại).
+Nếu dịch vụ được tạo/đồng bộ từ Blueprint (`render.yaml`) thì sửa luôn dòng `Features__Gamification` trong `render.yaml`, không thì
+một lần đồng bộ sau có thể đặt lại `false`.
+
+#### Đợt 54.1 — rà lỗi logic sau đợt 54 (13/12)
+
+**Lỗi tìm ra:** đợt 54 chỉ lọc bài "🎯 Thử thách ngày" ở trang `/quiz`, còn mọi chỗ khác vẫn đọc thẳng
+`Quizzes.GetByUserIdAsync`. Tài khoản dùng lâu (cả tài khoản demo trên web) có hàng chục bài như vậy. Viết 10 test tích hợp tái
+hiện trước, 9 test ĐỎ đúng lý do, rồi mới sửa:
+
+| # | Chỗ | Triệu chứng (nhóm game tắt) | Sửa |
+|---|---|---|---|
+| 1 | Chuông | "Quiz “🎯 Thử thách ngày 12/12” chưa làm" — tới 7 mục (cửa sổ 7 ngày). Chuông chỉ bỏ thử thách bằng cách so Id với thử thách HÔM NAY, tắt nhóm thì Id đó null. **Lỗi này có cả khi BẬT**: thử thách các ngày trước (đã hết hiệu lực) cũng hiện thành "chưa làm" | `NotificationRules` luôn bỏ bài thử thách khỏi "quiz chưa làm" |
+| 2 | Chuông | Chuông chỉ xét 10 quiz mới nhất; mười bài thử thách mới hơn chiếm hết chỗ ⇒ quiz thật không bao giờ được nhắc | `NotificationController` lọc thử thách TRƯỚC `Take(10)` |
+| 3 | Tổng quan + Hồ sơ | "N quiz" / "Quiz đã tạo" đếm cả bài thử thách, trong khi trang `/quiz` đã ẩn chúng (vd 12 so với 4) | `GetDashboardQuery` / `GetProfileQuery` có `IncludeGamification` |
+| 4 | Ô tìm kiếm ⌘K | Gõ "Thử thách" ra bài thử thách | `GlobalSearchQuery.IncludeGamification`, lọc trước `Take(5)` |
+| 5 | Lịch học, Lịch ôn thi | Bộ chọn quiz liệt kê mọi bài thử thách | `ReminderController.Index/Exam` |
+| 6 | Quản trị → Ngân hàng câu hỏi, Quản lý khoá | Ô "nhập từ quiz" / "gắn vào khoá" của Admin có bài thử thách của chính Admin (job sinh cho cả Admin); ở ngân hàng chúng chiếm 60 chỗ mới nhất | `AdminBankController`, `AdminCourseController` |
+| 7 | Thông báo bài làm lại | "…nên không cộng XP." hiện cho MỌI người ở đầu trang làm bài | Câu trung tính (băng "không cộng XP" ở trang kết quả vẫn còn khi bật) |
+| 8 | Chế độ trình diễn | "+N XP" và "huy hiệu" trong lời nhắn | Chỉ nói khi nhóm bật |
+
+**Một luật chung:** `DailyChallengeRules.IsChallengeTitle` (nhận theo tiêu đề do `BuildTitle` tạo — nơi duy nhất) và
+`DailyChallengeRules.HiddenFromLists(gamificationOn, title)`. Mọi danh sách gọi hàm này; chỗ mới chỉ việc gọi lại.
+`GetDashboardQuery.IncludeDailyChallenge` đổi tên thành `IncludeGamification` (cờ giờ điều khiển cả thử thách, con số đếm và
+huy hiệu). Nhóm tắt thì Tổng quan và Hồ sơ **không tính huy hiệu** nữa (view không vẽ, tính rồi vứt là truy vấn thừa).
+
+**Cố ý giữ:** lượt làm bài thử thách cũ vẫn hiện ở "Hoạt động gần đây" và lịch sử phân tích điểm yếu với đúng tên bài — đó là
+việc học có thật. Khi BẬT nhóm, bài thử thách vẫn được đếm, tìm và chọn như trước đợt 54.
+
+**Test:** `Dot541Tests` (9 test luật thuần) + `HoiQuyDot541Tests` (10 test tích hợp trên hai ứng dụng tắt/bật).
+**Đã kiểm:** build sạch; **2.133 + 166** test qua; bộ quét giữ nguyên; `check_all` không FAIL. Duyệt trình duyệt với tài khoản
+có 8 bài thử thách cũ, nhóm tắt: 13 trang sinh viên (thêm Lịch ôn thi) + 6 trang quản trị sáng/tối, 390px — không lỗi JS, không tràn ngang, không
+chữ "Thử thách ngày"/"XP" ở đâu; Tổng quan = Hồ sơ = danh sách = 4 quiz; chuông và ⌘K sạch. Nhóm bật: 12 quiz, danh sách và
+bộ chọn có đủ 8 bài thử thách, chuông vẫn không nhắc thử thách hết hạn, ba trang game 200.
+
 ### 6zd.17 🆕 Đợt 53.4 — bộ phân loại bản 1.1.0 (12/12)
 
 **Vì sao:** 6zd.16 cho thấy bản 1.0 và BERT đều chặn nhầm khoảng 26% câu nhờ làm việc viết kiểu mệnh lệnh. Chỗ yếu nằm
@@ -3247,6 +3317,9 @@ Còn lại:
 
 ## 9b. ❗ PHẢI BẤM THỬ TAY TRƯỚC KHI BẢO VỆ (đợt 17–26)
 
+> 🔧 **Đợt 54:** nhóm game/động lực mặc định ẨN. Các mục về **Bắn Chữ, Xếp hạng, Thi đấu, huy hiệu, XP, thử thách ngày** dưới đây
+> chỉ bấm thử được khi đặt `Features__Gamification=true`; khi tắt, đúng ra phải thấy 404 / không có lối vào (xem 6zd.18).
+
 Đợt 17 đụng vào **cách mọi nút bấm hoạt động**. Bộ kiểm tĩnh và mô phỏng Python đều sạch, nhưng
 không thứ nào trong đó mở được trình duyệt thật. Nếu CSP chặn nhầm chỗ nào, nút đó **im lặng
 không phản ứng** — không lỗi, không thông báo, chỉ một dòng trong console.
@@ -3474,6 +3547,8 @@ Sau khi đổi CSS/JS nhớ **Ctrl + Shift + R** một lần (service worker gi�
 | 53.3 | **Đo trên văn bản thật** (mục 6zd.16): 200 tin thật của tác giả, gán nhãn trước khi chạy mô hình — cả bản 1 và BERT chặn nhầm ~26% câu nhờ làm việc kiểu mệnh lệnh ⇒ nút thắt là dữ liệu sinh; lượt BERT cuối trên tập niêm phong (F1 0,854 so với 0,839, cùng chặn nhầm 3,2%). Giữ chạy bóng |
 | 53.4 | **Bộ phân loại 1.1.0** (mục 6zd.17): thêm mẫu câu nhờ làm việc; tập kiểm tra tin thật mới (gán nhãn + khoá trước, tiêu chí commit trước khi đo): chặn nhầm 25,3% → **5,3%**, niêm phong F1 0,839 → 0,885, chặn nhầm 3,2% → 0%. Vẫn chạy bóng |
 | 53.5 | **Dọn link chết** trước khi kho để công khai: README bỏ 6 link tới `TINH-NANG.md`, `SETUP.md`, `HUONG-DAN-DEPLOY-RENDER.md` (August đã xoá 10/12), trỏ sang `appsettings.Example.json` / `render.yaml` / `BAN-GIAO.md`; sửa chú thích trong `Dockerfile`, `render.yaml`. Không đổi mã |
+| 54 | **Ẩn nhóm game/động lực bằng công tắc** `Features:Gamification` (mặc định tắt): trang + hub 404, job thử thách gỡ lịch, menu/⌘K/XP/huy hiệu/thử thách/cột XP ẩn, danh sách quiz bỏ bài thử thách; 18 + 20 test mới, hai ứng dụng thử (tắt/bật). Không migration. Xem 6zd.18 |
+| 54.1 | **Rà lỗi đợt 54:** bài thử thách còn lộ ở chuông (kể cả khi bật: thử thách hết hạn thành "quiz chưa làm"; 10 bài thử thách đẩy mất quiz thật), con số đếm Tổng quan/Hồ sơ, ⌘K, bộ chọn Lịch học/Lịch ôn thi/Ngân hàng/Khoá học; chữ XP ở thông báo làm lại và chế độ trình diễn. Một luật chung `DailyChallengeRules.HiddenFromLists`; 9 + 10 test mới (viết đỏ trước). Không migration. Xem 6zd.18 |
 | 32 | **Giao diện Aurora + tối ưu hiệu năng**: nền quầng tĩnh, bề mặt hơi trong, một gradient thương hiệu cho điểm nhấn, thang chữ mới, thẻ nổi bật viền gradient · quầng sáng theo chuột, gợn sóng khi bấm · nền sao canvas → CSS (Tổng quan ~30 → ~40 khung/giây khi CPU chậm 4×), chỉ hoạt cảnh transform/opacity, luồng chính giảm 10–49% (Tổng quan ≈ ngang) · máy chủ nén CSS/JS + cache dài hạn (~460 → ~120 KB lần đầu). Không migration. Chưa có `dotnet build` thật |
 | 18 | **21 lỗi từ ba lượt soi độc lập** — không thêm tính năng. Kế hoạch ôn tập chưa bao giờ chạy đúng · hai màn hình nói hai con số · ô tìm kiếm tài liệu làm mất cả danh sách · mọi lỗi 500 nền báo thành "lỗi kết nối" · 5 nơi vi phạm luật cận trên · lỗi tương phản màu đo được · **4 lỗi do chính đợt 17 tạo ra**, 2 lỗi do chính đợt 18 tạo ra |
 

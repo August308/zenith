@@ -163,9 +163,11 @@ public class CreateRetryQuizCommandHandler
             }), ct);
         await _uow.SaveChangesAsync(ct);
 
+        // 🔧 (2026-12-13, đợt 54.1) Bỏ vế "nên không cộng XP": câu này hiện cho MỌI người ở đầu trang làm bài, kể cả khi nhóm
+        // game tắt và XP không còn ở đâu trên giao diện. Ai bật nhóm game vẫn được báo ở trang kết quả (băng "không cộng XP").
         return Result<QuizDto>.Success(
             new QuizDto { Id = quiz.Id, Title = quiz.Title, TotalQuestions = quiz.TotalQuestions, CreatedAt = quiz.CreatedAt },
-            $"Đã tạo bài gồm {banSao.Count} câu bạn vừa làm sai. Bài làm lại dùng để luyện tập nên không cộng XP.");
+            $"Đã tạo bài gồm {banSao.Count} câu bạn vừa làm sai. Bài này để luyện lại, kết quả vẫn tính vào phân tích điểm yếu.");
     }
 
     /// <summary>Bài làm lại đã tạo từ lượt này (nếu có). Lọc theo UserId nên không bao giờ trả bài của người khác.</summary>
@@ -175,5 +177,5 @@ public class CreateRetryQuizCommandHandler
     private static Result<QuizDto> DaCoBaiLamLai(Quiz q)
         => Result<QuizDto>.Success(
             new QuizDto { Id = q.Id, Title = q.Title, TotalQuestions = q.TotalQuestions, CreatedAt = q.CreatedAt },
-            "Lượt này đã có bài làm lại — mở lại đúng bài đó. Làm bao nhiêu lần cũng được, nhưng không cộng thêm XP.");
+            "Lượt này đã có bài làm lại — mở lại đúng bài đó. Làm bao nhiêu lần cũng được.");   // 🔧 (đợt 54.1) như trên
 }

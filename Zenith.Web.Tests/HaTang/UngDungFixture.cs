@@ -15,9 +15,14 @@ namespace Zenith.Web.Tests.HaTang;
 /// Program.cs gán Serilog vào Log.Logger tĩnh. Dùng chung thì các test chạy TUẦN TỰ trong một collection —
 /// đổi lại, mỗi test tự tạo người dùng mới cho mình (<see cref="NguoiMoiAsync"/>) để không giẫm dữ liệu nhau.
 /// </summary>
-public sealed class UngDungFixture : IAsyncLifetime
+public class UngDungFixture : IAsyncLifetime
 {
-    public ZenithWebFactory Factory { get; } = new();
+    public UngDungFixture() : this(nhomGame: true) { }
+
+    // 🆕 (2026-12-13, đợt 54) Cho lớp con dựng ứng dụng có nhóm game tắt (UngDungTatGameFixture).
+    protected UngDungFixture(bool nhomGame) => Factory = new ZenithWebFactory { NhomGame = nhomGame };
+
+    public ZenithWebFactory Factory { get; }
     public HttpClient Client { get; private set; } = null!;
     public DuLieuMau Mau { get; private set; } = null!;
     private int _soNguoi;
@@ -100,4 +105,19 @@ public sealed class UngDungFixture : IAsyncLifetime
 public sealed class UngDungCollection : ICollectionFixture<UngDungFixture>
 {
     public const string Ten = "Ứng dụng Zenith chạy trong bộ nhớ";
+}
+
+/// <summary>
+/// 🆕 (2026-12-13, đợt 54) Một ứng dụng thứ hai, CSDL riêng, nhóm game/động lực TẮT — đúng cấu hình mặc định khi deploy.
+/// Tách thành ứng dụng riêng vì công tắc đọc một lần lúc khởi động (hub SignalR được map hay không quyết định ngay khi dựng).
+/// </summary>
+public sealed class UngDungTatGameFixture : UngDungFixture
+{
+    public UngDungTatGameFixture() : base(nhomGame: false) { }
+}
+
+[CollectionDefinition(Ten)]
+public sealed class UngDungTatGameCollection : ICollectionFixture<UngDungTatGameFixture>
+{
+    public const string Ten = "Ứng dụng Zenith, nhóm game tắt";
 }

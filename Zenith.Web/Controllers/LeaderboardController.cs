@@ -10,6 +10,8 @@ namespace Zenith.Web.Controllers;
 /// EduRAG (đề xuất trong buổi trao đổi tính năng mới), viết lại cho khớp Zenith (không có
 /// khoá học/RoleId — chỉ xếp hạng theo điểm quiz trung bình toàn app).
 /// </summary>
+// 🆕 (2026-12-13, đợt 54) Thuộc nhóm game/động lực: công tắc Features:Gamification tắt ⇒ 404 (FeatureGateMiddleware).
+[Zenith.Web.Helpers.GamificationFeature]
 public class LeaderboardController : ZenithControllerBase
 {
     private readonly GetLeaderboardQueryHandler _handler;

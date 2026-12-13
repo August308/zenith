@@ -26,7 +26,8 @@ public class AdminBankController : ExamAdminControllerBase
     public AdminBankController(ICurrentUserService currentUser, IUnitOfWork uow, ExamBankScope bankScope) : base(currentUser, uow, bankScope) { }
 
     [HttpGet("")]
-    public async Task<IActionResult> Index(Guid? courseId = null, string? topic = null, int? level = null,
+    public async Task<IActionResult> Index([FromServices] Zenith.Application.Common.FeatureFlags tinhNang,
+        Guid? courseId = null, string? topic = null, int? level = null,
         string? status = null, string? q = null, int page = 1, CancellationToken ct = default)
     {
         var nhan = await ScopeLabelAsync(courseId, ct);
@@ -55,7 +56,10 @@ public class AdminBankController : ExamAdminControllerBase
         var tongTrang = Math.Max(1, (int)Math.Ceiling(ketQua.Count / (double)PageSize));
         var trang = Math.Clamp(page, 1, tongTrang);
 
-        var quizCuaToi = (await Uow.Quizzes.GetByUserIdAsync(Me, ct)).Where(z => z.IsActive && z.TotalQuestions > 0).ToList();
+        // 🔧 (2026-12-13, đợt 54.1) Tài khoản Admin cũng được job sinh thử thách mỗi sáng. Tắt nhóm game ⇒ không đưa các bài đó
+        // vào ô "nhập từ quiz" — chúng chiếm hết 60 chỗ mới nhất và câu bên trong chỉ là bản sao câu đã có.
+        var quizCuaToi = (await Uow.Quizzes.GetByUserIdAsync(Me, ct))
+            .Where(z => z.IsActive && z.TotalQuestions > 0 && !DailyChallengeRules.HiddenFromLists(tinhNang.Gamification, z.Title)).ToList();
         if (courseId is Guid maKhoa)
         {
             var quizKhoa = await Uow.Quizzes.FindAsync(z => z.CourseId == maKhoa && z.IsActive, ct);

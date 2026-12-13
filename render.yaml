@@ -102,6 +102,10 @@ services:
         value: "200"
       - key: Ai__GlobalDailyQuota           # trần CHUNG cả hệ thống mỗi ngày — giữ tiền trong khoá OpenRouter tới buổi bảo vệ
         value: "1000"
+      # 🆕 (2026-12-13, đợt 54) Nhóm game/động lực (XP, huy hiệu, xếp hạng, thử thách ngày, Thi đấu, Bắn Chữ). "false" = ẩn
+      # (mặc định cả khi không đặt biến này); đổi thành "true" trên trang Environment rồi Save là bật lại, không cần sửa mã.
+      - key: Features__Gamification
+        value: "false"
 
       # ── Lưu trữ ─────────────────────────────────────────────────────────────────────────────────────────────────
       - key: Cloudinary__CloudName

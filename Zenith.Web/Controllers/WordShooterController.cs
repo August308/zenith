@@ -20,6 +20,8 @@ namespace Zenith.Web.Controllers;
 /// vẫn nhận phím (gõ "/" mở ô tìm kiếm ⌘K giữa lúc đang bắn), và chiều cao còn lại quá thấp để
 /// vật thể rơi có nghĩa.
 /// </summary>
+// 🆕 (2026-12-13, đợt 54) Thuộc nhóm game/động lực: công tắc Features:Gamification tắt ⇒ 404 (FeatureGateMiddleware).
+[Zenith.Web.Helpers.GamificationFeature]
 public class WordShooterController : ZenithControllerBase
 {
     private readonly GetWordPacksQueryHandler _getPacks;

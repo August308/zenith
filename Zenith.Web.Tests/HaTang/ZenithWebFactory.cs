@@ -8,6 +8,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
+using Zenith.Application.Common;
 using Zenith.Application.Common.Interfaces;
 using Zenith.Infrastructure.Data;
 
@@ -40,6 +41,13 @@ public sealed class ZenithWebFactory : WebApplicationFactory<Program>
         Environment.SetEnvironmentVariable("Qdrant__Port", "1");
     }
 
+    /// <summary>
+    /// 🆕 (2026-12-13, đợt 54) Bật/tắt nhóm game/động lực cho ứng dụng thử. Mặc định BẬT: phần lớn bộ test (phân quyền mọi
+    /// trang, CSRF mọi POST, IDOR mọi action) phải chạm được cả /duel, /wordshooter, /leaderboard. Ứng dụng có nhóm game TẮT
+    /// — đúng như bản deploy — dựng riêng qua <see cref="UngDungTatGameFixture"/>.
+    /// </summary>
+    public bool NhomGame { get; init; } = true;
+
     public SqliteConnection KetNoi { get; } = new("DataSource=:memory:");
     public BoDemTruyVan BoDem { get; } = new();
 
@@ -70,6 +78,10 @@ public sealed class ZenithWebFactory : WebApplicationFactory<Program>
             s.RemoveAll<IBackgroundJobService>(); s.AddScoped(_ => DichVuGia<IBackgroundJobService>.Tao());
 
             s.AddSingleton<IStartupFilter, GanIpThuNghiem>();
+
+            // Thay công tắc đọc từ cấu hình bằng giá trị của ứng dụng thử này. Program.cs lấy FeatureFlags từ DI SAU khi Build
+            // (map hub, lịch job), nên thay ở đây là đủ — không cần biến môi trường dùng chung cho cả tiến trình.
+            s.RemoveAll<FeatureFlags>(); s.AddSingleton(new FeatureFlags(NhomGame));
         });
     }
 

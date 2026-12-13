@@ -11,7 +11,22 @@ using Zenith.Application.Features.Quizzes.Commands;
 
 namespace Zenith.Application.Features.Dashboard.Queries;
 
-public class GetDashboardQuery { public Guid UserId { get; set; } }
+public class GetDashboardQuery
+{
+    public Guid UserId { get; set; }
+
+    /// <summary>
+    /// 🆕 (2026-12-13, đợt 54) Nhóm game/động lực có bật không. Mặc định CÓ để mọi chỗ gọi cũ (và test) giữ nguyên hành
+    /// vi; DashboardController đặt theo công tắc FeatureFlags.Gamification. Tắt thì:
+    ///   • không có việc "Thử thách hôm nay" — phải chặn ở đây chứ không lọc trong view: thử thách chiếm một trong ba suất
+    ///     của phiên học (TodaySession.MaxSteps) và cộng vào tổng số phút, lọc ở view thì phiên còn hai việc và tổng phút sai;
+    ///   • 🔧 (đợt 54.1) con số "N quiz" không đếm bài thử thách — cùng luật với danh sách /quiz (DailyChallengeRules.HiddenFromLists),
+    ///     nếu không Tổng quan nói "48 quiz" trong khi trang Quiz chỉ có 6 bài;
+    ///   • 🔧 (đợt 54.1) không tính huy hiệu — view không vẽ chúng, tính rồi vứt là mấy truy vấn thừa trên trang mở nhiều nhất.
+    /// (Đợt 54 đặt tên IncludeDailyChallenge; đổi tên vì cờ giờ điều khiển cả ba việc.)
+    /// </summary>
+    public bool IncludeGamification { get; set; } = true;
+}
 
 public class GetDashboardQueryHandler
 {
@@ -24,6 +39,9 @@ public class GetDashboardQueryHandler
 
         var docs     = await _uow.Documents.GetByUserIdAsync(userId, ct);
         var quizzes  = await _uow.Quizzes.GetByUserIdAsync(userId, ct);
+        // 🆕 (đợt 54.1) Những quiz người học THẤY ở trang /quiz — dùng cho con số đếm và lối "Làm quiz". Danh sách đầy đủ
+        // vẫn dùng để dịch tên trong "Hoạt động gần đây": lượt làm thử thách hôm trước là việc học có thật, giữ nguyên tên.
+        var quizHienThi = quizzes.Where(q => !DailyChallengeRules.HiddenFromLists(query.IncludeGamification, q.Title)).ToList();
         var fcDue    = await _uow.Flashcards.CountDueAsync(userId, ct);
         var fcAll    = await _uow.Flashcards.GetByUserIdAsync(userId, null, ct);
         var user     = await _uow.Users.GetByIdAsync(userId, ct);
@@ -97,14 +115,15 @@ public class GetDashboardQueryHandler
         // nay thì trỏ thẳng vào bài đó, thay vì chỉ đá sang danh sách quiz chung chung như trước.
         // Chưa có (job chưa chạy, hoặc user mới) thì vẫn giữ hành vi cũ — không bao giờ để nút
         // dẫn tới trang lỗi.
-        var challengeQuizId = await GenerateDailyChallengeCommandHandler
-            .FindActiveChallengeQuizIdAsync(_uow, query.UserId, ct);
+        var challengeQuizId = query.IncludeGamification
+            ? await GenerateDailyChallengeCommandHandler.FindActiveChallengeQuizIdAsync(_uow, query.UserId, ct)
+            : null;
         var challengeDone = challengeQuizId.HasValue
             && attempts.Any(a => a.QuizId == challengeQuizId.Value);
 
-        var hasDailyChallenge = challengeQuizId.HasValue
-            ? !challengeDone
-            : (readyDocs > 0 && !doneToday);
+        // 🔧 (2026-12-13, đợt 54) Nhóm game tắt ⇒ không có việc "Thử thách hôm nay", kể cả nhánh dự phòng trỏ về /quiz.
+        var hasDailyChallenge = query.IncludeGamification
+            && (challengeQuizId.HasValue ? !challengeDone : (readyDocs > 0 && !doneToday));
 
         // 🆕 (2026-09-11, đợt 9) Bản đồ sao. Gom từng câu trả lời theo ĐÚNG luật đang dùng ở
         // WeaknessEngine (AttemptScoring.ShouldCount + AnswerMatcher) — hai màn hình cùng nói về
@@ -133,8 +152,11 @@ public class GetDashboardQueryHandler
         // 🆕 (2026-09-13, đợt 12) Huy hiệu. AchievementsLoader gom lại vài truy vấn nhẹ; chấp
         // nhận vài lượt đọc trùng với khối trên để hai trang (Bảng điều khiển, Hồ sơ) dùng
         // chung MỘT nguồn số liệu — lệch nhau giữa hai trang khó chịu hơn nhiều so với chi phí.
-        var huyHieu = Achievements.Highlight(Achievements.Build(
-            await AchievementsLoader.FromAsync(_uow, userId, docs.Count, quizzes.Count, attempts, fcAll.Count, xp, streak, ct)));
+        // 🔧 (2026-12-13, đợt 54.1) Nhóm game tắt ⇒ không tính (view cũng không vẽ) — xem IncludeGamification.
+        var huyHieu = query.IncludeGamification
+            ? Achievements.Highlight(Achievements.Build(
+                await AchievementsLoader.FromAsync(_uow, userId, docs.Count, quizzes.Count, attempts, fcAll.Count, xp, streak, ct)))
+            : new List<Achievements.Badge>();
 
         // 🆕 (2026-10-07, đợt 23) "Hôm nay học gì" — mọi quyết định nằm ở TodaySession (thuần, có
         // test); ở đây chỉ gom dữ kiện. Thêm đúng MỘT truy vấn: đã từng hỏi AI chưa.
@@ -145,7 +167,7 @@ public class GetDashboardQueryHandler
             .FirstOrDefault();
         var urlThuThach = challengeQuizId.HasValue
             ? "/quiz/take/" + challengeQuizId.Value
-            : (quizzes.Count > 0 ? "/quiz" : "/quiz/create");
+            : (quizHienThi.Count > 0 ? "/quiz" : "/quiz/create");
         var lichDaToiGio = lichGanNhat != null && lichGanNhat.DueAtUtc <= DateTime.UtcNow;
 
         var homNay = TodaySession.Build(new TodaySession.Input(
@@ -170,7 +192,7 @@ public class GetDashboardQueryHandler
         {
             TotalDocuments     = docs.Count,
             ReadyDocuments     = readyDocs,
-            TotalQuizzes       = quizzes.Count,
+            TotalQuizzes       = quizHienThi.Count,   // 🔧 (đợt 54.1) cùng luật với danh sách /quiz
             TotalAttempts      = attempts.Count,
             FlashcardsDueToday = fcDue,
             TotalFlashcards    = fcAll.Count,

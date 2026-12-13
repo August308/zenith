@@ -8,6 +8,8 @@ namespace Zenith.Web.Controllers;
 /// 🆕 (2026-09-13, đợt 12) Trang THI ĐẤU 1-1. Controller chỉ dựng màn hình và đưa xuống danh
 /// sách quiz được phép dùng; toàn bộ trận đấu chạy qua DuelHub (SignalR) — xem chú thích ở đó.
 /// </summary>
+// 🆕 (2026-12-13, đợt 54) Thuộc nhóm game/động lực: công tắc Features:Gamification tắt ⇒ 404 (FeatureGateMiddleware).
+[Zenith.Web.Helpers.GamificationFeature]
 public class DuelController : ZenithControllerBase
 {
     public DuelController(ICurrentUserService currentUser, IUnitOfWork uow) : base(currentUser, uow) { }

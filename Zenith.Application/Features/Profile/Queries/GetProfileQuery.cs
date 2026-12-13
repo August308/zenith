@@ -5,7 +5,16 @@ using Zenith.Domain.Interfaces;
 
 namespace Zenith.Application.Features.Profile.Queries;
 
-public class GetProfileQuery { public Guid UserId { get; set; } }
+public class GetProfileQuery
+{
+    public Guid UserId { get; set; }
+
+    /// <summary>
+    /// 🆕 (2026-12-13, đợt 54.1) Nhóm game có bật không. Tắt ⇒ ô "Quiz đã tạo" không đếm bài "🎯 Thử thách ngày" do job
+    /// sinh — cùng luật với danh sách /quiz và Tổng quan (DailyChallengeRules.HiddenFromLists). Mặc định CÓ.
+    /// </summary>
+    public bool IncludeGamification { get; set; } = true;
+}
 
 /// <summary>
 /// 🆕 (2026-08-29) F-AU-06 — đọc thông tin hồ sơ + vài con số thống kê.
@@ -41,7 +50,7 @@ public class GetProfileQueryHandler
             LastLogin       = user.LastLogin,
             CreatedAt       = user.CreatedAt,
             TotalDocuments  = docs.Count,
-            TotalQuizzes    = quizzes.Count,
+            TotalQuizzes    = quizzes.Count(q => !Zenith.Application.Features.Quizzes.DailyChallengeRules.HiddenFromLists(query.IncludeGamification, q.Title)),
             TotalAttempts   = attempts.Count,
             TotalFlashcards = flashcard.Count
         });

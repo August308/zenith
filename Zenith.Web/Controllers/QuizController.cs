@@ -143,12 +143,21 @@ public class QuizController : ZenithControllerBase
         return File(bytes, result.Data.ContentType, result.Data.FileName);
     }
 
-    public async Task<IActionResult> Index()
+    // 🔧 (2026-12-13, đợt 54) Nhận công tắc nhóm chức năng qua [FromServices] (chỉ action này cần, không nới constructor).
+    public async Task<IActionResult> Index([FromServices] Zenith.Application.Common.FeatureFlags tinhNang)
     {
         var userId = CurrentUser.UserId;
         if (userId == null) return RedirectToAction("Login", "Auth");
         var result = await _getAll.HandleAsync(new GetQuizzesQuery { UserId = userId.Value });
-        return View(result.Data ?? new List<QuizDto>());
+        var dsQuiz = result.Data ?? new List<QuizDto>();
+
+        // Nhóm game tắt ⇒ bỏ các bài "🎯 Thử thách ngày dd/MM" khỏi danh sách. Job sinh thử thách đã chạy mỗi sáng từ đợt 33,
+        // nên tài khoản dùng lâu (kể cả tài khoản demo) có hàng chục bài như vậy chen giữa quiz thật — đúng thứ vừa ẩn ở
+        // mọi chỗ khác. Chỉ ẩn khỏi DANH SÁCH: bài và lượt làm vẫn còn, phân tích điểm yếu vẫn tính, mở bằng đường dẫn vẫn được.
+        // 🔧 (đợt 54.1) Dùng luật chung DailyChallengeRules.HiddenFromLists — cùng luật với chuông, ô tìm kiếm, bộ chọn và bộ đếm.
+        dsQuiz = dsQuiz.Where(q => !DailyChallengeRules.HiddenFromLists(tinhNang.Gamification, q.Title)).ToList();
+
+        return View(dsQuiz);
     }
 
     public async Task<IActionResult> Create(Guid? documentId)

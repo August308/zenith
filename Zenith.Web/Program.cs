@@ -470,6 +470,12 @@ builder.Services.AddSingleton(sp => new Zenith.Application.Features.Chat.Intent.
     Zenith.Application.Features.Chat.Intent.ChatIntentGate.ParseThreshold(builder.Configuration["Chat:IntentFilter:Threshold"]),
     logger: sp.GetService<ILogger<Zenith.Application.Features.Chat.Intent.ChatIntentGate>>()));
 
+// 🆕 (2026-12-13, đợt 54) Công tắc nhóm game/động lực (XP, huy hiệu, xếp hạng, thử thách ngày, Thi đấu, Bắn Chữ).
+// Mặc định TẮT — xem FeatureFlags. Đọc từ IConfiguration ĐÃ DỰNG XONG (trong factory) chứ không từ builder.Configuration:
+// test tích hợp thay đăng ký này bằng ConfigureServices để dựng một ứng dụng có nhóm game tắt và một ứng dụng có bật.
+builder.Services.AddSingleton(sp => Zenith.Application.Common.FeatureFlags.FromConfig(
+    sp.GetRequiredService<IConfiguration>()[Zenith.Application.Common.FeatureFlags.GamificationKey]));
+
 // 🆕 (2026-09-19, đợt 16) Kho đồ thị tiên quyết. Singleton vì nó là BỘ NHỚ ĐỆM dùng chung —
 // đăng ký Scoped thì mỗi request có một kho rỗng riêng và lượt gọi mô hình không bao giờ được
 // tiết kiệm, tức là mất trắng lý do tồn tại của lớp này.
@@ -666,6 +672,9 @@ app.UseMiddleware<SecurityHeadersMiddleware>();
 app.UseMiddleware<JwtCookieMiddleware>();          // 🆕 Đọc JWT từ cookie → set header
 
 app.UseRouting();
+// 🆕 (2026-12-13, đợt 54) Nhóm game/động lực tắt ⇒ /duel, /wordshooter, /leaderboard trả 404 cho MỌI người. Đứng trước
+// UseAuthentication để người chưa đăng nhập không bị đẩy sang trang đăng nhập (lộ ra trang có tồn tại) — xem FeatureGateMiddleware.
+app.UseMiddleware<FeatureGateMiddleware>();
 // KHÔNG có UseSession (♻️ EduRAG dùng Session — Zenith dùng JWT stateless)
 app.UseAuthentication();   // PHẢI TRƯỚC UseAuthorization ♻️ EduRAG lesson
 
@@ -704,10 +713,16 @@ if (app.Environment.IsDevelopment())
 // Đợt 22 gộp /hubs/document vào /hubs/notification (hai lớp giống nhau từng dòng).
 app.MapHub<NotificationHub>("/hubs/notification");
 app.MapHub<SupportHub>("/hubs/support");   // 🆕 (2026-09-12, đợt 10) hộp thư hỗ trợ
-app.MapHub<DuelHub>("/hubs/duel");         // 🆕 (2026-09-13, đợt 12) thi đấu 1-1
-// 🆕 (2026-09-29, đợt 20) Bắn Chữ đấu tay đôi. Tên đầy đủ, KHÔNG thêm using thứ hai — xem chú
-// thích ngay trên về chuyện hai hub trùng tên ở hai assembly.
-app.MapHub<Zenith.Infrastructure.Services.Notification.Hubs.WordShooterHub>("/hubs/wordshooter");
+// 🔧 (2026-12-13, đợt 54) Hai hub của nhóm game chỉ được công bố khi nhóm đó bật. Tắt ⇒ /hubs/duel và /hubs/wordshooter
+// không có endpoint, kết nối SignalR nhận 404 — không ai vào được phòng đấu bằng cách gọi thẳng hub dù trang đã ẩn.
+var coNhomGame = app.Services.GetRequiredService<Zenith.Application.Common.FeatureFlags>().Gamification;
+if (coNhomGame)
+{
+    app.MapHub<DuelHub>("/hubs/duel");         // 🆕 (2026-09-13, đợt 12) thi đấu 1-1
+    // 🆕 (2026-09-29, đợt 20) Bắn Chữ đấu tay đôi. Tên đầy đủ, KHÔNG thêm using thứ hai — xem chú
+    // thích ngay trên về chuyện hai hub trùng tên ở hai assembly.
+    app.MapHub<Zenith.Infrastructure.Services.Notification.Hubs.WordShooterHub>("/hubs/wordshooter");
+}
 
 app.MapControllerRoute(
     name: "default",
@@ -825,8 +840,13 @@ try
     _ = app.Services.GetRequiredService<JobStorage>();
 
     // 8 giờ sáng giờ Việt Nam: sinh thử thách hằng ngày cho từng người.
-    RecurringJob.AddOrUpdate<DailyDigestJob>(
-        "daily-digest", job => job.ExecuteAsync(), "0 1 * * *");
+    // 🔧 (2026-12-13, đợt 54) Thử thách hằng ngày thuộc nhóm game: tắt nhóm ⇒ GỠ lịch (RemoveIfExists) chứ không chỉ
+    // bỏ qua việc đăng ký — lịch Hangfire lưu trong CSDL, lần deploy trước đã ghi nó vào; không gỡ thì job vẫn chạy mỗi sáng.
+    if (coNhomGame)
+        RecurringJob.AddOrUpdate<DailyDigestJob>(
+            "daily-digest", job => job.ExecuteAsync(), "0 1 * * *");
+    else
+        RecurringJob.RemoveIfExists("daily-digest");
     // 2 giờ sáng giờ Việt Nam: chụp ảnh điểm yếu.
     RecurringJob.AddOrUpdate<WeaknessSnapshotJob>(
         "weakness-snapshot", job => job.ExecuteAsync(), "0 19 * * *");

@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Mvc;
 using Zenith.Application.Common.Interfaces;
 using Zenith.Application.Features.Notifications;
 using Zenith.Application.Features.Reminders;
+using Zenith.Application.Features.Quizzes;   // 🆕 (đợt 54.1) DailyChallengeRules
 using Zenith.Application.Features.Quizzes.Commands;
 using Zenith.Application.Common;   // VietnamTime
 using Zenith.Domain.Interfaces;
@@ -27,7 +28,14 @@ public class NotificationController : ZenithControllerBase
     /// </summary>
     private const int SoQuizXet = 10;
 
-    public NotificationController(ICurrentUserService currentUser, IUnitOfWork uow) : base(currentUser, uow) { }
+    private readonly Zenith.Application.Common.FeatureFlags _tinhNang;
+
+    // 🔧 (2026-12-13, đợt 54) Nhận công tắc nhóm chức năng: tắt nhóm game ⇒ chuông không nhắc "Thử thách hôm nay".
+    public NotificationController(ICurrentUserService currentUser, IUnitOfWork uow, Zenith.Application.Common.FeatureFlags tinhNang)
+        : base(currentUser, uow)
+    {
+        _tinhNang = tinhNang;
+    }
 
     [HttpGet]
     public async Task<IActionResult> List(CancellationToken ct)
@@ -36,7 +44,9 @@ public class NotificationController : ZenithControllerBase
 
         var due = await Uow.Flashcards.CountDueAsync(userId, ct);
 
-        var challengeId = await GenerateDailyChallengeCommandHandler.FindActiveChallengeQuizIdAsync(Uow, userId, ct);
+        var challengeId = _tinhNang.Gamification
+            ? await GenerateDailyChallengeCommandHandler.FindActiveChallengeQuizIdAsync(Uow, userId, ct)
+            : null;
         var challengeDone = false;
         if (challengeId is Guid cid)
             challengeDone = (await Uow.Quizzes.GetAttemptsAsync(userId, cid, ct)).Count > 0;
@@ -51,7 +61,12 @@ public class NotificationController : ZenithControllerBase
         // thông báo mà zenith.js gọi lại theo chu kỳ, nên với một lớp đang học cùng lúc thì
         // riêng việc vẽ một con số trên chuông đã sinh ra hàng nghìn truy vấn mỗi phút.
         // GetAttemptsByUserForQuizzesAsync đã có sẵn từ đợt 10, chỉ là chỗ này chưa dùng.
-        var quizCuaToi = (await Uow.Quizzes.GetByUserIdAsync(userId, ct)).Take(SoQuizXet).ToList();
+        // 🔧 (2026-12-13, đợt 54.1) Bỏ bài "Thử thách ngày" TRƯỚC khi cắt 10. NotificationRules đằng nào cũng không nhắc
+        // chúng; cắt trước thì job sinh một bài mỗi sáng, mười ngày sau mười chỗ toàn là thử thách và quiz thật người học
+        // vừa tạo không bao giờ được nhắc.
+        var quizCuaToi = (await Uow.Quizzes.GetByUserIdAsync(userId, ct))
+            .Where(q => !DailyChallengeRules.IsChallengeTitle(q.Title))
+            .Take(SoQuizXet).ToList();
         var idQuiz = quizCuaToi.Select(q => q.Id).ToList();
         var daLamSet = idQuiz.Count == 0
             ? new HashSet<Guid>()

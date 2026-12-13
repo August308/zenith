@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Mvc;
 using Zenith.Application.Common;
 using Zenith.Application.Common.Interfaces;
+using Zenith.Application.Features.Quizzes;   // 🆕 (đợt 54.1) DailyChallengeRules
 using Zenith.Application.Features.Reminders;
 using Zenith.Domain.Entities;
 using Zenith.Domain.Enums;
@@ -21,7 +22,8 @@ public class ReminderController : ZenithControllerBase
 {
     public ReminderController(ICurrentUserService currentUser, IUnitOfWork uow) : base(currentUser, uow) { }
 
-    public async Task<IActionResult> Index(string? kind = null, Guid? targetId = null, CancellationToken ct = default)
+    // 🔧 (2026-12-13, đợt 54.1) Nhận công tắc nhóm chức năng: tắt nhóm game ⇒ bộ chọn quiz không có bài thử thách.
+    public async Task<IActionResult> Index([FromServices] FeatureFlags tinhNang, string? kind = null, Guid? targetId = null, CancellationToken ct = default)
     {
         if (CurrentUser.UserId is not Guid userId) return RedirectToAction("Login", "Auth");
 
@@ -54,7 +56,7 @@ public class ReminderController : ZenithControllerBase
                 r.Id, r.Title, r.TargetKind, r.Url, VietnamTime.FromUtc(r.DueAtUtc), r.Repeat, r.Note,
                 r.DueAtUtc <= DateTime.UtcNow)).ToList(),
             Documents = docs.Select(d => (d.Id, d.Title)).ToList(),
-            Quizzes = quizzes.Select(q => (q.Id, q.Title)).ToList(),
+            Quizzes = quizzes.Where(q => !DailyChallengeRules.HiddenFromLists(tinhNang.Gamification, q.Title)).Select(q => (q.Id, q.Title)).ToList(),
             PrefillKind = kind is not null && ReminderRules.Kinds.Contains(kind) ? kind : "flashcards",
             PrefillTargetId = targetId,
             SuggestedLocal = goiY
@@ -252,7 +254,8 @@ public class ReminderController : ZenithControllerBase
     }
 
     /// <summary>Trang Lịch ôn thi. Có <paramref name="examDate"/> thì xem trước luôn, không ghi gì.</summary>
-    public async Task<IActionResult> Exam(DateTime? examDate = null, Guid? quizId = null, CancellationToken ct = default)
+    // 🔧 (2026-12-13, đợt 54.1) Như Index: tắt nhóm game ⇒ ô "luyện đề nào" không có bài thử thách.
+    public async Task<IActionResult> Exam([FromServices] FeatureFlags tinhNang, DateTime? examDate = null, Guid? quizId = null, CancellationToken ct = default)
     {
         if (CurrentUser.UserId is not Guid userId) return RedirectToAction("Login", "Auth");
 
@@ -261,7 +264,8 @@ public class ReminderController : ZenithControllerBase
         {
             ExamDate = examDate,
             QuizId = quizId,
-            Quizzes = quizzes.Where(q => q.IsActive && q.TotalQuestions > 0).Select(q => (q.Id, q.Title)).ToList()
+            Quizzes = quizzes.Where(q => q.IsActive && q.TotalQuestions > 0 && !DailyChallengeRules.HiddenFromLists(tinhNang.Gamification, q.Title))
+                             .Select(q => (q.Id, q.Title)).ToList()
         };
 
         var (theDenHan, chuDeYeu, khungGio, dangCho) = await ThuThapDuLieuAsync(userId, ct);

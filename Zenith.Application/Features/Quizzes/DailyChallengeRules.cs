@@ -68,6 +68,28 @@ public static class DailyChallengeRules
     public const string TitlePrefix = "🎯 Thử thách ngày";
 
     /// <summary>
+    /// 🆕 (2026-12-13, đợt 54.1) Quiz này có phải bài "Thử thách ngày" do job sinh ra không — nhận theo tiêu đề.
+    ///
+    /// Vì sao theo tiêu đề mà không theo nhật ký "DailyChallenge:&lt;id&gt;": chỗ gọi là các DANH SÁCH (chuông, ô tìm kiếm,
+    /// bộ chọn quiz, con số đếm) — tra nhật ký thì mỗi danh sách thêm một truy vấn, trong khi tiêu đề đã nằm sẵn trong
+    /// dữ liệu đang có. <see cref="BuildTitle"/> là nơi DUY NHẤT tạo tiêu đề này, và thứ cần giấu chính là cái người
+    /// dùng nhìn thấy. So <see cref="StringComparison.Ordinal"/>: tiền tố có emoji và chữ có dấu, không cần so mờ.
+    /// </summary>
+    public static bool IsChallengeTitle(string? title)
+        => title is not null && title.StartsWith(TitlePrefix, StringComparison.Ordinal);
+
+    /// <summary>
+    /// 🆕 (2026-12-13, đợt 54.1) Luật chung của mọi danh sách quiz khi nhóm game tắt (FeatureFlags.Gamification = false):
+    /// bài thử thách không hiện ở đâu cả — danh sách, chuông, ô tìm kiếm, bộ chọn, con số "N quiz". Bài và lượt làm vẫn
+    /// còn nguyên, phân tích điểm yếu vẫn tính, nên bật lại nhóm là mọi thứ hiện lại như cũ.
+    ///
+    /// Gom thành MỘT hàm vì đợt 54 chỉ lọc ở trang /quiz và sót bảy chỗ khác (đợt 54.1 tìm ra) — có một luật thì
+    /// chỗ mới chỉ việc gọi lại, không phải chép điều kiện.
+    /// </summary>
+    public static bool HiddenFromLists(bool gamificationOn, string? title)
+        => !gamificationOn && IsChallengeTitle(title);
+
+    /// <summary>
     /// Chọn <see cref="QuestionCount"/> câu từ kho câu hỏi của user, ƯU TIÊN chủ đề đang yếu.
     /// Hàm thuần: nhận sẵn danh sách câu hỏi + bảng độ chính xác theo chủ đề, không truy vấn gì.
     ///

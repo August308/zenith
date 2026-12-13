@@ -80,17 +80,13 @@ rem 🔧 (2026-12-02, đợt 47) Khối commit + push phía trên từng bị M�
 rem ":viet_loi_commit" và khớp nhầm vào dòng "call :viet_loi_commit" (chuỗi con), nên cắt bỏ từ đó tới nhãn. Hậu quả:
 rem "call" không thấy nhãn, tệp chạy thẳng tới "exit /b 0" và tự đóng — không commit, không push, không báo lỗi.
 :viet_loi_commit
-> "%TEMP%\zenith-msg.txt" echo Dot 53.2-53.4: bo phan loai tin nhan ban 1.1.0 + cai dat BERT tren Windows
+> "%TEMP%\zenith-msg.txt" echo Dot 54 + 54.1: an nhom game/dong luc bang cong tac Features:Gamification (mac dinh tat)
 >> "%TEMP%\zenith-msg.txt" echo.
->> "%TEMP%\zenith-msg.txt" echo - Ban 1.1.0: them mau cau nho lam viec kieu menh lenh. Tap kiem tra tin that moi (gan nhan, khoa truoc; tieu chi commit truoc khi do): chan nham cau hoc 25,3%% -^> 5,3%%. Niem phong: F1 0,839 -^> 0,885, chan nham 3,2%% -^> 0%%. Van chay bong.
->> "%TEMP%\zenith-msg.txt" echo - rut_tin_claude.py: rut mau tin that tu ban xuat du lieu Claude (luat co dinh, hat giong co dinh, --loai-tru).
->> "%TEMP%\zenith-msg.txt" echo - requirements*.txt chi con ky tu ASCII: pip tren Windows doc theo cp1258 va vo vi chu thich co dau.
->> "%TEMP%\zenith-msg.txt" echo - requirements-bert.txt khong ghim numpy 2.5 nua (ban nay bo Python 3.11); ban 2 khong huan luyen lai ban 1.
->> "%TEMP%\zenith-msg.txt" echo - huan_luyen_bert.py: bao loi mot cau khi thieu thu vien, ep UTF-8 cho stdout khi chuyen huong ra tep.
->> "%TEMP%\zenith-msg.txt" echo - README: lenh PowerShell goi thang python.exe trong venv (PowerShell chan Activate.ps1).
->> "%TEMP%\zenith-msg.txt" echo - huan_luyen_bert.py: tat hub kernels (USE_HUB_KERNELS=NO) - mang chap mot nhip lam do ca luot huan luyen.
->> "%TEMP%\zenith-msg.txt" echo - export_chat.sql: dem truoc so tin/so nguoi, thay xuong dong trong tin; .gitignore chan moi dang du-lieu/that*.
->> "%TEMP%\zenith-msg.txt" echo Test: 2.106 + 136. Ma C#: mo hinh nhung 1.1.0, nhan dong tin that tren trang Bo loc tin nhan. Khong migration.
+>> "%TEMP%\zenith-msg.txt" echo - FeatureFlags + FeatureGateMiddleware: /duel, /wordshooter, /leaderboard tra 404 cho moi nguoi (dung truoc UseAuthentication); hub duel/wordshooter khong map; job daily-digest go lich.
+>> "%TEMP%\zenith-msg.txt" echo - An XP/cap do, huy hieu, thu thach ngay, 3 muc MENU, 3 lenh trong bang lenh, cot XP o Quan tri; danh sach quiz bo bai Thu thach ngay. sw.js v45.
+>> "%TEMP%\zenith-msg.txt" echo - Bat lai: bien moi truong Features__Gamification=true tren Render, khong sua ma. Giu chuoi ngay + ban do nhiet, xep hang de thi cuoi khoa.
+>> "%TEMP%\zenith-msg.txt" echo - 54.1 ra loi: bai Thu thach ngay con lo o chuong (ca khi bat: thu thach het han thanh quiz chua lam; 10 bai thu thach day mat quiz that), so dem Tong quan/Ho so, o tim kiem, bo chon Lich hoc/Lich on thi/Ngan hang/Khoa hoc; chu XP o thong bao lam lai va che do trinh dien. Mot luat chung DailyChallengeRules.HiddenFromLists.
+>> "%TEMP%\zenith-msg.txt" echo Test: 2.133 + 166 (hai ung dung thu: nhom game tat / bat). Khong migration.
 >> "%TEMP%\zenith-msg.txt" echo.
 >> "%TEMP%\zenith-msg.txt" echo Co-Authored-By: Claude Opus 5.5 ^<noreply@anthropic.com^>
 >> "%TEMP%\zenith-msg.txt" echo Claude-Session: https://claude.ai/code/session_01NTxmek5ekXLT2R8ZD2BG4K

@@ -55,7 +55,7 @@ ngày học và biểu đồ luôn tính tới hôm nay. Muốn trải nghiệm 
 
 | Bước | Vai trò | Vào đâu | Thấy gì |
 |---|---|---|---|
-| 1 | Sinh viên | Tổng quan | XP, chuỗi ngày học, bản đồ nhiệt, việc nên làm hôm nay |
+| 1 | Sinh viên | Tổng quan | Chuỗi ngày học, bản đồ nhiệt, bầu trời tri thức, việc nên làm hôm nay |
 | 2 | Sinh viên | Phân tích | Mức nắm từng chủ đề (radar + khoảng tin cậy), nguyên nhân yếu, dự báo điểm, việc nên làm ngay |
 | 3 | Sinh viên | Khoá học → khoá học mẫu | Đọc bài giảng, làm quiz 10 câu, xem kết quả kèm giải thích và chẩn đoán từng câu |
 | 4 | Sinh viên | Thẻ ghi nhớ | Ôn các thẻ đến hạn theo lịch FSRS |
@@ -78,7 +78,8 @@ Các chức năng gọi AI (hỏi đáp, sinh quiz/thẻ, sơ đồ tư duy) có
 | Thẻ ghi nhớ | Tạo từ tài liệu hoặc đoạn bôi đen, ôn theo FSRS, tham số được huấn luyện lại theo chính người học (chỉ dùng khi chắc chắn tốt hơn lịch chung — kiểm định thống kê); ô "Nhịp quên của bạn" cho người học thấy trạng thái mô hình riêng của mình |
 | Phân tích điểm yếu | Mức nắm theo chủ đề, 7 nhóm nguyên nhân yếu, đoán bừa theo kiểm định nhị thức, quên theo FSRS, hiểu nhầm theo phương án sai, dự báo điểm thi, lộ trình chữa điểm yếu |
 | Lịch học | Nhắc lịch, lịch ôn ngược từ ngày thi, kế hoạch học đề xuất |
-| Động lực | XP/cấp độ, chuỗi ngày + bản đồ nhiệt, huy hiệu, bảng xếp hạng, thử thách hằng ngày, thi đấu 1-1 thời gian thực, trò chơi luyện từ |
+| Nhịp học | Chuỗi ngày + bản đồ nhiệt |
+| Động lực *(ẩn mặc định)* | XP/cấp độ, huy hiệu, bảng xếp hạng, thử thách hằng ngày, thi đấu 1-1 thời gian thực, trò chơi luyện từ. Đặt `Features:Gamification` = `true` (trên Render: biến `Features__Gamification`) để bật lại; khi tắt, menu và các ô liên quan biến mất, các trang trả 404 |
 | Khoá học | Ghi danh, học tài liệu và làm quiz được giao, đề thi cuối khoá, hộp thư hỗ trợ với quản trị |
 
 ### Vai trò Quản trị (Admin)

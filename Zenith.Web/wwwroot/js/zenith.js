@@ -981,9 +981,11 @@ const CMDK_COMMANDS = [
     { group: 'Điều hướng', icon: 'report', title: 'Báo cáo tuần',       sub: 'Tiến bộ tuần này so với tuần trước, in ra PDF', url: '/report', keywords: 'bao cao tuan tien bo weekly report pdf in' },
     { group: 'Điều hướng', icon: 'book', title: 'Khoá học',           sub: 'Khoá do Admin soạn sẵn tài liệu và quiz', url: '/course', keywords: 'khoa hoc course lop mon hoc ghi danh' },
     { group: 'Điều hướng', icon: 'clock', title: 'Lịch học',           sub: 'Nhắc giờ học và lịch ôn ngược từ ngày thi', url: '/reminder', keywords: 'lich hoc nhac nho reminder lich on thi ngay thi' },
-    { group: 'Điều hướng', icon: 'swords', title: 'Thi đấu',            sub: 'Đấu quiz 1-1 với bạn', url: '/duel', keywords: 'thi dau duel dau 1-1 doi khang' },
-    { group: 'Điều hướng', icon: 'target', title: 'Bắn Chữ',            sub: 'Gõ đúng đáp án để bắn vỡ thuyền', url: '/wordshooter', keywords: 'ban chu game tro choi go phim word shooter' },
-    { group: 'Điều hướng', icon: 'trophy', title: 'Xếp hạng',           sub: 'So sánh với người học khác', url: '/leaderboard', keywords: 'bang xep hang leaderboard rank thu hang' },
+    // 🔧 (2026-12-13, đợt 54) Ba mục mang `game: true` thuộc nhóm game/động lực — chỉ hiện khi <body data-game="1">
+    // (công tắc Features:Gamification). Tắt thì trang trả 404, để mục trong bảng lệnh là dẫn người dùng vào ngõ cụt.
+    { group: 'Điều hướng', icon: 'swords', title: 'Thi đấu',            sub: 'Đấu quiz 1-1 với bạn', url: '/duel', keywords: 'thi dau duel dau 1-1 doi khang', game: true },
+    { group: 'Điều hướng', icon: 'target', title: 'Bắn Chữ',            sub: 'Gõ đúng đáp án để bắn vỡ thuyền', url: '/wordshooter', keywords: 'ban chu game tro choi go phim word shooter', game: true },
+    { group: 'Điều hướng', icon: 'trophy', title: 'Xếp hạng',           sub: 'So sánh với người học khác', url: '/leaderboard', keywords: 'bang xep hang leaderboard rank thu hang', game: true },
     { group: 'Điều hướng', icon: 'mail', title: 'Nhắn Admin',         sub: 'Hỗ trợ và góp ý', url: '/support', keywords: 'nhan admin ho tro gop y support hop thu' },
 
     { group: 'Hành động',  icon: 'sparkle', title: 'Tạo quiz mới',       sub: 'AI sinh câu hỏi từ tài liệu', url: '/quiz/create', keywords: 'tao quiz moi sinh cau hoi generate them' },
@@ -1110,9 +1112,12 @@ function cmdkRender(query) {
         return -1;   // không khớp
     };
 
+    // 🔧 (2026-12-13, đợt 54) Bỏ các lệnh của nhóm game khi nhóm đó tắt (xem chú thích ở CMDK_COMMANDS).
+    const coGame = document.body.dataset.game === '1';
+    const lenhCoSan = CMDK_COMMANDS.filter(c => !c.game || coGame);
     const matched = q === ''
-        ? CMDK_COMMANDS
-        : CMDK_COMMANDS
+        ? lenhCoSan
+        : lenhCoSan
             .map((c, i) => ({ c, s: score(c), i }))
             .filter(x => x.s >= 0)
             // Cùng điểm thì giữ nguyên thứ tự khai báo (sort của JS ổn định, nhưng so sánh

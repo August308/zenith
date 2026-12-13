@@ -11,4 +11,7 @@
 @using Zenith.Application.Common.DTOs.Dashboard
 @using Zenith.Domain.Enums
 @using System.Security.Claims
+@* 🆕 (2026-12-13, đợt 54) Công tắc nhóm chức năng cho MỌI view: TinhNang.Gamification quyết định có vẽ XP, cấp độ,
+   huy hiệu, thử thách, lối vào Thi đấu / Bắn Chữ / Xếp hạng hay không. Singleton nên tiêm vào view không tốn gì. *@
+@inject Zenith.Application.Common.FeatureFlags TinhNang
 @addTagHelper *, Microsoft.AspNetCore.Mvc.TagHelpers

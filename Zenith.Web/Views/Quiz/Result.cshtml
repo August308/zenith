@@ -8,53 +8,66 @@
     var scoreMod = pct >= 80 ? "is-good" : pct >= 60 ? "is-mid" : "is-low";
 }
 
-@* 🆕 (2026-08-29) F-LH-13 — báo phần thưởng thử thách. Cờ đến qua TempData vì Submit đã
-   redirect sang đây (xem QuizController.Submit). *@
-@if (TempData["DoubleXpAwarded"] != null)
-{
-    <div class="qr-banner is-accent">
-        <span class="fs-26">@Icon.Show("bolt")</span>
-        <div>
-            <div class="fs-14 fw-bold u-accent-text">Nhân đôi XP!</div>
-            <div class="fs-13 u-secondary">Bạn hoàn thành Thử thách hằng ngày trước 12h trưa — XP nhận được đã được nhân đôi.</div>
-        </div>
-    </div>
+@* 🔧 (2026-12-13, đợt 54) Bốn băng thông báo dưới đây đều nói về XP / thử thách ngày — thuộc nhóm game, chỉ vẽ khi nhóm bật.
+   ĐỌC cả bốn khoá TempData ở mọi trường hợp: TempData giữ lại khoá chưa ai đọc sang request sau, nên nếu chỉ đọc khi
+   nhóm bật thì lúc tắt các khoá này nằm mãi trong cookie, và bật lại nhóm sẽ hiện một băng cũ trên bài làm khác.
+   (Chuỗi else-if cũ cũng chỉ đọc tới nhánh đầu tiên đúng — khoá phía sau sót sang trang kết quả kế tiếp.) *@
+@{
+    var nhanDoiXp = TempData["DoubleXpAwarded"] != null;
+    var baiLamLaiCauSai = TempData["RetryQuiz"] != null;
+    var luotLamLai = TempData["RepeatAttempt"] != null;
+    var laThuThach = TempData["IsDailyChallenge"] != null;
 }
-else if (TempData["RetryQuiz"] != null)
+@if (TinhNang.Gamification)
 {
-    @* 🆕 (2026-11-25, đợt 45) Bài "Làm lại câu sai" không có XP, kể cả lượt đầu — nó gồm những câu vừa xem đáp án, nên
-       là luyện tập chứ không phải đo năng lực. Phải báo: không báo thì người vừa đúng 100% mà XP đứng yên sẽ tưởng lỗi. *@
-    <div class="qr-banner">
-        <span class="fs-26">@Icon.Show("repeat")</span>
-        <div>
-            <div class="fs-14 fw-bold">Bài làm lại câu sai — luyện tập, không cộng XP</div>
-            <div class="fs-13 u-secondary">Vẫn tính vào phân tích điểm yếu. @Hint.Tip("XP chỉ tính cho lượt đầu của một bài mới. Bài làm lại gồm đúng những câu bạn vừa xem đáp án nên không tính XP và không vào bảng xếp hạng.", "XP")</div>
+    @* 🆕 (2026-08-29) F-LH-13 — báo phần thưởng thử thách. Cờ đến qua TempData vì Submit đã
+       redirect sang đây (xem QuizController.Submit). *@
+    if (nhanDoiXp)
+    {
+        <div class="qr-banner is-accent">
+            <span class="fs-26">@Icon.Show("bolt")</span>
+            <div>
+                <div class="fs-14 fw-bold u-accent-text">Nhân đôi XP!</div>
+                <div class="fs-13 u-secondary">Bạn hoàn thành Thử thách hằng ngày trước 12h trưa — XP nhận được đã được nhân đôi.</div>
+            </div>
         </div>
-    </div>
-}
-else if (TempData["RepeatAttempt"] != null)
-{
-    @* 🔧 (2026-09-11) Nhánh này phải đứng TRƯỚC nhánh thử thách: nộp lại thử thách trước 12h
-       mà rơi vào nhánh dưới sẽ nhận câu "lần sau hoàn thành trước 12h trưa" — một lời khuyên
-       sai, vì họ ĐÃ nộp trước 12h, chỉ là lượt làm lại không được XP. *@
-    <div class="qr-banner">
-        <span class="fs-26">@Icon.Show("repeat")</span>
-        <div>
-            <div class="fs-14 fw-bold">Lượt làm lại — không cộng XP</div>
-            @* 🔧 (2026-11-25, đợt 45) Bỏ lời khuyên "dùng Làm lại câu sai để có XP": bài làm lại nay không có XP. *@
-            <div class="fs-13 u-secondary">Lượt này vẫn được lưu để theo dõi tiến bộ. @Hint.Tip("XP chỉ tính cho lượt đầu của mỗi quiz — lượt nộp lại đã biết đáp án nên không phản ánh hiểu biết thật.", "XP")</div>
+    }
+    else if (baiLamLaiCauSai)
+    {
+        @* 🆕 (2026-11-25, đợt 45) Bài "Làm lại câu sai" không có XP, kể cả lượt đầu — nó gồm những câu vừa xem đáp án, nên
+           là luyện tập chứ không phải đo năng lực. Phải báo: không báo thì người vừa đúng 100% mà XP đứng yên sẽ tưởng lỗi. *@
+        <div class="qr-banner">
+            <span class="fs-26">@Icon.Show("repeat")</span>
+            <div>
+                <div class="fs-14 fw-bold">Bài làm lại câu sai — luyện tập, không cộng XP</div>
+                <div class="fs-13 u-secondary">Vẫn tính vào phân tích điểm yếu. @Hint.Tip("XP chỉ tính cho lượt đầu của một bài mới. Bài làm lại gồm đúng những câu bạn vừa xem đáp án nên không tính XP và không vào bảng xếp hạng.", "XP")</div>
+            </div>
         </div>
-    </div>
-}
-else if (TempData["IsDailyChallenge"] != null)
-{
-    <div class="qr-banner is-warning">
-        <span class="fs-26">@Icon.Show("target")</span>
-        <div>
-            <div class="fs-14 fw-bold u-warning">Đã xong Thử thách hằng ngày</div>
-            <div class="fs-13 u-secondary">Lần sau hoàn thành trước 12h trưa để được nhân đôi XP nhé.</div>
+    }
+    else if (luotLamLai)
+    {
+        @* 🔧 (2026-09-11) Nhánh này phải đứng TRƯỚC nhánh thử thách: nộp lại thử thách trước 12h
+           mà rơi vào nhánh dưới sẽ nhận câu "lần sau hoàn thành trước 12h trưa" — một lời khuyên
+           sai, vì họ ĐÃ nộp trước 12h, chỉ là lượt làm lại không được XP. *@
+        <div class="qr-banner">
+            <span class="fs-26">@Icon.Show("repeat")</span>
+            <div>
+                <div class="fs-14 fw-bold">Lượt làm lại — không cộng XP</div>
+                @* 🔧 (2026-11-25, đợt 45) Bỏ lời khuyên "dùng Làm lại câu sai để có XP": bài làm lại nay không có XP. *@
+                <div class="fs-13 u-secondary">Lượt này vẫn được lưu để theo dõi tiến bộ. @Hint.Tip("XP chỉ tính cho lượt đầu của mỗi quiz — lượt nộp lại đã biết đáp án nên không phản ánh hiểu biết thật.", "XP")</div>
+            </div>
         </div>
-    </div>
+    }
+    else if (laThuThach)
+    {
+        <div class="qr-banner is-warning">
+            <span class="fs-26">@Icon.Show("target")</span>
+            <div>
+                <div class="fs-14 fw-bold u-warning">Đã xong Thử thách hằng ngày</div>
+                <div class="fs-13 u-secondary">Lần sau hoàn thành trước 12h trưa để được nhân đôi XP nhé.</div>
+            </div>
+        </div>
+    }
 }
 
 @* 🆕 (2026-09-18, đợt 15) CHẨN ĐOÁN THEO NHỊP LÀM BÀI.

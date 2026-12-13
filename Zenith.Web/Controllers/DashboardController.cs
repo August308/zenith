@@ -13,11 +13,16 @@ namespace Zenith.Web.Controllers;
 public class DashboardController : ZenithControllerBase
 {
     private readonly GetDashboardQueryHandler _handler;
+    private readonly Zenith.Application.Common.FeatureFlags _tinhNang;
 
-    public DashboardController(GetDashboardQueryHandler handler, ICurrentUserService currentUser, IUnitOfWork uow)
+    // 🔧 (2026-12-13, đợt 54) Nhận thêm công tắc nhóm chức năng: tắt nhóm game ⇒ không có "Thử thách hôm nay", không tính
+    // huy hiệu, con số "N quiz" không đếm bài thử thách (đợt 54.1) — xem GetDashboardQuery.IncludeGamification.
+    public DashboardController(GetDashboardQueryHandler handler, ICurrentUserService currentUser, IUnitOfWork uow,
+        Zenith.Application.Common.FeatureFlags tinhNang)
         : base(currentUser, uow)
     {
         _handler = handler;
+        _tinhNang = tinhNang;
     }
 
     public async Task<IActionResult> Index()
@@ -25,7 +30,7 @@ public class DashboardController : ZenithControllerBase
         var userId = CurrentUser.UserId;
         if (userId == null) return RedirectToAction("Login", "Auth");
 
-        var result = await _handler.HandleAsync(new GetDashboardQuery { UserId = userId.Value });
+        var result = await _handler.HandleAsync(new GetDashboardQuery { UserId = userId.Value, IncludeGamification = _tinhNang.Gamification });
         if (!result.IsSuccess) return RedirectToAction("Login", "Auth");
 
         ViewBag.UserLevel = result.Data!.Level;

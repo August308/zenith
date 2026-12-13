@@ -60,7 +60,7 @@ public class AdminCourseController : AdminControllerBase
     }
 
     [HttpGet("{id:guid}")]
-    public async Task<IActionResult> Manage(Guid id, CancellationToken ct)
+    public async Task<IActionResult> Manage(Guid id, [FromServices] Zenith.Application.Common.FeatureFlags tinhNang, CancellationToken ct)
     {
         var c = await Uow.Courses.GetByIdAsync(id, ct);
         if (c == null) return NotFound();
@@ -70,7 +70,10 @@ public class AdminCourseController : AdminControllerBase
         // Chỉ gắn được đồ CỦA CHÍNH Admin này và chưa thuộc khoá nào: gắn tài liệu của sinh viên
         // là công khai đồ cá nhân của họ; gắn một món vào hai khoá thì gỡ ở khoá này mất ở khoá kia.
         var docsCuaToi = (await Uow.Documents.GetByUserIdAsync(Me, ct)).Where(d => d.CourseId == null && d.Status == DocumentStatus.Ready).ToList();
-        var quizCuaToi = (await Uow.Quizzes.GetByUserIdAsync(Me, ct)).Where(q => q.CourseId == null && !q.IsMockExam).ToList();
+        // 🔧 (2026-12-13, đợt 54.1) Tắt nhóm game ⇒ bài thử thách của chính Admin không nằm trong danh sách "gắn vào khoá".
+        var quizCuaToi = (await Uow.Quizzes.GetByUserIdAsync(Me, ct))
+            .Where(q => q.CourseId == null && !q.IsMockExam
+                     && !Zenith.Application.Features.Quizzes.DailyChallengeRules.HiddenFromLists(tinhNang.Gamification, q.Title)).ToList();
         var enr = await Uow.Enrollments.FindAsync(e => e.CourseId == id, ct);
         var ids = enr.Select(e => e.UserId).Distinct().ToList();
         var hocVien = (await Uow.Users.FindAsync(u => ids.Contains(u.Id), ct)).OrderBy(u => u.FullName).ToList();

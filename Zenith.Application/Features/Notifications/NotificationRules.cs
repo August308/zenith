@@ -100,6 +100,11 @@ public static class NotificationRules
         {
             if (z.Attempted) continue;
             if (challengeQuizId is Guid c && c == z.Id) continue;   // đã có thông báo thử thách riêng
+            // 🔧 (2026-12-13, đợt 54.1) Thử thách của NHỮNG NGÀY TRƯỚC cũng không phải "quiz chưa làm": nó đã hết hiệu lực
+            // (không còn nhân đôi XP, không còn trên Tổng quan). Dòng trên chỉ bỏ được bài của HÔM NAY — bài các ngày trước
+            // hiện thành tới bảy mục "Quiz “🎯 Thử thách ngày dd/MM” chưa làm", và khi nhóm game tắt (Id hôm nay = null)
+            // thì cả bài hôm nay cũng lọt vào.
+            if (Zenith.Application.Features.Quizzes.DailyChallengeRules.IsChallengeTitle(z.Title)) continue;
             if (nowUtc - z.CreatedAtUtc > UntriedQuizWindow) continue;
             ra.Add(new Item($"quiz:{z.Id}", Kind.QuizUntried, "📝",
                 $"Quiz \"{z.Title}\" chưa làm",

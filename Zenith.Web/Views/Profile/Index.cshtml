@@ -86,24 +86,28 @@
 
     <!-- ── Cột phải: thống kê ───────────────────────────── -->
     <div>
-        <div class="card mb-16">
-            <h3 class="section-title">@Icon.Show("star", "icon-solid") Cấp độ</h3>
+        @* 🔧 (2026-12-13, đợt 54) Thẻ "Cấp độ" (XP) thuộc nhóm game: chỉ vẽ khi nhóm bật. *@
+        @if (TinhNang.Gamification)
+        {
+            <div class="card mb-16">
+                <h3 class="section-title">@Icon.Show("star", "icon-solid") Cấp độ</h3>
 
-            <div class="d-flex ai-baseline g-10 mb-10">
-                <span class="pf-level">Lv.@Model.Level</span>
-                <span class="fs-14 u-muted">@Model.XpPoints XP</span>
-            </div>
+                <div class="d-flex ai-baseline g-10 mb-10">
+                    <span class="pf-level">Lv.@Model.Level</span>
+                    <span class="fs-14 u-muted">@Model.XpPoints XP</span>
+                </div>
 
-            @{
-                var pct = Model.XpForNextLevel > 0
-                    ? (int)Math.Round((double)Model.XpIntoLevel / Model.XpForNextLevel * 100)
-                    : 0;
-            }
-            <div class="td-meter"><i style="width:@(pct)%"></i></div>
-            <div class="fs-12 u-muted mt-6">
-                Còn @(Model.XpForNextLevel - Model.XpIntoLevel) XP nữa để lên Lv.@(Model.Level + 1)
+                @{
+                    var pct = Model.XpForNextLevel > 0
+                        ? (int)Math.Round((double)Model.XpIntoLevel / Model.XpForNextLevel * 100)
+                        : 0;
+                }
+                <div class="td-meter"><i style="width:@(pct)%"></i></div>
+                <div class="fs-12 u-muted mt-6">
+                    Còn @(Model.XpForNextLevel - Model.XpIntoLevel) XP nữa để lên Lv.@(Model.Level + 1)
+                </div>
             </div>
-        </div>
+        }
 
         <div class="card mb-16">
             <h3 class="section-title">@Icon.Show("chart") Bạn đã làm được</h3>
@@ -169,7 +173,8 @@
 
 @* 🆕 (2026-09-13, đợt 12) BỘ SƯU TẬP HUY HIỆU. Cái chưa đạt vẫn hiện (xám + thanh tiến độ):
    một mục tiêu nhìn thấy được mới có tác dụng, còn giấu đi thì người học không biết có gì để với. *@
-@if (ViewBag.Badges is List<Zenith.Application.Features.Dashboard.Achievements.Badge> huyHieu && huyHieu.Any())
+@* 🔧 (2026-12-13, đợt 54) Huy hiệu thuộc nhóm game: tắt nhóm thì không vẽ bộ sưu tập. *@
+@if (TinhNang.Gamification && ViewBag.Badges is List<Zenith.Application.Features.Dashboard.Achievements.Badge> huyHieu && huyHieu.Any())
 {
     <section class="td-panel u-mt-md">
         <h2 class="td-h2">@Icon.Show("medal") Huy hiệu <span class="td-chip">@huyHieu.Count(b => b.Earned)/@huyHieu.Count</span></h2>
