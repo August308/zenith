@@ -80,13 +80,11 @@ rem 🔧 (2026-12-02, đợt 47) Khối commit + push phía trên từng bị M�
 rem ":viet_loi_commit" và khớp nhầm vào dòng "call :viet_loi_commit" (chuỗi con), nên cắt bỏ từ đó tới nhãn. Hậu quả:
 rem "call" không thấy nhãn, tệp chạy thẳng tới "exit /b 0" và tự đóng — không commit, không push, không báo lỗi.
 :viet_loi_commit
-> "%TEMP%\zenith-msg.txt" echo Dot 54 + 54.1: an nhom game/dong luc bang cong tac Features:Gamification (mac dinh tat)
+> "%TEMP%\zenith-msg.txt" echo Dot 54.2: sua smoke test CI cho nhom game tat - CI do o 9e67711 nen Render chua deploy dot 54
 >> "%TEMP%\zenith-msg.txt" echo.
->> "%TEMP%\zenith-msg.txt" echo - FeatureFlags + FeatureGateMiddleware: /duel, /wordshooter, /leaderboard tra 404 cho moi nguoi (dung truoc UseAuthentication); hub duel/wordshooter khong map; job daily-digest go lich.
->> "%TEMP%\zenith-msg.txt" echo - An XP/cap do, huy hieu, thu thach ngay, 3 muc MENU, 3 lenh trong bang lenh, cot XP o Quan tri; danh sach quiz bo bai Thu thach ngay. sw.js v45.
->> "%TEMP%\zenith-msg.txt" echo - Bat lai: bien moi truong Features__Gamification=true tren Render, khong sua ma. Giu chuoi ngay + ban do nhiet, xep hang de thi cuoi khoa.
->> "%TEMP%\zenith-msg.txt" echo - 54.1 ra loi: bai Thu thach ngay con lo o chuong (ca khi bat: thu thach het han thanh quiz chua lam; 10 bai thu thach day mat quiz that), so dem Tong quan/Ho so, o tim kiem, bo chon Lich hoc/Lich on thi/Ngan hang/Khoa hoc; chu XP o thong bao lam lai va che do trinh dien. Mot luat chung DailyChallengeRules.HiddenFromLists.
->> "%TEMP%\zenith-msg.txt" echo Test: 2.133 + 166 (hai ung dung thu: nhom game tat / bat). Khong migration.
+>> "%TEMP%\zenith-msg.txt" echo - tools/kiem-tra/smoke_test.py doi 200 cho /leaderboard, /wordshooter, /duel; tu dot 54 ba trang tra 404 khi tat nhom game (mac dinh, cung la cau hinh container CI).
+>> "%TEMP%\zenith-msg.txt" echo - Nay kiem rieng theo cong tac: tat thi phai 404, bat (ZENITH_NHOM_GAME=1) thi 200/302.
+>> "%TEMP%\zenith-msg.txt" echo Test: 2.133 + 166 (khong doi ma C#). Khong migration.
 >> "%TEMP%\zenith-msg.txt" echo.
 >> "%TEMP%\zenith-msg.txt" echo Co-Authored-By: Claude Opus 5.5 ^<noreply@anthropic.com^>
 >> "%TEMP%\zenith-msg.txt" echo Claude-Session: https://claude.ai/code/session_01NTxmek5ekXLT2R8ZD2BG4K

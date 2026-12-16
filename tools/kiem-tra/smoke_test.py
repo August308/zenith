@@ -17,6 +17,7 @@
 #
 # Cách dùng:  python3 tools/kiem-tra/smoke_test.py http://localhost:8080 [email-admin] [mật-khẩu-admin]
 # ══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+import os
 import re
 import sys
 import time
@@ -27,6 +28,10 @@ import urllib.request
 GOC = (sys.argv[1] if len(sys.argv) > 1 else "http://localhost:8080").rstrip("/")
 ADMIN_EMAIL = sys.argv[2] if len(sys.argv) > 2 else ""
 ADMIN_MK = sys.argv[3] if len(sys.argv) > 3 else ""
+# 🆕 (2026-12-16, đợt 54.2) Nhóm game/động lực bật hay tắt trên máy chủ đang kiểm. Mặc định TẮT, khớp mặc định của web
+# (Features:Gamification) và khớp container CI (không đặt biến đó). Kiểm một máy chủ đã bật nhóm game thì chạy kèm
+# biến môi trường ZENITH_NHOM_GAME=1.
+NHOM_GAME = os.environ.get("ZENITH_NHOM_GAME", "").strip().lower() in ("1", "true", "on", "yes")
 
 
 class KhongDiTheo(urllib.request.HTTPRedirectHandler):
@@ -122,9 +127,12 @@ if ma != 302:
     sys.exit(1)
 
 print("== các trang của sinh viên (dữ liệu trống)")
+# 🔧 (2026-12-16, đợt 54.2) Bỏ /leaderboard, /wordshooter, /duel khỏi danh sách này: từ đợt 54 chúng thuộc nhóm game, tắt
+# thì trả 404 CỐ Ý — danh sách cũ đòi 200 nên job docker của CI đỏ ở commit đợt 54 và Render không deploy. Ba trang
+# được kiểm riêng ngay bên dưới, theo đúng trạng thái công tắc.
 for duong in ["/dashboard", "/document", "/quiz", "/flashcard", "/flashcard/review", "/chat", "/analysis",
-              "/leaderboard", "/profile", "/reminder", "/course", "/report", "/tutor", "/tutor/due",
-              "/wordshooter", "/duel", "/exam", "/support"]:
+              "/profile", "/reminder", "/course", "/report", "/tutor", "/tutor/due",
+              "/exam", "/support"]:
     ma, tieu, _ = sv.goi(duong)
     # 302 chấp nhận được với vài trang khi chưa có dữ liệu (ví dụ ôn thẻ khi chưa có thẻ ⇒ về danh sách thẻ),
     # miễn KHÔNG phải bị đá về trang đăng nhập.
@@ -133,6 +141,12 @@ for duong in ["/dashboard", "/document", "/quiz", "/flashcard", "/flashcard/revi
         kiem(f"{duong} (bị đăng xuất?)", ma, ())
     else:
         kiem(duong + (f" → {vi_tri}" if vi_tri else ""), ma, (200, 302))
+# 🆕 (2026-12-16, đợt 54.2) Nhóm game: tắt ⇒ cả ba trang phải 404 (kiểm luôn công tắc chạy đúng trong image Docker thật,
+# thứ test tích hợp trên SQLite không chạm tới); bật ⇒ mở được như mọi trang khác.
+print("== nhóm game/động lực (" + ("bật" if NHOM_GAME else "tắt, mặc định") + ")")
+for duong in ["/leaderboard", "/wordshooter", "/duel"]:
+    ma, _, _ = sv.goi(duong)
+    kiem(duong + ("" if NHOM_GAME else " ⇒ 404 vì nhóm game tắt"), ma, (200, 302) if NHOM_GAME else (404,))
 ma, _, _ = sv.goi("/notification/list", cho_json=True)
 kiem("/notification/list (JSON)", ma)
 ma, _, _ = sv.goi("/admin")

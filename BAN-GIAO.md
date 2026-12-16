@@ -2466,6 +2466,21 @@ huy hiệu). Nhóm tắt thì Tổng quan và Hồ sơ **không tính huy hiệu
 việc học có thật. Khi BẬT nhóm, bài thử thách vẫn được đếm, tìm và chọn như trước đợt 54.
 
 **Test:** `Dot541Tests` (9 test luật thuần) + `HoiQuyDot541Tests` (10 test tích hợp trên hai ứng dụng tắt/bật).
+
+#### Đợt 54.2 — CI đỏ ở commit đợt 54, Render chưa deploy (16/12)
+
+**Phát hiện:** kiểm bản đang chạy trên Render (trang công khai, không đăng nhập) thấy service worker vẫn là
+`zenith-v44-2026-12-09-dot50` và `/duel` trả 401 thay vì 404 ⇒ đợt 54 chưa lên web. GitHub Actions: lần chạy #20 (commit
+`9e67711`) đỏ ở job `docker`, job `build` (build + 2.133 + 166 test) vẫn xanh. Render chỉ deploy khi CI xanh.
+
+**Nguyên nhân (lỗi của đợt 54):** `tools/kiem-tra/smoke_test.py` — bước "Mở thử các trang" của job docker — đòi 200 cho
+`/leaderboard`, `/wordshooter`, `/duel`; đợt 54 làm ba trang đó trả 404 khi nhóm game tắt (mặc định, cũng là cấu hình của
+container CI). Bộ kiểm trong sandbox không chạy job docker nên không bắt được. Tái hiện bằng cách chạy đúng script đó trên
+máy thử: đúng 3 chỗ hỏng, mọi trang khác qua.
+
+**Sửa:** ba trang ra khỏi danh sách trang sinh viên, kiểm riêng theo công tắc — tắt (mặc định) ⇒ phải 404, bật (chạy kèm
+`ZENITH_NHOM_GAME=1`) ⇒ 200/302. Đã thử cả bốn tổ hợp trên máy thử: tắt/tắt xanh, bật/bật xanh, bật mà script tưởng tắt
+đỏ đúng 3 chỗ. Không đổi mã C#, không migration; số test giữ nguyên.
 **Đã kiểm:** build sạch; **2.133 + 166** test qua; bộ quét giữ nguyên; `check_all` không FAIL. Duyệt trình duyệt với tài khoản
 có 8 bài thử thách cũ, nhóm tắt: 13 trang sinh viên (thêm Lịch ôn thi) + 6 trang quản trị sáng/tối, 390px — không lỗi JS, không tràn ngang, không
 chữ "Thử thách ngày"/"XP" ở đâu; Tổng quan = Hồ sơ = danh sách = 4 quiz; chuông và ⌘K sạch. Nhóm bật: 12 quiz, danh sách và
@@ -3548,6 +3563,7 @@ Sau khi đổi CSS/JS nhớ **Ctrl + Shift + R** một lần (service worker gi�
 | 53.4 | **Bộ phân loại 1.1.0** (mục 6zd.17): thêm mẫu câu nhờ làm việc; tập kiểm tra tin thật mới (gán nhãn + khoá trước, tiêu chí commit trước khi đo): chặn nhầm 25,3% → **5,3%**, niêm phong F1 0,839 → 0,885, chặn nhầm 3,2% → 0%. Vẫn chạy bóng |
 | 53.5 | **Dọn link chết** trước khi kho để công khai: README bỏ 6 link tới `TINH-NANG.md`, `SETUP.md`, `HUONG-DAN-DEPLOY-RENDER.md` (August đã xoá 10/12), trỏ sang `appsettings.Example.json` / `render.yaml` / `BAN-GIAO.md`; sửa chú thích trong `Dockerfile`, `render.yaml`. Không đổi mã |
 | 54 | **Ẩn nhóm game/động lực bằng công tắc** `Features:Gamification` (mặc định tắt): trang + hub 404, job thử thách gỡ lịch, menu/⌘K/XP/huy hiệu/thử thách/cột XP ẩn, danh sách quiz bỏ bài thử thách; 18 + 20 test mới, hai ứng dụng thử (tắt/bật). Không migration. Xem 6zd.18 |
+| 54.2 | **CI đỏ ở commit đợt 54 nên Render chưa deploy:** `smoke_test.py` của job docker còn đòi 200 cho ba trang game, nay kiểm 404 khi tắt / 200 khi bật (`ZENITH_NHOM_GAME=1`). Xem 6zd.18 |
 | 54.1 | **Rà lỗi đợt 54:** bài thử thách còn lộ ở chuông (kể cả khi bật: thử thách hết hạn thành "quiz chưa làm"; 10 bài thử thách đẩy mất quiz thật), con số đếm Tổng quan/Hồ sơ, ⌘K, bộ chọn Lịch học/Lịch ôn thi/Ngân hàng/Khoá học; chữ XP ở thông báo làm lại và chế độ trình diễn. Một luật chung `DailyChallengeRules.HiddenFromLists`; 9 + 10 test mới (viết đỏ trước). Không migration. Xem 6zd.18 |
 | 32 | **Giao diện Aurora + tối ưu hiệu năng**: nền quầng tĩnh, bề mặt hơi trong, một gradient thương hiệu cho điểm nhấn, thang chữ mới, thẻ nổi bật viền gradient · quầng sáng theo chuột, gợn sóng khi bấm · nền sao canvas → CSS (Tổng quan ~30 → ~40 khung/giây khi CPU chậm 4×), chỉ hoạt cảnh transform/opacity, luồng chính giảm 10–49% (Tổng quan ≈ ngang) · máy chủ nén CSS/JS + cache dài hạn (~460 → ~120 KB lần đầu). Không migration. Chưa có `dotnet build` thật |
 | 18 | **21 lỗi từ ba lượt soi độc lập** — không thêm tính năng. Kế hoạch ôn tập chưa bao giờ chạy đúng · hai màn hình nói hai con số · ô tìm kiếm tài liệu làm mất cả danh sách · mọi lỗi 500 nền báo thành "lỗi kết nối" · 5 nơi vi phạm luật cận trên · lỗi tương phản màu đo được · **4 lỗi do chính đợt 17 tạo ra**, 2 lỗi do chính đợt 18 tạo ra |
