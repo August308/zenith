@@ -60,6 +60,11 @@ public interface IUnitOfWork : IDisposable
     // 🆕 (2026-10-26, đợt 29) Hồ sơ điểm yếu — vòng chữa.
     IRepository<Entities.WeaknessCase> WeaknessCases { get; }
 
+    // 🆕 (2026-12-17, đợt 55) Ví token: ví (Id = mã người dùng), nhật ký từng lượt tính token, đơn nạp.
+    IRepository<Entities.TokenWallet> TokenWallets { get; }
+    IRepository<Entities.TokenUsageLog> TokenUsageLogs { get; }
+    IRepository<Entities.TokenTopUpOrder> TokenTopUpOrders { get; }
+
     /// <summary>
     /// 🆕 (2026-09-03) Bỏ hết thay đổi đang chờ và ngừng theo dõi mọi thực thể.
     ///

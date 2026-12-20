@@ -19,7 +19,8 @@
 // 🔧 (2026-09-11, đợt 9) Nâng phiên bản cache. Lớp giao diện Thiên đỉnh sửa token trong
 // zenith.css; giữ tên cũ thì service worker trả zenith.css BẢN CŨ từ cache trước (chiến
 // lược stale-while-revalidate ở dưới) và giao diện mới hiện ra lẫn màu cũ ở lần tải đầu.
-const CACHE_VERSION = 'zenith-v45-2026-12-13-dot54';   // 🔧 v45: đợt 54 — zenith.js: bảng lệnh ⌘K bỏ ba lệnh của nhóm game khi <body data-game="0">
+const CACHE_VERSION = 'zenith-v46-2026-12-17-dot55';   // 🔧 v46: đợt 55 — zenith.js mục F (ô đếm token) + zenith-ui.css khối VÍ TOKEN
+// v45:  đợt 54 — zenith.js: bảng lệnh ⌘K bỏ ba lệnh của nhóm game khi <body data-game="0">
 // v44:  đợt 50 — zenith-ui.css: chừa lề phải cho nút Sao chép ⧉ để nó không đè số trích dẫn ở dòng đầu câu trả lời
 // v43:  đợt 49 — zenith-ui.css: bỏ .cz-auth-eyebrow, khoảng dưới tiêu đề Đăng nhập/Đăng ký chuyển từ dòng phụ sang .auth-title
 // v42:  đợt 48 — landing.css: ô KPI của hình minh hoạ xếp dọc, chữ 11px (trước 9.5px, gãy dòng)

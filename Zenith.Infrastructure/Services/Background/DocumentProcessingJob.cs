@@ -35,6 +35,17 @@ public class DocumentProcessingJob
     private readonly Zenith.Application.Features.Chat.SemanticAnswerCache _answerCache;
     private readonly ILogger<DocumentProcessingJob> _logger;
 
+    /// <summary>
+    /// 🆕 (2026-12-17, đợt 55) Để hỏi ví token của chủ tài liệu GIỮA các lượt AI. Mỗi lần hỏi mở một phạm vi DI riêng:
+    /// các lô ngữ cảnh chạy song song (tối đa 3), dùng chung _uow của job là hai truy vấn cùng lúc trên một DbContext —
+    /// EF ném "A second operation was started on this context".
+    /// </summary>
+    private readonly Microsoft.Extensions.DependencyInjection.IServiceScopeFactory? _scopes;
+
+    /// <summary>Chủ tài liệu đang trả token cho lượt xử lý này; null ⇒ không đếm (tài liệu của Admin).</summary>
+    private Guid? _nguoiTra;
+    private int _luotBoQuaVinhHetToken;
+
     public DocumentProcessingJob(
         IUnitOfWork uow,
         IAiService ai,
@@ -46,12 +57,53 @@ public class DocumentProcessingJob
         IDocumentImageExtractor imageExtractor,
         Microsoft.Extensions.Configuration.IConfiguration config,
         Zenith.Application.Features.Chat.SemanticAnswerCache answerCache,
-        ILogger<DocumentProcessingJob> logger)
+        ILogger<DocumentProcessingJob> logger,
+        Microsoft.Extensions.DependencyInjection.IServiceScopeFactory? scopes = null)
     {
         _uow = uow; _ai = ai; _storage = storage; _notify = notify;
         _chunker = chunker; _vector = vector; _extractor = extractor;
         _imageExtractor = imageExtractor; _config = config;
-        _answerCache = answerCache; _logger = logger;
+        _answerCache = answerCache; _logger = logger; _scopes = scopes;
+    }
+
+    /// <summary>
+    /// 🆕 (2026-12-17, đợt 55) Chủ tài liệu có phải trả token không. Tài liệu của Admin (tài liệu khoá học) không bị đếm —
+    /// cùng luật với ZenithControllerBase.
+    ///
+    /// Hàm này CHỈ trả lời có/không; việc đặt người trả (AiBilling.Begin) nằm ở ProcessAsync. Lý do: AsyncLocal đặt bên
+    /// trong một hàm async được await thì KHÔNG chảy ngược ra hàm gọi — đặt ở đây là mọi lượt AI phía dưới thấy null và
+    /// trở thành miễn phí, mà không có lỗi nào để lần ra.
+    /// </summary>
+    private async Task<bool> PhaiTraTokenAsync(Guid userId)
+    {
+        var chu = await _uow.Users.FirstOrDefaultAsync(u => u.Id == userId);
+        return chu != null && chu.Role != UserRole.Admin;
+    }
+
+    /// <summary>
+    /// 🆕 (2026-12-17, đợt 55) Chủ tài liệu còn đủ token để bắt đầu thêm MỘT lượt AI không. Hết ⇒ các bước làm GIÀU
+    /// (ngữ cảnh từng đoạn, mô tả hình, tóm tắt bằng AI) bị bỏ qua, còn phần cốt lõi (đọc chữ, chia đoạn, embedding)
+    /// vẫn chạy: tài liệu vẫn Ready và hỏi đáp được, chỉ kém giàu hơn. Lỗi khi hỏi ví ⇒ coi như còn (không để lỗi kỹ
+    /// thuật chặn một tài liệu).
+    /// </summary>
+    private async Task<bool> ConTokenAsync()
+    {
+        if (_nguoiTra is not Guid ma || _scopes == null) return true;
+        try
+        {
+            using var phamVi = _scopes.CreateScope();
+            var vi = Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions
+                .GetService<Zenith.Application.Features.Tokens.TokenService>(phamVi.ServiceProvider);
+            if (vi == null) return true;
+            var con = (await vi.GetSnapshotAsync(ma, DateTime.UtcNow)).CanStart;
+            if (!con) Interlocked.Increment(ref _luotBoQuaVinhHetToken);
+            return con;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Không đọc được ví token của {UserId} — vẫn xử lý tiếp", ma);
+            return true;
+        }
     }
 
     /// <summary>
@@ -131,6 +183,12 @@ public class DocumentProcessingJob
 
         var doc = await _uow.Documents.GetWithChunksAsync(documentId);
         if (doc == null) return;
+
+        // 🆕 (2026-12-17, đợt 55) Mọi lượt AI từ đây trở xuống trừ token của chủ tài liệu.
+        _nguoiTra = await PhaiTraTokenAsync(doc.UserId) ? doc.UserId : null;
+        using var _tinhToken = _nguoiTra is Guid nguoiTra
+            ? Zenith.Application.Common.AiBilling.Begin(nguoiTra, Zenith.Application.Features.Tokens.TokenCatalog.FeatureDocumentProcessing)
+            : null;
 
         // 🆕 (2026-10-21, đợt 25) Ghi lại mã các điểm vector ĐÃ đẩy lên Qdrant trong lượt này.
         // Nếu lượt chạy hỏng giữa chừng, khối catch dưới cùng xoá đúng những điểm này. Trước đây chúng
@@ -370,6 +428,9 @@ public class DocumentProcessingJob
             string summary;
             try
             {
+                // 🆕 (đợt 55) Hết token ⇒ đi thẳng sang nhánh dự phòng (đoạn đầu văn bản) — cùng kết quả như AI lỗi.
+                if (text.Length > 100 && !await ConTokenAsync())
+                    throw new InvalidOperationException("Chủ tài liệu đã hết token — bỏ qua tóm tắt bằng AI");
                 summary = text.Length > 100
                     ? await _ai.SummarizeDocumentAsync(text)
                     : doc.Title;
@@ -398,7 +459,11 @@ public class DocumentProcessingJob
             doc.ErrorMessage = vectorHong
                 ? "Đã đánh chỉ mục phần chữ, nhưng chưa kết nối được máy chủ tìm kiếm ngữ nghĩa nên tài liệu này đang tìm bằng từ khoá "
                   + "— hỏi đáp vẫn chạy. Khi máy chủ hoạt động lại, chọn \"Xử lý lại\" để bật tìm kiếm ngữ nghĩa."
-                : null;
+                // 🆕 (đợt 55) Nói rõ vì sao tài liệu "nghèo" hơn bình thường, và cách làm giàu lại.
+                : _luotBoQuaVinhHetToken > 0
+                    ? "Đã đánh chỉ mục phần chữ, nhưng bạn hết token giữa chừng nên một phần ngữ cảnh đoạn, mô tả hình hoặc tóm tắt "
+                      + "bằng AI đã được bỏ qua — hỏi đáp vẫn chạy. Nạp thêm token rồi chọn \"Xử lý lại\" để có bản đầy đủ."
+                    : null;
 
             await _uow.Documents.UpdateAsync(doc);
             await _uow.SaveChangesAsync();
@@ -513,6 +578,8 @@ public class DocumentProcessingJob
             await cua.WaitAsync();
             try
             {
+                // 🆕 (đợt 55) Hết token giữa chừng ⇒ lô này và các lô sau giữ ngữ cảnh tối thiểu (tên tài liệu).
+                if (!await ConTokenAsync()) return;
                 var loiNhac = ContextualRetrieval.BuildPrompt(
                     doc.Title, dauTaiLieu, mucLuc, lo.Select(i => (i, chunks[i])).ToList());
                 var tra = await _ai.GenerateTextAsync(loiNhac, ContextualRetrieval.SystemPrompt);
@@ -568,6 +635,12 @@ public class DocumentProcessingJob
 
         foreach (var image in images)
         {
+            // 🆕 (đợt 55) Hết token ⇒ dừng mô tả các hình còn lại; phần chữ của tài liệu không bị ảnh hưởng.
+            if (!await ConTokenAsync())
+            {
+                _logger.LogInformation("Document {Id}: chủ tài liệu hết token — dừng mô tả hình", doc.Id);
+                break;
+            }
             try
             {
                 var moTa = await _ai.DescribeImageAsync(

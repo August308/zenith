@@ -80,7 +80,7 @@ rem 🔧 (2026-12-02, đợt 47) Khối commit + push phía trên từng bị M�
 rem ":viet_loi_commit" và khớp nhầm vào dòng "call :viet_loi_commit" (chuỗi con), nên cắt bỏ từ đó tới nhãn. Hậu quả:
 rem "call" không thấy nhãn, tệp chạy thẳng tới "exit /b 0" và tự đóng — không commit, không push, không báo lỗi.
 :viet_loi_commit
-> "%TEMP%\zenith-msg.txt" echo Dot 54.2: sua smoke test CI cho nhom game tat - CI do o 9e67711 nen Render chua deploy dot 54
+> "%TEMP%\zenith-msg.txt" echo Dot 55: vi token - han muc mien phi phien 4 gio + tuan, nap token qua VNPay sandbox (cong test vnpaytest.vn), o dem token, trang quan tri
 >> "%TEMP%\zenith-msg.txt" echo.
 >> "%TEMP%\zenith-msg.txt" echo - tools/kiem-tra/smoke_test.py doi 200 cho /leaderboard, /wordshooter, /duel; tu dot 54 ba trang tra 404 khi tat nhom game (mac dinh, cung la cau hinh container CI).
 >> "%TEMP%\zenith-msg.txt" echo - Nay kiem rieng theo cong tac: tat thi phai 404, bat (ZENITH_NHOM_GAME=1) thi 200/302.

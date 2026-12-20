@@ -74,7 +74,22 @@ public class SecurityHeadersMiddleware
 {
     private readonly RequestDelegate _next;
 
-    public SecurityHeadersMiddleware(RequestDelegate next) => _next = next;
+    /// <summary>
+    /// 🆕 (2026-12-17, đợt 55) Phần CSP cố định + gốc cổng thanh toán VNPay trong form-action.
+    ///
+    /// Nút "Nạp" là một form POST về chính Zenith (có token chống CSRF), máy chủ tạo đơn rồi CHUYỂN HƯỚNG sang VNPay.
+    /// Chrome áp form-action cho cả các bước chuyển hướng sau khi gửi form: chỉ có 'self' thì bước chuyển sang
+    /// cổng VNPay bị chặn và người dùng đứng im ở trang trắng. Chỉ thêm ĐÚNG gốc https của cổng đang cấu
+    /// hình — form vẫn không gửi được tới bất kỳ máy chủ nào khác.
+    /// </summary>
+    private readonly string _cspTinh;
+
+    public SecurityHeadersMiddleware(RequestDelegate next, Zenith.Application.Features.Tokens.VnPayConfig? vnpay = null)
+    {
+        _next = next;
+        var goc = vnpay?.PaymentOrigin;
+        _cspTinh = goc == null ? CspTinh : CspTinh.Replace("form-action 'self'", "form-action 'self' " + goc);
+    }
 
     /// <summary>
     /// Phần CSP KHÔNG phụ thuộc nonce — dựng sẵn một lần để mỗi request chỉ còn nối thêm một
@@ -137,7 +152,7 @@ public class SecurityHeadersMiddleware
         // Dùng phép gán có kiểm tra: nếu proxy/host đã đặt sẵn thì không ghi đè
         if (!headers.ContainsKey("Content-Security-Policy"))
             headers["Content-Security-Policy"] =
-                CspTinh + $"; script-src-elem 'self' 'nonce-{nonce}'";
+                _cspTinh + $"; script-src-elem 'self' 'nonce-{nonce}'";
 
         // Chặn trình duyệt "đoán" kiểu file — nguồn gốc của nhiều lỗ XSS qua file tải lên
         headers["X-Content-Type-Options"] = "nosniff";

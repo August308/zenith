@@ -3985,3 +3985,92 @@ input.u-sr-only:focus-visible + label[for], input.u-sr-only:focus-visible + * la
 .page-header-row > .d-flex > * { flex: 1 1 auto; }
 .result-actions.result-actions .btn { white-space: normal; height: auto; min-height: 46px; padding-block: 12px; line-height: 1.3; text-align: center; }
 }
+
+/* ═══ 🆕 (2026-12-17, đợt 55) VÍ TOKEN ═══════════════════════════════════════════════════════════════════════════════
+   Ô đếm trên thanh trên (.tk-pill + bảng .tk-pop), trang /token, trang kết quả nạp, trang quản trị /admin/tokens.
+   Màu mang nghĩa trạng thái: thanh "đã dùng" màu nhấn khi còn thoải mái, vàng từ 80%, đỏ khi hết — cùng ngưỡng ở Razor
+   (TokenController/Index) và zenith.js mục F. Bề mặt vuông góc, viền mảnh như phần còn lại của giao diện (mục 9.6). */
+.tk-wrap { position: relative; }
+.tk-pill {
+  display: inline-flex; align-items: center; gap: 8px; height: 42px; padding: 0 14px;
+  border: 1px solid var(--border); border-radius: var(--radius-full); color: var(--text-secondary);
+  font-family: var(--font-main); font-size: var(--fs-sm); font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: .02em;
+}
+.tk-pill:hover, .tk-pill[aria-expanded="true"] { border-color: var(--text-primary); color: var(--text-primary); }
+.tk-pill:focus-visible { outline: 2px solid var(--text-primary); outline-offset: 2px; }
+.tk-pill svg { flex: none; }
+.tk-pill-num { min-width: 3ch; text-align: right; }
+/* Vạch nhỏ = phần MIỄN PHÍ còn lại của phiên (đầy = còn nhiều). Con số bên cạnh là tổng dùng được ngay (cả token nạp). */
+.tk-pill-bar { display: block; width: 36px; height: 4px; border-radius: var(--radius-full); background: var(--border-strong); overflow: hidden; }
+.tk-pill-bar b { display: block; height: 100%; width: 0; background: var(--accent); transition: width var(--dur-3) var(--ease); }
+.tk-pill.is-warn .tk-pill-bar b { background: var(--warning); }
+.tk-pill.is-bad { border-color: var(--danger); color: var(--danger); }
+.tk-pill.is-bad .tk-pill-bar b { background: var(--danger); }
+
+.tk-pop {
+  position: absolute; right: 0; top: calc(100% + 8px); z-index: 70; width: min(320px, calc(100vw - 24px));
+  display: grid; gap: 14px; padding: 8px 14px 14px;
+  background: var(--bg-elevated); border: 1px solid var(--border-strong); box-shadow: var(--shadow-lg);
+}
+.tk-pop[hidden] { display: none; }
+.tk-pop header { display: flex; align-items: center; justify-content: space-between; padding: 6px 0 8px; border-bottom: 1px solid var(--border); }
+.tk-pop header b { font-size: var(--fs-sm); letter-spacing: .2em; text-transform: uppercase; }
+.tk-pop header a { font-size: var(--fs-xs); color: var(--accent-text); }
+.tk-pop-msg { margin: 0; padding: 8px 10px; font-size: var(--fs-sm); color: var(--text-primary); background: var(--danger-light); border-left: 2px solid var(--danger); }
+.tk-pop-msg[hidden] { display: none; }
+.tk-pop-row { display: grid; grid-template-columns: 1fr auto; gap: 6px 12px; align-items: baseline; font-size: var(--fs-sm); color: var(--text-secondary); }
+.tk-pop-row b { color: var(--text-primary); }
+.tk-pop-row .td-bar, .tk-pop-row small { grid-column: 1 / -1; }
+.tk-pop-row small { font-size: var(--fs-xs); color: var(--text-muted); }
+.tk-pop-row.is-paid { padding-top: 10px; border-top: 1px solid var(--border); }
+.tk-pop-buy.tk-pop-buy { justify-content: center; }
+
+/* Thanh "đã dùng": nhân đôi lớp để thắng .td-bar > i (nền gradient chung) mà không cần !important. */
+.tk-bar.tk-bar > i { background: var(--accent); }
+.tk-bar.is-warn > i { background: var(--warning); }
+.tk-bar.is-bad > i { background: var(--danger); }
+
+/* Trang /token */
+.tk-meters {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
+  gap: 1px; background: var(--border); border: 1px solid var(--border);
+}
+.tk-meter { display: grid; gap: 8px; align-content: start; padding: var(--sp-5); background: var(--bg-secondary); min-width: 0; }
+.tk-meter.is-total { background: color-mix(in srgb, var(--accent) 8%, var(--bg-secondary)); }
+.tk-meter-label { font-size: var(--fs-xs); font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--text-muted); }
+/* Không gắn .td-num cho các số lớn: ".td-num.td-num" (mục 9.6) ép cỡ 1.05em và thắng lớp này. */
+.tk-meter-value { font-size: clamp(28px, 3vw, 40px); font-weight: 600; line-height: 1; color: var(--text-primary); font-variant-numeric: tabular-nums; }
+.tk-meter-value small { font-size: var(--fs-md); font-weight: 500; color: var(--text-muted); }
+.tk-meter-note { font-size: var(--fs-sm); color: var(--text-secondary); }
+.tk-cols { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: var(--sp-4); margin-bottom: var(--sp-4); }
+.tk-steps { display: grid; gap: 10px; margin: 0; padding-left: 1.2em; font-size: var(--fs-sm); color: var(--text-secondary); }
+.tk-steps b { color: var(--text-primary); }
+.tk-packs { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr)); gap: var(--sp-4); }
+.tk-pack { display: grid; gap: 6px; align-content: start; padding: var(--sp-5); border: 1px solid var(--border); background: var(--bg-tertiary); }
+.tk-pack:hover, .tk-pack:focus-within { border-color: var(--text-primary); }
+.tk-pack-name { font-size: var(--fs-xs); font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--text-muted); }
+.tk-pack-tokens { font-size: clamp(26px, 2.6vw, 34px); font-weight: 600; line-height: 1.05; color: var(--text-primary); font-variant-numeric: tabular-nums; }
+.tk-pack-tokens small { font-size: var(--fs-sm); font-weight: 500; color: var(--text-muted); }
+.tk-pack-price { font-size: var(--fs-md); color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+.tk-pack .btn { justify-self: start; margin-top: var(--sp-2); }
+.tk-blocked.tk-blocked { border-left: 3px solid var(--danger); }
+.tk-blocked p { color: var(--text-primary); }
+.tk-note p { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--text-secondary); }
+.tk-link { margin-left: 8px; font-size: var(--fs-xs); color: var(--accent-text); }
+
+/* Trang kết quả nạp / thanh toán mô phỏng */
+.tk-result.tk-result { max-width: 640px; margin: var(--sp-10) auto; display: grid; gap: var(--sp-3); }
+.tk-result-ic { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%; border: 1px solid currentColor; }
+.tk-result.is-ok .tk-result-ic { color: var(--success); }
+.tk-result.is-bad .tk-result-ic { color: var(--danger); }
+.tk-result-ic .icon { width: 22px; height: 22px; }
+.tk-receipt { display: grid; margin: 0; border-top: 1px solid var(--border); }
+.tk-receipt > div { display: flex; justify-content: space-between; gap: 16px; padding: 10px 0; border-bottom: 1px solid var(--border); font-size: var(--fs-sm); }
+.tk-receipt dt { color: var(--text-muted); }
+.tk-receipt dd { margin: 0; color: var(--text-primary); text-align: right; overflow-wrap: anywhere; }
+.tk-result-act { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin-top: var(--sp-2); }
+.tk-row-act { display: flex; flex-wrap: wrap; gap: 6px; }
+
+@media (max-width: 900px) { .tk-cols { grid-template-columns: 1fr; } }
+/* Màn hẹp: ô đếm chỉ còn biểu tượng + số (vạch nhỏ ẩn) để thanh trên không tràn. */
+@media (max-width: 560px) { .tk-pill { padding: 0 10px; gap: 6px; } .tk-pill-bar { display: none; } }

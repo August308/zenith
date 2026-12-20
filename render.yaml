@@ -106,6 +106,16 @@ services:
       # (mặc định cả khi không đặt biến này); đổi thành "true" trên trang Environment rồi Save là bật lại, không cần sửa mã.
       - key: Features__Gamification
         value: "false"
+      # 🆕 (2026-12-17, đợt 55) Ví token: hạn mức miễn phí mỗi người (phiên 4 giờ + tuần). Đổi số trên trang Environment.
+      - key: Tokens__WindowTokens
+        value: "100000"
+      - key: Tokens__WeekTokens
+        value: "500000"
+      # Khoá VNPay sandbox — August tự điền trên trang Environment (để trống = thanh toán mô phỏng). KHÔNG ghi vào tệp này.
+      - key: Vnpay__TmnCode
+        sync: false
+      - key: Vnpay__HashSecret
+        sync: false
 
       # ── Lưu trữ ─────────────────────────────────────────────────────────────────────────────────────────────────
       - key: Cloudinary__CloudName

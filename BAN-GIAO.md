@@ -2401,6 +2401,70 @@ tạo quiz từ tài liệu mẫu, bộ cũ một-quiz gieo lại ngay) · `chec
 `HoiQuyDot47Tests.cs`, `HUONG-DAN-DEPLOY-RENDER.md`, `BAN-GIAO.md`, `DAY-LEN-GITHUB.cmd` (sửa lỗi cắt cụt do chính Claude gây ra
 ngày 30/11 + chặn chạy khi tiến trình test khác còn giữ DLL).
 
+### 6zd.19 🆕 Đợt 55 — VÍ TOKEN: hạn mức miễn phí theo phiên 4 giờ + tuần, nạp token qua VNPay (17/12)
+
+**Yêu cầu (thầy, sau buổi báo cáo lại 17/12):** giới hạn token bằng tiền — dùng hết thì phải nạp để dùng tiếp, có bộ đếm cho
+người dùng thấy còn bao nhiêu. August chọn: nạp qua **VNPay sandbox**; hạn mức miễn phí **giống Claude** — phiên 4 giờ tự hồi
++ hạn mức tuần, hết tuần là hết; **mọi** lượt gọi AI đều trừ, kể cả xử lý tài liệu tải lên.
+
+**Luật (hàm thuần `Application/Features/Tokens/TokenBudget.cs`, thời gian là tham số):**
+- Phiên `Tokens:WindowHours` (4) giờ bắt đầu ở lượt AI đầu tiên, `Tokens:WindowTokens` (100.000) token; tuần hồi 00:00 thứ Hai
+  giờ VN, `Tokens:WeekTokens` (500.000). Miễn phí còn = min(còn phiên, còn tuần).
+- Trừ **miễn phí trước, token nạp sau**. Token nạp không hết hạn, không bao giờ âm.
+- Số token chỉ biết SAU khi mô hình trả lời ⇒ phải còn ≥ `Tokens:MinToStart` (2.000) mới bắt đầu được một lượt; phần vượt của
+  lượt cuối cộng vào bộ đếm phiên/tuần (vượt trần), "xoá nợ" đúng lúc hồi.
+- Chặn vì tầng nào: tầng ít chỗ hơn; bằng nhau ⇒ nói "tuần" (tin nặng hơn).
+
+**Đo token thật:** `GeminiAiService` đọc khối `usage` của OpenRouter (phản hồi thường + khung SSE cuối của luồng; OpenRouter
+luôn gửi, không cần tham số) rồi báo `IAiUsageRecorder`. Không có `usage` (luồng đứt, người dùng đóng tab) ⇒ ƯỚC LƯỢNG ~3 ký tự
+/token, dòng nhật ký đánh dấu "ước lượng". Chế độ JSON: báo NGAY khi có phản hồi, trước bước kiểm JSON — lần thử hỏng rồi gọi lại
+vẫn bị tính tiền. Embedding/rerank của Cohere không tính (đơn vị khác, rất rẻ).
+
+**Ai trả:** `AiBilling` (AsyncLocal) — `ZenithControllerBase` đặt người trả = người đang đăng nhập (Admin không có ⇒ không đếm),
+mã chức năng = tên controller; `DocumentProcessingJob` đặt chủ tài liệu (tài liệu của Admin không đếm). ⚠️ `AiBilling.Begin`
+phải gọi TRỰC TIẾP trong hàm có `await next()`/thân job: AsyncLocal đặt trong một hàm async con KHÔNG chảy ngược ra ngoài
+(`Dot55TokenTests.AiBilling_DatTrongHamAsyncCon_KhongChayNguocRaNgoai` giữ điều này). `TokenUsageRecorder` (singleton) ghi sổ
+bằng phạm vi DI riêng — không đụng DbContext đang dở việc của handler; không bao giờ ném.
+
+**Cổng:** `ZenithControllerBase` kiểm ví cho mọi action mang `[EnableRateLimiting("ai")]`, TRƯỚC hạn mức lượt/ngày (bị chặn vì
+hết token thì không bị trừ thêm lượt). Bị chặn ⇒ 429 + JSON `tokens:true` + tiêu đề `X-Zenith-Tokens: blocked` (AJAX), hoặc
+quay lại trang trước + TempData (form). `zenithFetch` thấy tiêu đề ⇒ ô đếm tự mở. Job tài liệu hỏi ví trước MỖI lượt AI (mỗi
+lần một phạm vi DI — các lô ngữ cảnh chạy song song): hết token ⇒ bỏ phần làm giàu (ngữ cảnh đoạn, mô tả hình, tóm tắt AI),
+tài liệu vẫn Ready và nói rõ lý do.
+
+**Lưu trữ (migration `Dot55ViToken` — August sinh bằng `TAO-MIGRATION-THAT.cmd`):** `TokenWallets` (Id = mã người dùng ⇒ mỗi
+người một ví do khoá chính bảo đảm; `Version` là token đồng thời), `TokenUsageLogs` (mỗi lượt gọi mô hình một dòng — bảng riêng
+vì UserActivityLogs được đếm ở chuỗi ngày học/giờ học hiệu quả), `TokenTopUpOrders` (`TxnRef` duy nhất; `Status` là token
+đồng thời ⇒ IPN và trang quay về tới cùng lúc vẫn chỉ cộng MỘT lần).
+
+**VNPay 2.1.0 (`VnPay.cs`, thuần):** ký HMAC-SHA512 trên các trường `vnp_*` sắp ordinal, mã hoá kiểu `WebUtility.UrlEncode` —
+chữ ký đối chiếu ĐỘC LẬP bằng Python trong test. Luồng: POST `/token/buy` (CSRF) → đơn chờ → chuyển sang VNPay →
+GET `/token/vnpay-ipn` (máy chủ VNPay gọi; chữ ký → đơn → số tiền → trạng thái → cộng; trả `RspCode`) và GET
+`/token/vnpay-return` (trình duyệt quay về). Hai action này **vô danh có chủ ý** (IPN không cookie; quay về là điều hướng khác
+trang nên cookie SameSite=Strict không đi kèm) — đã thêm vào danh sách duyệt của `PhanQuyenTests`. Trang quay về cũng cộng
+nếu IPN chưa tới (`Vnpay:CreditOnReturn`, mặc định true — localhost không bao giờ nhận được IPN); cùng luật với IPN.
+CSP `form-action` thêm đúng gốc https của cổng đang cấu hình. Chưa có khoá ⇒ **thanh toán mô phỏng** (ghi rõ trên trang;
+tắt bằng `Tokens:AllowSimulated=false`).
+
+**Giao diện:** ô đếm trên thanh trên (số "còn dùng được ngay" + vạch miễn phí còn của phiên; bấm mở bảng phiên/tuần/token nạp,
+giờ hồi, nút nạp; nạp số SAU khi trang hiện, không thêm truy vấn vào khung trang); trang `/token` (bốn ô số, dùng vào việc gì
+7 ngày, cách trừ, ba gói, lịch sử nạp); trang kết quả + trang mô phỏng; Quản trị → Token (tổng hệ thống, IPN URL để khai,
+tặng token theo email, "Hết phiên"/"Đặt lại" để trình diễn). Mục "Token của bạn" trong MENU. `sw.js` v46.
+
+**Lỗi bắt được khi test (sửa trước khi giao):** IPN trả `Json(new { RspCode })` ⇒ MVC đổi thành `rspCode` — VNPay sẽ không nhận
+ra câu trả lời và gọi lại 10 lần. Nay serialize tay, giữ đúng `RspCode`/`Message`.
+
+**Đã kiểm:** build sạch; **2.191 + 197** test (thêm 58 + 31); `smoke_test.py` (thêm khối ví token: trạng thái, nạp mô phỏng
+trọn luồng, IPN vô danh) xanh trên máy thử; `check_all` sạch; duyệt trình duyệt sáng/tối 1440/390: ô đếm, bảng, trang /token,
+chat trừ token rồi ô đổi số (45k → 38k), hết phiên ⇒ chat bị chặn + bảng tự mở, nạp mô phỏng ⇒ dùng tiếp, trang quản trị.
+
+**55.1 (20/12):** email cấp merchant thử nghiệm ghi cổng `https://sandbox.vnpaytest.vn/paymentv2/vpcpay.html`, không phải `sandbox.vnpayment.vn` như tài liệu cũ ⇒ đổi `VnPayConfig.SandboxUrl` (mặc định) + `appsettings.Example.json`; CSP `form-action` tự theo gốc mới. Không IPN (chưa khai được trong trang merchant) thì trang quay về vẫn cộng token (`Vnpay:CreditOnReturn`), nên demo không phụ thuộc IPN.
+
+**August phải làm:** (1) `TAO-MIGRATION-THAT.cmd` (sinh `Dot55ViToken` + database update + test) ⇒ (2) `KIEM-TRA-THAT.cmd` ⇒
+(3) `DAY-LEN-GITHUB.cmd`. Render tự áp migration lúc khởi động (`Database:AutoMigrate`). Muốn VNPay thật: đăng ký sandbox
+môi trường Test của VNPay (August đã có email cấp merchant ngày 13/12), đặt `Vnpay__TmnCode` + `Vnpay__HashSecret` trên Render, khai IPN URL
+`https://zenith-fnon.onrender.com/token/vnpay-ipn` ở trang quản lý merchant sandbox.
+
 ### 6zd.18 🆕 Đợt 54 — ẨN NHÓM GAME / ĐỘNG LỰC bằng công tắc cấu hình (13/12)
 
 **Yêu cầu của August:** "mấy cái ngoài chức năng chính thì ẩn đi". Chọn ẩn nhóm **game và động lực**: XP/cấp độ, huy hiệu,
@@ -3564,6 +3628,7 @@ Sau khi đổi CSS/JS nhớ **Ctrl + Shift + R** một lần (service worker gi�
 | 53.5 | **Dọn link chết** trước khi kho để công khai: README bỏ 6 link tới `TINH-NANG.md`, `SETUP.md`, `HUONG-DAN-DEPLOY-RENDER.md` (August đã xoá 10/12), trỏ sang `appsettings.Example.json` / `render.yaml` / `BAN-GIAO.md`; sửa chú thích trong `Dockerfile`, `render.yaml`. Không đổi mã |
 | 54 | **Ẩn nhóm game/động lực bằng công tắc** `Features:Gamification` (mặc định tắt): trang + hub 404, job thử thách gỡ lịch, menu/⌘K/XP/huy hiệu/thử thách/cột XP ẩn, danh sách quiz bỏ bài thử thách; 18 + 20 test mới, hai ứng dụng thử (tắt/bật). Không migration. Xem 6zd.18 |
 | 54.2 | **CI đỏ ở commit đợt 54 nên Render chưa deploy:** `smoke_test.py` của job docker còn đòi 200 cho ba trang game, nay kiểm 404 khi tắt / 200 khi bật (`ZENITH_NHOM_GAME=1`). Xem 6zd.18 |
+| 55 | **Ví token** (mục 6zd.19): hạn mức miễn phí phiên 4 giờ + tuần, trừ token thật OpenRouter báo về cho mọi lượt AI (kể cả xử lý tài liệu), nạp qua VNPay sandbox (IPN + trang quay về, chữ ký HMAC-SHA512, cộng một lần) hoặc mô phỏng khi chưa có khoá; ô đếm trên thanh trên, trang /token, Quản trị → Token. Migration `Dot55ViToken`. +58 + 31 test |
 | 54.1 | **Rà lỗi đợt 54:** bài thử thách còn lộ ở chuông (kể cả khi bật: thử thách hết hạn thành "quiz chưa làm"; 10 bài thử thách đẩy mất quiz thật), con số đếm Tổng quan/Hồ sơ, ⌘K, bộ chọn Lịch học/Lịch ôn thi/Ngân hàng/Khoá học; chữ XP ở thông báo làm lại và chế độ trình diễn. Một luật chung `DailyChallengeRules.HiddenFromLists`; 9 + 10 test mới (viết đỏ trước). Không migration. Xem 6zd.18 |
 | 32 | **Giao diện Aurora + tối ưu hiệu năng**: nền quầng tĩnh, bề mặt hơi trong, một gradient thương hiệu cho điểm nhấn, thang chữ mới, thẻ nổi bật viền gradient · quầng sáng theo chuột, gợn sóng khi bấm · nền sao canvas → CSS (Tổng quan ~30 → ~40 khung/giây khi CPU chậm 4×), chỉ hoạt cảnh transform/opacity, luồng chính giảm 10–49% (Tổng quan ≈ ngang) · máy chủ nén CSS/JS + cache dài hạn (~460 → ~120 KB lần đầu). Không migration. Chưa có `dotnet build` thật |
 | 18 | **21 lỗi từ ba lượt soi độc lập** — không thêm tính năng. Kế hoạch ôn tập chưa bao giờ chạy đúng · hai màn hình nói hai con số · ô tìm kiếm tài liệu làm mất cả danh sách · mọi lỗi 500 nền báo thành "lỗi kết nối" · 5 nơi vi phạm luật cận trên · lỗi tương phản màu đo được · **4 lỗi do chính đợt 17 tạo ra**, 2 lỗi do chính đợt 18 tạo ra |

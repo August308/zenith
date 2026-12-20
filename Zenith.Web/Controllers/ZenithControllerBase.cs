@@ -97,6 +97,32 @@ public abstract class ZenithControllerBase : Controller
             //
             // Admin không bị đếm: họ là người vận hành (sinh đề cho cả khoá, chạy bộ đánh giá),
             // và hạn mức này sinh ra để chặn lạm dụng từ tài khoản thường.
+            // 🆕 (2026-12-17, đợt 55) NGƯỜI TRẢ TOKEN cho mọi lượt AI trong request này — xem AiBilling. Đặt ở đây (trước
+            // mọi "await next()" bên dưới) chứ không trong một hàm phụ: AsyncLocal đặt trong hàm async được await thì
+            // không chảy ngược ra ngoài. Admin không có người trả ⇒ không bị đếm, cùng luật với hạn mức AI theo ngày.
+            // Mã chức năng = tên controller ("Chat", "Quiz"…) — nhãn tiếng Việt ở TokenCatalog.FeatureLabel.
+            var laAdmin = user?.Role == Zenith.Domain.Enums.UserRole.Admin;
+            using var _nguoiTraToken = user != null && !laAdmin
+                ? Zenith.Application.Common.AiBilling.Begin(userId,
+                    context.ActionDescriptor.RouteValues.TryGetValue("controller", out var tenController) ? tenController ?? "" : "")
+                : null;
+
+            // 🆕 (2026-12-17, đợt 55) CỔNG VÍ TOKEN — kiểm TRƯỚC hạn mức lượt theo ngày: bị chặn vì hết token thì không
+            // được trừ thêm một lượt trong ngày cho một việc không hề chạy.
+            if (user != null && !laAdmin && LaActionGoiAi(context)
+                && HttpContext.RequestServices.GetService(typeof(Zenith.Application.Features.Tokens.TokenService))
+                    is Zenith.Application.Features.Tokens.TokenService viToken)
+            {
+                var bayGio = DateTime.UtcNow;
+                var anh = await viToken.GetSnapshotAsync(userId, bayGio, HttpContext.RequestAborted);
+                if (!anh.CanStart)
+                {
+                    context.Result = TuChoiVuotHanMuc(Zenith.Application.Features.Tokens.TokenCatalog.BlockedMessage(anh, bayGio),
+                        hetToken: true);
+                    return;
+                }
+            }
+
             if (user != null && user.Role != Zenith.Domain.Enums.UserRole.Admin && LaActionGoiAi(context))
             {
                 var hanMuc = HttpContext.RequestServices.GetService(typeof(Zenith.Application.Common.AiDailyQuota))
@@ -157,16 +183,23 @@ public abstract class ZenithControllerBase : Controller
     ///   • form thường: quay lại trang trước với dải thông báo đỏ. Trả 429 trần cho một cú bấm
     ///     nút "Tạo quiz" là đưa người dùng tới một trang trắng không lối về.
     /// </summary>
-    private IActionResult TuChoiVuotHanMuc(string thongBao)
+    /// <param name="hetToken">
+    /// 🆕 (2026-12-17, đợt 55) Bị chặn vì hết token (không phải vì hạn mức lượt). Vẫn trả 429 — mọi nơi gọi AJAX đã biết
+    /// đọc "message" của mã này và hiện ra — kèm cờ "tokens" và tiêu đề X-Zenith-Tokens để ô đếm token trên thanh trên
+    /// tự mở ra chỉ đường nạp thêm, ở bất kỳ màn hình nào bị chặn.
+    /// </param>
+    private IActionResult TuChoiVuotHanMuc(string thongBao, bool hetToken = false)
     {
         var laGoiNen = Request.PrefersNonHtml();
+        if (hetToken) Response.Headers["X-Zenith-Tokens"] = "blocked";
         if (laGoiNen)
-            return new JsonResult(new { success = false, quota = true, message = thongBao })
+            return new JsonResult(new { success = false, quota = true, tokens = hetToken, topUpUrl = hetToken ? "/token" : null, message = thongBao })
             {
                 StatusCode = StatusCodes.Status429TooManyRequests
             };
 
         TempData["Error"] = thongBao;
+        if (hetToken) TempData["TokenBlocked"] = "1";
 
         // Referer do trình duyệt gửi nên phải kiểm là đường dẫn NỘI BỘ trước khi chuyển hướng —
         // nếu không đây là một open redirect. Chỉ lấy phần đường dẫn + truy vấn, bỏ tên miền.

@@ -19,6 +19,9 @@ public class PhanQuyenTests
     {
         "Auth.ForgotPassword", "Auth.Login", "Auth.Logout", "Auth.Register", "Auth.ResetPassword",
         "Home.Error", "Home.Index", "Home.Privacy", "Home.Status",
+        // 🆕 (2026-12-17, đợt 55) VNPay: IPN do máy chủ VNPay gọi (không cookie); trang quay về là điều hướng khác trang nên
+        // cookie SameSite=Strict không đi kèm. Cả hai chỉ tin chữ ký HMAC — xem TokenController.
+        "Token.VnPayIpn", "Token.VnPayReturn",
     };
 
     private readonly UngDungFixture _app;

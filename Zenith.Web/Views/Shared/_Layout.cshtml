@@ -64,6 +64,10 @@
     // trang chủ) hay gõ sai đường dẫn đều bị đá sang Đăng nhập sau một giây. Phát hiện khi mở bản Render thật (01/11).
     // Mọi phần cần đăng nhập (điều hướng, chuông, tài khoản, trình đơn, bong bóng trợ lý, bảng lệnh) nay chỉ dựng khi daVao.
     var daVao = User.Identity?.IsAuthenticated == true;
+    // 🆕 (2026-12-17, đợt 55) Ô đếm token: chỉ cho người bị đếm (Admin không bị giới hạn nên không cần ô này). Lượt vừa bị
+    // chặn vì hết token (form thường, ZenithControllerBase đặt TempData) ⇒ ô tự mở ra chỉ đường nạp thêm.
+    var oDemToken = daVao && ViewBag.IsAdmin != true;
+    var tokenVuaChan = Convert.ToString(TempData["TokenBlocked"]) == "1";
 }
 
 <div class="layout">
@@ -137,6 +141,37 @@
             <button type="button" class="td-search" data-act="openSearch" aria-label="Mở bảng lệnh">
                 @Icon.Show("search") <span>Tìm hoặc gõ lệnh…</span> <kbd>⌘K</kbd>
             </button>
+            @* 🆕 (2026-12-17, đợt 55) Ô ĐẾM TOKEN. Số do /token/status trả về, nạp SAU khi trang hiện (zenith.js mục F) — không
+               thêm truy vấn nào vào khung trang mà mọi trang phải chờ. Bấm mở bảng: phiên, tuần, token nạp, giờ hồi, nút nạp. *@
+            @if (oDemToken)
+            {
+            <div class="tk-wrap">
+                <button type="button" class="tk-pill" id="tk-pill" aria-haspopup="true" aria-expanded="false" aria-controls="tk-pop"
+                        data-open="@(tokenVuaChan ? "1" : "0")" aria-label="Token còn dùng được">
+                    <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="6"/><path d="M18.09 10.37A6 6 0 1 1 10.34 18"/><path d="M7 6h1v4"/><path d="m16.71 13.88.7.71-2.82 2.82"/></svg>
+                    <span class="tk-pill-num" id="tk-pill-num">…</span>
+                    <i class="tk-pill-bar" aria-hidden="true"><b id="tk-pill-bar"></b></i>
+                </button>
+                <section class="tk-pop" id="tk-pop" hidden aria-label="Token của bạn">
+                    <header><b>Token</b><a href="/token">Chi tiết</a></header>
+                    <p class="tk-pop-msg" id="tk-pop-msg" hidden></p>
+                    <div class="tk-pop-row">
+                        <span>Phiên <span id="tk-pop-hours">4</span> giờ</span><b class="td-num" id="tk-pop-window">—</b>
+                        <div class="td-bar tk-bar"><i id="tk-pop-window-bar"></i></div>
+                        <small id="tk-pop-window-reset"></small>
+                    </div>
+                    <div class="tk-pop-row">
+                        <span>Tuần này</span><b class="td-num" id="tk-pop-week">—</b>
+                        <div class="td-bar tk-bar"><i id="tk-pop-week-bar"></i></div>
+                        <small id="tk-pop-week-reset"></small>
+                    </div>
+                    <div class="tk-pop-row is-paid">
+                        <span>Token đã nạp</span><b class="td-num" id="tk-pop-paid">—</b>
+                    </div>
+                    <a class="btn btn-primary btn-sm tk-pop-buy" href="/token#nap">Nạp thêm token</a>
+                </section>
+            </div>
+            }
             @* 🆕 (2026-09-11, đợt 9) CHUÔNG THÔNG BÁO. Danh sách do /notification/list tính tại
                chỗ từ dữ liệu thật (thẻ đến hạn, thử thách, tài liệu, quiz chưa làm) — xem
                NotificationRules. "Đã đọc" nhớ ở trình duyệt theo Id thông báo. *@
@@ -232,6 +267,8 @@
                     <li><a href="/course" data-page="course">Khoá học <small>/09</small></a></li>
                     <li><a href="/reminder" data-page="reminder">Lịch học <small>/10</small></a></li>
                     <li><a href="/exam" data-page="exam">Ca thi <small>/11</small></a></li>
+                    @* 🆕 (2026-12-17, đợt 55) Ví token — lối vào thứ hai, cạnh ô đếm trên thanh trên (người dùng bàn phím, MENU trên điện thoại). *@
+                    <li><a href="/token" data-page="token">Token của bạn <small>/T</small></a></li>
                     @* 🔧 (2026-12-13, đợt 54) Ba trang của nhóm game chỉ có lối vào khi nhóm bật; tắt thì chính các trang trả 404. *@
                     @if (TinhNang.Gamification)
                     {

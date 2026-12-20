@@ -60,6 +60,11 @@ public class AppDbContext : DbContext
     // 🆕 (2026-10-26, đợt 29) Hồ sơ điểm yếu — vòng chữa.
     public DbSet<WeaknessCase> WeaknessCases { get; set; }
 
+    // 🆕 (2026-12-17, đợt 55) Ví token + nhật ký tính token + đơn nạp (VNPay / mô phỏng / Admin tặng).
+    public DbSet<TokenWallet> TokenWallets { get; set; }
+    public DbSet<TokenUsageLog> TokenUsageLogs { get; set; }
+    public DbSet<TokenTopUpOrder> TokenTopUpOrders { get; set; }
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         // Apply tất cả configurations từ thư mục Configurations/

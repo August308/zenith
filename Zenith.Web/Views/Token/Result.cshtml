@@ -1,0 +1,30 @@
+@model Zenith.Web.Controllers.TokenController.ResultModel
+@using Zenith.Application.Features.Tokens
+@{
+    ViewData["Title"] = Model.Title;
+    var o = Model.Order;
+}
+@* 🆕 (2026-12-17, đợt 55) Kết quả một lượt nạp. Trang này có thể mở khi CHƯA đăng nhập (quay về từ VNPay không mang cookie
+   SameSite=Strict — xem TokenController) nên chỉ hiện thông tin của chính đơn, không hiện gì của tài khoản. *@
+<section class="td-panel tk-result @(Model.Success ? "is-ok" : "is-bad")" aria-labelledby="tk-result-title">
+    <span class="tk-result-ic" aria-hidden="true">@Icon.Show(Model.Success ? "check" : "alert")</span>
+    <h1 class="td-h2" id="tk-result-title">@Model.Title</h1>
+    <p>@Model.Message</p>
+    @if (Model.Simulated)
+    {
+        <p class="td-muted-note">Đây là thanh toán MÔ PHỎNG — không có tiền thật nào được chuyển.</p>
+    }
+    @if (o != null)
+    {
+        <dl class="tk-receipt">
+            <div><dt>Mã đơn</dt><dd><code>@o.TxnRef</code></dd></div>
+            <div><dt>Gói</dt><dd>@o.PackageName</dd></div>
+            @if (o.AmountVnd > 0) { <div><dt>Số tiền</dt><dd class="td-num">@TokenCatalog.Money(o.AmountVnd)</dd></div> }
+            <div><dt>Token</dt><dd class="td-num">@TokenCatalog.Number(o.Tokens)</dd></div>
+        </dl>
+    }
+    <div class="tk-result-act">
+        <a class="btn btn-primary btn-sm" href="/token">@Icon.Show("arrow-right") Về trang Token của bạn</a>
+        <a class="btn btn-secondary btn-sm" href="/chat">@Icon.Show("chat") Hỏi tài liệu</a>
+    </div>
+</section>

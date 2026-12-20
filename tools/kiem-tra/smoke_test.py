@@ -17,6 +17,7 @@
 #
 # Cách dùng:  python3 tools/kiem-tra/smoke_test.py http://localhost:8080 [email-admin] [mật-khẩu-admin]
 # ══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+import json
 import os
 import re
 import sys
@@ -132,7 +133,7 @@ print("== các trang của sinh viên (dữ liệu trống)")
 # được kiểm riêng ngay bên dưới, theo đúng trạng thái công tắc.
 for duong in ["/dashboard", "/document", "/quiz", "/flashcard", "/flashcard/review", "/chat", "/analysis",
               "/profile", "/reminder", "/course", "/report", "/tutor", "/tutor/due",
-              "/exam", "/support"]:
+              "/exam", "/support", "/token"]:
     ma, tieu, _ = sv.goi(duong)
     # 302 chấp nhận được với vài trang khi chưa có dữ liệu (ví dụ ôn thẻ khi chưa có thẻ ⇒ về danh sách thẻ),
     # miễn KHÔNG phải bị đá về trang đăng nhập.
@@ -152,6 +153,32 @@ kiem("/notification/list (JSON)", ma)
 ma, _, _ = sv.goi("/admin")
 kiem("/admin với tài khoản sinh viên ⇒ 404 (cố ý giấu)", ma, (404,))
 
+# 🆕 (2026-12-17, đợt 55) Ví token trên SQL Server THẬT (test tích hợp chạy SQLite): bảng mới có mặt (migration đã áp),
+# token đồng thời (Version, Status) ghi được, và trọn luồng nạp mô phỏng — image CI không có khoá VNPay.
+print("== ví token")
+ma, _, than = sv.goi("/token/status", cho_json=True)
+kiem("/token/status (JSON)", ma)
+try:
+    trang_thai = json.loads(than)
+    kiem("/token/status: người mới bắt đầu được lượt AI", 200 if trang_thai.get("canStart") else 0)
+except Exception:
+    kiem("/token/status trả JSON hợp lệ", 0)
+ma, _, html = sv.goi("/token")
+ma, tieu, _ = sv.goi("/token/buy", {"__RequestVerificationToken": token(html) or "", "package": "nho"})
+vi_tri = tieu.get("Location", "") if ma == 302 else ""
+kiem("POST /token/buy ⇒ 302 sang trang thanh toán mô phỏng", 302 if vi_tri.startswith("/token/simulate/") else ma, (302,))
+if vi_tri.startswith("/token/simulate/"):
+    ma, _, html = sv.goi(vi_tri)
+    ma, tieu, _ = sv.goi(vi_tri, {"__RequestVerificationToken": token(html) or "", "choice": "pay"})
+    kiem("POST xác nhận thanh toán mô phỏng ⇒ 302", ma, (302,))
+    ma, _, than = sv.goi("/token/status", cho_json=True)
+    try:
+        kiem("Sau khi nạp gói nhỏ: token đã nạp = 200.000", 200 if json.loads(than).get("paid") == 200000 else 0)
+    except Exception:
+        kiem("/token/status sau khi nạp trả JSON hợp lệ", 0)
+ma, _, than = sv.goi("/token/vnpay-ipn", cho_json=True)
+kiem("/token/vnpay-ipn không đăng nhập vẫn trả lời (chưa cấu hình ⇒ RspCode 99)", 200 if '"RspCode":"99"' in than else ma)
+
 # ── 4. Admin ────────────────────────────────────────────────────────────────────────────────────────────────────────
 if ADMIN_EMAIL and ADMIN_MK:
     print("== đăng nhập Admin (do AdminSeeder tạo lúc khởi động)")
@@ -160,7 +187,7 @@ if ADMIN_EMAIL and ADMIN_MK:
     ma, tieu, html = ad.goi("/auth/login", {"__RequestVerificationToken": token(html) or "", "Email": ADMIN_EMAIL, "Password": ADMIN_MK})
     kiem("POST /auth/login (Admin) ⇒ 302", ma, (302,))
     if ma == 302:
-        for duong in ["/admin", "/admin/course", "/admin/exams", "/admin/bank", "/admin/eval", "/admin/support", "/demo"]:
+        for duong in ["/admin", "/admin/course", "/admin/exams", "/admin/bank", "/admin/eval", "/admin/support", "/admin/tokens", "/demo"]:
             ma, _, _ = ad.goi(duong)
             kiem(duong, ma, (200, 302))
 

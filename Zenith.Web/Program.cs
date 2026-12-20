@@ -462,6 +462,23 @@ builder.Services.AddSingleton(new Zenith.Application.Common.AiDailyQuota(
     Zenith.Application.Common.AiQuotaRules.ResolveLimit(builder.Configuration["Ai:DailyQuotaPerUser"]),
     Zenith.Application.Common.AiQuotaRules.ResolveGlobalLimit(builder.Configuration["Ai:GlobalDailyQuota"])));
 
+// 🆕 (2026-12-17, đợt 55) VÍ TOKEN — hạn mức miễn phí theo phiên 4 giờ + theo tuần, token nạp qua VNPay (xem TokenBudget).
+// Cấu hình "Tokens:*" và "Vnpay:*" (xem appsettings.Example.json). Thiếu khoá VNPay ⇒ trang nạp chạy thanh toán mô phỏng,
+// trừ khi "Tokens:AllowSimulated" = false. TokenUsageRecorder là singleton: nó chỉ giữ IServiceScopeFactory và mở phạm vi
+// riêng mỗi lần ghi sổ (xem chú thích lớp đó).
+builder.Services.AddSingleton(new Zenith.Application.Features.Tokens.TokenSettings(
+    Zenith.Application.Features.Tokens.TokenLimits.FromConfig(
+        builder.Configuration["Tokens:WindowTokens"], builder.Configuration["Tokens:WeekTokens"],
+        builder.Configuration["Tokens:WindowHours"], builder.Configuration["Tokens:MinToStart"]),
+    Zenith.Application.Features.Tokens.TokenCatalog.ParsePackages(builder.Configuration["Tokens:Packages"]),
+    !bool.TryParse(builder.Configuration["Tokens:AllowSimulated"], out var choMoPhong) || choMoPhong));
+builder.Services.AddSingleton(Zenith.Application.Features.Tokens.VnPayConfig.FromConfig(
+    builder.Configuration["Vnpay:TmnCode"], builder.Configuration["Vnpay:HashSecret"],
+    builder.Configuration["Vnpay:PaymentUrl"], builder.Configuration["Vnpay:ReturnUrl"]));
+builder.Services.AddScoped<Zenith.Application.Features.Tokens.TokenService>();
+builder.Services.AddSingleton<Zenith.Application.Common.Interfaces.IAiUsageRecorder,
+    Zenith.Infrastructure.Services.Tokens.TokenUsageRecorder>();
+
 // 🆕 (2026-12-10, đợt 52) Cổng phân loại tin nhắn chat (mô hình tự huấn luyện, xem tools/ml/phan-loai-tin-nhan).
 // Singleton: mô hình ~660 KB nạp một lần, chế độ đổi được lúc chạy từ trang Quản trị. "Chat:IntentFilter:Mode" trống
 // ⇒ Shadow (chỉ ghi nhận, không chặn). Hai handler chat nhận cổng qua tham số tuỳ chọn của constructor.

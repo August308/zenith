@@ -49,6 +49,17 @@ async function zenithFetch(url, options = {}) {
         throw new Error('Phiên đăng nhập đã hết hạn');
     }
 
+    // 🆕 (2026-12-17, đợt 55) Báo cho ô đếm token (mục F) sau mỗi lời gọi CÓ THAY ĐỔI: lượt AI vừa chạy thì số token đã
+    // đổi; bị chặn vì hết token (tiêu đề X-Zenith-Tokens) thì ô tự mở ra chỉ đường nạp. Một chỗ này phủ mọi màn hình gọi
+    // AI bằng zenithFetch — không phải sửa từng nơi gọi. Bỏ qua chính các lời gọi của /token để không tự gọi vòng.
+    if (method !== 'GET' && method !== 'HEAD' && !String(url).startsWith('/token')) {
+        try {
+            document.dispatchEvent(new CustomEvent('zenith:after-post', {
+                detail: { blocked: res.headers.get('X-Zenith-Tokens') === 'blocked' }
+            }));
+        } catch (e) { /* trình duyệt quá cũ không có CustomEvent — ô đếm vẫn tự làm mới mỗi phút */ }
+    }
+
     return res;
 }
 
@@ -1421,6 +1432,9 @@ async function sendMessageStreaming(content) {
                         showToast(evt.message || 'Lỗi khi trả lời', 'error');
                         finished = true;
                     } else if (evt.type === 'done') {
+                        // 🆕 (đợt 55) Luồng trả lời trừ token ở CUỐI luồng (khung usage tới sau cùng) — làm mới ô đếm lúc này,
+                        // không phải lúc gửi câu hỏi.
+                        document.dispatchEvent(new Event('zenith:tokens-changed'));
                         if (evt.saved === false) {
                             showToast('Câu trả lời đã hiện nhưng có thể chưa lưu vào lịch sử', 'warning', 5000);
                         }
@@ -2787,3 +2801,90 @@ document.addEventListener('input', function (e) {
         if (t) t.value = el.value;
     }
 });
+
+// ─────────────────────────────────────────────────────────────
+// F. 🆕 (2026-12-17, đợt 55) Ô ĐẾM TOKEN TRÊN THANH TRÊN
+// ─────────────────────────────────────────────────────────────
+/**
+ * Số liệu lấy từ /token/status SAU khi trang hiện (khung trang không chờ thêm truy vấn nào). Làm mới khi: mở bảng, vừa có
+ * một lời gọi thay đổi dữ liệu (sự kiện zenith:after-post từ zenithFetch), luồng chat vừa xong (zenith:tokens-changed),
+ * quay lại tab, và mỗi phút khi tab đang mở. Bị chặn vì hết token ⇒ bảng tự mở với lời giải thích + nút nạp.
+ * Ngưỡng màu khớp Razor của trang /token: vàng khi miễn phí còn ≤ 20%, đỏ khi không bắt đầu được lượt AI nào.
+ */
+(function oDemToken() {
+    const pill = document.getElementById('tk-pill');
+    const pop = document.getElementById('tk-pop');
+    if (!pill || !pop) return;
+    const el = id => document.getElementById(id);
+    let dangTai = false;
+    let henGio = null;
+
+    function datThanh(i, phanTram) {
+        if (!i) return;
+        const p = Math.min(100, Math.max(0, phanTram || 0));
+        i.style.width = p + '%';
+        i.parentElement.classList.toggle('is-bad', p >= 100);
+        i.parentElement.classList.toggle('is-warn', p >= 80 && p < 100);
+    }
+
+    function ve(s) {
+        if (!s || s.exempt) { pill.closest('.tk-wrap').hidden = true; return; }
+        el('tk-pill-num').textContent = s.availableText;
+        // Vạch nhỏ = phần miễn phí còn lại của phiên; tuần đã hết thì phần miễn phí cũng hết dù phiên còn.
+        const conMienPhi = s.week.percent >= 100 ? 0 : Math.max(0, 100 - s.window.percent);
+        el('tk-pill-bar').style.width = conMienPhi + '%';
+        pill.classList.toggle('is-bad', !s.canStart);
+        pill.classList.toggle('is-warn', s.canStart && conMienPhi <= 20);
+        pill.setAttribute('aria-label', 'Token còn dùng được ngay: ' + s.text.available);
+        pill.title = 'Còn ' + s.text.available + ' token dùng được ngay';
+        el('tk-pop-hours').textContent = s.window.hours;
+        el('tk-pop-window').textContent = s.text.window;
+        el('tk-pop-week').textContent = s.text.week;
+        el('tk-pop-paid').textContent = s.text.paid;
+        datThanh(el('tk-pop-window-bar'), s.window.percent);
+        datThanh(el('tk-pop-week-bar'), s.week.percent);
+        el('tk-pop-window-reset').textContent = s.window.resets
+            ? 'Hồi lại lúc ' + s.window.resets : 'Phiên mới bắt đầu từ lượt AI tiếp theo';
+        el('tk-pop-week-reset').textContent = 'Hồi lại lúc ' + s.week.resets;
+        const loi = el('tk-pop-msg');
+        loi.textContent = s.message || '';
+        loi.hidden = !s.message;
+    }
+
+    async function tai() {
+        if (dangTai) return;
+        dangTai = true;
+        try {
+            const res = await zenithFetch('/token/status');
+            if (res.ok) ve(await res.json());
+        } catch (e) {
+            // Mạng chập: giữ số đang hiện, lần làm mới sau sẽ sửa.
+        } finally {
+            dangTai = false;
+        }
+    }
+
+    function henTai(ms) { clearTimeout(henGio); henGio = setTimeout(tai, ms); }
+
+    function mo(coMo) {
+        pop.hidden = !coMo;
+        pill.setAttribute('aria-expanded', coMo ? 'true' : 'false');
+        if (coMo) tai();
+    }
+
+    pill.addEventListener('click', e => { e.stopPropagation(); mo(pop.hidden); });
+    document.addEventListener('click', e => { if (!pop.hidden && !e.target.closest('.tk-wrap')) mo(false); });
+    document.addEventListener('keydown', e => {
+        if (e.key === 'Escape' && !pop.hidden) { mo(false); pill.focus(); }
+    });
+    // Lượt AI không streaming đã trừ token TRƯỚC khi máy chủ trả lời, nhưng việc nền (gợi ý câu hỏi tiếp) có thể chạy
+    // ngay sau — chờ một nhịp rồi mới đọc.
+    document.addEventListener('zenith:after-post', e => {
+        if (e.detail && e.detail.blocked) mo(true); else henTai(1200);
+    });
+    document.addEventListener('zenith:tokens-changed', () => henTai(400));
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') henTai(200); });
+    setInterval(() => { if (document.visibilityState === 'visible') tai(); }, 60000);
+
+    tai().then(() => { if (pill.dataset.open === '1') mo(true); });
+})();

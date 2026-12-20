@@ -43,15 +43,22 @@ public class GeminiAiService : IAiService
     private readonly HttpClient _openRouter;
     private readonly HttpClient _cohere;
 
+    /// <summary>
+    /// 🆕 (2026-12-17, đợt 55) Nơi báo số token sau MỖI lượt gọi OpenRouter — ví token trừ theo con số này. Tuỳ chọn
+    /// (null ⇒ không đếm) để công cụ dòng lệnh / bộ đánh giá dựng dịch vụ này mà không cần cả hệ thống ví.
+    /// </summary>
+    private readonly IAiUsageRecorder? _usage;
+
     private string ApiKey       => _config["Gemini:ApiKey"] ?? throw new InvalidOperationException("Gemini:ApiKey missing");
     private string TextModel    => _config["Gemini:TextModel"] ?? "google/gemini-3.5-flash-lite";
     private string CohereApiKey => _config["Cohere:ApiKey"] ?? throw new InvalidOperationException("Cohere:ApiKey missing");
     private string CohereModel  => _config["Cohere:EmbedModel"] ?? "embed-v4.0";
     private int    OutputDim    => int.TryParse(_config["Cohere:OutputDimension"], out var d) ? d : 1024;
 
-    public GeminiAiService(IConfiguration config, ILogger<GeminiAiService> logger, IHttpClientFactory factory)
+    public GeminiAiService(IConfiguration config, ILogger<GeminiAiService> logger, IHttpClientFactory factory,
+        IAiUsageRecorder? usage = null)
     {
-        _config = config; _logger = logger;
+        _config = config; _logger = logger; _usage = usage;
         _openRouter = factory.CreateClient("Gemini"); // BaseAddress = https://openrouter.ai/api/v1/ (xem Program.cs)
         _cohere     = factory.CreateClient("Cohere");  // BaseAddress = https://api.cohere.com/v2/ (xem Program.cs)
     }
@@ -131,20 +138,118 @@ public class GeminiAiService : IAiService
         using var stream = await resp.Content.ReadAsStreamAsync(ct);
         using var reader = new StreamReader(stream);
 
-        while (true)
+        // 🆕 (2026-12-17, đợt 55) Số token của lượt streaming tới trong khung SSE CUỐI (OpenRouter luôn gửi, không cần
+        // tham số). Đếm thêm số ký tự đã nhận để ƯỚC LƯỢNG khi luồng đứt trước khung đó (người dùng đóng tab, mạng rớt):
+        // phần đã sinh vẫn bị nhà cung cấp tính tiền, nên không được thành miễn phí. Ghi sổ trong finally để chạy cả khi
+        // vòng lặp dừng giữa chừng — kể cả khi bên đọc dừng lấy chữ (dispose enumerator).
+        AiUsage? soToken = null;
+        long soKyTuTraLoi = 0;
+        try
         {
-            var line = await reader.ReadLineAsync(ct);
-            if (line == null) break;                       // hết luồng
-            if (!line.StartsWith("data:")) continue;       // bỏ dòng trống / comment giữ kết nối
+            while (true)
+            {
+                var line = await reader.ReadLineAsync(ct);
+                if (line == null) break;                       // hết luồng
+                if (!line.StartsWith("data:")) continue;       // bỏ dòng trống / comment giữ kết nối
 
-            var payload = line[5..].Trim();
-            if (payload.Length == 0) continue;
-            if (payload == "[DONE]") break;
+                var payload = line[5..].Trim();
+                if (payload.Length == 0) continue;
+                if (payload == "[DONE]") break;
 
-            var delta = TryReadDelta(payload);
-            if (!string.IsNullOrEmpty(delta))
-                yield return delta;
+                soToken = TryReadUsage(payload) ?? soToken;
+                var delta = TryReadDelta(payload);
+                if (!string.IsNullOrEmpty(delta))
+                {
+                    soKyTuTraLoi += delta.Length;
+                    yield return delta;
+                }
+            }
         }
+        finally
+        {
+            await GhiSoTokenAsync(soToken ?? UocLuong(DoDaiPrompt(prompt, systemPrompt), soKyTuTraLoi));
+        }
+    }
+
+    /// <summary>
+    /// 🆕 (2026-12-17, đợt 55) Đọc khối "usage" (prompt_tokens, completion_tokens) từ một phản hồi hoặc một khung SSE.
+    /// Không có / hỏng ⇒ null — nơi gọi tự ước lượng, không bao giờ coi là 0 token.
+    /// </summary>
+    private static AiUsage? TryReadUsage(string json)
+    {
+        try
+        {
+            using var doc = JsonDocument.Parse(json);
+            return ReadUsage(doc.RootElement);
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+
+    private static AiUsage? ReadUsage(JsonElement root)
+    {
+        if (root.ValueKind != JsonValueKind.Object
+            || !root.TryGetProperty("usage", out var u) || u.ValueKind != JsonValueKind.Object) return null;
+        static int So(JsonElement e, string ten)
+            => e.TryGetProperty(ten, out var v) && v.ValueKind == JsonValueKind.Number && v.TryGetInt32(out var n) ? Math.Max(0, n) : 0;
+        var vao = So(u, "prompt_tokens");
+        var ra = So(u, "completion_tokens");
+        if (vao + ra == 0)
+        {
+            // Vài nhà cung cấp chỉ báo total_tokens: tính hết vào phần vào cho đủ tổng.
+            var tong = So(u, "total_tokens");
+            if (tong == 0) return null;
+            vao = tong;
+        }
+        return new AiUsage(vao, ra);
+    }
+
+    /// <summary>Ước lượng khi không có số thật — xem TokenBudget.EstimateTokens.</summary>
+    private static AiUsage UocLuong(long kyTuVao, long kyTuRa)
+        => new(Zenith.Application.Features.Tokens.TokenBudget.EstimateTokens(kyTuVao),
+               Zenith.Application.Features.Tokens.TokenBudget.EstimateTokens(kyTuRa), Estimated: true);
+
+    private static long DoDaiPrompt(string prompt, string? systemPrompt) => (prompt?.Length ?? 0) + (systemPrompt?.Length ?? 0);
+
+    /// <summary>Độ dài prompt của một thân yêu cầu (đếm mọi chuỗi trong "messages") — dùng cho ước lượng.</summary>
+    private static long DoDaiPrompt(object body)
+    {
+        try
+        {
+            using var doc = JsonDocument.Parse(JsonSerializer.Serialize(body));
+            if (!doc.RootElement.TryGetProperty("messages", out var ms)) return 0;
+            long tong = 0;
+            void Dem(JsonElement e)
+            {
+                switch (e.ValueKind)
+                {
+                    case JsonValueKind.String: tong += e.GetString()?.Length ?? 0; break;
+                    case JsonValueKind.Array: foreach (var x in e.EnumerateArray()) Dem(x); break;
+                    case JsonValueKind.Object:
+                        foreach (var p in e.EnumerateObject())
+                            // Ảnh gửi dạng data URL base64: mô hình tính ảnh theo ô ảnh chứ không theo ký tự base64 —
+                            // đếm chuỗi đó là ước lượng ra hàng trăm nghìn token cho một hình.
+                            if (p.Name != "image_url") Dem(p.Value);
+                        break;
+                }
+            }
+            Dem(ms);
+            return tong;
+        }
+        catch (Exception)
+        {
+            return 0;
+        }
+    }
+
+    /// <summary>Báo số token cho ví. Hợp đồng IAiUsageRecorder là không ném; bọc thêm một lớp để chắc chắn.</summary>
+    private async Task GhiSoTokenAsync(AiUsage usage)
+    {
+        if (_usage == null || usage.TotalTokens <= 0) return;
+        try { await _usage.RecordAsync(usage); }
+        catch (Exception ex) { _logger.LogWarning(ex, "Không ghi được số token của lượt gọi AI"); }
     }
 
     /// <summary>
@@ -238,6 +343,12 @@ public class GeminiAiService : IAiService
 
                 // 🔧 (2026-09-03) `using`: JsonDocument mượn bộ đệm từ ArrayPool.
                 using var doc = JsonDocument.Parse(json);
+
+                // 🆕 (2026-12-17, đợt 55) Ghi số token NGAY khi có phản hồi thành công — TRƯỚC bước kiểm JSON bên dưới.
+                // Lần thử bị trả JSON hỏng rồi phải gọi lại vẫn bị nhà cung cấp tính tiền; ghi sau bước kiểm thì ba lần
+                // thử chỉ được tính một.
+                await GhiSoTokenAsync(ReadUsage(doc.RootElement) ?? UocLuong(DoDaiPrompt(body), json.Length));
+
                 var text = doc.RootElement
                     .GetProperty("choices")[0]
                     .GetProperty("message")

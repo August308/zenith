@@ -40,6 +40,9 @@ public class UnitOfWork : IUnitOfWork
     private IRepository<Domain.Entities.ExamSession>? _examSessions;
     private IRepository<Domain.Entities.ExamSubmission>? _examSubmissions;
     private IRepository<Domain.Entities.WeaknessCase>? _weaknessCases;
+    private IRepository<Domain.Entities.TokenWallet>? _tokenWallets;               // 🆕 (2026-12-17, đợt 55)
+    private IRepository<Domain.Entities.TokenUsageLog>? _tokenUsageLogs;
+    private IRepository<Domain.Entities.TokenTopUpOrder>? _tokenTopUpOrders;
 
     /// <summary>
     /// 🔧 (2026-09-04, đợt 6) Thêm ILoggerFactory.
@@ -110,6 +113,9 @@ public class UnitOfWork : IUnitOfWork
 
     // 🆕 (2026-10-26, đợt 29) Hồ sơ điểm yếu.
     public IRepository<Domain.Entities.WeaknessCase> WeaknessCases => _weaknessCases ??= new BaseRepository<Domain.Entities.WeaknessCase>(_db);
+    public IRepository<Domain.Entities.TokenWallet> TokenWallets => _tokenWallets ??= new BaseRepository<Domain.Entities.TokenWallet>(_db);
+    public IRepository<Domain.Entities.TokenUsageLog> TokenUsageLogs => _tokenUsageLogs ??= new BaseRepository<Domain.Entities.TokenUsageLog>(_db);
+    public IRepository<Domain.Entities.TokenTopUpOrder> TokenTopUpOrders => _tokenTopUpOrders ??= new BaseRepository<Domain.Entities.TokenTopUpOrder>(_db);
 
     /// <summary>
     /// 🆕 (2026-09-03) Xem chú thích trong IUnitOfWork — dùng trong khối catch sau khi

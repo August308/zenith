@@ -22,6 +22,10 @@ public class UngDungFixture : IAsyncLifetime
     // 🆕 (2026-12-13, đợt 54) Cho lớp con dựng ứng dụng có nhóm game tắt (UngDungTatGameFixture).
     protected UngDungFixture(bool nhomGame) => Factory = new ZenithWebFactory { NhomGame = nhomGame };
 
+    // 🆕 (2026-12-17, đợt 55) Cho UngDungVnPayFixture dựng ứng dụng có cổng VNPay (khoá thử).
+    protected UngDungFixture(Zenith.Application.Features.Tokens.VnPayConfig vnpay)
+        => Factory = new ZenithWebFactory { VnPay = vnpay };
+
     public ZenithWebFactory Factory { get; }
     public HttpClient Client { get; private set; } = null!;
     public DuLieuMau Mau { get; private set; } = null!;
@@ -120,4 +124,19 @@ public sealed class UngDungTatGameFixture : UngDungFixture
 public sealed class UngDungTatGameCollection : ICollectionFixture<UngDungTatGameFixture>
 {
     public const string Ten = "Ứng dụng Zenith, nhóm game tắt";
+}
+
+/// <summary>🆕 (2026-12-17, đợt 55) Ứng dụng có cổng VNPay cấu hình bằng khoá thử — xem HoiQuyDot55VnPayTests.</summary>
+public sealed class UngDungVnPayFixture : UngDungFixture
+{
+    public static readonly Zenith.Application.Features.Tokens.VnPayConfig Cfg =
+        new("ZENITH01", "TESTSECRET1234567890", Zenith.Application.Features.Tokens.VnPayConfig.SandboxUrl);
+
+    public UngDungVnPayFixture() : base(Cfg) { }
+}
+
+[CollectionDefinition(Ten)]
+public sealed class UngDungVnPayCollection : ICollectionFixture<UngDungVnPayFixture>
+{
+    public const string Ten = "Ứng dụng Zenith, cổng VNPay khoá thử";
 }
