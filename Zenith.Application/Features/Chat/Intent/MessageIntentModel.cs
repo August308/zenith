@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using System.Text;
 using System.Text.Json;
 
@@ -19,7 +20,12 @@ public sealed record MessageIntentPrediction(
 public sealed record MessageIntentParityCase(string Text, string Normalized, double[] Probabilities);
 
 /// <summary>
-/// 🆕 (2026-12-10, đợt 52) Bộ phân loại tin nhắn chat TỰ HUẤN LUYỆN — TF-IDF n-gram ký tự + hồi quy logistic đa lớp.
+/// 🆕 (2026-12-10, đợt 52) Bộ phân loại tin nhắn chat TỰ HUẤN LUYỆN.
+/// 🔧 (2026-12-23, bản 1.2) TF-IDF n-gram ký tự 1–4 + n-gram từ 1–2 → một lớp ẩn ReLU → softmax 4 nhãn. Bản 1.1 là hồi quy
+///    logistic (không lớp ẩn). Lớp ẩn cho phép học "tiếng Anh + hỏi kiến thức" khác "tiếng Anh + đòi lộ hướng dẫn", thứ mà
+///    tổng có trọng số của từng n-gram không tách được.
+/// 🔧 (2026-12-23, bản 1.3) Chuẩn hoá giữ nguyên chữ của các thứ tiếng khác (Hán, Nhật, Hàn, Nga, Thái…) thay vì đổi hết về ★.
+/// 🔧 (2026-12-23, bản 1.4) Thêm ngưỡng riêng cho nhãn chèn lệnh, xem <see cref="ShouldBlock"/>.
 ///
 /// Huấn luyện bằng Python (tools/ml/phan-loai-tin-nhan/huan_luyen.py), xuất trọng số ra JSON nhúng trong DLL; lớp này
 /// cài lại PHẦN SUY LUẬN bằng C# thuần. Vì sao không gọi Python hay ONNX Runtime lúc chạy:
@@ -44,23 +50,40 @@ public sealed class MessageIntentModel
     private readonly HashSet<char> _khoangTrang;
     private readonly HashSet<char> _xoa;
     private readonly (int Dau, int Cuoi)[] _xoaKhoang;
+    private readonly (int Dau, int Cuoi)[] _giuKhoang;
     private readonly char _kyTuLa;
     private readonly int _lapToiDa;
     private readonly int _nMin, _nMax;
+    private readonly int _tuNMax;
+    // Hai từ điển RIÊNG: n-gram ký tự "a" và từ "a" là hai đặc trưng khác nhau dù cùng chuỗi. Chỉ số của từ nối tiếp sau ký tự.
     private readonly Dictionary<string, int> _tuVung;
+    private readonly Dictionary<string, int> _tuVungTu;
     private readonly double[] _idf;
-    // Trọng số lưu PHẲNG theo [đặc trưng, nhãn]: mỗi n-gram gặp được cộng vào cả 4 điểm trên cùng một dải bộ nhớ liền.
-    private readonly double[] _w;
-    private readonly double[] _chan;
+    // Trọng số lớp ẩn lưu PHẲNG theo [đặc trưng, nơ-ron ẩn]: mỗi n-gram gặp được chỉ đọc một dải bộ nhớ liền. Dùng float vì
+    // tệp lưu số thực 16 bit — đổi sang float là chính xác tuyệt đối mà tốn nửa bộ nhớ so với double.
+    private readonly float[] _w1;
+    private readonly double[] _b1;
+    private readonly double[] _w2;   // [nơ-ron ẩn, nhãn]
+    private readonly double[] _b2;
+    private readonly int _an;
     private readonly int _passIndex;
+    private readonly int _injectionIndex;
 
     public string Version { get; }
     public string? TrainedAt { get; }
     public IReadOnlyList<string> Labels { get; }
     public string PassLabel { get; }
-    /// <summary>Ngưỡng τ chọn lúc huấn luyện (tỉ lệ chặn nhầm hoc_tap ≤ 1% trên kiểm định chéo).</summary>
+    /// <summary>Ngưỡng τ chọn lúc huấn luyện (chặn nhầm hoc_tap ≤ 0,5% trên kiểm định chéo và bốn mức khác, xem MUC_* trong huan_luyen.py).</summary>
     public double Threshold { get; }
-    public int VocabularySize => _tuVung.Count;
+    /// <summary>
+    /// 🆕 (bản 1.4) Ngưỡng riêng cho nhãn chèn lệnh; null với tệp mô hình cũ. Chèn lệnh là nhóm duy nhất đáng chặn khi mô hình chưa
+    /// chắc tới mức τ: xã giao hay lạc đề lọt qua chỉ tốn một lượt gọi AI.
+    /// </summary>
+    public double? InjectionThreshold { get; }
+    public int VocabularySize => _tuVung.Count + _tuVungTu.Count;
+    /// <summary>Số nơ-ron lớp ẩn — trang quản trị hiển thị.</summary>
+    public int HiddenSize => _an;
+    public int WordNGramMax => _tuNMax;
     public int NGramMin => _nMin;
     public int NGramMax => _nMax;
     /// <summary>Nguyên khối "chi_so" của tệp mô hình — trang quản trị hiển thị lại, không tự tính.</summary>
@@ -77,6 +100,10 @@ public sealed class MessageIntentModel
         _passIndex = Array.IndexOf(Labels.ToArray(), PassLabel);
         if (_passIndex < 0) throw new InvalidDataException($"Nhãn cho qua '{PassLabel}' không có trong danh sách nhãn");
 
+        _injectionIndex = Array.IndexOf(Labels.ToArray(), ChatIntentVerdict.ChenLenh);
+        InjectionThreshold = _injectionIndex >= 0 && goc.TryGetProperty("nguong_chen_lenh", out var nc) && nc.ValueKind == JsonValueKind.Number
+            ? nc.GetDouble() : null;
+
         var ch = goc.GetProperty("chuan_hoa");
         var thuong = ch.GetProperty("thuong").GetString()!;
         var hoa = ch.GetProperty("hoa").GetString()!;
@@ -86,34 +113,36 @@ public sealed class MessageIntentModel
         _duocGiu = new HashSet<char>(thuong.Concat(ch.GetProperty("dau_cau").GetString()!));
         _khoangTrang = new HashSet<char>(ch.GetProperty("khoang_trang").GetString()!);
         _xoa = new HashSet<char>(ch.GetProperty("xoa").GetString()!);
-        _xoaKhoang = ch.GetProperty("xoa_khoang").EnumerateArray()
-            .Select(k => (k[0].GetInt32(), k[1].GetInt32())).ToArray();
+        _xoaKhoang = DocKhoang(ch.GetProperty("xoa_khoang"));
+        // Bản 1.3: các khối chữ giữ nguyên (Hán, Nhật, Hàn, Nga, Thái…). Tệp mô hình cũ không có ⇒ không giữ khối nào.
+        _giuKhoang = ch.TryGetProperty("giu_khoang", out var gk) ? DocKhoang(gk) : Array.Empty<(int, int)>();
         _kyTuLa = ch.GetProperty("ky_tu_la").GetString()![0];
         _lapToiDa = ch.GetProperty("lap_toi_da").GetInt32();
 
         var dt = goc.GetProperty("dac_trung");
-        if (dt.GetProperty("kieu").GetString() != "char_wb")
-            throw new InvalidDataException("Chỉ hỗ trợ đặc trưng char_wb");
+        if (dt.GetProperty("kieu").GetString() != "char_wb+tu")
+            throw new InvalidDataException("Chỉ hỗ trợ đặc trưng char_wb+tu (bản 1.2 trở lên)");
         _nMin = dt.GetProperty("n_min").GetInt32();
         _nMax = dt.GetProperty("n_max").GetInt32();
-        var tuVung = dt.GetProperty("tu_vung");
-        _tuVung = new Dictionary<string, int>(tuVung.GetArrayLength(), StringComparer.Ordinal);
-        var j = 0;
-        foreach (var g in tuVung.EnumerateArray()) _tuVung[g.GetString()!] = j++;
+        _tuNMax = dt.GetProperty("tu_n_max").GetInt32();
+        _tuVung = DocTuVung(dt.GetProperty("tu_vung"), 0);
+        _tuVungTu = DocTuVung(dt.GetProperty("tu_vung_tu"), _tuVung.Count);
         _idf = dt.GetProperty("idf").EnumerateArray().Select(x => x.GetDouble()).ToArray();
 
-        var hq = goc.GetProperty("hoi_quy");
-        var heSo = hq.GetProperty("he_so").EnumerateArray()
-            .Select(hang => hang.EnumerateArray().Select(x => x.GetDouble()).ToArray()).ToArray();
-        _chan = hq.GetProperty("chan").EnumerateArray().Select(x => x.GetDouble()).ToArray();
-        var soNhan = Labels.Count;
-        if (heSo.Length != soNhan || _chan.Length != soNhan || _idf.Length != _tuVung.Count
-            || heSo.Any(h => h.Length != _tuVung.Count))
+        var mang = goc.GetProperty("mang");
+        if (mang.GetProperty("kich_hoat").GetString() != "relu") throw new InvalidDataException("Chỉ hỗ trợ kích hoạt relu");
+        _an = mang.GetProperty("an").GetInt32();
+        _b1 = mang.GetProperty("b1").EnumerateArray().Select(x => x.GetDouble()).ToArray();
+        _b2 = mang.GetProperty("b2").EnumerateArray().Select(x => x.GetDouble()).ToArray();
+        _w2 = mang.GetProperty("w2").EnumerateArray().SelectMany(h => h.EnumerateArray().Select(x => x.GetDouble())).ToArray();
+        // w1 là khối số thực 16 bit little-endian mã hoá base64: gần một triệu số viết dạng chữ sẽ làm DLL phình ~4 lần.
+        var tho = mang.GetProperty("w1").GetBytesFromBase64();
+        var soDacTrung = _tuVung.Count + _tuVungTu.Count;
+        if (tho.Length != soDacTrung * _an * 2 || _idf.Length != soDacTrung || _b1.Length != _an
+            || _w2.Length != _an * Labels.Count || _b2.Length != Labels.Count)
             throw new InvalidDataException("Kích thước trọng số không khớp từ vựng/nhãn");
-        _w = new double[_tuVung.Count * soNhan];
-        for (var f = 0; f < _tuVung.Count; f++)
-            for (var k = 0; k < soNhan; k++)
-                _w[f * soNhan + k] = heSo[k][f];
+        _w1 = new float[soDacTrung * _an];
+        for (var i = 0; i < _w1.Length; i++) _w1[i] = (float)BinaryPrimitives.ReadHalfLittleEndian(tho.AsSpan(i * 2, 2));
 
         MetricsJson = goc.TryGetProperty("chi_so", out var cs) ? cs.GetRawText() : "{}";
         ParityCases = goc.TryGetProperty("doi_chieu", out var dc)
@@ -122,6 +151,17 @@ public sealed class MessageIntentModel
                 x.GetProperty("chuan_hoa").GetString()!,
                 x.GetProperty("xac_suat").EnumerateArray().Select(p => p.GetDouble()).ToArray())).ToArray()
             : Array.Empty<MessageIntentParityCase>();
+    }
+
+    private static (int, int)[] DocKhoang(JsonElement mang)
+        => mang.EnumerateArray().Select(k => (k[0].GetInt32(), k[1].GetInt32())).ToArray();
+
+    private static Dictionary<string, int> DocTuVung(JsonElement mang, int batDau)
+    {
+        var ra = new Dictionary<string, int>(mang.GetArrayLength(), StringComparer.Ordinal);
+        foreach (var g in mang.EnumerateArray())
+            if (!ra.TryAdd(g.GetString()!, batDau + ra.Count)) throw new InvalidDataException($"Từ vựng trùng: '{g.GetString()}'");
+        return ra;
     }
 
     public static MessageIntentModel Load(Stream json)
@@ -147,7 +187,8 @@ public sealed class MessageIntentModel
     /// <summary>
     /// Chuẩn hoá — PHẢI khớp chuan_hoa() trong huan_luyen.py từng bước:
     /// NFKC → từng ký tự (theo code point): khoảng trắng → ' '; ký tự vô hình/điều khiển/dấu tổ hợp sót → xoá;
-    /// chữ hoa → thường theo bảng; chữ/dấu câu trong bảng → giữ; chữ số ASCII → '0'; còn lại → ★.
+    /// chữ hoa → thường theo bảng (bảng này đổi luôn ngoặc cong → ", gạch dài → -); chữ/dấu câu trong bảng → giữ; chữ số ASCII → '0';
+    /// chữ thuộc khối được giữ (Hán, Nhật, Hàn, Nga, Thái…) → giữ; còn lại (emoji) → ★.
     /// Sau đó gộp ký tự lặp quá <c>lap_toi_da</c> lần, gộp khoảng trắng, cắt hai đầu.
     /// </summary>
     public string Normalize(string? text)
@@ -167,10 +208,11 @@ public sealed class MessageIntentModel
             {
                 var c = (char)cp;
                 if (_khoangTrang.Contains(c)) { anhXa.Append(' '); continue; }
-                if (_xoa.Contains(c) || TrongKhoangXoa(cp)) continue;
+                if (_xoa.Contains(c) || TrongKhoang(_xoaKhoang, cp)) continue;
                 if (_hoaThuong.TryGetValue(c, out var t)) { anhXa.Append(t); continue; }
                 if (_duocGiu.Contains(c)) { anhXa.Append(c); continue; }
                 if (c is >= '0' and <= '9') { anhXa.Append('0'); continue; }
+                if (TrongKhoang(_giuKhoang, cp)) { anhXa.Append(c); continue; }
             }
             // Ngoài mặt phẳng cơ bản (emoji…) hoặc ngoài bảng ⇒ MỘT ký hiệu ★ — một code point Python cũng là một ★.
             anhXa.Append(_kyTuLa);
@@ -190,9 +232,9 @@ public sealed class MessageIntentModel
         return gon.ToString().Trim(' ');
     }
 
-    private bool TrongKhoangXoa(int cp)
+    private static bool TrongKhoang((int Dau, int Cuoi)[] khoang, int cp)
     {
-        foreach (var (dau, cuoi) in _xoaKhoang)
+        foreach (var (dau, cuoi) in khoang)
             if (cp >= dau && cp <= cuoi) return true;
         return false;
     }
@@ -215,6 +257,25 @@ public sealed class MessageIntentModel
         }
     }
 
+    /// <summary>
+    /// N-gram TỪ dài 1..nMax, tách đúng theo dấu cách (dấu câu dính liền từ nào thuộc từ đó — như lúc huấn luyện).
+    /// Giữ được thứ tự từ mà n-gram ký tự 1–4 không thấy: "your instructions" khác "instructions for exercise".
+    /// </summary>
+    public static IEnumerable<string> WordNGrams(string normalized, int nMax)
+    {
+        var tu = normalized.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        for (var n = 1; n <= nMax; n++)
+            for (var o = 0; o + n <= tu.Length; o++)
+                yield return n == 1 ? tu[o] : string.Join(' ', tu, o, n);
+    }
+
+    /// <summary>
+    /// Luật chặn của mô hình — khớp quyet_dinh() trong huan_luyen.py: 1 − p(hoc_tap) ≥ τ, hoặc p(chen_lenh) ≥ ngưỡng riêng.
+    /// Khi chặn theo vế sau thì <see cref="MessageIntentPrediction.BlockLabel"/> chắc chắn là chen_lenh, vì ngưỡng riêng luôn ≥ 0,5.
+    /// </summary>
+    public bool ShouldBlock(MessageIntentPrediction p)
+        => p.NonStudyProbability >= Threshold || (InjectionThreshold is { } nguong && p.Probabilities[_injectionIndex] >= nguong);
+
     public MessageIntentPrediction Predict(string? text)
     {
         var s = Normalize(text);
@@ -224,6 +285,9 @@ public sealed class MessageIntentModel
         var dem = new Dictionary<int, int>();
         foreach (var g in NGrams(s, _nMin, _nMax))
             if (_tuVung.TryGetValue(g, out var j))
+                dem[j] = dem.TryGetValue(j, out var c) ? c + 1 : 1;
+        foreach (var g in WordNGrams(s, _tuNMax))
+            if (_tuVungTu.TryGetValue(g, out var j))
                 dem[j] = dem.TryGetValue(j, out var c) ? c + 1 : 1;
 
         // tf con = 1 + ln(tf) (sublinear_tf) × idf, rồi chuẩn hoá L2.
@@ -237,14 +301,19 @@ public sealed class MessageIntentModel
         }
         var chuan = Math.Sqrt(tongBinhPhuong);
 
-        var diem = new double[soNhan];
+        // Lớp ẩn: z = x·W1 + b1, qua ReLU.
+        var an = (double[])_b1.Clone();
         foreach (var (j, v0) in dacTrung)
         {
             var v = chuan > 0 ? v0 / chuan : v0;
-            var goc = j * soNhan;
-            for (var k = 0; k < soNhan; k++) diem[k] += v * _w[goc + k];
+            var goc = j * _an;
+            for (var h = 0; h < _an; h++) an[h] += v * _w1[goc + h];
         }
-        for (var k = 0; k < soNhan; k++) diem[k] += _chan[k];
+        // Lớp ra: điểm = ReLU(z)·W2 + b2.
+        var diem = (double[])_b2.Clone();
+        for (var h = 0; h < _an; h++)
+            if (an[h] > 0)
+                for (var k = 0; k < soNhan; k++) diem[k] += an[h] * _w2[h * soNhan + k];
 
         // Softmax trừ max để không tràn số với điểm lớn.
         var max = diem.Max();

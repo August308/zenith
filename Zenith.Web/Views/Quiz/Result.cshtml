@@ -250,6 +250,15 @@
                         fd.set('attemptId', goc.dataset.attempt);
                         fd.set('questionId', khoi.dataset.question);
                         const res = await zenithFetch('/quiz/explain', { method: 'POST', body: fd });
+                        // 🔧 (2026-12-22, đợt 56) 429 = bị chặn vì hết token / hết lượt / bấm quá nhanh. Máy chủ gửi lời
+                        // giải thích ở "message" hoặc văn bản trần chứ không ở "error" ⇒ trước đây người hết token chỉ thấy
+                        // "Chưa giảng được câu này", còn bấm nhanh thì bị báo "Mất kết nối".
+                        if (res.status === 429) {
+                            o.hidden = false; o.classList.add('is-err');
+                            o.textContent = await docThongBaoHanMuc(res);
+                            nut.disabled = false; nut.textContent = chuCu;
+                            return;
+                        }
                         const data = await res.json();
                         o.hidden = false;
                         o.textContent = data.ok ? data.text : (data.error || 'Chưa giảng được câu này.');

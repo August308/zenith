@@ -556,6 +556,10 @@ public class WeaknessEvidenceTests
         var hoanHao = new List<ModelEvaluation.Prediction> { new(0.9, true), new(0.8, true), new(0.2, false), new(0.1, false) };
         Assert.Equal(1.0, ModelEvaluation.Auc(hoanHao), 6);
         Assert.Equal(0.5, ModelEvaluation.Auc(new List<ModelEvaluation.Prediction> { new(0.5, true), new(0.5, false) }), 6);
+        // Dữ liệu lớn (> 46.340 câu đúng): duong * (duong + 1) từng nhân bằng int nên TRÀN SỐ, AUC ra 1,5 trên dữ liệu
+        // ASSISTments thật (71.000 câu đúng). AUC không bao giờ được vượt 1.
+        var lon = Enumerable.Range(0, 50_000).SelectMany(_ => new ModelEvaluation.Prediction[] { new(0.9, true), new(0.1, false) }).ToList();
+        Assert.Equal(1.0, ModelEvaluation.Auc(lon), 6);
         Assert.Equal(0.025, ModelEvaluation.Brier(hoanHao), 6);
         var (ece, bins) = ModelEvaluation.Calibration(new List<ModelEvaluation.Prediction> { new(0.75, true), new(0.75, false) });
         Assert.Equal(0.25, ece, 6);

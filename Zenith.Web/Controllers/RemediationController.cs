@@ -178,8 +178,28 @@ public class RemediationController : ZenithControllerBase
         {
             Groups = trang.Groups,
             Interleaved = trang.Interleaved,
+            NeedPool = trang.NeedPool,
             Results = LayMotLan<List<RemediationService.DueResult>>(KhoaDue(toi)) ?? new(),
         });
+    }
+
+    /// <summary>
+    /// 🆕 (2026-12-22, đợt 56) Soạn thêm câu kiểm cho các chủ đề đến hạn mà kho đã cạn. Tách khỏi trang GET vì sinh câu là
+    /// một lượt AI: phải POST + [EnableRateLimiting("ai")] thì cổng ví token và hạn mức mới chặn được (xem
+    /// RemediationService.StartCheckAsync, tham số allowAi).
+    /// </summary>
+    [HttpPost("due/prepare")]
+    [ValidateAntiForgeryToken]
+    [EnableRateLimiting("ai")]
+    public async Task<IActionResult> DuePrepare(CancellationToken ct)
+    {
+        if (CurrentUser.UserId is not Guid toi) return RedirectToAction("Login", "Auth");
+        var (ok, hong) = await _svc.PrepareDueAsync(toi, ct);
+        if (hong > 0)
+            TempData["Error"] = $"Chưa soạn được câu cho {hong} chủ đề — kiểm tra tài liệu đã xử lý xong chưa, rồi thử lại sau ít phút.";
+        else if (ok > 0)
+            TempData["Success"] = $"Đã soạn câu kiểm mới cho {ok} chủ đề.";
+        return Redirect("/tutor/due");
     }
 
     [HttpPost("due")]
@@ -223,6 +243,8 @@ public class RemediationController : ZenithControllerBase
     {
         public List<RemediationService.DueGroup> Groups { get; init; } = new();
         public List<RemediationService.DueItem> Interleaved { get; init; } = new();
+        /// <summary>🆕 (đợt 56) Chủ đề đến hạn nhưng hết câu chưa gặp — hiện nút "Soạn câu kiểm".</summary>
+        public List<RemediationService.CaseInfo> NeedPool { get; init; } = new();
         public List<RemediationService.DueResult> Results { get; init; } = new();
     }
 }

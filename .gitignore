@@ -51,6 +51,10 @@ nop-bai/
 # không bao giờ lên GitHub. Dữ liệu sinh (mau.csv) và hai tập viết tay thì commit để huấn luyện lại ra đúng mô hình.
 tools/ml/**/du-lieu/that*
 tools/ml/**/du-lieu/tin-bi-gan-co*.csv
+# Dữ liệu công khai của tác giả khác (gom_du_lieu.py tải lại được) — không phát tán lại trong kho này
+tools/ml/**/du-lieu/cong-khai-*.csv
+tools/ml/**/kho/
+tools/ml/**/.tam/
 # Bản 2 (BERT): mô hình đã train vài trăm MB + môi trường Python riêng — tạo lại được, không commit.
 tools/ml/**/mo-hinh-bert/
 tools/ml/**/.venv*/

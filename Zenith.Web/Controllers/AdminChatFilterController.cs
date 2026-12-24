@@ -41,7 +41,7 @@ public class AdminChatFilterController : AdminControllerBase
     public sealed record PageModel(
         ChatIntentMode Mode, double Threshold, MessageIntentModel? Model,
         ChatIntentStats.Summary Stats, IReadOnlyList<ChatIntentStats.EvalRow> Evaluation,
-        TryResult? Try, int LookbackDays);
+        TryResult? Try, int LookbackDays, double? InjectionThreshold);
 
     [HttpGet("")]
     public async Task<IActionResult> Index(string? thu = null, CancellationToken ct = default)
@@ -55,7 +55,7 @@ public class AdminChatFilterController : AdminControllerBase
             // Cùng giới hạn độ dài với ô chat — trang thử không phải lối vào để đẩy chuỗi khổng lồ qua mô hình.
             var cau = thu.Length > ChatRules.MaxQuestionLength ? thu[..ChatRules.MaxQuestionLength] : thu;
             var p = model.Predict(cau);
-            var muonChan = p.NonStudyProbability >= _gate.Threshold;
+            var muonChan = _gate.WouldBlock(model, p);
             var gia = new ChatIntentVerdict(ChatIntentMode.Enforce, muonChan ? p.BlockLabel : model.PassLabel, p.TopLabel,
                 p.NonStudyProbability, _gate.Threshold, muonChan, muonChan, model.Version);
             thuCau = new TryResult(cau, p, muonChan, muonChan ? _gate.ReplyFor(gia, cau) : "",
@@ -66,7 +66,7 @@ public class AdminChatFilterController : AdminControllerBase
             _gate.Mode, _gate.Threshold, model,
             ChatIntentStats.Build(logs, RecentShown),
             model == null ? Array.Empty<ChatIntentStats.EvalRow>() : ChatIntentStats.EvaluationRows(model.MetricsJson),
-            thuCau, LookbackDays));
+            thuCau, LookbackDays, _gate.InjectionThreshold));
     }
 
     [HttpPost("mode")]

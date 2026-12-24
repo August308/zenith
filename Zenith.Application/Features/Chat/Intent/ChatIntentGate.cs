@@ -13,7 +13,7 @@ public enum ChatIntentMode
     Off = 0,
     /// <summary>Chạy mô hình và GHI NHẬN dự đoán, KHÔNG chặn gì. Mặc định: gom dữ liệu thật trước khi dám chặn.</summary>
     Shadow = 1,
-    /// <summary>Chặn tin không phải câu hỏi học khi 1 − p(hoc_tap) ≥ τ.</summary>
+    /// <summary>Chặn tin không phải câu hỏi học khi 1 − p(hoc_tap) ≥ τ hoặc p(chen_lenh) ≥ ngưỡng riêng (bản 1.4).</summary>
     Enforce = 2
 }
 
@@ -159,6 +159,16 @@ public sealed class ChatIntentGate
     /// <summary>Ngưỡng đang dùng: cấu hình "Chat:IntentFilter:Threshold" nếu có, không thì τ của mô hình.</summary>
     public double Threshold => _threshold ?? Model?.Threshold ?? 1.0;
 
+    /// <summary>
+    /// Có muốn chặn tin này không. Ngưỡng đặt trong cấu hình thay cho CẢ luật của mô hình, kể cả ngưỡng riêng cho chèn lệnh: người vận
+    /// hành đặt 1.0 để không chặn gì thì phải không chặn gì.
+    /// </summary>
+    public bool WouldBlock(MessageIntentModel model, MessageIntentPrediction p)
+        => _threshold is { } tau ? p.NonStudyProbability >= tau : model.ShouldBlock(p);
+
+    /// <summary>Ngưỡng riêng cho chèn lệnh đang có hiệu lực; null khi mô hình không có hoặc cấu hình đã đặt ngưỡng khác.</summary>
+    public double? InjectionThreshold => _threshold is null ? Model?.InjectionThreshold : null;
+
     public ChatIntentVerdict Evaluate(string? content)
     {
         var mode = Mode;
@@ -169,7 +179,7 @@ public sealed class ChatIntentGate
             if (m == null) return ChatIntentVerdict.Skipped(mode);
             var p = m.Predict(content);
             var tau = Threshold;
-            var muonChan = p.NonStudyProbability >= tau;
+            var muonChan = WouldBlock(m, p);
             return new ChatIntentVerdict(
                 mode,
                 Label: muonChan ? p.BlockLabel : m.PassLabel,

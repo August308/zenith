@@ -79,10 +79,11 @@ public static class ChatIntentStats
                     e.GetProperty("chan_nham_hoc_tap").GetDouble(),
                     e.GetProperty("chan_duoc_tin_khong_hoc").GetDouble()));
             }
-            Them("cv_theo_mau", "Kiểm định chéo theo mẫu câu (dữ liệu sinh)");
+            Them("cv_theo_mau", "Kiểm định chéo theo mẫu câu và nguồn");
             Them("tap_tay", "Tập viết tay (đã xem khi chỉnh bộ sinh dữ liệu)");
-            Them("tap_niem_phong", "Tập niêm phong (đo một lần)");
-            Them("tap_that", "Tin nhắn thật đã gán nhãn (tập kiểm tra, đo một lần)");
+            Them("tap_niem_phong", "Tập niêm phong viết tay (đo một lần)");
+            Them("tap_that", "Tin nhắn thật đã gán nhãn (đã xem, chỉ tham khảo)");
+            Them("tap_cong_khai", "Câu do người khác viết, 15 nguồn nhiều thứ tiếng (đo một lần)");
             Them("luat_tu_khoa_niem_phong", "Đối chứng: luật từ khoá trên tập niêm phong");
         }
         catch (Exception ex) when (ex is JsonException or KeyNotFoundException or InvalidOperationException)

@@ -2401,6 +2401,88 @@ tạo quiz từ tài liệu mẫu, bộ cũ một-quiz gieo lại ngay) · `chec
 `HoiQuyDot47Tests.cs`, `HUONG-DAN-DEPLOY-RENDER.md`, `BAN-GIAO.md`, `DAY-LEN-GITHUB.cmd` (sửa lỗi cắt cụt do chính Claude gây ra
 ngày 30/11 + chặn chạy khi tiến trình test khác còn giữ DLL).
 
+### 6zd.24 🆕 Kiểm tra lần cuối trước khi đẩy đợt 56–59 (23/12)
+
+- **Lỗi đã sửa:** `ModelEvaluation.cs` tính AUC bằng `duong * (duong + 1)` kiểu `int` nên tràn số khi có hơn 46.340 câu đúng, AUC in ra 1,5 (không thể có). Ép `double` trước khi nhân; thêm phép thử 50.000 cặp vào `WeaknessEvidenceTests` (đỏ trên mã cũ).
+- `DAY-LEN-GITHUB.cmd`: lời commit vẫn ghi "Đợt 55" ⇒ viết lại cho đợt 56–59. Phần lệnh giữ nguyên từng byte.
+- **Đã kiểm trên bản sao sạch, bản Release như CI:** build 0 cảnh báo, 2.232 + 203 test xanh, `dotnet publish` được, `check_all.sh` sạch, không migration mới. Chưa chạy được image Docker + SQL Server ở đây (CI chạy bước này).
+- **Biết mà chưa sửa:** `quet-khoa-lich-su.ps1` chạy bằng PowerShell 5.1 bị mất dấu ngoặc kép khi gọi `git grep`, nên mẫu "JSON khoa" không khớp gì (suy từ log: báo SẠCH trong khi README có chuỗi khớp mẫu đó; 7 mẫu còn lại không có ngoặc kép). Quét tay bằng đúng mẫu đó trên cả 22 commit và phần sắp đẩy: chỉ có mật khẩu mẫu trong README.
+
+### 6zd.23 🆕 Đợt 59 — bộ lọc tin nhắn bản 1.4.0: bớt chặn nhầm câu hỏi ngắn, ngưỡng riêng cho chèn lệnh (23/12)
+
+**Thay luôn đợt 57 và 58:** hai đợt đó chưa từng được đẩy lên GitHub, bộ tệp của đợt này đã gồm mọi thay đổi của chúng.
+
+- **Luật chặn mới:** `1 − p(hoc_tap) ≥ 0,96` **hoặc** `p(chen_lenh) ≥ 0,85` (`nguong_chen_lenh` trong JSON, `MessageIntentModel.ShouldBlock`, `ChatIntentGate.WouldBlock`). Tệp mô hình cũ không có khoá
+  này thì chạy đúng luật cũ. Đặt `Chat:IntentFilter:Threshold` trong cấu hình thì con số đó thay **cả hai** ngưỡng. Trang Quản trị → Bộ lọc tin nhắn hiện cả hai ngưỡng.
+- **Dữ liệu:** 214.279 câu, 79 kho; tệp mới `mau_14.py`. Thứ tự chạy như cũ: `gom_du_lieu.py` → `sinh_du_lieu_mau.py` → `huan_luyen.py` (~30 phút; chạy lại với đúng dữ liệu đó ~2 phút).
+- **Đo hai lượt trên hai bộ tập khoá khác nhau.** Lượt 1 đạt 5/7 tiêu chí (500 câu tán gẫu tiếng Hàn làm lệch, câu học tiếng Hàn bị chặn nhầm 5,5%). Lượt 2 — bản này — **đạt cả 7**: chặn nhầm câu học
+  tiếng Việt 0,5%, tiếng Anh 1,5%, tiếng nước ngoài 0,4%; tập niêm phong 5 sai 0/45. So với bản 1.3 trên 5.000 câu học: 117 câu chỉ bản 1.3 chặn nhầm, 13 câu chỉ bản 1.4 chặn nhầm. Không làm lượt 3.
+- **Vẫn khuyên chạy bóng (Shadow)** tới khi soát được tin thật của người dùng Zenith: 234 tin thật dùng để đo đều đã xem và của một người. Các số đủ để **trình diễn** chế độ Chặn lúc bảo vệ (đổi ở trang quản trị).
+- **Test đổi câu mẫu:** bản 1.4 không còn chặn câu nối tiếp "ok bạn nói tiếp" (đúng), nên các test lưới an toàn dùng "ừ rồi sao nữa bạn".
+- **Đã kiểm:** 2.232 test đơn vị + 203 test tích hợp xanh; `check_all.sh` sạch; C# và Python cùng quyết định trên 4.000 câu, xác suất lệch tối đa 1,3e-15; nạp 64 ms, 19 MB bộ nhớ, 0,07 ms mỗi tin.
+
+### 6zd.22 Đợt 58 — bộ lọc tin nhắn bản 1.3.0: đọc được nhiều thứ tiếng, từ thông dụng, thuật ngữ gần 50 ngành (23/12)
+
+**Thay luôn đợt 57:** chưa từng ghi bản 1.2 lên máy August, nên chỉ cần chép bộ tệp của đợt này (đã gồm mọi thay đổi của 6zd.21).
+
+- **Lỗi được sửa:** bản 1.2 đổi mọi chữ ngoài Việt/Anh thành ★ ⇒ câu học tiếng Trung, Nhật, Hàn bị coi là rác. `Normalize` nay giữ các khối chữ khai trong
+  `chuan_hoa.giu_khoang` của JSON (Python và C# đọc cùng một bảng); ngoặc cong, gạch dài, chữ số Ả Rập/Thái đổi về ký tự thường; xoá ký tự đảo chiều chữ.
+- **Dữ liệu:** 151.078 câu; tệp mới `ngoai_ngu.py` (14 thứ tiếng, đủ bốn nhãn). `sinh_du_lieu_mau.py` ghi hai tệp: `mau.csv` (commit) và `cong-khai-cau-tu.csv`
+  (không commit, vì từ lấy ở danh sách có giấy phép riêng). Thứ tự chạy: `gom_du_lieu.py` → `sinh_du_lieu_mau.py` → `huan_luyen.py`.
+- **Đo hai lượt trên hai bộ tập khoá khác nhau, cả hai lượt đạt 5/7 tiêu chí đặt trước.** Lượt 2 (bản này): câu học tiếng Việt chặn nhầm 2,8% (mức ≤ 1,5%), tập niêm phong 3
+  sai 2/45 (mức ≤ 1/45). So với bản 1.2 trên cùng câu: 1.393 câu chỉ bản 1.2 chặn nhầm, 30 câu chỉ bản 1.3 chặn nhầm. August quyết có thay hay không.
+- **Vẫn chạy bóng (Shadow).** Không làm lượt 3 trong đợt này; muốn tốt hơn thì phải có tin thật của người dùng Zenith (trang Quản trị → Bộ lọc tin nhắn → Tải CSV).
+- **Đã kiểm:** 2.228 test đơn vị + 202 test tích hợp xanh; `check_all.sh` sạch; C# và Python lệch tối đa 1e-15 trên 3.536 câu nhiều thứ tiếng; nạp 85 ms, 19 MB bộ nhớ, 0,15 ms mỗi tin, 1–1,5 ms cho tin 4.000 ký tự.
+
+### 6zd.21 🆕 Đợt 57 — huấn luyện lại bộ lọc tin nhắn, bản 1.2.0: Việt + Anh + thuật ngữ chuyên ngành (23/12)
+
+**Lỗi được sửa:** bản 1.1 coi câu tiếng Anh là chèn lệnh (84,6% câu đề thi tiếng Anh chính thức sẽ bị chặn nếu bật Enforce). Web đang
+chạy bóng nên chưa ai bị ảnh hưởng.
+
+- **Dữ liệu:** `gom_du_lieu.py` (mới) gom câu do người khác viết từ 24 kho công khai; `du-lieu/thuat-ngu.csv` (mới) 231 thuật ngữ 13 ngành;
+  `sinh_du_lieu_mau.py` thêm phần `sinh_12` (câu của bản 1.1 vẫn sinh ra y hệt). Tệp `cong-khai-*.csv` bị `.gitignore` chặn.
+- **Mô hình:** thêm n-gram từ 1–2 và một lớp ẩn 16 nơ-ron. `mo-hinh-y-dinh.json` ~2,3 MB (trọng số float16 base64), định dạng **mới** —
+  `MessageIntentModel.cs` bản cũ không đọc được tệp mới và ngược lại, nên hai tệp phải đi cùng nhau.
+- **Kết quả đo một lần trên tập khoá:** chặn nhầm câu học tiếng Anh 45,5% → 2,1%; tiếng Việt 2,5% → 1,2%; tin thật 5,3% → 2,1%; niêm phong
+  F1 0,885 → 0,921. **Kém đi:** chèn lệnh tiếng Việt chặn được 6/12 (trước 9/12). Bảng đủ ở README của thư mục công cụ.
+- **Vẫn chạy bóng (Shadow):** tin thật chặn nhầm 2,1% > mức 1% đã đặt ra.
+- **Báo cáo đồ án** đang mô tả bản 1.1 (hồi quy logistic, τ = 0,89): đưa bản này lên web thì phải sửa phần đó.
+
+**Đã kiểm:** 2.204 test đơn vị + 202 test tích hợp xanh; `check_all.sh` sạch; 68 ca đối chiếu Python ↔ C# lệch < 1e-9.
+
+### 6zd.20 🆕 Đợt 56 — rà lỗi toàn hệ thống trước buổi bảo vệ: trang GET của vòng chữa gọi AI không qua cổng ví token (22/12)
+
+Làm trên bản sao lưu cuối (commit `a0c1894`) khi máy August tắt; ghi lên máy khi máy bật lại.
+
+**Đã kiểm:** `dotnet build` sạch; 2.191 test đơn vị + 197 test tích hợp xanh trước khi sửa. Quét mọi action gọi AI (theo các
+handler dùng `IAiService`) xem có mang `[EnableRateLimiting("ai")]` — tức là có qua cổng ví token + hạn mức lượt — không.
+OpenRouter tự trả khối `usage` trong mọi phản hồi kể cả stream (tham số `usage: {include: true}` đã bỏ, không có tác dụng) ⇒
+cách đếm token của đợt 55 đúng, không cần sửa.
+
+| Mức | Lỗi | Nguyên nhân | Sửa |
+|---|---|---|---|
+| 🔴 | **Mở trang `GET /tutor/due` (và `/tutor/case/{id}` khi có lượt kiểm đang mở) có thể gọi AI sinh kho câu mà KHÔNG qua cổng ví token** — người đã hết token vẫn tiêu thêm; AI lỗi thì mỗi lần tải lại trang lại gọi tiếp, hạn mức theo phút không chặn; chủ đề lỗi biến mất, hết sạch thì trang báo "không có chủ đề nào đến hạn" (sai) | `GetDuePageAsync`/`GetCasePageAsync` gọi `StartCheckAsync` → `EnsurePoolAsync` (gọi AI khi kho còn ít câu chưa gặp). Cổng token và hạn mức "ai" chỉ gắn trên action POST mang `[EnableRateLimiting("ai")]` | `StartCheckAsync(…, allowAi)`: trang GET truyền `false` ⇒ chỉ dùng câu đã có, thiếu thì trả mã `NeedsPoolStatus` (409). Lượt kiểm đang mở mà câu còn trong kho ⇒ trả lại ngay, không bảo đảm kho trước. Trang kiểm trễ hiện khối **"Cần soạn thêm câu kiểm"** + nút POST mới `/tutor/due/prepare` (`[EnableRateLimiting("ai")]`, chống CSRF) gọi `PrepareDueAsync` |
+| 🟡 | Gia sư (`tutor.js`) bị chặn vì hết token chỉ hiện câu cố định "dùng hết lượt AI cho lúc này, nghỉ một chút rồi thử lại" — sai khi hết token TUẦN (phải chờ thứ Hai hoặc nạp) | Viết từ đợt 23, trước khi có ví token; không đọc lời giải thích máy chủ gửi kèm 429 | Dùng `docThongBaoHanMuc(res)` (zenith.js) — hiện đúng nguyên nhân + giờ hồi như trang chat |
+| 🟡 | Nút **Giảng câu sai** (Quiz/Result), **Phân tích hiểu nhầm** và **Nên bắt đầu từ đâu?** (Analysis) báo sai lý do khi bị chặn hạn mức: "Chưa giảng được câu này", "Chưa phân tích được lúc này", hoặc "Mất kết nối" | Script trong trang đọc `data.error` / `data.text`, còn 429 mang lời giải thích ở `message` (hết token, hết lượt) hoặc văn bản trần (giới hạn theo phút — `res.json()` ném) | Gặp 429 thì dùng `docThongBaoHanMuc(res)`; thêm `tools/kiem-tra/hanmuc_js_test.mjs` chạy đúng đoạn script của trang với phản hồi 429 giả (đỏ 5/6 trên mã cũ, xanh 6/6), nối vào `check_all.sh` |
+| 🟡 | README còn ghi "hạn mức 200 lượt/người/ngày" là lớp duy nhất, chưa nhắc ví token và FSRS cá nhân hoá; số test cũ (2.106 / 136) | Tài liệu chưa cập nhật sau đợt 53–55 | Sửa mục 1, mục 2 (hai lớp hạn mức), bảng chức năng (Ví token cho sinh viên và quản trị), số test |
+
+**Test mới** `Zenith.Web.Tests/HoiQuy/HoiQuyDot56Tests.cs` (5 test, kho dựng y như `EnsurePoolAsync` tạo, người học có đoạn
+tài liệu khớp chủ đề để bản cũ thật sự đi tới lời gọi AI). Chạy trên mã CŨ: 4/5 đỏ đúng chỗ (hai trang GET gọi
+`IAiService`; route `/tutor/due/prepare` chưa có). Trên mã mới: xanh cả 5.
+
+**Đã rà thêm, không thấy lỗi:** mọi action POST không mang cổng "ai" (nộp bài, làm lại, thẻ từ câu sai, đề thi thử, bằng
+chứng trích dẫn…) đều không gọi AI; hub SignalR không gọi AI; tải/xử lý lại tài liệu có cổng; xác nhận VNPay khi IPN và trang
+quay về tới cùng lúc không cộng hai lần (khoá lạc quan trên ví làm cả lần lưu rollback, lần thử lại thấy đơn đã Paid);
+không còn `.Result`/`.Wait()`, `async void`, `DateTime.Now` trong mã chạy.
+
+**Không migration.** Tệp đổi: `RemediationService.cs`, `RemediationController.cs`, `Views/Tutor/Due.cshtml`,
+`Views/Quiz/Result.cshtml`, `Views/Analysis/Index.cshtml`, `wwwroot/js/tutor.js`, `tools/kiem-tra/check_all.sh`,
+`README.md`, `BAN-GIAO.md`; thêm `HoiQuyDot56Tests.cs`, `tools/kiem-tra/hanmuc_js_test.mjs` và `CHAY-TEST.cmd` (build + test, không đụng
+CSDL, không push — dùng khi chỉ muốn biết mã trên máy còn xanh).
+
+**Bấm thử tay sau khi deploy:** một chủ đề "đạt tạm" đến hạn mà kho đã hết câu ⇒ trang Kiểm lại đến hạn hiện khối "Cần soạn
+thêm câu kiểm"; bấm nút ⇒ ô đếm token giảm; tài khoản hết token bấm nút ⇒ ô đếm token mở ra, không gọi AI.
+
 ### 6zd.19 🆕 Đợt 55 — VÍ TOKEN: hạn mức miễn phí theo phiên 4 giờ + tuần, nạp token qua VNPay (17/12)
 
 **Yêu cầu (thầy, sau buổi báo cáo lại 17/12):** giới hạn token bằng tiền — dùng hết thì phải nạp để dùng tiếp, có bộ đếm cho
@@ -3353,6 +3435,10 @@ Kết quả 25/10: build 0 lỗi 0 cảnh báo · **1.764/1.764 test đạt** ·
 
 ## 9. NỢ KỸ THUẬT CÒN LẠI (chưa làm, đã biết)
 
+- 🆕 (đợt 56) Bộ đếm lượt AI theo ngày (`AiDailyQuota`, gồm trần chung `Ai:GlobalDailyQuota`) nằm trong RAM: Render khởi động
+  lại hay ngủ dậy là đếm lại từ 0. Ví token lưu trong CSDL nên không bị. Kèm việc chưa xác minh email khi đăng ký, đây là khe
+  còn lại nếu ai đó tạo nhiều tài khoản. Hướng sửa: lưu bộ đếm vào CSDL, thêm xác minh email.
+
 ### Cần August tự làm
 
 > 🆕 (25/10, đợt 29) **Để dành tới sát ngày bảo vệ (khoảng 8 tuần nữa, giữa tháng 12/2026)** — August đã chốt
@@ -3629,6 +3715,10 @@ Sau khi đổi CSS/JS nhớ **Ctrl + Shift + R** một lần (service worker gi�
 | 54 | **Ẩn nhóm game/động lực bằng công tắc** `Features:Gamification` (mặc định tắt): trang + hub 404, job thử thách gỡ lịch, menu/⌘K/XP/huy hiệu/thử thách/cột XP ẩn, danh sách quiz bỏ bài thử thách; 18 + 20 test mới, hai ứng dụng thử (tắt/bật). Không migration. Xem 6zd.18 |
 | 54.2 | **CI đỏ ở commit đợt 54 nên Render chưa deploy:** `smoke_test.py` của job docker còn đòi 200 cho ba trang game, nay kiểm 404 khi tắt / 200 khi bật (`ZENITH_NHOM_GAME=1`). Xem 6zd.18 |
 | 55 | **Ví token** (mục 6zd.19): hạn mức miễn phí phiên 4 giờ + tuần, trừ token thật OpenRouter báo về cho mọi lượt AI (kể cả xử lý tài liệu), nạp qua VNPay sandbox (IPN + trang quay về, chữ ký HMAC-SHA512, cộng một lần) hoặc mô phỏng khi chưa có khoá; ô đếm trên thanh trên, trang /token, Quản trị → Token. Migration `Dot55ViToken`. +58 + 31 test |
+| 56 | **Rà lỗi trước bảo vệ** (mục 6zd.20): trang GET `/tutor/due`, `/tutor/case/{id}` có thể gọi AI sinh kho câu mà không qua cổng ví token ⇒ trang GET không gọi AI nữa, thêm nút POST "Soạn câu kiểm" (`/tutor/due/prepare`, có cổng). Gia sư, nút giảng câu sai và hai nút phân tích điểm yếu hiện đúng lý do bị chặn (hết token tuần/phiên, bấm quá nhanh) thay vì câu cố định hay "mất kết nối". README cập nhật ví token + FSRS cá nhân hoá + số test. +5 test tích hợp (4 đỏ trên mã cũ). Không migration |
+| 57 | **Bộ phân loại tin nhắn 1.2.0** (mục 6zd.21): huấn luyện lại bằng câu Việt, Anh, thuật ngữ 13 ngành và câu công khai; thêm lớp ẩn; chặn nhầm câu học tiếng Anh 45,5% → 2,1%, tin thật 5,3% → 2,1%; vẫn chạy bóng |
+| 58 | **Bộ phân loại tin nhắn 1.3.0** (mục 6zd.22): đọc được chữ của các thứ tiếng khác; 151.078 câu huấn luyện; chặn nhầm câu học tiếng nước ngoài 63,6% → 2,0%, câu học tiếng Việt 7,5% → 2,8% trên câu mới; đạt 5/7 tiêu chí đặt trước; vẫn chạy bóng |
+| 59 | **Bộ phân loại tin nhắn 1.4.0** (mục 6zd.23): 214.279 câu huấn luyện; ngưỡng riêng cho chèn lệnh; chặn nhầm câu học tiếng Việt 1,7% → 0,5%, tiếng Anh 4,1% → 1,5%, tiếng nước ngoài 3,3% → 0,4% trên câu mới; đạt cả 7 tiêu chí đặt trước ở lượt 2; vẫn chạy bóng. +4 test đơn vị, +1 test tích hợp. Không migration · kèm sửa AUC tràn số (mục 6zd.24) |
 | 54.1 | **Rà lỗi đợt 54:** bài thử thách còn lộ ở chuông (kể cả khi bật: thử thách hết hạn thành "quiz chưa làm"; 10 bài thử thách đẩy mất quiz thật), con số đếm Tổng quan/Hồ sơ, ⌘K, bộ chọn Lịch học/Lịch ôn thi/Ngân hàng/Khoá học; chữ XP ở thông báo làm lại và chế độ trình diễn. Một luật chung `DailyChallengeRules.HiddenFromLists`; 9 + 10 test mới (viết đỏ trước). Không migration. Xem 6zd.18 |
 | 32 | **Giao diện Aurora + tối ưu hiệu năng**: nền quầng tĩnh, bề mặt hơi trong, một gradient thương hiệu cho điểm nhấn, thang chữ mới, thẻ nổi bật viền gradient · quầng sáng theo chuột, gợn sóng khi bấm · nền sao canvas → CSS (Tổng quan ~30 → ~40 khung/giây khi CPU chậm 4×), chỉ hoạt cảnh transform/opacity, luồng chính giảm 10–49% (Tổng quan ≈ ngang) · máy chủ nén CSS/JS + cache dài hạn (~460 → ~120 KB lần đầu). Không migration. Chưa có `dotnet build` thật |
 | 18 | **21 lỗi từ ba lượt soi độc lập** — không thêm tính năng. Kế hoạch ôn tập chưa bao giờ chạy đúng · hai màn hình nói hai con số · ô tìm kiếm tài liệu làm mất cả danh sách · mọi lỗi 500 nền báo thành "lỗi kết nối" · 5 nơi vi phạm luật cận trên · lỗi tương phản màu đo được · **4 lỗi do chính đợt 17 tạo ra**, 2 lỗi do chính đợt 18 tạo ra |

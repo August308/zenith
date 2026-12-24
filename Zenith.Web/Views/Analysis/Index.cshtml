@@ -656,6 +656,13 @@ else
 
                 try {
                     const res = await zenithFetch("/analysis/misconceptions", { method: "POST" });
+                    // 🔧 (2026-12-22, đợt 56) Bị chặn vì hạn mức (hết token, hết lượt, bấm quá nhanh): hiện đúng lời giải
+                    // thích của máy chủ. Nó nằm ở "message" hoặc là văn bản trần, không phải ở "text" như câu trả lời thường.
+                    if (res.status === 429) {
+                        out.textContent = await docThongBaoHanMuc(res);
+                        out.classList.add("is-empty");
+                        return;   // finally bên dưới vẫn mở lại nút
+                    }
                     const data = await res.json();
                     out.textContent = data.text || "Chưa phân tích được lúc này.";
                     out.classList.toggle("is-empty", data.ok !== true);
@@ -717,6 +724,12 @@ else
 
                 try {
                     const res = await zenithFetch("/analysis/rootcauses", { method: "POST" });
+                    // 🔧 (2026-12-22, đợt 56) Như nút phía trên: giới hạn theo phút trả văn bản trần, đọc bằng res.json() là ném.
+                    if (res.status === 429) {
+                        out.textContent = await docThongBaoHanMuc(res);
+                        out.classList.add("is-empty");
+                        return;
+                    }
                     const data = await res.json();
                     out.textContent = "";
 

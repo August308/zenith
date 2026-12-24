@@ -134,7 +134,7 @@ public static class ModelEvaluation
             i = j + 1;
         }
         var tongHangDuong = xep.Select((x, k) => x.Y ? hang[k] : 0).Sum();
-        return (tongHangDuong - duong * (duong + 1) / 2.0) / ((double)duong * am);
+        return (tongHangDuong - (double)duong * (duong + 1) / 2.0) / ((double)duong * am);   // ép double TRƯỚC khi nhân: int tràn từ 46.341 câu đúng
     }
 
     public static double LogLoss(IReadOnlyList<Prediction> ps)

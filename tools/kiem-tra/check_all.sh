@@ -36,6 +36,8 @@ ra=$(python3 $S/ctor_check_m.py | grep -v "^TONG\|StreakSnapshot\|new Star(\|Cou
 echo "== hàm dựng"; [ -z "$ra" ] && echo "  sạch" || echo "$ra"
 echo "== unit of work"; python3 $S/uow_check_m.py | tail -2
 echo "== js tệp rời"; for f in Zenith.Web/wwwroot/js/*.js Zenith.Web/wwwroot/sw.js; do node --check $f || echo FAIL $f; done
+# 🆕 (2026-12-22, đợt 56) Nút gọi AI phải hiện đúng lý do khi bị chặn hạn mức (chạy script thật của trang).
+echo "== js: bị chặn hạn mức"; node tools/kiem-tra/hanmuc_js_test.mjs || echo "FAIL hanmuc_js_test"
 echo "== js trong razor"; python3 $S/razor_js_check.py
 echo "== xunit"; python3 $S/xunit_check.py
 echo "== độ ưu tiên switch"; python3 $S/precedence_check.py

@@ -95,8 +95,11 @@
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(duLieu)
         });
-        // 429 = vượt hạn mức AI theo phút hoặc theo ngày — nói đúng nguyên nhân.
-        if (res.status === 429) throw new Error('Bạn đã dùng hết lượt AI cho lúc này. Nghỉ một chút rồi thử lại nhé.');
+        // 429 = bị chặn trước khi gọi AI: hết token (ví đợt 55), vượt hạn mức theo ngày hoặc theo phút.
+        // 🔧 (2026-12-22, đợt 56) Đọc lời giải thích của máy chủ thay vì một câu cố định. Câu cũ "nghỉ một chút rồi thử
+        // lại" sai khi hết token TUẦN (phải chờ tới thứ Hai hoặc nạp) — người học thử lại mãi không được. Máy chủ đã viết
+        // đúng nguyên nhân + giờ hồi; docThongBaoHanMuc (zenith.js, nạp trước tệp này) đọc được cả JSON lẫn văn bản trần.
+        if (res.status === 429) throw new Error(await docThongBaoHanMuc(res));
         if (!res.ok) throw new Error('Máy chủ đang bận (' + res.status + '). Thử lại sau ít giây.');
         const data = await res.json();
         if (!data.success) throw new Error(data.message || 'Không thực hiện được.');

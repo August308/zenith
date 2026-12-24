@@ -19,15 +19,18 @@ yếu ở đâu, và ôn dồn sát ngày thi rồi quên nhanh. **Zenith** gom 
 
 1. Tải tài liệu (PDF, DOCX, PPTX) lên → hệ thống tự đọc, chia đoạn, đánh chỉ mục.
 2. **Hỏi đáp có dẫn nguồn (RAG)**: mỗi câu trả lời kèm đoạn trích bấm được để kiểm lại trong tài liệu gốc.
-3. **Sinh quiz, thẻ ghi nhớ, sơ đồ tư duy** từ tài liệu; quiz thích ứng theo năng lực (IRT), thẻ ôn theo lịch ngắt quãng FSRS.
+3. **Sinh quiz, thẻ ghi nhớ, sơ đồ tư duy** từ tài liệu; quiz thích ứng theo năng lực (IRT), thẻ ôn theo lịch ngắt quãng FSRS —
+   tham số FSRS được huấn luyện lại theo từng người học và chỉ được dùng khi kiểm định thống kê cho thấy tốt hơn lịch chung.
 4. **Phân tích điểm yếu** theo từng chủ đề từ chính lịch sử làm bài: mức nắm có khoảng tin cậy, phân biệt "đoán bừa" với
    "làm nhanh vì giỏi", phát hiện quên, hiểu nhầm, học thuộc đáp án — rồi đề xuất việc nên làm ngay và lộ trình chữa.
 5. **Khoá học và ra đề thi** cho vai trò quản trị: giao tài liệu/quiz cho lớp, theo dõi chuyên cần, ma trận đề, nhiều mã đề, ca thi có
    đồng hồ phía máy chủ, phân tích câu hỏi sau thi.
-6. **Bộ lọc tin nhắn tự huấn luyện**: một mô hình phân loại (TF-IDF n-gram ký tự + hồi quy logistic, huấn luyện bằng Python,
+6. **Bộ lọc tin nhắn tự huấn luyện**: một mô hình phân loại (TF-IDF n-gram ký tự và từ + mạng một lớp ẩn, huấn luyện bằng Python trên câu tiếng Việt, tiếng Anh và hơn 20 thứ tiếng khác,
    suy luận bằng C# thuần, < 1 ms/tin) đọc từng tin chat trước khi tin tốn lượt gọi AI — xã giao, lạc đề và chèn lệnh nhận
    câu trả lời mẫu. Đánh giá trên tập niêm phong viết trước khi huấn luyện; xem
    [tools/ml/phan-loai-tin-nhan](tools/ml/phan-loai-tin-nhan/README.md).
+7. **Ví token**: mỗi lượt gọi AI trừ đúng số token nhà cung cấp báo về. Mỗi người có hạn mức miễn phí theo phiên 4 giờ và theo
+   tuần; hết thì chờ hồi hoặc nạp thêm qua VNPay (môi trường sandbox), có ô đếm token trên thanh trên.
 
 Quá trình làm từng tính năng, quyết định kỹ thuật và số đo: [BAN-GIAO.md](BAN-GIAO.md).
 
@@ -62,7 +65,8 @@ ngày học và biểu đồ luôn tính tới hôm nay. Muốn trải nghiệm 
 | 5 | Sinh viên | Tài liệu → Tải lên | Tải một tệp PDF/DOCX của bạn → hỏi đáp có dẫn nguồn, tạo quiz/thẻ/sơ đồ tư duy |
 | 6 | Admin | Quản trị | Người dùng, khoá học (giao tài liệu/quiz, theo dõi học viên), ra đề thi, hộp thư hỗ trợ, mô hình điểm yếu |
 
-Các chức năng gọi AI (hỏi đáp, sinh quiz/thẻ, sơ đồ tư duy) có hạn mức 200 lượt/người/ngày để bảo vệ chi phí API.
+Mọi chức năng gọi AI đi qua hai lớp hạn mức: **ví token** (miễn phí 100.000 token mỗi phiên 4 giờ và 500.000 token mỗi tuần;
+hết thì nạp qua VNPay sandbox — gói 10.000đ / 20.000đ / 50.000đ) và trần **200 lượt/người/ngày** chống lạm dụng. Admin không bị tính.
 
 ---
 
@@ -81,6 +85,7 @@ Các chức năng gọi AI (hỏi đáp, sinh quiz/thẻ, sơ đồ tư duy) có
 | Nhịp học | Chuỗi ngày + bản đồ nhiệt |
 | Động lực *(ẩn mặc định)* | XP/cấp độ, huy hiệu, bảng xếp hạng, thử thách hằng ngày, thi đấu 1-1 thời gian thực, trò chơi luyện từ. Đặt `Features:Gamification` = `true` (trên Render: biến `Features__Gamification`) để bật lại; khi tắt, menu và các ô liên quan biến mất, các trang trả 404 |
 | Khoá học | Ghi danh, học tài liệu và làm quiz được giao, đề thi cuối khoá, hộp thư hỗ trợ với quản trị |
+| Ví token | Ô đếm token còn lại, lịch sử dùng theo chức năng, nạp token qua VNPay sandbox (hoặc thanh toán mô phỏng khi chưa cấu hình khoá) |
 
 ### Vai trò Quản trị (Admin)
 
@@ -93,6 +98,7 @@ Các chức năng gọi AI (hỏi đáp, sinh quiz/thẻ, sơ đồ tư duy) có
 | Cá nhân hoá FSRS | Số người đang dùng lịch ôn riêng trên dữ liệu thật; phòng thử nghiệm chạy đúng bộ huấn luyện trên người học mô phỏng (quên nhanh / trung bình / nhớ lâu) và so với đáp án |
 | Bộ lọc tin nhắn | Bật/tắt/chạy bóng bộ phân loại tin chat lúc đang chạy, thử một câu xem xác suất từng nhãn, số liệu và tin bị gắn cờ 30 ngày, xuất CSV để gán nhãn huấn luyện lại |
 | Đánh giá mô hình | Đo chất lượng hỏi đáp (bộ câu hỏi đánh giá), đo mô hình điểm yếu trên dữ liệu thật và học sinh mô phỏng (AUC, LogLoss, Brier, ECE) |
+| Ví token | Xem ví và đơn nạp của mọi người, tặng token, đặt nhanh trạng thái hạn mức miễn phí để trình diễn |
 | Trình diễn | Gieo/dọn bộ dữ liệu mẫu 30 ngày cho một tài khoản |
 
 ---
@@ -106,7 +112,7 @@ Các chức năng gọi AI (hỏi đáp, sinh quiz/thẻ, sơ đồ tư duy) có
 | Frontend | Razor Views, JavaScript thuần (không framework), CSS tự thiết kế bằng design token (sáng/tối), icon SVG, Chart.js tự host, PWA (service worker) |
 | AI sinh văn bản | Gemini qua OpenRouter |
 | Embedding + rerank | Cohere `embed-v4.0` (1024 chiều) + `rerank-v3.5` |
-| Mô hình tự huấn luyện | scikit-learn (huấn luyện, Python) → trọng số JSON nhúng trong DLL → suy luận C# thuần (phân loại tin nhắn chat) |
+| Mô hình tự huấn luyện | scikit-learn + numpy (huấn luyện, Python) → trọng số JSON nhúng trong DLL → suy luận C# thuần (phân loại tin nhắn chat) |
 | Vector DB | Qdrant (Qdrant Cloud khi chạy online, Docker khi chạy máy cá nhân) |
 | Lưu tệp | Cloudinary |
 | Việc nền | Hangfire (lưu trên SQL Server) |
@@ -242,8 +248,8 @@ dotnet test                         # toàn bộ
 bash tools/kiem-tra/check_all.sh    # bộ kiểm tĩnh + mô phỏng thuật toán (cần Python 3)
 ```
 
-- **2.106** test đơn vị (`Zenith.Application.Tests`) cho luật nghiệp vụ và thuật toán (IRT, FSRS, phân tích điểm yếu, chấm điểm, ...).
-- **136** test tích hợp (`Zenith.Web.Tests`) chạy cả ứng dụng: phân quyền mọi trang, CSRF mọi POST, IDOR mọi action, mọi POST của
+- **2.232** test đơn vị (`Zenith.Application.Tests`) cho luật nghiệp vụ và thuật toán (IRT, FSRS, phân tích điểm yếu, chấm điểm, ...).
+- **203** test tích hợp (`Zenith.Web.Tests`) chạy cả ứng dụng: phân quyền mọi trang, CSRF mọi POST, IDOR mọi action, mọi POST của
   chủ dữ liệu khi AI sập, kiến trúc, hồi quy từng lỗi đã sửa, tài khoản thử nghiệm.
 - CI (`.github/workflows/ci.yml`) build bản Release, chạy toàn bộ test, dựng image Docker và mở thử các trang trên một SQL Server 2022 trống.
 

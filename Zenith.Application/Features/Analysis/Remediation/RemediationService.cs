@@ -187,6 +187,17 @@ public class RemediationService
         return true;
     }
 
+    /// <summary>
+    /// 🆕 (2026-12-22, đợt 56) Kho của ca có đủ <paramref name="can"/> câu người học CHƯA gặp không — cùng phép đếm với
+    /// EnsurePoolAsync nhưng không bao giờ gọi AI. Dùng cho trang GET (xem tham số allowAi của StartCheckAsync).
+    /// </summary>
+    private async Task<bool> CoDuCauChuaGapAsync(WeaknessCase ca, int can, CancellationToken ct)
+    {
+        if (ca.PoolQuizId is not Guid maKho || await _uow.Quizzes.GetWithQuestionsAsync(maKho, ct) is not { } kho) return false;
+        var daGap = await SeenAsync(ca.UserId, kho.Id, ct);
+        return kho.Questions.Count(q => !daGap.Contains(q.Id)) >= can;
+    }
+
     private async Task<HashSet<Guid>> SeenAsync(Guid userId, Guid quizId, CancellationToken ct)
     {
         var daGap = new HashSet<Guid>();
@@ -320,8 +331,21 @@ public class RemediationService
 
     // ── Kiểm ────────────────────────────────────────────────────────────────────────────────────
 
+    /// <summary>
+    /// 🆕 (2026-12-22, đợt 56) Mã lỗi riêng của StartCheckAsync khi KHÔNG được gọi AI mà kho đã hết câu chưa gặp — trang
+    /// kiểm trễ dựa vào mã này để hiện nút "Soạn câu kiểm" (POST có cổng ví token) thay vì lặng lẽ bỏ chủ đề đi.
+    /// </summary>
+    public const int NeedsPoolStatus = 409;
+
     /// <summary>Mở (hoặc lấy lại) lượt kiểm của ca. Lượt ĐẦU khi ca đang chữa; lượt TRỄ khi ca đạt tạm và đã đến hạn.</summary>
-    public async Task<Result<List<CheckItem>>> StartCheckAsync(WeaknessCase ca, CancellationToken ct)
+    /// <param name="allowAi">
+    /// 🆕 (2026-12-22, đợt 56) false khi gọi từ trang GET (trang Ca, trang Kiểm trễ). Lý do: cổng ví token và hạn mức "ai"
+    /// chỉ gắn trên action có [EnableRateLimiting("ai")] — toàn POST. Trước đợt 56 mở trang GET /tutor/due có thể sinh kho
+    /// câu bằng AI (kho cạn câu chưa gặp) mà KHÔNG qua cổng: người đã hết token vẫn tiêu thêm, và AI lỗi thì mỗi lần tải
+    /// lại trang lại gọi tiếp, không bị hạn mức theo phút chặn. Nay trang GET chỉ dùng câu đã có; thiếu thì báo mã
+    /// <see cref="NeedsPoolStatus"/> để trang mời người học bấm nút POST.
+    /// </param>
+    public async Task<Result<List<CheckItem>>> StartCheckAsync(WeaknessCase ca, CancellationToken ct, bool allowAi = true)
     {
         var giaiDoan = (RemediationPolicy.Stage)ca.Stage;
         var lanDau = giaiDoan != RemediationPolicy.Stage.DatTam;
@@ -331,15 +355,25 @@ public class RemediationService
         if (lanDau && ExplanationBlocks(ca)) return Result<List<CheckItem>>.Failure("Tự giải thích lại trước đã — đó là bước bắt buộc với loại điểm yếu này.", 400);
 
         var can = lanDau ? RemediationPolicy.InitialCheckSize : RemediationPolicy.DelayedCheckSize;
-        if (!await EnsurePoolAsync(ca, ct, can))
-            return Result<List<CheckItem>>.Failure("Chưa sinh được câu hỏi mới cho chủ đề này (AI hoặc tài liệu chưa sẵn sàng). Thử lại sau ít phút.");
-        var kho = await _uow.Quizzes.GetWithQuestionsAsync(ca.PoolQuizId!.Value, ct);
-        if (kho is null) return Result<List<CheckItem>>.Failure("Không mở được kho câu của ca này.");
-
         var dangCho = DocDangCho(ca.PendingCheckJson);
-        var chon = dangCho.Where(id => kho.Questions.Any(q => q.Id == id)).ToList();
+
+        // 🔧 (2026-12-22, đợt 56) Lượt kiểm đang mở mà câu của nó còn trong kho ⇒ trả lại đúng các câu đó NGAY, không cần
+        // bảo đảm kho trước. Bản cũ luôn gọi EnsurePoolAsync trước — vô ích (câu đang chờ đã có sẵn) và có thể gọi AI.
+        Quiz? kho = dangCho.Count > 0 && ca.PoolQuizId is Guid maKho ? await _uow.Quizzes.GetWithQuestionsAsync(maKho, ct) : null;
+        var chon = kho is null ? new List<Guid>() : dangCho.Where(id => kho.Questions.Any(q => q.Id == id)).ToList();
         if (chon.Count == 0)
         {
+            if (allowAi)
+            {
+                if (!await EnsurePoolAsync(ca, ct, can))
+                    return Result<List<CheckItem>>.Failure("Chưa sinh được câu hỏi mới cho chủ đề này (AI hoặc tài liệu chưa sẵn sàng). Thử lại sau ít phút.");
+            }
+            else if (!await CoDuCauChuaGapAsync(ca, can, ct))
+                return Result<List<CheckItem>>.Failure(
+                    "Câu kiểm của chủ đề này đã dùng hết — cần AI soạn thêm câu mới trước khi kiểm.", NeedsPoolStatus);
+            kho = await _uow.Quizzes.GetWithQuestionsAsync(ca.PoolQuizId!.Value, ct);
+            if (kho is null) return Result<List<CheckItem>>.Failure("Không mở được kho câu của ca này.");
+
             var daGap = await SeenAsync(ca.UserId, kho.Id, ct);
             chon = RemediationPolicy.PickCheck(kho.Questions.Select(q => new RemediationPolicy.PoolItem(q.Id, q.Type, q.CognitiveLevel, daGap.Contains(q.Id))).ToList(), lanDau)
                 .Take(can).ToList();
@@ -348,7 +382,8 @@ public class RemediationService
             await _uow.QuizStarts.AddAsync(new QuizStart { UserId = ca.UserId, QuizId = kho.Id, StartedAt = DateTime.UtcNow }, ct);
             await _uow.SaveChangesAsync(ct);
         }
-        var theoId = kho.Questions.ToDictionary(q => q.Id);
+        // kho khác null ở đây: nhánh câu đang chờ chỉ tới được khi đã đọc kho; nhánh chọn mới thì đọc kho hoặc đã return.
+        var theoId = kho!.Questions.ToDictionary(q => q.Id);
         return Result<List<CheckItem>>.Success(chon.Where(theoId.ContainsKey).Select(id => theoId[id])
             .Select(q => new CheckItem(q.Id, q.Content, q.Type, q.CognitiveLevel, BankRules.ParseOptions(q.OptionsJson))).ToList());
     }
@@ -564,7 +599,7 @@ public class RemediationService
         List<CheckItem>? dangMo = null;
         if (DocDangCho(ca.PendingCheckJson).Count > 0)
         {
-            var mo = await StartCheckAsync(ca, ct);
+            var mo = await StartCheckAsync(ca, ct, allowAi: false);   // 🔧 đợt 56: trang GET không gọi AI
             if (mo.IsSuccess) dangMo = mo.Data;
         }
         return new CasePage(CaseInfo.From(ca), giaiDoan, yeuTo, ReadEvidence(ca.EvidenceJson), ReadGrade(ca.ExplanationFeedback),
@@ -574,16 +609,22 @@ public class RemediationService
 
     public sealed record DueGroup(CaseInfo Case, List<CheckItem> Items);
     public sealed record DueItem(CaseInfo Case, CheckItem Item);
-    public sealed record DuePage(List<DueGroup> Groups, List<DueItem> Interleaved);
+    /// <param name="NeedPool">🆕 (2026-12-22, đợt 56) Ca đến hạn nhưng kho hết câu chưa gặp — trang mời bấm "Soạn câu kiểm".</param>
+    public sealed record DuePage(List<DueGroup> Groups, List<DueItem> Interleaved, List<CaseInfo> NeedPool);
 
     /// <summary>Trang kiểm trễ: mở lượt kiểm của mọi ca đến hạn rồi XEN KẼ câu giữa các chủ đề.</summary>
     public async Task<DuePage> GetDuePageAsync(Guid userId, CancellationToken ct)
     {
         var nhom = new List<DueGroup>();
+        var canSinh = new List<CaseInfo>();
         foreach (var ca in await DueCasesAsync(userId, ct))
         {
-            var kq = await StartCheckAsync(ca, ct);
+            // 🔧 (2026-12-22, đợt 56) allowAi: false — trang GET không qua cổng ví token, nên KHÔNG được sinh kho ở đây.
+            // Trước: kho cạn ⇒ gọi AI ngay khi mở trang; AI lỗi ⇒ chủ đề biến mất khỏi trang, và nếu mọi chủ đề đều
+            // vậy thì trang báo "Hôm nay không có chủ đề nào đến hạn" — sai sự thật.
+            var kq = await StartCheckAsync(ca, ct, allowAi: false);
             if (kq.IsSuccess && kq.Data is { Count: > 0 } cau) nhom.Add(new DueGroup(CaseInfo.From(ca), cau));
+            else if (kq.StatusCode == NeedsPoolStatus) canSinh.Add(CaseInfo.From(ca));
         }
         // XEN KẼ: câu 1 của chủ đề A, câu 1 của B, câu 2 của A… — buộc người học nhận ra "câu này thuộc chủ đề nào"
         // trước khi trả lời (luyện xen kẽ), thay vì làm liền một mạch một chủ đề.
@@ -592,7 +633,23 @@ public class RemediationService
         for (var i = 0; i < dai; i++)
             foreach (var g in nhom)
                 if (i < g.Items.Count) xen.Add(new DueItem(g.Case, g.Items[i]));
-        return new DuePage(nhom, xen);
+        return new DuePage(nhom, xen, canSinh);
+    }
+
+    /// <summary>
+    /// 🆕 (2026-12-22, đợt 56) Nút "Soạn câu kiểm" của trang kiểm trễ: sinh thêm câu cho mọi ca đến hạn mà kho đã cạn.
+    /// Gọi từ action POST có [EnableRateLimiting("ai")] ⇒ qua cổng ví token và hạn mức như mọi lượt AI khác.
+    /// Ca nào kho còn đủ thì EnsurePoolAsync trả true ngay, không tốn lượt AI.
+    /// </summary>
+    public async Task<(int Ok, int Failed)> PrepareDueAsync(Guid userId, CancellationToken ct)
+    {
+        int ok = 0, hong = 0;
+        foreach (var ca in await DueCasesAsync(userId, ct))
+        {
+            if (await CoDuCauChuaGapAsync(ca, RemediationPolicy.DelayedCheckSize, ct)) continue;
+            if (await EnsurePoolAsync(ca, ct, RemediationPolicy.DelayedCheckSize)) ok++; else hong++;
+        }
+        return (ok, hong);
     }
 
     public sealed record DueResult(Guid CaseId, string Topic, bool Passed, string Title, string Message, int Correct, int Total);

@@ -1,7 +1,11 @@
-# Ban 1 (TF-IDF + logistic regression): dung de huan luyen lai mo hinh 1.0.0.
+# Ban 1.3 (TF-IDF + mang mot lop an viet bang numpy): dung de huan luyen lai mo hinh.
 # Can Python 3.12 tro len (numpy 2.5 da bo Python 3.11). Ket qua suy luan khong phu thuoc phien ban sklearn
 # vi C# doc trong so da xuat ra JSON; giu dung cac ban nay thi huan luyen lai ra dung so trong bao-cao/ket-qua.md.
 # Tep nay CHI DUNG KY TU ASCII: pip tren Windows doc tep theo bang ma cua may (vd cp1258) va vo neu co chu co dau.
 scikit-learn==1.9.1
 numpy==2.5.3
 scipy==1.18.1
+# Chi gom_du_lieu.py dung (doc bang Excel, YAML cua Rasa/ChatterBot, Parquet cua UIT-ViQuAD):
+openpyxl==3.1.5
+PyYAML>=6.0
+pyarrow>=20

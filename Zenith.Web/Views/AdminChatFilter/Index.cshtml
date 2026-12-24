@@ -27,7 +27,7 @@
 <div class="td-page-head">
     <div>
         <h1 class="td-h1">Bộ lọc tin nhắn chat
-            @Hint.Tip("Mô hình phân loại tự huấn luyện (TF-IDF n-gram ký tự + hồi quy logistic) đọc từng tin trước khi tin đi vào đường RAG. Chỉ câu hỏi học mới tốn lượt gọi AI; xã giao, lạc đề và chèn lệnh nhận câu trả lời mẫu. Chặn khi tổng xác suất \"không phải câu hỏi học\" ≥ ngưỡng τ.", "bộ lọc tin nhắn")</h1>
+            @Hint.Tip("Mô hình phân loại tự huấn luyện (TF-IDF n-gram ký tự và từ + mạng nơ-ron một lớp ẩn) đọc từng tin trước khi tin đi vào đường RAG. Chỉ câu hỏi học mới tốn lượt gọi AI; xã giao, lạc đề và chèn lệnh nhận câu trả lời mẫu. Chặn khi tổng xác suất \"không phải câu hỏi học\" ≥ ngưỡng τ, hoặc khi riêng xác suất chèn lệnh vượt ngưỡng của nó.", "bộ lọc tin nhắn")</h1>
     </div>
 </div>
 
@@ -51,7 +51,7 @@
     </form>
     @if (Model.Model is { } mh)
     {
-        <p class="td-muted-note u-mt-sm">Mô hình <b>@mh.Version</b> · huấn luyện @NgayHuanLuyen(mh.TrainedAt) · @mh.VocabularySize.ToString("N0") n-gram ký tự @mh.NGramMin–@mh.NGramMax · ngưỡng τ = <b>@P2(Model.Threshold)</b>@(Model.Threshold != mh.Threshold ? $" (cấu hình ghi đè, mô hình đề xuất {P2(mh.Threshold)})" : "") · đổi chế độ ở đây mất khi máy chủ khởi động lại; muốn giữ lâu thì đặt <code>Chat:IntentFilter:Mode</code>.</p>
+        <p class="td-muted-note u-mt-sm">Mô hình <b>@mh.Version</b> · huấn luyện @NgayHuanLuyen(mh.TrainedAt) · @mh.VocabularySize.ToString("N0") đặc trưng (n-gram ký tự @mh.NGramMin–@mh.NGramMax, từ 1–@mh.WordNGramMax) · lớp ẩn @mh.HiddenSize nơ-ron · ngưỡng τ = <b>@P2(Model.Threshold)</b>@(Model.Threshold != mh.Threshold ? $" (cấu hình ghi đè, mô hình đề xuất {P2(mh.Threshold)})" : "")@if (Model.InjectionThreshold is { } nc) {<text>, chèn lệnh còn bị chặn khi p(chen_lenh) ≥ <b>@P2(nc)</b></text>} · đổi chế độ ở đây mất khi máy chủ khởi động lại; muốn giữ lâu thì đặt <code>Chat:IntentFilter:Mode</code>.</p>
     }
 </section>
 
@@ -90,7 +90,7 @@
             </table>
         </div>
         <p class="u-mt-sm">
-            1 − p(hoc_tap) = <b>@P2(p.NonStudyProbability)</b> so với τ = @P2(Model.Threshold) ⇒
+            1 − p(hoc_tap) = <b>@P2(p.NonStudyProbability)</b> so với τ = @P2(Model.Threshold)@if (Model.InjectionThreshold is { } nguongChen) {<text>, p(chen_lenh) = <b>@P2(p.Probabilities[p.Labels.ToList().IndexOf(ChatIntentVerdict.ChenLenh)])</b> so với @P2(nguongChen)</text>} ⇒
             @if (t.WouldBlock) { <span class="td-state is-err">Chặn · @ChatIntentStats.LabelName(p.BlockLabel)</span> }
             else { <span class="td-state is-ok">Cho qua vào RAG</span> }
         </p>

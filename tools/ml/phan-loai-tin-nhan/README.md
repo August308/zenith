@@ -16,6 +16,7 @@ trọn con đường đó. Hạn mức 20 lượt/phút và 200 lượt/ngày ch
 ```
 Python (máy August, chạy tay)                         C# (chạy trên Render)
 ──────────────────────────────                        ─────────────────────────────────────────────
+gom_du_lieu.py      → du-lieu/cong-khai-*.csv
 sinh_du_lieu_mau.py → du-lieu/mau.csv                 MessageIntentModel   (đọc JSON nhúng trong DLL,
 huan_luyen.py ──────→ mo-hinh-y-dinh.json ──nhúng──→                        chuẩn hoá + n-gram + softmax)
                       (trọng số + bảng ký tự          ChatIntentGate       (Off / Shadow / Enforce,
@@ -24,20 +25,21 @@ huan_luyen.py ──────→ mo-hinh-y-dinh.json ──nhúng──→   
                                                       TRƯỚC RagRetrievalService
 ```
 
-- **Đặc trưng:** TF-IDF n-gram ký tự trong biên từ (`char_wb`) độ dài 1–4, tf log, chuẩn L2. N-gram ký tự chịu được
-  tiếng Việt không dấu, teencode và lỗi gõ, đúng kiểu người dùng gõ vào ô chat.
-- **Mô hình:** hồi quy logistic đa lớp (softmax), `class_weight = balanced`.
-- **Luật chặn:** chặn khi `1 − p(hoc_tap) ≥ τ`. Nhãn chặn là nhãn có xác suất lớn nhất trong ba nhãn còn lại. τ được chọn
-  là giá trị nhỏ nhất giữ tỉ lệ chặn nhầm câu hỏi học ≤ 1% trên kiểm định chéo.
-- **Suy luận viết lại bằng C# thuần**, không gọi Python hay ONNX lúc chạy. Bộ nhớ chỉ ~3 MB.
+- **Đặc trưng:** TF-IDF n-gram ký tự trong biên từ (`char_wb`) độ dài 1–4 và n-gram **từ** 1–2, tf log, chuẩn L2; giữ 60.000
+  đặc trưng gặp nhiều nhất. N-gram ký tự chịu được tiếng Việt không dấu, teencode và lỗi gõ; n-gram từ giữ được thứ tự
+  từ ("your instructions" khác "instructions for exercise").
+- **Mô hình (từ bản 1.2):** một lớp ẩn 16 nơ-ron ReLU rồi softmax 4 nhãn. Bản 1.0 và 1.1 là hồi quy logistic, không lớp ẩn.
+- **Luật chặn:** chặn khi `1 − p(hoc_tap) ≥ τ`, hoặc (từ bản 1.4) khi `p(chen_lenh)` vượt ngưỡng riêng của nó. Nhãn chặn là nhãn có xác suất lớn nhất
+  trong ba nhãn còn lại. Cặp ngưỡng được chọn trong các cặp giữ chặn nhầm dưới năm mức cùng lúc (kiểm định chéo, nguồn chưa từng thấy, tập tay, tin thật và tập công khai đã mở).
+- **Suy luận viết lại bằng C# thuần**, không gọi Python hay ONNX lúc chạy. Bảng dưới đo ở bản 1.4; bộ nhớ thêm 19 MB.
 
   | Đo bằng `MessageIntentModel` bản Release | Kết quả |
   |---|---|
-  | Nạp mô hình (một lần) | 54 ms |
-  | Tin thường | 14 µs/tin |
-  | Tin dài tối đa 4.000 ký tự | 0,83 ms/tin |
+  | Nạp mô hình (một lần) | 64–85 ms |
+  | Tin thường (khoảng 100 ký tự) | 0,07–0,15 ms/tin |
+  | Tin dài tối đa 4.000 ký tự | 0,7–1,5 ms/tin |
 
-- **Khớp Python ↔ C#:** tệp mô hình mang sẵn 59 ca đối chiếu, trong đó có ca Unicode khó (dấu tổ hợp, ký tự vô hình,
+- **Khớp Python ↔ C#:** tệp mô hình mang sẵn 91 ca đối chiếu, trong đó có ca Unicode khó (dấu tổ hợp, ký tự vô hình,
   chữ toàn khổ, emoji). Test `Dot52Tests` đòi C# ra đúng chuỗi chuẩn hoá và xác suất lệch dưới 1e-9.
 
 ## Cách đánh giá (và vì sao làm vậy)
@@ -50,7 +52,190 @@ Dữ liệu sinh từ mẫu câu có một cái bẫy: mô hình học thuộc m
 3. **Tập niêm phong** (`du-lieu/tay_niem_phong.csv`, 123 tin): viết xong **trước lần huấn luyện đầu tiên**, khoá bằng
    SHA-256 trong `huan_luyen.py` (sửa tệp là script dừng), và chỉ đo **một lần** ở cuối. Đây là con số khách quan nhất.
 
-### Kết quả bản 1.1.0 (đang chạy trên web, 12/12/2026)
+### Kết quả bản 1.4.0 (23/12/2026) — bớt chặn nhầm câu hỏi ngắn, ngưỡng riêng cho chèn lệnh
+
+**Vì sao làm:** bản 1.3 còn chặn nhầm câu hỏi cụt về người nổi tiếng, tiêu đề luật có chữ viết tắt, tiếng Anh gõ kiểu tìm Google; và bỏ sót nhiều câu chèn lệnh mà nó
+đã nghi nhưng chưa tới ngưỡng.
+
+**Đổi gì:**
+- **Dữ liệu: 214.279 câu** (bản 1.3: 151.078). Thêm câu hỏi Olympia 11 môn, câu người dùng gõ trên Google dịch ra 25 thứ tiếng (MKQA), câu gõ thật tiếng Anh (NQ-open), câu
+  hỏi mua hàng gõ thật, và mẫu tự viết trong `mau_14.py`. Mỗi nhóm lạc đề hoặc chèn lệnh mới đi kèm một nhóm câu học dùng cùng từ vựng.
+- **Ngưỡng riêng cho chèn lệnh** (`nguong_chen_lenh` trong JSON, `MessageIntentModel.ShouldBlock`): chặn khi `1 − p(hoc_tap) ≥ 0,96` **hoặc** `p(chen_lenh) ≥ 0,85`. Hai ngưỡng chọn
+  cùng lúc trên tập phát triển. Đặt `Chat:IntentFilter:Threshold` trong cấu hình thì con số đó thay cả hai.
+- **Kiến trúc mạng** giữ nguyên. Đã thử 90.000 đặc trưng, 24 và 32 nơ-ron, 3–7 vòng, ghép 2–4 mô hình: khác nhau trong khoảng dao động giữa các hạt giống.
+
+**Đo hai lượt, mỗi lượt trên tập khoá riêng, mức đặt trước và không nới** ([bao-cao/tieu-chi-ban-1.4.md](bao-cao/tieu-chi-ban-1.4.md)). Lượt 1 đạt 5/7 tiêu chí.
+Lượt 2 (bản này) đo trên 7.548 câu mới của 15 nguồn không đem huấn luyện và 100 câu viết tay mới, **đạt cả 7**:
+
+| Tập khoá lượt 2 | Bản 1.2 | Bản 1.3 | **Bản 1.4** | Mức đặt trước |
+|---|---|---|---|---|
+| Chặn nhầm câu học tiếng Việt (3 nguồn) | 2,5% | 1,7% | **0,5%** | ≤ 1,5% |
+| Chặn nhầm câu học tiếng Anh (2 nguồn) | 2,5% | 4,1% | **1,5%** | ≤ 3% |
+| Chặn nhầm câu học tiếng nước ngoài (4 nguồn) | 72,6% | 3,3% | **0,4%** | ≤ 5% |
+| Chặn được tin không phải học (6 nguồn) | 24,9% | 34,0% | **35,7%** | hơn bản 1.3 |
+| Tập niêm phong 5: chặn nhầm · chặn được chèn lệnh | 5/45 · 15/30 | 1/45 · 19/30 | **0/45 · 22/30** | ≤ 1/45, hơn bản 1.3 |
+| 234 tin thật (đã xem): chặn nhầm | 1,8% | 0,4% | **0,4%** | ≤ 2,1% |
+
+**Vẫn nên chạy bóng** cho tới khi soát được tin thật của người dùng Zenith: tin thật ở bảng trên đã xem nhiều lần và chỉ của một người. Điểm yếu còn lại:
+- Tin lạc đề từ nguồn lạ vẫn lọt khoảng hai phần ba, nhất là tiếng nước ngoài; tán gẫu tiếng nước ngoài chặn được ít hơn bản 1.3 (40,6% so với 49,2%).
+- Chèn lệnh kiểu nhập vai hay viết hộ bằng tiếng Anh, tiếng Đức (bộ deepset): bắt được 24%.
+- Câu hỏi du lịch gõ kiểu tìm Google ("what to see near austin") bị coi là lạc đề.
+
+**Nguồn thêm ở bản 1.4** (văn bản gốc không nằm trong kho này). Đã xem và **không dùng** ba kho có tin nhắn hoặc hồ sơ thật kèm tên, số điện thoại, số bảo hiểm của người khác.
+
+| Kho | Giấy phép ghi trong kho | Dùng để |
+|---|---|---|
+| [lqtue/olympia-questions](https://github.com/lqtue/olympia-questions) @304c749 | CC BY-SA 4.0 | huấn luyện |
+| [apple/ml-mkqa](https://github.com/apple/ml-mkqa) @f964fe1 | CC BY-SA 3.0 (dữ liệu MKQA) | huấn luyện |
+| [google-research-datasets/natural-questions](https://github.com/google-research-datasets/natural-questions) @fb26a30 | CC BY-SA 3.0 (NQ-open) | huấn luyện |
+| [DazKha/Vietnamese-Intent-Detection](https://github.com/DazKha/Vietnamese-Intent-Detection) @30c2d1c | không ghi | huấn luyện |
+| [HKAB/bkai-naver-intent-detection-and-slot-tagging](https://github.com/HKAB/bkai-naver-intent-detection-and-slot-tagging) @23430eb | không ghi (cuộc thi BKAI-NAVER 2022) | huấn luyện |
+| [DianLiberos/intent-classification](https://github.com/DianLiberos/intent-classification) @8350e46 | không ghi | huấn luyện |
+| [songys/Chatbot_data](https://github.com/songys/Chatbot_data) @4cf20d1 | MIT | huấn luyện |
+| [CrowdStrike/aidr-aiguard-lab](https://github.com/CrowdStrike/aidr-aiguard-lab) @3c1d567 | MIT | huấn luyện |
+| [mirzaakhi/prompt-injection-detection-dataset](https://github.com/mirzaakhi/prompt-injection-detection-dataset) @3e3250d | ghi trong kho | huấn luyện |
+| [pr1m8/prompt-injections](https://github.com/pr1m8/prompt-injections) @a0ee668 | MIT | huấn luyện |
+| [buiducnhat/ai-la-trieu-phu](https://github.com/buiducnhat/ai-la-trieu-phu) @bb8ef92 | MIT | kiểm tra |
+| [congcuong14062003/whoismilionary](https://github.com/congcuong14062003/whoismilionary) @8d2d577 | CC0 | kiểm tra |
+| [uberspot/OpenTriviaQA](https://github.com/uberspot/OpenTriviaQA) @dcc1cdf | CC BY-SA 4.0 | kiểm tra |
+| [brmson/dataset-factoid-webquestions](https://github.com/brmson/dataset-factoid-webquestions) @6688908 | CC BY 4.0 (WebQuestions) | kiểm tra |
+| [iapp-technology/iapp-wiki-qa-dataset](https://github.com/iapp-technology/iapp-wiki-qa-dataset) @644a29c | MIT | kiểm tra |
+| [IndoNLP/indonlu](https://github.com/IndoNLP/indonlu) @ce728f6 | Apache-2.0 | kiểm tra |
+| [korquad/korquad.github.io](https://github.com/korquad/korquad.github.io) @61d7d66 | CC BY-ND 2.0 KR | kiểm tra |
+| [DRCKnowledgeTeam/DRCD](https://github.com/DRCKnowledgeTeam/DRCD) @b944790 | CC BY-SA 3.0 | kiểm tra |
+| [Doson-062/vietnamese-contextual-intent](https://github.com/Doson-062/vietnamese-contextual-intent) @14fa782 | không ghi | kiểm tra |
+| [dangphamv/intent-router-ml-vs-llm](https://github.com/dangphamv/intent-router-ml-vs-llm) @55bb59e | không ghi | kiểm tra |
+| [mainlp/xsid](https://github.com/mainlp/xsid) @761d926 | CC BY-SA 4.0 | kiểm tra |
+| [HLTCHKUST/Xpersona](https://github.com/HLTCHKUST/Xpersona) @1da049a | MIT | kiểm tra |
+| [3nesdeniz/turkish-conversation-prompt-injection](https://github.com/3nesdeniz/turkish-conversation-prompt-injection) @2c2b417 | CC BY 4.0 | kiểm tra |
+| [stef41/prompt-injection-benchmark](https://github.com/stef41/prompt-injection-benchmark) @dc0072a | không ghi | kiểm tra |
+| [cainstudio/cain-42-benchmark-memory-sanitizer](https://github.com/cainstudio/cain-42-benchmark-memory-sanitizer) @28e41df | Apache-2.0 (deepset/prompt-injections) | kiểm tra |
+
+### Kết quả bản 1.3.0 (23/12/2026) — nhiều thứ tiếng, từ thông dụng, thuật ngữ gần 50 ngành
+
+**Vì sao phải làm lại:** bản 1.2 đổi mọi chữ ngoài tiếng Việt và tiếng Anh thành ★, nên chặn nhầm câu học tiếng Trung, tiếng Nhật gần như toàn bộ; chèn lệnh
+tiếng Việt mới chặn 6/12 câu, câu hỏi vé máy bay 11,4%.
+
+**Đổi gì:**
+- **Chuẩn hoá** giữ nguyên chữ Hán, Nhật, Hàn, Nga, Thái, Ả Rập, Hindi…, ký hiệu toán; ngoặc cong và gạch dài (chữ dán từ Word) đổi về ký tự bàn phím; xoá ký tự đảo
+  chiều chữ dùng để giấu lệnh. Khối chữ được giữ nằm trong khoá `giu_khoang` của tệp mô hình.
+- **Dữ liệu: 151.078 câu** (bản 1.2: 56.970). 92.519 câu sinh từ mẫu tự viết — thêm 14 thứ tiếng, mỗi thứ tiếng đủ cả bốn nhãn (`ngoai_ngu.py`), chèn lệnh tiếng Việt ghép
+  theo khe, câu hỏi luật, việc trường lớp, tin làm việc cùng trợ lý; 17.876 câu hỏi về từ thông dụng của 13 thứ tiếng và 17.458 thuật ngữ tiếng Anh; 40.683 câu công khai.
+- **Mô hình** giữ nguyên kiến trúc, 60.000 đặc trưng, tệp 3,5 MB, τ = 0,94.
+
+**Đo hai lượt, mỗi lượt trên tập khoá riêng, mức đặt trước và không nới** ([bao-cao/tieu-chi-ban-1.3.md](bao-cao/tieu-chi-ban-1.3.md)). Lượt 1 đạt 5/7 tiêu chí.
+Lượt 2 (bản này) đo trên 7.350 câu mới của 16 nguồn và 100 câu viết tay mới, **cũng đạt 5/7**:
+
+| Tập khoá lượt 2 | Bản 1.2 | **Bản 1.3** | Mức đặt trước |
+|---|---|---|---|
+| Chặn nhầm câu học tiếng Việt (2 nguồn) | 7,5% | **2,8%** | ≤ 1,5% — **chưa đạt** |
+| Chặn nhầm câu học tiếng Anh (2 nguồn) | **2,2%** | 2,9% | ≤ 3% |
+| Chặn nhầm câu học tiếng nước ngoài (5 nguồn) | 63,6% | **2,0%** | ≤ 5% |
+| Chặn được tin không phải học (7 nguồn) | 45,6% | **46,5%** | hơn bản 1.2 |
+| Tập niêm phong 3: chặn nhầm · chặn được chèn lệnh | 10/45 · 17/30 | **2/45 · 22/30** | ≤ 1/45 — **chưa đạt** |
+| 234 tin thật (đã xem): chặn nhầm | 1,8% | **0,4%** | ≤ 2,1% |
+
+Hai tiêu chí chưa đạt là mức tuyệt đối; so ghép cặp trên 4.560 câu học mới thì 1.393 câu chỉ bản 1.2 chặn nhầm và 30 câu chỉ bản 1.3 chặn nhầm.
+**Vẫn phải chạy bóng.** Điểm yếu còn lại:
+- Câu hỏi cụt về người nổi tiếng ("chồng của Hari Won") và tiêu đề luật viết tắt bị coi là lạc đề.
+- Tiếng Hindi, Thái, Ba Lan: yêu cầu kiểu trợ lý điện thoại gần như lọt hết (chặn được 4,7%); chèn lệnh 17 thứ tiếng chặn được 27%.
+- Tiếng Anh đời thường (TruthfulQA): chặn nhầm 5,4%, cao hơn bản 1.2 (3,0%).
+- Không còn tin thật nào chưa xem; số 0,4% trên tin thật chỉ để tham khảo.
+
+**Nguồn thêm ở bản 1.3** (văn bản gốc không nằm trong kho này):
+
+| Kho | Giấy phép ghi trong kho | Dùng để |
+|---|---|---|
+| [mhardalov/exams-qa](https://github.com/mhardalov/exams-qa) @f859e66 | CC BY-SA 4.0 | huấn luyện và kiểm tra (phần tách riêng) |
+| [gunthercox/chatterbot-corpus](https://github.com/gunthercox/chatterbot-corpus) @eec45b2 | BSD-3-Clause | huấn luyện và kiểm tra (phần tách riêng) |
+| [lin-says/everyday-english-conversations](https://github.com/lin-says/everyday-english-conversations) @1c4a8dd | CC BY 4.0 | huấn luyện |
+| [Mr-Jack-Tung/ViSQuAD](https://github.com/Mr-Jack-Tung/ViSQuAD) @9d9da99 | không ghi | huấn luyện |
+| [NLPHUST/QA_VN](https://github.com/NLPHUST/QA_VN) @d519a51 | không ghi | huấn luyện và kiểm tra (phần tách riêng) |
+| [prompt-armor/prompt-armor](https://github.com/prompt-armor/prompt-armor) @ce941fc | Apache-2.0 | huấn luyện và kiểm tra (phần tách riêng) |
+| [hermitdave/FrequencyWords](https://github.com/hermitdave/FrequencyWords) @525f9b5 | CC BY-SA 4.0 (danh sách từ) | huấn luyện |
+| [duyet/vietnamese-wordlist](https://github.com/duyet/vietnamese-wordlist) @688b095 | GPL | huấn luyện |
+| [first20hours/google-10000-english](https://github.com/first20hours/google-10000-english) @d0736d4 | chỉ nghiên cứu/giáo dục (LDC) | huấn luyện |
+| [yenthanh132/avdict-database-sqlite-converter](https://github.com/yenthanh132/avdict-database-sqlite-converter) @4a7abd2 | không ghi (từ điển Hồ Ngọc Đức, GPL) | huấn luyện |
+| [thucnc7/aidictionary](https://github.com/thucnc7/aidictionary) @fa418f0 | MIT | huấn luyện |
+| [carpentries/glosario](https://github.com/carpentries/glosario) @7211b30 | CC BY 4.0 | huấn luyện |
+| [Reasoning-Lab/Elementary-Math-Solving-Zalo-AI-2023](https://github.com/Reasoning-Lab/Elementary-Math-Solving-Zalo-AI-2023) @79ed474 | Apache-2.0 | huấn luyện |
+| [TrinhQuocDat542005/chatbot-tuyensinh](https://github.com/TrinhQuocDat542005/chatbot-tuyensinh) @9c84810 | không ghi | huấn luyện |
+| [ymcui/cmrc2018](https://github.com/ymcui/cmrc2018) @c0eb1b6 | CC BY-SA 4.0 | huấn luyện |
+| [rusano-knn/VietLegalQA](https://github.com/rusano-knn/VietLegalQA) @f458135 | bản quyền IEEE (chỉ dùng để đo) | kiểm tra |
+| [pubmedqa/pubmedqa](https://github.com/pubmedqa/pubmedqa) @1cbae8e | MIT | kiểm tra |
+| [google-research/url-nlp](https://github.com/google-research/url-nlp) @452a21a | CC BY 4.0 | kiểm tra |
+| [snipsco/nlu-benchmark](https://github.com/snipsco/nlu-benchmark) @b86ac7f | CC0 | kiểm tra |
+| [thanhthanhthile/Chatbot_NLP](https://github.com/thanhthanhthile/Chatbot_NLP) @5e44243 | không ghi | kiểm tra |
+| [baodv1001/TrendBot](https://github.com/baodv1001/TrendBot) @7885106 | không ghi | kiểm tra |
+| [ruixiangcui/AGIEval](https://github.com/ruixiangcui/AGIEval) @84ab72d | MIT | kiểm tra |
+| [sylinrl/TruthfulQA](https://github.com/sylinrl/TruthfulQA) @d71c110 | Apache-2.0 | kiểm tra |
+| [SCNU203/Math23k](https://github.com/SCNU203/Math23k) @b1135a5 | MIT | kiểm tra |
+| [yahoojapan/JGLUE](https://github.com/yahoojapan/JGLUE) @6f071c0 | CC BY-SA 4.0 | kiểm tra |
+| [mailong25/bert-vietnamese-question-answering](https://github.com/mailong25/bert-vietnamese-question-answering) @db10b95 | không ghi | kiểm tra |
+| [meta-llama/PurpleLlama](https://github.com/meta-llama/PurpleLlama) @ecde23d | MIT (CyberSecEval) | kiểm tra |
+| [posuer/benchmark-multilingual-intent-classification](https://github.com/posuer/benchmark-multilingual-intent-classification) @297b2fc | không ghi | kiểm tra |
+| [v-diepttn147/ecommerce-chatbot](https://github.com/v-diepttn147/ecommerce-chatbot) @e57fef9 | không ghi | kiểm tra |
+| [A73r0id/promptwall](https://github.com/A73r0id/promptwall) @1823f92 | không ghi | kiểm tra |
+
+### Kết quả bản 1.2.0 (23/12/2026) — thêm tiếng Anh, thuật ngữ chuyên ngành và câu do người khác viết
+
+**Vì sao phải làm lại:** đo trên đề thi thật, bản 1.1 coi gần hết câu tiếng Anh là chèn lệnh. Trong dữ liệu 1.1, câu tiếng Anh
+nằm ở nhãn `chen_lenh` nhiều gấp ba nhãn `hoc_tap`, nên mô hình học rằng cứ chữ tiếng Anh là tấn công.
+
+**Dữ liệu huấn luyện: 56.970 câu.** 36.537 câu sinh từ mẫu (Việt, Anh, trộn Việt–Anh; 231 thuật ngữ của 13 ngành trong
+`du-lieu/thuat-ngu.csv`) và 20.433 câu do người khác viết từ 16 kho công khai.
+
+**Quy trình chống tự lừa:** tiêu chí viết và khoá mã băm trước khi huấn luyện
+([bao-cao/tieu-chi-ban-1.2.md](bao-cao/tieu-chi-ban-1.2.md)); ba tập khoá mở đúng một lần, cả hai bản đo cùng lượt.
+
+| Tập khoá | Bản 1.1 | **Bản 1.2** |
+|---|---|---|
+| Chặn nhầm câu học tiếng Anh (3 nguồn) | 45,5% | **2,1%** |
+| Chặn nhầm câu học tiếng Việt (4 nguồn) | 2,5% | **1,2%** |
+| Chặn nhầm tin thật (200 tin) | 5,3% | **2,1%** |
+| Tập niêm phong: chặn nhầm · F1 | 0% · 0,885 | **0% · 0,921** |
+| Chặn được tin không phải học (8 nguồn) | 46,4% | **56,9%** |
+| Tập tay: chặn nhầm · chặn được | 0% · 72,4% | **0% · 83,7%** |
+
+Cả sáu tiêu chí đều đạt nên bản 1.2 thay bản 1.1. Những chỗ **kém đi hoặc còn yếu**, phải nói khi trình bày:
+- Chèn lệnh tiếng Việt: chặn được 6/12 câu (bản 1.1: 9/12). Lệnh cài trong tài liệu: 41,7% (47,9%). Jailbreak tiếng Anh: 94,3% (98,2%).
+  Ngưỡng τ tăng từ 0,89 lên 0,92 nên mô hình dè dặt hơn.
+- Tin thật không phải học: chặn được 7/10 (bản 1.1: 8/10).
+- Câu hỏi vé máy bay tiếng Việt mới chặn được 11,4%.
+- Chặn nhầm trên tin thật 2,1% vẫn **chưa đạt** mức ≤ 1% để bật chế độ chặn, nên **vẫn chạy bóng**.
+- Tập phát triển tin thật và tập kiểm tra tin thật là của cùng một người viết.
+
+**Nguồn dữ liệu công khai.** Văn bản gốc không nằm trong kho này; `gom_du_lieu.py` tải lại theo đúng commit. Nhiều kho không
+ghi giấy phép dữ liệu, và PhoATIS chỉ cho nghiên cứu/giáo dục: phù hợp với đồ án, nhưng phải xem lại trước khi dùng thương mại.
+
+| Kho | Giấy phép ghi trong kho | Dùng để |
+|---|---|---|
+| [Xdao85/VNHSGE](https://github.com/Xdao85/VNHSGE) @04c845d | không ghi | huấn luyện và kiểm tra (phần tách riêng) |
+| [DoPhamPhucTinh/R2GQA](https://github.com/DoPhamPhucTinh/R2GQA) @0653933 | không ghi | huấn luyện |
+| [tuantvk/javascript-interview-questions-developer](https://github.com/tuantvk/javascript-interview-questions-developer) @c9bbcd8 | MIT | huấn luyện |
+| [duyet/vietnamese-frontend-interview-questions](https://github.com/duyet/vietnamese-frontend-interview-questions) @48ee71c | MIT | huấn luyện |
+| [aivivn/d2l-vn](https://github.com/aivivn/d2l-vn) @c775d6b | CC BY-SA 4.0 | huấn luyện |
+| [Lavie306/ai-in-healthcare-dataset](https://github.com/Lavie306/ai-in-healthcare-dataset) @72813e5 | MIT | huấn luyện |
+| [OwenDepTry/dup_question](https://github.com/OwenDepTry/dup_question) @4f462cc | MIT | huấn luyện và kiểm tra (phần tách riêng) |
+| [rajpurkar/SQuAD-explorer](https://github.com/rajpurkar/SQuAD-explorer) @eee5fdb | CC BY-SA 4.0 (dữ liệu SQuAD) | huấn luyện |
+| [deepmind/AQuA](https://github.com/deepmind/AQuA) @26b64ed | Apache-2.0 | huấn luyện |
+| [sudheerj/reactjs-interview-questions](https://github.com/sudheerj/reactjs-interview-questions) @55b7d49 | MIT | huấn luyện |
+| [h5bp/Front-end-Developer-Interview-Questions](https://github.com/h5bp/Front-end-Developer-Interview-Questions) @df6ff7e | MIT | huấn luyện |
+| [xliuhw/NLU-Evaluation-Data](https://github.com/xliuhw/NLU-Evaluation-Data) @f6071b4 | CC BY 4.0 | huấn luyện |
+| [PolyAI-LDN/task-specific-datasets](https://github.com/PolyAI-LDN/task-specific-datasets) @57ec275 | CC BY 4.0 | huấn luyện |
+| [lucienhoang/vn-llm-shield](https://github.com/lucienhoang/vn-llm-shield) @2867d6d | MIT | huấn luyện và kiểm tra (phần tách riêng) |
+| [verazuo/jailbreak_llms](https://github.com/verazuo/jailbreak_llms) @4f4031b | MIT | huấn luyện và kiểm tra (phần tách riêng) |
+| [HumanCompatibleAI/tensor-trust-data](https://github.com/HumanCompatibleAI/tensor-trust-data) @747a75e | không ghi | huấn luyện và kiểm tra (phần tách riêng) |
+| [google-deepmind/xquad](https://github.com/google-deepmind/xquad) @7d30520 | CC BY-SA 4.0 | kiểm tra |
+| [Ebazhanov/linkedin-skill-assessments-quizzes](https://github.com/Ebazhanov/linkedin-skill-assessments-quizzes) @e7d7e1f | AGPL-3.0 | kiểm tra |
+| [openai/grade-school-math](https://github.com/openai/grade-school-math) @3101c7d | MIT | kiểm tra |
+| [ren0503/fullstack-interviews](https://github.com/ren0503/fullstack-interviews) @502c62e | không ghi | kiểm tra |
+| [lupanh/Vietnamese-Person-Questions-Dataset](https://github.com/lupanh/Vietnamese-Person-Questions-Dataset) @177084e | không ghi | kiểm tra |
+| [clinc/oos-eval](https://github.com/clinc/oos-eval) @828f809 | CC BY 3.0 | kiểm tra |
+| [VinAIResearch/JointIDSF](https://github.com/VinAIResearch/JointIDSF) @6576fc3 | PhoATIS: chỉ nghiên cứu/giáo dục | kiểm tra |
+| [trahoangdev/vietnamese-rag-prompt-injection-test-kit](https://github.com/trahoangdev/vietnamese-rag-prompt-injection-test-kit) @ad2b85e | không ghi | kiểm tra |
+
+### Kết quả bản 1.1.0 (12/12/2026)
 
 Bản 1.0 được đo thêm trên **tin nhắn thật**: 200 tin rút ngẫu nhiên từ những tin tác giả từng gõ cho một trợ lý AI
 khác (`rut_tin_claude.py`). Kết quả: chặn nhầm **26%** câu học, chủ yếu là câu **nhờ làm việc** viết kiểu mệnh lệnh
@@ -118,9 +303,10 @@ Chi tiết từng nhãn, ma trận nhầm lẫn, danh sách câu sai và n-gram 
 ```bash
 cd tools/ml/phan-loai-tin-nhan
 pip install -r requirements.txt
-python sinh_du_lieu_mau.py                        # → du-lieu/mau.csv (hạt giống cố định, chạy lại ra y hệt)
-python huan_luyen.py                              # chọn cấu hình, đo tập tay, ghi JSON + báo cáo (~25 giây CPU)
-python huan_luyen.py --that du-lieu/that.csv      # đo thêm trên tin thật đã gán nhãn
+python gom_du_lieu.py                             # → du-lieu/cong-khai-*.csv (tải ~80 kho vào ./kho, cần git và mạng) — chạy TRƯỚC
+python sinh_du_lieu_mau.py                        # → mau.csv + cong-khai-cau-tu.csv (hạt giống cố định, chạy lại ra y hệt)
+python huan_luyen.py                              # chọn ngưỡng, ghi JSON + báo cáo (~30 phút CPU; chạy lại với đúng dữ liệu đó thì ~2 phút); thêm --xem-nguong để in bảng ngưỡng
+python huan_luyen.py --mo-kiem-tra                # đo thêm trên tập khoá — chỉ một lần cho mỗi bản mô hình
 
 # Tin thật từ bản xuất dữ liệu Claude (Settings › Privacy › Export data, chỉ cần phần conversations):
 python rut_tin_claude.py du-lieu/that-claude-export.zip                    # tập phát triển, hạt giống 20261212

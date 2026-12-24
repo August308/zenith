@@ -1,0 +1,232 @@
+en,vi,nganh
+primary key,khoá chính,cong_nghe_thong_tin
+foreign key,khoá ngoại,cong_nghe_thong_tin
+stored procedure,thủ tục lưu trữ,cong_nghe_thong_tin
+query optimizer,bộ tối ưu truy vấn,cong_nghe_thong_tin
+transaction isolation level,mức cô lập giao tác,cong_nghe_thong_tin
+load balancer,bộ cân bằng tải,cong_nghe_thong_tin
+reverse proxy,máy chủ uỷ nhiệm ngược,cong_nghe_thong_tin
+message queue,hàng đợi thông điệp,cong_nghe_thong_tin
+race condition,tranh chấp dữ liệu,cong_nghe_thong_tin
+thread pool,nhóm luồng,cong_nghe_thong_tin
+memory leak,rò rỉ bộ nhớ,cong_nghe_thong_tin
+lazy loading,nạp trễ,cong_nghe_thong_tin
+dependency injection,tiêm phụ thuộc,cong_nghe_thong_tin
+unit test,kiểm thử đơn vị,cong_nghe_thong_tin
+integration test,kiểm thử tích hợp,cong_nghe_thong_tin
+regression testing,kiểm thử hồi quy,cong_nghe_thong_tin
+continuous integration,tích hợp liên tục,cong_nghe_thong_tin
+containerization,đóng gói container,cong_nghe_thong_tin
+virtual machine,máy ảo,cong_nghe_thong_tin
+operating system kernel,nhân hệ điều hành,cong_nghe_thong_tin
+page fault,lỗi trang,cong_nghe_thong_tin
+context switching,chuyển ngữ cảnh,cong_nghe_thong_tin
+deadlock,bế tắc,cong_nghe_thong_tin
+binary search tree,cây tìm kiếm nhị phân,cong_nghe_thong_tin
+hash collision,va chạm băm,cong_nghe_thong_tin
+dynamic programming,quy hoạch động,cong_nghe_thong_tin
+time complexity,độ phức tạp thời gian,cong_nghe_thong_tin
+abstract class,lớp trừu tượng,cong_nghe_thong_tin
+polymorphism,tính đa hình,cong_nghe_thong_tin
+encapsulation,tính đóng gói,cong_nghe_thong_tin
+design pattern,mẫu thiết kế,cong_nghe_thong_tin
+event-driven architecture,kiến trúc hướng sự kiện,cong_nghe_thong_tin
+entity relationship diagram,sơ đồ thực thể liên kết,cong_nghe_thong_tin
+class diagram,sơ đồ lớp,cong_nghe_thong_tin
+sequence diagram,sơ đồ tuần tự,cong_nghe_thong_tin
+requirement specification,đặc tả yêu cầu,cong_nghe_thong_tin
+responsive design,thiết kế đáp ứng,cong_nghe_thong_tin
+state management,quản lý trạng thái,cong_nghe_thong_tin
+garbage collector,bộ dọn rác,cong_nghe_thong_tin
+compiler,trình biên dịch,cong_nghe_thong_tin
+interpreter,trình thông dịch,cong_nghe_thong_tin
+regular expression,biểu thức chính quy,cong_nghe_thong_tin
+version control,quản lý phiên bản,cong_nghe_thong_tin
+merge conflict,xung đột khi gộp nhánh,cong_nghe_thong_tin
+endpoint,điểm cuối API,cong_nghe_thong_tin
+middleware,phần mềm trung gian,cong_nghe_thong_tin
+environment variable,biến môi trường,cong_nghe_thong_tin
+connection string,chuỗi kết nối,cong_nghe_thong_tin
+subnet mask,mặt nạ mạng con,mang_va_bao_mat
+routing table,bảng định tuyến,mang_va_bao_mat
+three-way handshake,bắt tay ba bước,mang_va_bao_mat
+packet loss,mất gói tin,mang_va_bao_mat
+firewall rule,luật tường lửa,mang_va_bao_mat
+symmetric encryption,mã hoá đối xứng,mang_va_bao_mat
+public key infrastructure,hạ tầng khoá công khai,mang_va_bao_mat
+digital certificate,chứng thư số,mang_va_bao_mat
+man-in-the-middle attack,tấn công xen giữa,mang_va_bao_mat
+cross-site scripting,chèn mã kịch bản chéo trang,mang_va_bao_mat
+SQL injection,chèn mã SQL,mang_va_bao_mat
+prompt injection,chèn lệnh vào prompt,mang_va_bao_mat
+privilege escalation,leo thang đặc quyền,mang_va_bao_mat
+denial of service,từ chối dịch vụ,mang_va_bao_mat
+penetration testing,kiểm thử xâm nhập,mang_va_bao_mat
+two-factor authentication,xác thực hai yếu tố,mang_va_bao_mat
+access control list,danh sách kiểm soát truy cập,mang_va_bao_mat
+system prompt,lời nhắc hệ thống,mang_va_bao_mat
+jailbreak attack on LLMs,tấn công vượt rào mô hình ngôn ngữ,mang_va_bao_mat
+password hashing,băm mật khẩu,mang_va_bao_mat
+gradient descent,hạ gradient,tri_tue_nhan_tao
+overfitting,quá khớp,tri_tue_nhan_tao
+regularization,điều chuẩn,tri_tue_nhan_tao
+cross validation,kiểm định chéo,tri_tue_nhan_tao
+confusion matrix,ma trận nhầm lẫn,tri_tue_nhan_tao
+attention mechanism,cơ chế chú ý,tri_tue_nhan_tao
+word embedding,vector từ,tri_tue_nhan_tao
+retrieval augmented generation,sinh có truy hồi,tri_tue_nhan_tao
+fine-tuning,tinh chỉnh,tri_tue_nhan_tao
+convolutional neural network,mạng nơ-ron tích chập,tri_tue_nhan_tao
+recurrent neural network,mạng nơ-ron hồi quy,tri_tue_nhan_tao
+reinforcement learning,học tăng cường,tri_tue_nhan_tao
+decision tree,cây quyết định,tri_tue_nhan_tao
+random forest,rừng ngẫu nhiên,tri_tue_nhan_tao
+support vector machine,máy vector hỗ trợ,tri_tue_nhan_tao
+dimensionality reduction,giảm chiều dữ liệu,tri_tue_nhan_tao
+loss function,hàm mất mát,tri_tue_nhan_tao
+backpropagation,lan truyền ngược,tri_tue_nhan_tao
+learning rate,tốc độ học,tri_tue_nhan_tao
+feature engineering,kỹ thuật đặc trưng,tri_tue_nhan_tao
+token limit,giới hạn token,tri_tue_nhan_tao
+hallucination,ảo giác của mô hình,tri_tue_nhan_tao
+eigenvalue,giá trị riêng,toan_thong_ke
+determinant,định thức,toan_thong_ke
+matrix inversion,nghịch đảo ma trận,toan_thong_ke
+partial derivative,đạo hàm riêng,toan_thong_ke
+definite integral,tích phân xác định,toan_thong_ke
+differential equation,phương trình vi phân,toan_thong_ke
+Taylor series,chuỗi Taylor,toan_thong_ke
+conditional probability,xác suất có điều kiện,toan_thong_ke
+normal distribution,phân phối chuẩn,toan_thong_ke
+standard deviation,độ lệch chuẩn,toan_thong_ke
+confidence interval,khoảng tin cậy,toan_thong_ke
+hypothesis testing,kiểm định giả thuyết,toan_thong_ke
+p-value,giá trị p,toan_thong_ke
+linear regression,hồi quy tuyến tính,toan_thong_ke
+variance,phương sai,toan_thong_ke
+permutation,hoán vị,toan_thong_ke
+vector space,không gian vector,toan_thong_ke
+limit of a function,giới hạn của hàm số,toan_thong_ke
+angular momentum,mô men động lượng,vat_ly
+electromagnetic induction,cảm ứng điện từ,vat_ly
+Ohm's law,định luật Ohm,vat_ly
+refraction,khúc xạ,vat_ly
+kinetic energy,động năng,vat_ly
+potential difference,hiệu điện thế,vat_ly
+simple harmonic motion,dao động điều hoà,vat_ly
+thermodynamics,nhiệt động lực học,vat_ly
+photoelectric effect,hiệu ứng quang điện,vat_ly
+half-life,chu kỳ bán rã,vat_ly
+centripetal force,lực hướng tâm,vat_ly
+alternating current,dòng điện xoay chiều,vat_ly
+covalent bond,liên kết cộng hoá trị,hoa_hoc
+redox reaction,phản ứng oxi hoá khử,hoa_hoc
+molar mass,khối lượng mol,hoa_hoc
+chemical equilibrium,cân bằng hoá học,hoa_hoc
+catalyst,chất xúc tác,hoa_hoc
+electrolysis,điện phân,hoa_hoc
+esterification,phản ứng este hoá,hoa_hoc
+buffer solution,dung dịch đệm,hoa_hoc
+oxidation state,số oxi hoá,hoa_hoc
+polymerization,phản ứng trùng hợp,hoa_hoc
+photosynthesis,quang hợp,sinh_hoc_y_duoc
+cellular respiration,hô hấp tế bào,sinh_hoc_y_duoc
+natural selection,chọn lọc tự nhiên,sinh_hoc_y_duoc
+gene expression,biểu hiện gen,sinh_hoc_y_duoc
+mitosis,nguyên phân,sinh_hoc_y_duoc
+meiosis,giảm phân,sinh_hoc_y_duoc
+immune response,đáp ứng miễn dịch,sinh_hoc_y_duoc
+blood pressure,huyết áp,sinh_hoc_y_duoc
+myocardial infarction,nhồi máu cơ tim,sinh_hoc_y_duoc
+insulin resistance,đề kháng insulin,sinh_hoc_y_duoc
+antibiotic resistance,kháng kháng sinh,sinh_hoc_y_duoc
+differential diagnosis,chẩn đoán phân biệt,sinh_hoc_y_duoc
+side effect,tác dụng phụ,sinh_hoc_y_duoc
+contraindication,chống chỉ định,sinh_hoc_y_duoc
+pharmacokinetics,dược động học,sinh_hoc_y_duoc
+clinical trial,thử nghiệm lâm sàng,sinh_hoc_y_duoc
+anaphylactic shock,sốc phản vệ,sinh_hoc_y_duoc
+cardiac output,cung lượng tim,sinh_hoc_y_duoc
+opportunity cost,chi phí cơ hội,kinh_te_tai_chinh
+inflation rate,tỉ lệ lạm phát,kinh_te_tai_chinh
+monetary policy,chính sách tiền tệ,kinh_te_tai_chinh
+fiscal policy,chính sách tài khoá,kinh_te_tai_chinh
+supply and demand,cung và cầu,kinh_te_tai_chinh
+price elasticity,độ co giãn của cầu theo giá,kinh_te_tai_chinh
+balance sheet,bảng cân đối kế toán,kinh_te_tai_chinh
+cash flow statement,báo cáo lưu chuyển tiền tệ,kinh_te_tai_chinh
+depreciation,khấu hao,kinh_te_tai_chinh
+accounts receivable,khoản phải thu,kinh_te_tai_chinh
+net present value,giá trị hiện tại ròng,kinh_te_tai_chinh
+internal rate of return,tỉ suất hoàn vốn nội bộ,kinh_te_tai_chinh
+compound interest,lãi kép,kinh_te_tai_chinh
+break-even point,điểm hoà vốn,kinh_te_tai_chinh
+exchange rate policy,chính sách tỉ giá,kinh_te_tai_chinh
+working capital,vốn lưu động,kinh_te_tai_chinh
+double-entry bookkeeping,ghi sổ kép,kinh_te_tai_chinh
+gross domestic product,tổng sản phẩm quốc nội,kinh_te_tai_chinh
+marketing mix,marketing hỗn hợp,quan_tri_marketing
+market segmentation,phân khúc thị trường,quan_tri_marketing
+brand positioning,định vị thương hiệu,quan_tri_marketing
+customer lifetime value,giá trị vòng đời khách hàng,quan_tri_marketing
+SWOT analysis,phân tích SWOT,quan_tri_marketing
+supply chain management,quản trị chuỗi cung ứng,quan_tri_marketing
+key performance indicator,chỉ số đánh giá hiệu quả,quan_tri_marketing
+organizational structure,cơ cấu tổ chức,quan_tri_marketing
+risk management,quản trị rủi ro,quan_tri_marketing
+critical path method,phương pháp đường găng,quan_tri_marketing
+work breakdown structure,cấu trúc phân rã công việc,quan_tri_marketing
+stakeholder,bên liên quan,quan_tri_marketing
+corporate governance,quản trị công ty,quan_tri_marketing
+civil contract,hợp đồng dân sự,luat
+criminal liability,trách nhiệm hình sự,luat
+burden of proof,nghĩa vụ chứng minh,luat
+intellectual property,sở hữu trí tuệ,luat
+legal capacity,năng lực pháp luật,luat
+breach of contract,vi phạm hợp đồng,luat
+statute of limitations,thời hiệu khởi kiện,luat
+administrative sanction,xử phạt vi phạm hành chính,luat
+labour contract,hợp đồng lao động,luat
+rule of law,nhà nước pháp quyền,luat
+copyright infringement,xâm phạm quyền tác giả,luat
+force majeure,sự kiện bất khả kháng,luat
+reinforced concrete,bê tông cốt thép,xay_dung_co_khi_dien
+bending moment,mô men uốn,xay_dung_co_khi_dien
+shear force,lực cắt,xay_dung_co_khi_dien
+bearing capacity,sức chịu tải,xay_dung_co_khi_dien
+heat exchanger,thiết bị trao đổi nhiệt,xay_dung_co_khi_dien
+gear ratio,tỉ số truyền,xay_dung_co_khi_dien
+fluid mechanics,cơ học chất lỏng,xay_dung_co_khi_dien
+three-phase motor,động cơ ba pha,xay_dung_co_khi_dien
+transformer winding,cuộn dây máy biến áp,xay_dung_co_khi_dien
+operational amplifier,khuếch đại thuật toán,xay_dung_co_khi_dien
+PID controller,bộ điều khiển PID,xay_dung_co_khi_dien
+circuit breaker,máy cắt điện,xay_dung_co_khi_dien
+tolerance and fit,dung sai lắp ghép,xay_dung_co_khi_dien
+computer-aided design,thiết kế có máy tính hỗ trợ,xay_dung_co_khi_dien
+present perfect tense,thì hiện tại hoàn thành,ngon_ngu
+passive voice,câu bị động,ngon_ngu
+relative clause,mệnh đề quan hệ,ngon_ngu
+conditional sentence,câu điều kiện,ngon_ngu
+reported speech,câu tường thuật,ngon_ngu
+phrasal verb,cụm động từ,ngon_ngu
+word stress,trọng âm của từ,ngon_ngu
+topic sentence,câu chủ đề,ngon_ngu
+coherence and cohesion,tính mạch lạc và liên kết,ngon_ngu
+subjunctive mood,thức giả định,ngon_ngu
+minimal pair,cặp âm tối thiểu,ngon_ngu
+connotation,nghĩa hàm ẩn,ngon_ngu
+dialectical materialism,chủ nghĩa duy vật biện chứng,xa_hoi_nhan_van
+surplus value,giá trị thặng dư,xa_hoi_nhan_van
+social stratification,phân tầng xã hội,xa_hoi_nhan_van
+cognitive dissonance,bất hoà nhận thức,xa_hoi_nhan_van
+classical conditioning,phản xạ có điều kiện,xa_hoi_nhan_van
+Industrial Revolution,cách mạng công nghiệp,xa_hoi_nhan_van
+Cold War,chiến tranh lạnh,xa_hoi_nhan_van
+constitutional monarchy,quân chủ lập hiến,xa_hoi_nhan_van
+metaphor,ẩn dụ,xa_hoi_nhan_van
+narrative point of view,điểm nhìn trần thuật,xa_hoi_nhan_van
+cultural relativism,thuyết tương đối văn hoá,xa_hoi_nhan_van
+research methodology,phương pháp nghiên cứu khoa học,xa_hoi_nhan_van
+literature review,tổng quan tài liệu,xa_hoi_nhan_van
+urbanization,đô thị hoá,xa_hoi_nhan_van

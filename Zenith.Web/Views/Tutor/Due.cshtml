@@ -33,13 +33,33 @@
     </section>
 }
 
-@if (Model.Interleaved.Count == 0)
+@if (Model.NeedPool.Count > 0)
+{
+    @* 🆕 (2026-12-22, đợt 56) Chủ đề đến hạn nhưng đã dùng hết câu chưa gặp. Trang GET không tự gọi AI nữa (không qua
+       cổng ví token) — người học bấm nút để POST soạn câu, lượt đó trừ token như mọi lượt AI khác. *@
+    <section class="td-panel td-mb" id="can-soan-cau">
+        <h2 class="td-h2">Cần soạn thêm câu kiểm</h2>
+        <p class="td-muted-note">@Model.NeedPool.Count chủ đề đã dùng hết câu bạn chưa gặp. AI sẽ soạn câu mới từ tài liệu của bạn — lượt này tính vào token.</p>
+        <ul class="rc-due-results u-mb-sm">
+            @foreach (var c in Model.NeedPool)
+            {
+                <li><a href="/tutor/case/@c.Id"><b>@c.Topic</b></a></li>
+            }
+        </ul>
+        <form method="post" action="/tutor/due/prepare">
+            @Html.AntiForgeryToken()
+            <button type="submit" class="btn btn-primary">Soạn câu kiểm (@Model.NeedPool.Count chủ đề)</button>
+        </form>
+    </section>
+}
+
+@if (Model.Interleaved.Count == 0 && Model.NeedPool.Count == 0)
 {
     <section class="td-panel">
         <p>Hôm nay không có chủ đề nào đến hạn kiểm lại. <a href="/analysis">Về hồ sơ điểm yếu</a></p>
     </section>
 }
-else
+else if (Model.Interleaved.Count > 0)
 {
     <form method="post" action="/tutor/due" class="rc-check td-panel" id="rc-check">
         @Html.AntiForgeryToken()
