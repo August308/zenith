@@ -72,6 +72,8 @@ public class DocumentController : ZenithControllerBase
     /// ngữ nghĩa của GET, và nhờ vậy người dùng lưu được liên kết. Cùng khuôn với Quiz.Export.
     /// Kiểm quyền sở hữu nằm trong handler.
     /// </summary>
+    // 🆕 (2026-12-24, đợt 61) Mục phụ: ẩn khi Features:Extras tắt (404 — FeatureGateMiddleware).
+    [Zenith.Web.Helpers.ExtraFeature]
     public async Task<IActionResult> StudyGuide(Guid id)
     {
         var userId = CurrentUser.UserId;
@@ -107,6 +109,8 @@ public class DocumentController : ZenithControllerBase
     /// khiển KHÔNG tự kiểm lại, để chỉ có đúng một nơi định nghĩa luật đó (nếu hai nơi cùng
     /// kiểm thì sớm muộn một nơi bị sửa còn nơi kia thì không).
     /// </summary>
+    // 🆕 (2026-12-24, đợt 61) Mục phụ: ẩn khi Features:Extras tắt (404 — FeatureGateMiddleware).
+    [Zenith.Web.Helpers.ExtraFeature]
     public async Task<IActionResult> Outline(Guid id)
     {
         var userId = CurrentUser.UserId;
@@ -134,6 +138,8 @@ public class DocumentController : ZenithControllerBase
     /// hoàn toàn cục bộ, không gọi mô hình nào — chặn nó chỉ làm phiền người đang ghi chép
     /// nhanh, mà ghi chép nhanh chính là hành vi ta muốn khuyến khích.
     /// </summary>
+    // 🆕 (2026-12-24, đợt 61) Mục phụ: ẩn khi Features:Extras tắt (404 — FeatureGateMiddleware).
+    [Zenith.Web.Helpers.ExtraFeature]
     [HttpPost]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> SaveNote(
@@ -160,6 +166,8 @@ public class DocumentController : ZenithControllerBase
     }
 
     /// <summary>🆕 (2026-09-03, đợt 5) Xoá một ghi chú.</summary>
+    // 🆕 (2026-12-24, đợt 61) Mục phụ: ẩn khi Features:Extras tắt (404 — FeatureGateMiddleware).
+    [Zenith.Web.Helpers.ExtraFeature]
     [HttpPost]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> DeleteNote(Guid id, Guid noteId, int page = 0)
@@ -184,6 +192,8 @@ public class DocumentController : ZenithControllerBase
     /// file PDF gốc. Tóm tắt: đoạn trên màn hình phải TRÙNG với đơn vị mà RAG đánh chỉ mục,
     /// nếu không thì bôi đen xong hỏi AI sẽ không hỏi đúng vào đoạn đó.
     /// </summary>
+    // 🆕 (2026-12-24, đợt 61) Mục phụ: ẩn khi Features:Extras tắt (404 — FeatureGateMiddleware).
+    [Zenith.Web.Helpers.ExtraFeature]
     public async Task<IActionResult> Read(Guid id, int page = 0)
     {
         var userId = CurrentUser.UserId;
@@ -211,6 +221,8 @@ public class DocumentController : ZenithControllerBase
     /// POST + antiforgery vì nó ghi DB và gọi mô hình; [EnableRateLimiting("ai")] cùng nhóm
     /// với các đường sinh nội dung khác để bôi đen liên tục không đốt hết hạn mức.
     /// </summary>
+    // 🆕 (2026-12-24, đợt 61) Mục phụ: ẩn khi Features:Extras tắt (404 — FeatureGateMiddleware).
+    [Zenith.Web.Helpers.ExtraFeature]
     [HttpPost]
     [ValidateAntiForgeryToken]
     [EnableRateLimiting("ai")]
@@ -269,6 +281,8 @@ public class DocumentController : ZenithControllerBase
     /// POST + antiforgery vì ghi cơ sở dữ liệu; [EnableRateLimiting("ai")] vì gọi mô hình — nhờ dấu
     /// đó nó cũng tự được tính vào hạn mức AI theo ngày (ZenithControllerBase).
     /// </summary>
+    // 🆕 (2026-12-24, đợt 61) Mục phụ: ẩn khi Features:Extras tắt (404 — FeatureGateMiddleware).
+    [Zenith.Web.Helpers.ExtraFeature]
     [HttpPost]
     [ValidateAntiForgeryToken]
     [EnableRateLimiting("ai")]
@@ -443,6 +457,8 @@ public class DocumentController : ZenithControllerBase
     /// GET, để mở trang không bao giờ tốn lượt AI ngoài ý muốn (kể cả khi trình duyệt tải trước trang).
     /// Chưa có sơ đồ thì trang hiện nút "Dựng sơ đồ" (POST <see cref="GenerateMindMap"/>).
     /// </summary>
+    // 🆕 (2026-12-24, đợt 61) Mục phụ: ẩn khi Features:Extras tắt (404 — FeatureGateMiddleware).
+    [Zenith.Web.Helpers.ExtraFeature]
     [HttpGet]
     public async Task<IActionResult> MindMap(Guid id, CancellationToken ct)
     {
@@ -460,6 +476,8 @@ public class DocumentController : ZenithControllerBase
     /// 🆕 (2026-10-21, đợt 26) Dựng (force = true: dựng lại) sơ đồ tư duy. POST + antiforgery vì ghi
     /// cơ sở dữ liệu; hạn mức "ai" vì gọi mô hình.
     /// </summary>
+    // 🆕 (2026-12-24, đợt 61) Mục phụ: ẩn khi Features:Extras tắt (404 — FeatureGateMiddleware).
+    [Zenith.Web.Helpers.ExtraFeature]
     [HttpPost]
     [ValidateAntiForgeryToken]
     [EnableRateLimiting("ai")]
@@ -479,6 +497,8 @@ public class DocumentController : ZenithControllerBase
     /// Trang nghe "Tổng quan âm thanh". Như trang sơ đồ tư duy: GET chỉ ĐỌC bản đã lưu, không bao giờ gọi AI
     /// (trình duyệt tải trước trang cũng không tốn lượt). Chưa có kịch bản thì trang hiện biểu mẫu tạo.
     /// </summary>
+    // 🆕 (2026-12-24, đợt 61) Mục phụ: ẩn khi Features:Extras tắt (404 — FeatureGateMiddleware).
+    [Zenith.Web.Helpers.ExtraFeature]
     [HttpGet]
     public async Task<IActionResult> Audio(Guid id, CancellationToken ct)
     {
@@ -493,6 +513,8 @@ public class DocumentController : ZenithControllerBase
     }
 
     /// <summary>Tạo (force = true: tạo lại) kịch bản. POST + antiforgery vì ghi CSDL; hạn mức "ai" vì gọi mô hình.</summary>
+    // 🆕 (2026-12-24, đợt 61) Mục phụ: ẩn khi Features:Extras tắt (404 — FeatureGateMiddleware).
+    [Zenith.Web.Helpers.ExtraFeature]
     [HttpPost]
     [ValidateAntiForgeryToken]
     [EnableRateLimiting("ai")]
@@ -513,6 +535,8 @@ public class DocumentController : ZenithControllerBase
     /// Tải kịch bản dạng chữ (.txt, UTF-8 có BOM để Notepad cũ trên Windows hiện đúng dấu tiếng Việt). GET vì
     /// chỉ đọc — lưu được liên kết, cùng khuôn với StudyGuide.
     /// </summary>
+    // 🆕 (2026-12-24, đợt 61) Mục phụ: ẩn khi Features:Extras tắt (404 — FeatureGateMiddleware).
+    [Zenith.Web.Helpers.ExtraFeature]
     [HttpGet]
     public async Task<IActionResult> AudioTranscript(Guid id, CancellationToken ct)
     {

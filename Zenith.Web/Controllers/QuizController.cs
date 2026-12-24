@@ -84,6 +84,8 @@ public class QuizController : ZenithControllerBase
     /// này CỐ Ý không gọi mô hình nào (xem GenerateMockExamCommand), nên xếp nó chung nhóm
     /// hạn mức với các đường gọi AI là chặn nhầm một thao tác rẻ.
     /// </summary>
+    // 🆕 (2026-12-24, đợt 61) Mục phụ: ẩn khi Features:Extras tắt (404 — FeatureGateMiddleware).
+    [Zenith.Web.Helpers.ExtraFeature]
     [HttpPost]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> MockExam(int questionCount = MockExamRules.DefaultQuestions, Guid? documentId = null)
@@ -115,6 +117,8 @@ public class QuizController : ZenithControllerBase
     /// đúng ngữ nghĩa của GET, và nhờ vậy người dùng lưu được liên kết hoặc mở tab mới.
     /// Việc kiểm quyền sở hữu nằm trong handler.
     /// </summary>
+    // 🆕 (2026-12-24, đợt 61) Mục phụ: ẩn khi Features:Extras tắt (404 — FeatureGateMiddleware).
+    [Zenith.Web.Helpers.ExtraFeature]
     public async Task<IActionResult> Export(Guid id)
     {
         var userId = CurrentUser.UserId;

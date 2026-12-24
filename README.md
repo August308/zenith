@@ -58,11 +58,11 @@ ngày học và biểu đồ luôn tính tới hôm nay. Muốn trải nghiệm 
 
 | Bước | Vai trò | Vào đâu | Thấy gì |
 |---|---|---|---|
-| 1 | Sinh viên | Tổng quan | Chuỗi ngày học, bản đồ nhiệt, bầu trời tri thức, việc nên làm hôm nay |
+| 1 | Sinh viên | Tổng quan | Việc nên làm ngay, bầu trời tri thức, chuỗi ngày học |
 | 2 | Sinh viên | Phân tích | Mức nắm từng chủ đề (radar + khoảng tin cậy), nguyên nhân yếu, dự báo điểm, việc nên làm ngay |
 | 3 | Sinh viên | Khoá học → khoá học mẫu | Đọc bài giảng, làm quiz 10 câu, xem kết quả kèm giải thích và chẩn đoán từng câu |
 | 4 | Sinh viên | Thẻ ghi nhớ | Ôn các thẻ đến hạn theo lịch FSRS |
-| 5 | Sinh viên | Tài liệu → Tải lên | Tải một tệp PDF/DOCX của bạn → hỏi đáp có dẫn nguồn, tạo quiz/thẻ/sơ đồ tư duy |
+| 5 | Sinh viên | Tài liệu → Tải lên | Tải một tệp PDF/DOCX của bạn → hỏi đáp có dẫn nguồn, tạo quiz/thẻ |
 | 6 | Admin | Quản trị | Người dùng, khoá học (giao tài liệu/quiz, theo dõi học viên), ra đề thi, hộp thư hỗ trợ, mô hình điểm yếu |
 
 Mọi chức năng gọi AI đi qua hai lớp hạn mức: **ví token** (miễn phí 100.000 token mỗi phiên 4 giờ và 500.000 token mỗi tuần;
@@ -76,13 +76,12 @@ hết thì nạp qua VNPay sandbox — gói 10.000đ / 20.000đ / 50.000đ) và 
 
 | Nhóm | Chức năng |
 |---|---|
-| Tài liệu | Tải PDF/DOCX/PPTX, xử lý nền có thanh tiến độ thời gian thực, đọc theo trang kèm mục lục, ghi chú theo đoạn, bản tóm lược, sơ đồ tư duy, tổng quan dạng âm thanh |
+| Tài liệu | Tải PDF/DOCX/PPTX, xử lý nền có thanh tiến độ thời gian thực, đọc và hỏi song song trên một màn hình kèm mục lục |
 | Hỏi đáp có dẫn nguồn | Hỏi trên một tài liệu, mọi tài liệu hoặc cả khoá học; tìm kiếm lai vector + từ khoá, xếp hạng lại; câu trả lời kèm trích dẫn bấm được và kiểm tra bám nguồn |
-| Quiz | Sinh từ tài liệu (trắc nghiệm, đúng/sai, điền khuyết), quiz thích ứng theo năng lực, thi thử có đếm giờ, làm lại câu sai, "vì sao mình sai?", tự báo độ chắc chắn |
-| Thẻ ghi nhớ | Tạo từ tài liệu hoặc đoạn bôi đen, ôn theo FSRS, tham số được huấn luyện lại theo chính người học, kéo về mức thường gặp khi lịch sử còn ngắn (chỉ dùng khi chắc chắn tốt hơn lịch chung — kiểm định thống kê); ô "Nhịp quên của bạn" cho người học thấy trạng thái mô hình riêng của mình |
+| Quiz | Sinh từ tài liệu (trắc nghiệm, đúng/sai, điền khuyết), quiz thích ứng theo năng lực, làm lại câu sai, "vì sao mình sai?", tự báo độ chắc chắn |
+| Thẻ ghi nhớ | Tạo từ tài liệu, ôn theo FSRS, tham số được huấn luyện lại theo chính người học, kéo về mức thường gặp khi lịch sử còn ngắn (chỉ dùng khi chắc chắn tốt hơn lịch chung — kiểm định thống kê); ô "Nhịp quên của bạn" cho người học thấy trạng thái mô hình riêng của mình |
 | Phân tích điểm yếu | Mức nắm theo chủ đề, 7 nhóm nguyên nhân yếu, đoán bừa theo kiểm định nhị thức, quên theo FSRS, hiểu nhầm theo phương án sai, dự báo điểm thi, lộ trình chữa điểm yếu |
-| Lịch học | Nhắc lịch, lịch ôn ngược từ ngày thi, kế hoạch học đề xuất |
-| Nhịp học | Chuỗi ngày + bản đồ nhiệt |
+| Mục phụ *(ẩn mặc định)* | Gia sư theo phiên, báo cáo tuần, lịch học và kế hoạch ôn, sơ đồ tư duy, tổng quan dạng âm thanh, đề cương và ghi chú theo đoạn, thi thử có đếm giờ, xuất Word/Anki, bản đồ nhiệt, trang đo chất lượng hỏi đáp. Đặt `Features:Extras` = `true` (trên Render: biến `Features__Extras`) để hiện lại; khi tắt, menu và các nút liên quan biến mất, các trang trả 404 |
 | Động lực *(ẩn mặc định)* | XP/cấp độ, huy hiệu, bảng xếp hạng, thử thách hằng ngày, thi đấu 1-1 thời gian thực, trò chơi luyện từ. Đặt `Features:Gamification` = `true` (trên Render: biến `Features__Gamification`) để bật lại; khi tắt, menu và các ô liên quan biến mất, các trang trả 404 |
 | Khoá học | Ghi danh, học tài liệu và làm quiz được giao, đề thi cuối khoá, hộp thư hỗ trợ với quản trị |
 | Ví token | Ô đếm token còn lại, lịch sử dùng theo chức năng, nạp token qua VNPay sandbox (hoặc thanh toán mô phỏng khi chưa cấu hình khoá) |
@@ -97,7 +96,7 @@ hết thì nạp qua VNPay sandbox — gói 10.000đ / 20.000đ / 50.000đ) và 
 | Hỗ trợ | Hộp thư trả lời sinh viên thời gian thực |
 | Cá nhân hoá FSRS | Số người đang dùng lịch ôn riêng trên dữ liệu thật; phòng thử nghiệm chạy đúng bộ huấn luyện trên người học mô phỏng (quên nhanh / trung bình / nhớ lâu) và so với đáp án |
 | Bộ lọc tin nhắn | Bật/tắt/chạy bóng bộ phân loại tin chat lúc đang chạy, thử một câu xem xác suất từng nhãn, số liệu và tin bị gắn cờ 30 ngày, xuất CSV để gán nhãn huấn luyện lại |
-| Đánh giá mô hình | Đo chất lượng hỏi đáp (bộ câu hỏi đánh giá), đo mô hình điểm yếu trên dữ liệu thật và học sinh mô phỏng (AUC, LogLoss, Brier, ECE) |
+| Đánh giá mô hình | Đo mô hình điểm yếu trên dữ liệu thật và học sinh mô phỏng (AUC, LogLoss, Brier, ECE) |
 | Ví token | Xem ví và đơn nạp của mọi người, tặng token, đặt nhanh trạng thái hạn mức miễn phí để trình diễn |
 | Trình diễn | Gieo/dọn bộ dữ liệu mẫu 30 ngày cho một tài khoản |
 
@@ -248,8 +247,8 @@ dotnet test                         # toàn bộ
 bash tools/kiem-tra/check_all.sh    # bộ kiểm tĩnh + mô phỏng thuật toán (cần Python 3)
 ```
 
-- **2.248** test đơn vị (`Zenith.Application.Tests`) cho luật nghiệp vụ và thuật toán (IRT, FSRS, phân tích điểm yếu, chấm điểm, ...).
-- **208** test tích hợp (`Zenith.Web.Tests`) chạy cả ứng dụng: phân quyền mọi trang, CSRF mọi POST, IDOR mọi action, mọi POST của
+- **2.257** test đơn vị (`Zenith.Application.Tests`) cho luật nghiệp vụ và thuật toán (IRT, FSRS, phân tích điểm yếu, chấm điểm, ...).
+- **214** test tích hợp (`Zenith.Web.Tests`) chạy cả ứng dụng: phân quyền mọi trang, CSRF mọi POST, IDOR mọi action, mọi POST của
   chủ dữ liệu khi AI sập, kiến trúc, hồi quy từng lỗi đã sửa, tài khoản thử nghiệm.
 - CI (`.github/workflows/ci.yml`) build bản Release, chạy toàn bộ test, dựng image Docker và mở thử các trang trên một SQL Server 2022 trống.
 

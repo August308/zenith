@@ -21,6 +21,8 @@ namespace Zenith.Web.Controllers;
 /// Kế thừa AdminControllerBase ⇒ người không phải Admin nhận 404 cho mọi action ở đây.
 /// </summary>
 [Route("admin/eval")]
+// 🆕 (2026-12-24, đợt 61) Thuộc nhóm mục phụ: công tắc Features:Extras tắt ⇒ 404 (FeatureGateMiddleware).
+[Zenith.Web.Helpers.ExtraFeature]
 public class AdminEvalController : AdminControllerBase
 {
     /// <summary>Số ngày gần nhất lấy báo cáo bám nguồn của câu trả lời thật.</summary>

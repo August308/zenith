@@ -90,6 +90,8 @@ public class ChatController : ZenithControllerBase
     }
 
     /// <summary>Bật/tắt chế độ SOCRATIC — mở (hoặc tái dùng) một phiên riêng cho chế độ đó. Xem ToggleSocraticCommand.</summary>
+    // 🆕 (2026-12-24, đợt 61) Mục phụ: ẩn khi Features:Extras tắt (404 — FeatureGateMiddleware).
+    [Zenith.Web.Helpers.ExtraFeature]
     [HttpPost]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> ToggleSocratic(bool socratic, Guid? documentId = null, Guid? courseId = null, CancellationToken ct = default)

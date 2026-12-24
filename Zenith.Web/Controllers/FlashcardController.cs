@@ -43,6 +43,8 @@ public class FlashcardController : ZenithControllerBase
     /// GET vì đây là thao tác CHỈ ĐỌC — không ghi cơ sở dữ liệu, không gọi mô hình, không tốn
     /// hạn mức. Nhờ vậy người dùng lưu được liên kết và mở được ở tab mới.
     /// </summary>
+    // 🆕 (2026-12-24, đợt 61) Mục phụ: ẩn khi Features:Extras tắt (404 — FeatureGateMiddleware).
+    [Zenith.Web.Helpers.ExtraFeature]
     public async Task<IActionResult> Export(Guid? documentId = null)
     {
         var userId = CurrentUser.UserId;

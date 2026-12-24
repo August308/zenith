@@ -5,7 +5,7 @@ namespace Zenith.Web.Middleware;
 
 /// <summary>
 /// 🆕 (2026-12-13, đợt 54) Trả 404 cho mọi endpoint mang <see cref="GamificationFeatureAttribute"/> khi
-/// nhóm game/động lực đang tắt.
+/// nhóm game/động lực đang tắt; 🔧 (đợt 61) và mọi endpoint mang <see cref="ExtraFeatureAttribute"/> khi nhóm mục phụ tắt.
 ///
 /// PHẢI đứng sau UseRouting (mới biết endpoint nào được chọn) và TRƯỚC UseAuthentication/UseAuthorization
 /// (để người chưa đăng nhập cũng nhận 404 chứ không bị chuyển sang trang đăng nhập). 404 để trống thân:
@@ -25,8 +25,10 @@ public sealed class FeatureGateMiddleware
 
     public Task InvokeAsync(HttpContext context)
     {
-        if (!_flags.Gamification
-            && context.GetEndpoint()?.Metadata.GetMetadata<GamificationFeatureAttribute>() is not null)
+        var nhan = context.GetEndpoint()?.Metadata;
+        // 🔧 (2026-12-24, đợt 61) Thêm nhóm mục phụ (ExtraFeatureAttribute) — hai công tắc độc lập, cùng một cổng.
+        if ((!_flags.Gamification && nhan?.GetMetadata<GamificationFeatureAttribute>() is not null)
+            || (!_flags.Extras && nhan?.GetMetadata<ExtraFeatureAttribute>() is not null))
         {
             context.Response.StatusCode = StatusCodes.Status404NotFound;
             return Task.CompletedTask;

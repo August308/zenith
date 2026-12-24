@@ -456,7 +456,11 @@ strong, b { font-weight: 600; }
 .u-wrap { flex-wrap:wrap; }
 .w-0 { width:0; }
 .w-full { width:100%; }
-@media (max-width: 768px) { .grid-2, .grid-3, .grid-4 { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 768px) {
+  .grid-2, .grid-3, .grid-4 { grid-template-columns: minmax(0, 1fr); }
+  /* 🆕 (2026-12-24, đợt 61) Hàng ba con số ngắn vẫn nằm một hàng trên điện thoại, không xếp chồng thành ba khối. */
+  .grid-3.is-kpi { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-3); }
+}
 
 /* ═══ 4. KHUNG ════════════════════════════════════════════════════════════════════════════════
    Thanh trên GIỮ vị trí (August chọn). Dưới 980px các mục điều hướng xuống thành MỘT HÀNG CUỘN NGANG ngay dưới
@@ -919,6 +923,11 @@ select.td-input option, select.form-input option { background: var(--bg-elevated
 .td-inline-form .td-field { margin-bottom: 0; flex: 1 1 180px; }
 .td-search-inline { display: flex; gap: var(--sp-2); align-items: center; flex-wrap: wrap; }
 .td-search-inline .td-input { flex: 1 1 220px; width: auto; }
+/* 🔧 (2026-12-24, đợt 61) Trên đầu trang, ô chọn và nút nằm MỘT hàng (trước đây nút rớt xuống dưới ô chọn ngay cả ở màn rộng). */
+@media (min-width: 720px) {
+  .td-page-head > .td-search-inline { flex-wrap: nowrap; }
+  .td-page-head > .td-search-inline .btn { flex: none; }
+}
 fieldset { border: 0; min-width: 0; }
 legend { font-size: var(--fs-sm); font-weight: 600; color: var(--text-secondary); margin-bottom: 6px; }
 input[type="checkbox"], input[type="radio"] { width: 16px; height: 16px; accent-color: var(--accent); }
@@ -1715,6 +1724,8 @@ body:has(.chat-layout) .td-bub, body:has(.td-study) .td-bub { display: none; }
 .row-main { flex: 1; min-width: 0; display: grid; gap: 2px; }
 .row-title { font-size: var(--fs-md); font-weight: 700; color: var(--text-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 a.row-title:hover { color: var(--accent-text); text-decoration: none; }
+/* 🆕 (2026-12-24, đợt 61) Điện thoại: tên dài xuống dòng thay vì bị cắt — hai quiz cùng tài liệu chỉ khác nhau ở đuôi tên. */
+@media (max-width: 600px) { .row-title { white-space: normal; overflow-wrap: anywhere; } }
 .row-meta { display: flex; flex-wrap: wrap; gap: 2px 12px; font-size: var(--fs-xs); color: var(--text-muted); }
 .row-meta > span { display: inline-flex; align-items: center; gap: 4px; }
 .row-meta .icon { width: 12px; height: 12px; }
@@ -2102,6 +2113,9 @@ a.row-title:hover { color: var(--accent-text); text-decoration: none; }
 .wp-mastered { margin-top: 14px; }
 .wp-mastered summary { cursor: pointer; font-weight: 600; }
 .wp-mastered ul { margin: 8px 0 0; padding-left: 18px; color: var(--text-secondary); }
+/* 🆕 (2026-12-24, đợt 61) Nút tìm kiến thức nền, ngay dưới Bản đồ yếu tố. */
+.wp-root { margin: 12px 0 0; }
+.wp-root .rootcause-out { margin-top: 12px; }
 .wp-more-title { font-size: var(--fs-sm); margin: 30px 0 12px; padding-top: 18px; border-top: 1px solid var(--border); }
 
 /* Trang ca chữa */

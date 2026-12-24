@@ -92,8 +92,8 @@ else
             @* ── BẢN TÓM LƯỢC ĐỂ HỌC ── *@
             <section class="td-panel td-mb" aria-labelledby="brief-title">
                 <div class="td-doc-brief-head">
-                    <h2 class="td-h2" id="brief-title">@Icon.Show("sparkle") Bản tóm lược để học</h2>
-                    @if (ban != null)
+                    <h2 class="td-h2" id="brief-title">@(TinhNang.Extras ? "Bản tóm lược để học" : "Tóm tắt")</h2>
+                    @if (ban != null && TinhNang.Extras)
                     {
                         <form asp-action="GenerateBrief" asp-route-id="@doc.Id" method="post" class="u-mb-0"
                               data-confirm="Soạn lại bản tóm lược? Bản hiện tại sẽ bị thay thế và việc này tốn một lượt AI.">
@@ -103,7 +103,8 @@ else
                     }
                 </div>
 
-                @if (ban == null)
+                @* 🔧 (2026-12-24, đợt 61) Bản tóm lược do AI soạn là mục phụ; phần chính chỉ in tóm tắt có sẵn từ lúc xử lý tài liệu. *@
+                @if (ban == null || !TinhNang.Extras)
                 {
                     @if (!string.IsNullOrWhiteSpace(doc.Summary))
                     {
@@ -111,12 +112,19 @@ else
                            dấu ** và dồn thành một đoạn chữ 20px. zenith.js (hydrateMarkdownBlocks) dựng lại bằng bộ luật của khung chat. *@
                         <div class="td-doc-summary" data-md>@doc.Summary</div>
                     }
+                    else if (!TinhNang.Extras)
+                    {
+                        <p class="td-muted-note">Tài liệu này chưa có tóm tắt.</p>
+                    }
+                    @if (TinhNang.Extras)
+                    {
                     <div class="td-doc-brief-cta">
                         <p class="td-muted-note">5 ý chính · thuật ngữ · câu hỏi gợi ý @Hint.Tip("Zenith soạn một lần rồi lưu lại ở đây — lần sau mở ra ngay, không tốn thêm lượt AI.")</p>
                         <form asp-action="GenerateBrief" asp-route-id="@doc.Id" method="post" class="u-mb-0" data-busy-label="Đang soạn…">
                             <button type="submit" class="btn btn-primary">@Icon.Show("sparkle", "icon-sm") Soạn bản tóm lược</button>
                         </form>
                     </div>
+                    }
                 }
                 else
                 {
@@ -172,15 +180,18 @@ else
                 <div class="td-doc-actions is-tiles">
                     <a href="/quiz/create?documentId=@doc.Id" class="td-doc-action" title="Kiểm tra mức hiểu">@Icon.Show("quiz") <span><b>Tạo quiz</b></span></a>
                     <a href="/flashcard?documentId=@doc.Id" class="td-doc-action" title="Ôn theo lịch FSRS">@Icon.Show("cards") <span><b>Tạo thẻ ghi nhớ</b></span></a>
-                    @* 🆕 (2026-10-21, đợt 26) *@
+                    @if (TinhNang.Extras)
+                    {
                     <a href="/document/mindmap/@doc.Id" class="td-doc-action" title="Toàn cảnh, bấm nhánh để học">@Icon.Show("mindmap") <span><b>Sơ đồ tư duy</b></span></a>
-                    @* 🆕 (2026-10-22, đợt 27) *@
                     <a href="/document/audio/@doc.Id" class="td-doc-action" title="Hai người dẫn trò chuyện về tài liệu">@Icon.Show("headphones") <span><b>Tổng quan âm thanh</b></span></a>
                     <a href="/document/outline/@doc.Id" class="td-doc-action" title="Theo mục lục tài liệu">@Icon.Show("target") <span><b>Lộ trình học</b></span></a>
                     <a href="/document/read/@doc.Id" class="td-doc-action" title="Tô sáng, tạo thẻ từ đoạn bôi đen">@Icon.Show("note") <span><b>Đọc và ghi chú</b></span></a>
+                    }
                 </div>
             </section>
 
+            @if (TinhNang.Extras)
+            {
             <section class="td-panel td-mb">
                 <h2 class="td-h2">Bạn đã làm gì</h2>
                 <div class="td-doc-counts">
@@ -189,6 +200,7 @@ else
                     <div><b>@Model.NoteCount</b><small>ghi chú</small></div>
                 </div>
             </section>
+            }
 
             @if (Model.IsOwner)
             {

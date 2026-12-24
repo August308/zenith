@@ -109,24 +109,48 @@
             </div>
         }
 
-        <div class="card mb-16">
-            <h3 class="section-title">@Icon.Show("chart") Bạn đã làm được</h3>
-            <div class="grid-2 g-12">
-                <div class="stat-card card-sm">
-                    <div class="stat-value fs-24">@Model.TotalDocuments</div>
-                    <div class="stat-label">Tài liệu</div>
+        @* 🔧 (2026-12-24, đợt 61) Bốn con số này đã có ở trang Tổng quan và trang danh sách ⇒ đi cùng nhóm động lực, mặc định ẩn. *@
+        @if (TinhNang.Gamification)
+        {
+            <div class="card mb-16">
+                <h3 class="section-title">@Icon.Show("chart") Bạn đã làm được</h3>
+                <div class="grid-2 g-12">
+                    <div class="stat-card card-sm">
+                        <div class="stat-value fs-24">@Model.TotalDocuments</div>
+                        <div class="stat-label">Tài liệu</div>
+                    </div>
+                    <div class="stat-card card-sm">
+                        <div class="stat-value fs-24">@Model.TotalQuizzes</div>
+                        <div class="stat-label">Quiz đã tạo</div>
+                    </div>
+                    <div class="stat-card card-sm">
+                        <div class="stat-value fs-24">@Model.TotalAttempts</div>
+                        <div class="stat-label">Lượt làm bài</div>
+                    </div>
+                    <div class="stat-card card-sm">
+                        <div class="stat-value fs-24">@Model.TotalFlashcards</div>
+                        <div class="stat-label">Flashcard</div>
+                    </div>
                 </div>
-                <div class="stat-card card-sm">
-                    <div class="stat-value fs-24">@Model.TotalQuizzes</div>
-                    <div class="stat-label">Quiz đã tạo</div>
+            </div>
+        }
+
+        <div class="card">
+            <h3 class="section-title">@Icon.Show("clock") Tài khoản</h3>
+            @* 🔧 (2026-10-29, đợt 33) Bỏ ToLocalTime(): nó đổi theo múi giờ CỦA MÁY CHỦ — máy Windows ở Việt Nam thì đúng,
+               máy chủ Render chạy giờ UTC thì lệch 7 tiếng. VietnamTime.FromUtc cho cùng một kết quả trên mọi máy. *@
+            <div class="d-flex fd-col g-10 fs-13">
+                <div class="d-flex jc-between g-12">
+                    <span class="u-muted">Tham gia từ</span>
+                    <strong>@(Zenith.Application.Common.VietnamTime.FromUtc(Model.CreatedAt).ToString("dd/MM/yyyy"))</strong>
                 </div>
-                <div class="stat-card card-sm">
-                    <div class="stat-value fs-24">@Model.TotalAttempts</div>
-                    <div class="stat-label">Lượt làm bài</div>
-                </div>
-                <div class="stat-card card-sm">
-                    <div class="stat-value fs-24">@Model.TotalFlashcards</div>
-                    <div class="stat-label">Flashcard</div>
+                <div class="d-flex jc-between g-12">
+                    <span class="u-muted">Đăng nhập gần nhất</span>
+                    <strong>
+                        @(Model.LastLogin.HasValue
+                            ? Zenith.Application.Common.VietnamTime.FromUtc(Model.LastLogin.Value).ToString("dd/MM/yyyy HH:mm")
+                            : "—")
+                    </strong>
                 </div>
             </div>
 
@@ -147,26 +171,6 @@
                     <div class="td-bar"><i style="width:@(phanTramAi)%"></i></div>
                 </div>
             }
-        </div>
-
-        <div class="card">
-            <h3 class="section-title">@Icon.Show("clock") Tài khoản</h3>
-            @* 🔧 (2026-10-29, đợt 33) Bỏ ToLocalTime(): nó đổi theo múi giờ CỦA MÁY CHỦ — máy Windows ở Việt Nam thì đúng,
-               máy chủ Render chạy giờ UTC thì lệch 7 tiếng. VietnamTime.FromUtc cho cùng một kết quả trên mọi máy. *@
-            <div class="d-flex fd-col g-10 fs-13">
-                <div class="d-flex jc-between g-12">
-                    <span class="u-muted">Tham gia từ</span>
-                    <strong>@(Zenith.Application.Common.VietnamTime.FromUtc(Model.CreatedAt).ToString("dd/MM/yyyy"))</strong>
-                </div>
-                <div class="d-flex jc-between g-12">
-                    <span class="u-muted">Đăng nhập gần nhất</span>
-                    <strong>
-                        @(Model.LastLogin.HasValue
-                            ? Zenith.Application.Common.VietnamTime.FromUtc(Model.LastLogin.Value).ToString("dd/MM/yyyy HH:mm")
-                            : "—")
-                    </strong>
-                </div>
-            </div>
         </div>
     </div>
 </div>

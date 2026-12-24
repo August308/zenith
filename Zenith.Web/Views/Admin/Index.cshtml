@@ -149,23 +149,26 @@ else
     </dialog>
 }
 
-<section class="td-panel td-table-wrap" tabindex="0" role="region" aria-label="Hoạt động gần đây">
-    <table class="td-table">
-        <thead><tr><th>Cảnh báo gần đây</th><th>Gửi tới</th><th>Lúc</th><th>Sinh viên đã xem?</th></tr></thead>
-        <tbody>
-        @if (!Model.RecentAlerts.Any()) { <tr><td colspan="4" class="td-muted-note">Chưa gửi cảnh báo nào trong 30 ngày.</td></tr> }
-        @foreach (var a in Model.RecentAlerts)
-        {
-            <tr>
-                <td>@a.Title</td>
-                <td>@a.ToName</td>
-                <td class="td-num">@Zenith.Application.Common.VietnamTime.FromUtc(a.CreatedAtUtc).ToString("HH:mm dd/MM")</td>
-                <td>@if (a.ReadAtUtc is DateTime r) { <span class="td-state is-ok">✓ @Zenith.Application.Common.VietnamTime.FromUtc(r).ToString("HH:mm dd/MM")</span> } else { <span class="td-state is-warn">Chưa xem</span> }</td>
-            </tr>
-        }
-        </tbody>
-    </table>
-</section>
+@* 🔧 (2026-12-24, đợt 61) Chưa gửi cảnh báo nào thì không in bảng rỗng. *@
+@if (Model.RecentAlerts.Any())
+{
+    <section class="td-panel td-table-wrap" tabindex="0" role="region" aria-label="Hoạt động gần đây">
+        <table class="td-table">
+            <thead><tr><th>Cảnh báo gần đây</th><th>Gửi tới</th><th>Lúc</th><th>Sinh viên đã xem?</th></tr></thead>
+            <tbody>
+            @foreach (var a in Model.RecentAlerts)
+            {
+                <tr>
+                    <td>@a.Title</td>
+                    <td>@a.ToName</td>
+                    <td class="td-num">@Zenith.Application.Common.VietnamTime.FromUtc(a.CreatedAtUtc).ToString("HH:mm dd/MM")</td>
+                    <td>@if (a.ReadAtUtc is DateTime r) { <span class="td-state is-ok">✓ @Zenith.Application.Common.VietnamTime.FromUtc(r).ToString("HH:mm dd/MM")</span> } else { <span class="td-state is-warn">Chưa xem</span> }</td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    </section>
+}
 
 @section Scripts {
 <script nonce="@CspNonce.Of(Context)">

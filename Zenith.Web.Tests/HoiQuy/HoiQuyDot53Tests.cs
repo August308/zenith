@@ -115,7 +115,7 @@ public class HoiQuyDot53Tests
             .GroupBy(l => l.UserId).Select(g => g.Count()).Max()));
         Assert.True(maxOn >= 151);
         Assert.Contains($"<b>{maxOn}</b><small>lần ôn của người ôn nhiều nhất</small>", than);
-        Assert.Contains("Chọn một người học để chạy", than);   // chưa chọn ⇒ chưa chạy thí nghiệm
+        Assert.Contains("Chọn một kiểu người học để chạy", than);   // chưa chọn ⇒ chưa chạy thí nghiệm
     }
 
     [Theory]
@@ -128,7 +128,7 @@ public class HoiQuyDot53Tests
         than = WebUtility.HtmlDecode(than);
         Assert.Contains(kyVong, than);
         Assert.Contains("Mô phỏng", than);
-        Assert.Contains("chỉ biết vì là mô phỏng", than);
+        Assert.Contains("của mô phỏng", than);
         Assert.Contains($"{soThe * soLan} lần ôn mô phỏng", than);
     }
 
@@ -151,7 +151,7 @@ public class HoiQuyDot53Tests
         var (ma, than) = await _app.DangNhapAdmin().GetTextAsync("/admin/fsrs-lab?hoSo=7&the=99999&lan=-1&lanMp=42");
         Assert.Equal(200, ma);
         than = WebUtility.HtmlDecode(than);
-        Assert.Contains("Chọn một người học để chạy", than);   // hồ sơ không tồn tại ⇒ không chạy
+        Assert.Contains("Chọn một kiểu người học để chạy", than);   // hồ sơ không tồn tại ⇒ không chạy
         Assert.Contains("<option value=\"60\" selected=\"selected\">60 thẻ</option>", than);
     }
 }

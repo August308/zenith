@@ -116,22 +116,7 @@
         Thời gian: @m:@s.ToString("D2")
     </div>
 
-    <!-- Mini stats row -->
-    <div class="d-flex g-12 jc-center mt-20">
-        <div class="pill is-success">
-            <div class="fs-20 fw-black u-success">@Model.CorrectCount</div>
-            <div class="fs-11 u-success">Đúng</div>
-        </div>
-        <div class="pill is-danger">
-            <div class="fs-20 fw-black u-danger">@(Model.TotalCount - Model.CorrectCount)</div>
-            <div class="fs-11 u-danger">Sai</div>
-        </div>
-        <div class="pill">
-            <div class="fs-20 fw-black">@Model.TotalCount</div>
-            <div class="fs-11 u-muted">Tổng</div>
-        </div>
-    </div>
-
+    @* 🔧 (2026-12-24, đợt 61) Bỏ ba ô Đúng / Sai / Tổng: dòng "x / y câu đúng" ngay trên đã nói đủ. *@
     @* 🆕 (2026-09-02, đợt 4) HAI HÀNH ĐỘNG MỚI, chỉ hiện khi thật sự có câu sai.
        Trước đợt này, một câu làm sai để lại đúng hai dấu vết: một dòng đỏ bên dưới mà người
        học đọc lướt qua, và một điểm phần trăm trong thống kê chủ đề. Bản thân kiến thức bị

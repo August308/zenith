@@ -54,7 +54,7 @@
             </select>
             <button type="submit" class="btn btn-primary btn-sm" disabled="@(!Model.MyFreeDocuments.Any())">Gắn vào khoá</button>
         </form>
-        <p class="td-muted-note">Chỉ hiện tài liệu CỦA BẠN đã xử lý xong và chưa thuộc khoá nào. <a href="/document">Upload tài liệu mới →</a></p>
+        <p class="td-muted-note">Chỉ hiện tài liệu của bạn đã xử lý xong và chưa thuộc khoá nào. <a href="/document">Upload tài liệu mới →</a></p>
     </section>
 
     <section class="td-panel">
@@ -125,7 +125,7 @@
                 @* 🔧 (2026-10-21, đợt 26) Thêm lối vào báo cáo tuần của từng học viên. *@
                 <li class="td-list-row">
                     <span class="td-list-main"><b>@u.FullName</b><small>@u.Email</small></span>
-                    <a href="/report?student=@u.Id" class="btn btn-ghost btn-sm">@Icon.Show("report", "icon-sm") Báo cáo tuần</a>
+                    @if (TinhNang.Extras) { <a href="/report?student=@u.Id" class="btn btn-ghost btn-sm">@Icon.Show("report", "icon-sm") Báo cáo tuần</a> }
                 </li>
             }
         </ul>

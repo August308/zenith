@@ -13,6 +13,8 @@
                Form POST có antiforgery chứ không phải thẻ <a>: nó tạo bản ghi trong cơ sở dữ
                liệu. Không kèm [EnableRateLimiting("ai")] ở controller vì lệnh này cố ý KHÔNG
                gọi mô hình nào — xem GenerateMockExamCommand. *@
+            @if (TinhNang.Extras)
+            {
             <form asp-controller="Quiz" asp-action="MockExam" method="post" class="u-mb-0">
                 <input type="hidden" name="questionCount" value="@Zenith.Application.Features.Quizzes.MockExamRules.DefaultQuestions" />
                 <button type="submit" class="btn btn-secondary"
@@ -20,6 +22,7 @@
                     @Icon.Show("hourglass") Thi thử
                 </button>
             </form>
+            }
             <a href="/quiz/create" class="btn btn-primary">@Icon.Show("plus") Tạo quiz mới</a>
         </div>
 </div>
@@ -30,7 +33,7 @@
        🔧 (2026-12-07, đợt 49) Bỏ câu "mỗi chủ đề sẽ thành một ngôi sao…": nói về trang khác, không giúp tạo quiz. *@
     @await Html.PartialAsync("_EmptyState", new Zenith.Web.Models.EmptyStateViewModel(
         "🧠", "Chưa có quiz nào",
-        "Chọn một tài liệu đã tải lên, Zenith sinh câu hỏi từ chính nội dung đó.",
+        "Chọn một tài liệu để sinh câu hỏi.",
         "Tạo quiz đầu tiên →", "/quiz/create"))
 }
 else
@@ -78,7 +81,7 @@ else
                 </div>
                 <div class="row-act">
                     <a href="/quiz/take/@quiz.Id" class="btn btn-secondary btn-sm">@Icon.Show("play", "icon-solid") Làm bài</a>
-                    <a href="/quiz/export/@quiz.Id" class="btn btn-ghost btn-sm" title="Tải đề về máy (Markdown — in được hoặc chép sang Word)" aria-label="Tải đề về máy">@Icon.Show("download")</a>
+                    @if (TinhNang.Extras) { <a href="/quiz/export/@quiz.Id" class="btn btn-ghost btn-sm" title="Tải đề về máy (Markdown — in được hoặc chép sang Word)" aria-label="Tải đề về máy">@Icon.Show("download")</a> }
                     <form asp-controller="Quiz" asp-action="Delete" asp-route-id="@quiz.Id" method="post" data-confirm="Xóa quiz này?">
                         <button type="submit" class="btn btn-ghost btn-sm row-del" title="Xóa quiz" aria-label="Xóa quiz">@Icon.Show("trash")</button>
                     </form>

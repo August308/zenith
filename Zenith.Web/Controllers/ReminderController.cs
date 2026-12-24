@@ -18,6 +18,8 @@ namespace Zenith.Web.Controllers;
 /// dựng url đích và gọi kho dữ liệu. Không tạo command handler riêng: bốn thao tác CRUD đơn giản,
 /// cùng lý do ZenithControllerBase để lộ Uow.
 /// </summary>
+// 🆕 (2026-12-24, đợt 61) Thuộc nhóm mục phụ: công tắc Features:Extras tắt ⇒ 404 (FeatureGateMiddleware).
+[Zenith.Web.Helpers.ExtraFeature]
 public class ReminderController : ZenithControllerBase
 {
     public ReminderController(ICurrentUserService currentUser, IUnitOfWork uow) : base(currentUser, uow) { }

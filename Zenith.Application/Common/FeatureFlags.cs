@@ -17,9 +17,21 @@ namespace Zenith.Application.Common;
 ///
 /// MẶC ĐỊNH TẮT: máy August, Render và mọi bản dựng mới đều ẩn nhóm này nếu không ai cấu hình gì —
 /// đúng ý định "chỉ lộ phần lõi". XP vẫn được cộng ngầm khi làm quiz, nên bật lại không mất dữ liệu.
+///
+/// ━━ 🆕 (2026-12-24, đợt 61) NHÓM MỤC PHỤ (Extras) ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+/// August: "cái nào không phải là mục chính thì ẩn hết". Mục chính = những gì báo cáo đồ án mô tả (tài liệu, hỏi đáp có
+/// trích dẫn, quiz, ôn thẻ, điểm yếu và ca chữa, khoá học, ca thi, ví token, hộp thư, quản trị). Phần còn lại gom vào MỘT
+/// công tắc: phiên Gia sư AI, Báo cáo tuần, Lịch học, sơ đồ tư duy, tổng quan âm thanh, lộ trình, đọc + ghi chú, bản tóm
+/// lược, thi thử, xuất Anki / tệp quiz / gói ôn thi, Socratic, micro, bong bóng chat, nút cài app, trang đánh giá RAG.
+/// Cùng lý do dùng công tắc như nhóm game ở trên: mã và test giữ nguyên, bật lại bằng <c>Features__Extras=true</c>.
+/// Không nằm trong nhóm này: nút "Tìm kiến thức nền" ở trang Điểm yếu — yếu tố "Hổng nền" chỉ tính được khi đã dựng bản
+/// đồ tiên quyết, tức là ẩn nút đó thì mất một trong bảy yếu tố của phần chính.
 /// </summary>
-public sealed record FeatureFlags(bool Gamification)
+public sealed record FeatureFlags(bool Gamification, bool Extras = false)
 {
+    /// <summary>🆕 (đợt 61) Khoá cấu hình của nhóm mục phụ. Trong biến môi trường viết <c>Features__Extras</c>.</summary>
+    public const string ExtrasKey = "Features:Extras";
+
     /// <summary>Khoá cấu hình. Trong biến môi trường viết <c>Features__Gamification</c>.</summary>
     public const string GamificationKey = "Features:Gamification";
 
@@ -39,7 +51,7 @@ public sealed record FeatureFlags(bool Gamification)
         };
     }
 
-    /// <summary>Dựng từ giá trị cấu hình thô của <see cref="GamificationKey"/>; thiếu ⇒ tắt.</summary>
-    public static FeatureFlags FromConfig(string? gamificationRaw)
-        => new(ParseSwitch(gamificationRaw, macDinh: false));
+    /// <summary>Dựng từ giá trị cấu hình thô của <see cref="GamificationKey"/> và <see cref="ExtrasKey"/>; thiếu ⇒ tắt.</summary>
+    public static FeatureFlags FromConfig(string? gamificationRaw, string? extrasRaw = null)
+        => new(ParseSwitch(gamificationRaw, macDinh: false), ParseSwitch(extrasRaw, macDinh: false));
 }

@@ -26,6 +26,8 @@ namespace Zenith.Web.Controllers;
 /// Mọi bước gọi AI mang [EnableRateLimiting("ai")] — tức cũng tự vào hạn mức AI theo ngày
 /// (ZenithControllerBase.LaActionGoiAi đọc đúng dấu đó).
 /// </summary>
+// 🆕 (2026-12-24, đợt 61) Thuộc nhóm mục phụ: công tắc Features:Extras tắt ⇒ 404 (FeatureGateMiddleware).
+[Zenith.Web.Helpers.ExtraFeature]
 public class TutorController : ZenithControllerBase
 {
     private readonly GetTutorHomeQueryHandler _home;

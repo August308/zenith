@@ -106,6 +106,10 @@ services:
       # (mặc định cả khi không đặt biến này); đổi thành "true" trên trang Environment rồi Save là bật lại, không cần sửa mã.
       - key: Features__Gamification
         value: "false"
+      # 🆕 (2026-12-24, đợt 61) Nhóm mục phụ (Gia sư theo phiên, Báo cáo tuần, Lịch học, sơ đồ tư duy, tổng quan âm thanh, đề cương,
+      # thi thử, xuất Word/Anki, trang đo RAG). "false" = ẩn (mặc định); đổi thành "true" rồi Save là hiện lại.
+      - key: Features__Extras
+        value: "false"
       # 🆕 (2026-12-17, đợt 55) Ví token: hạn mức miễn phí mỗi người (phiên 4 giờ + tuần). Đổi số trên trang Environment.
       - key: Tokens__WindowTokens
         value: "100000"

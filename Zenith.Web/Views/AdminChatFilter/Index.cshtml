@@ -51,17 +51,25 @@
     </form>
     @if (Model.Model is { } mh)
     {
-        <p class="td-muted-note u-mt-sm">Mô hình <b>@mh.Version</b> · huấn luyện @NgayHuanLuyen(mh.TrainedAt) · @mh.VocabularySize.ToString("N0") đặc trưng (n-gram ký tự @mh.NGramMin–@mh.NGramMax, từ 1–@mh.WordNGramMax) · lớp ẩn @mh.HiddenSize nơ-ron · ngưỡng τ = <b>@P2(Model.Threshold)</b>@(Model.Threshold != mh.Threshold ? $" (cấu hình ghi đè, mô hình đề xuất {P2(mh.Threshold)})" : "")@if (Model.InjectionThreshold is { } nc) {<text>, chèn lệnh còn bị chặn khi p(chen_lenh) ≥ <b>@P2(nc)</b></text>} · đổi chế độ ở đây mất khi máy chủ khởi động lại; muốn giữ lâu thì đặt <code>Chat:IntentFilter:Mode</code>.</p>
+        @* 🔧 (2026-12-24, đợt 61) Thông số mô hình gấp lại: cần khi trình bày, không cần mỗi lần mở trang. *@
+        <details class="td-fold u-mt-sm">
+        <summary>@Icon.Show("chevron-down") Thông số mô hình</summary>
+        <p class="td-muted-note">Mô hình <b>@mh.Version</b> · huấn luyện @NgayHuanLuyen(mh.TrainedAt) · @mh.VocabularySize.ToString("N0") đặc trưng (n-gram ký tự @mh.NGramMin–@mh.NGramMax, từ 1–@mh.WordNGramMax) · lớp ẩn @mh.HiddenSize nơ-ron · ngưỡng τ = <b>@P2(Model.Threshold)</b>@(Model.Threshold != mh.Threshold ? $" (cấu hình ghi đè, mô hình đề xuất {P2(mh.Threshold)})" : "")@if (Model.InjectionThreshold is { } nc) {<text>, chèn lệnh còn bị chặn khi p(chen_lenh) ≥ <b>@P2(nc)</b></text>} · đổi chế độ ở đây mất khi máy chủ khởi động lại; muốn giữ lâu thì đặt <code>Chat:IntentFilter:Mode</code>.</p>
+        </details>
     }
 </section>
 
+@* 🔧 (2026-12-24, đợt 61) Chưa có lượt chat nào thì bỏ bốn số 0 và ba bảng rỗng — một câu ở cuối trang là đủ. *@
+@if (st.Evaluated > 0)
+{
 <div class="td-kpis">
     <div class="td-kpi"><b>@st.Evaluated</b><small>tin đã đánh giá (@Model.LookbackDays ngày)</small></div>
     <div class="td-kpi"><b>@st.WouldBlock</b><small>mô hình muốn chặn (@TiLe(st.WouldBlock, st.Evaluated))</small></div>
-    <div class="td-kpi"><b>@st.Blocked</b><small>đã chặn — lượt RAG không phải chạy</small></div>
+    <div class="td-kpi"><b>@st.Blocked</b><small>đã chặn</small></div>
     @* 🆕 (đợt 53, rà soát) Mô hình muốn chặn nhưng cổng cho qua vì là câu nối tiếp trong phiên đang có hội thoại. *@
     <div class="td-kpi"><b>@st.FollowUpPasses</b><small>cho qua vì là câu nối tiếp</small></div>
 </div>
+}
 
 <section class="td-panel u-mb-md" aria-labelledby="cf-try">
     <h2 class="td-h2" id="cf-try">@Icon.Show("flask") Thử một câu</h2>
@@ -72,7 +80,6 @@
     @if (Model.Try is { } t)
     {
         var p = t.Prediction;
-        <p class="td-muted-note u-mt-sm u-mb-sm">Sau chuẩn hoá: <code>@p.NormalizedText</code></p>
         <div class="td-table-wrap">
             <table class="td-table">
                 <thead><tr><th scope="col">Nhãn</th><th scope="col" class="td-right-col">Xác suất</th><th scope="col">&nbsp;<span class="u-sr-only">Thanh xác suất</span></th></tr></thead>
@@ -81,7 +88,7 @@
                     {
                         var laTop = p.Labels[k] == p.TopLabel;
                         <tr>
-                            <th scope="row">@ChatIntentStats.LabelName(p.Labels[k]) <code>@p.Labels[k]</code>@if (laTop) {<span class="u-sr-only"> (cao nhất)</span>}</th>
+                            <th scope="row">@ChatIntentStats.LabelName(p.Labels[k])@if (laTop) {<span class="u-sr-only"> (cao nhất)</span>}</th>
                             <td class="td-num me-num @(laTop ? "is-best" : "")">@Pct(p.Probabilities[k])</td>
                             <td><div class="td-bar" aria-hidden="true"><i style="width:@((int)Math.Round(p.Probabilities[k] * 100))%"></i></div></td>
                         </tr>
@@ -90,28 +97,30 @@
             </table>
         </div>
         <p class="u-mt-sm">
-            1 − p(hoc_tap) = <b>@P2(p.NonStudyProbability)</b> so với τ = @P2(Model.Threshold)@if (Model.InjectionThreshold is { } nguongChen) {<text>, p(chen_lenh) = <b>@P2(p.Probabilities[p.Labels.ToList().IndexOf(ChatIntentVerdict.ChenLenh)])</b> so với @P2(nguongChen)</text>} ⇒
+            @* 🔧 (đợt 61) Nói bằng chữ thay cho "1 − p(hoc_tap) = … so với τ": người xem không phải tự dịch tên biến. *@
+            Không phải câu hỏi học: <b>@Pct(p.NonStudyProbability)</b> (ngưỡng @Pct(Model.Threshold))@if (Model.InjectionThreshold is { } nguongChen) {<text> · Chèn lệnh: <b>@Pct(p.Probabilities[p.Labels.ToList().IndexOf(ChatIntentVerdict.ChenLenh)])</b> (ngưỡng @Pct(nguongChen))</text>} ⇒
             @if (t.WouldBlock) { <span class="td-state is-err">Chặn · @ChatIntentStats.LabelName(p.BlockLabel)</span> }
-            else { <span class="td-state is-ok">Cho qua vào RAG</span> }
+            else { <span class="td-state is-ok">Cho qua</span> }
         </p>
         @if (t.WouldBlock)
         {
-            <p class="td-muted-note">Câu trả lời mẫu khi ở chế độ chặn: «@t.Reply»</p>
+            <p class="td-muted-note">Câu trả lời khi bật chặn: «@t.Reply»</p>
             @if (t.FollowUpInSession)
             {
-                <p class="td-muted-note">Đây là câu nối tiếp: quyết định trên áp dụng khi nó là tin <b>đầu</b> phiên. Gõ giữa một phiên đã có hội thoại thì cổng cho qua để bước viết lại câu hỏi theo lịch sử xử lý.</p>
+                <p class="td-muted-note">Nếu gõ giữa một phiên đang trò chuyện, câu này được cho qua vì là câu nối tiếp.</p>
             }
         }
     }
 </section>
 
+@if (st.Evaluated == 0)
+{
+    <p class="td-muted-note u-mb-md">Chưa có lượt chat nào được đánh giá trong @Model.LookbackDays ngày.</p>
+}
+else
+{
 <section class="td-panel u-mb-md" aria-labelledby="cf-label">
     <h2 class="td-h2" id="cf-label">@Icon.Show("chart") Theo nhãn quyết định · @Model.LookbackDays ngày</h2>
-    @if (st.Evaluated == 0)
-    {
-        <p class="u-muted">Chưa có lượt chat nào được đánh giá. Bộ lọc ghi dự đoán vào nhật ký từ lượt chat đầu tiên sau khi bật (Chạy bóng hoặc Đang chặn).</p>
-    }
-    else
     {
         <div class="td-table-wrap">
             <table class="td-table">
@@ -119,7 +128,7 @@
                 <tbody>
                     @foreach (var r in st.ByLabel)
                     {
-                        <tr><th scope="row">@ChatIntentStats.LabelName(r.Label) <code>@r.Label</code></th><td class="td-num">@r.Count</td><td class="td-num">@TiLe(r.Count, st.Evaluated)</td><td class="td-num">@r.Blocked</td></tr>
+                        <tr><th scope="row">@ChatIntentStats.LabelName(r.Label)</th><td class="td-num">@r.Count</td><td class="td-num">@TiLe(r.Count, st.Evaluated)</td><td class="td-num">@r.Blocked</td></tr>
                     }
                 </tbody>
             </table>
@@ -156,6 +165,7 @@
         </div>
     }
 </section>
+}
 
 <section class="td-panel u-mb-md" aria-labelledby="cf-eval">
     <h2 class="td-h2" id="cf-eval">@Icon.Show("report") Đánh giá lúc huấn luyện

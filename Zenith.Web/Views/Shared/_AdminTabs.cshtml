@@ -4,29 +4,25 @@
    chắn để một trang quên mục mới thêm.
    🔧 (2026-11-04, đợt 36) Bỏ emoji đầu nhãn: tab là chữ in hoa giãn rộng như thanh điều hướng chính. *@
 @{
+    // 🔧 (2026-12-24, đợt 61) Mười một tab xếp theo việc: lớp học → đề thi → vận hành → mô hình. Tab "Đánh giá" (đo RAG và hiệu năng) là mục phụ.
     var tabs = new[] {
         ("overview", "/admin", "Giám sát"),
         ("courses", "/admin/course", "Khoá học"),
-        ("users", "/admin/users", "Người dùng"),
-        ("support", "/admin/support", "Hộp thư"),
-        // 🆕 (2026-10-07, đợt 23) Bộ đánh giá RAG + số đo hiệu năng.
-        ("eval", "/admin/eval", "Đánh giá"),
-        // 🆕 (2026-11-30, đợt 46) Đánh giá mô hình điểm yếu: phát lại dữ liệu thật + học sinh mô phỏng.
-        ("model", "/admin/model-eval", "Mô hình điểm yếu"),
-        // 🆕 (2026-12-10, đợt 52) Bộ phân loại tin nhắn chat tự huấn luyện: chế độ, số liệu, thử câu, tin bị chặn.
-        ("chatfilter", "/admin/chat-filter", "Bộ lọc tin nhắn"),
-        // 🆕 (2026-12-11, đợt 53) Lịch ôn FSRS riêng từng người: số liệu thật + phòng thử nghiệm trên người học mô phỏng.
-        ("fsrs", "/admin/fsrs-lab", "Cá nhân hoá FSRS"),
-        // 🆕 (2026-12-17, đợt 55) Ví token: dùng bao nhiêu, ai dùng nhiều, đơn nạp VNPay, tặng token.
-        ("tokens", "/admin/tokens", "Token"),
-        // 🆕 (2026-10-08, đợt 24) Hệ thống ra đề: ngân hàng câu hỏi → đề thi (kèm ca thi và phân tích).
         ("bank", "/admin/bank", "Ngân hàng câu hỏi"),
-        ("exams", "/admin/exams", "Đề thi")
+        ("exams", "/admin/exams", "Đề thi"),
+        ("support", "/admin/support", "Hộp thư"),
+        ("users", "/admin/users", "Người dùng"),
+        ("tokens", "/admin/tokens", "Token"),
+        ("model", "/admin/model-eval", "Mô hình điểm yếu"),
+        ("chatfilter", "/admin/chat-filter", "Bộ lọc tin nhắn"),
+        ("fsrs", "/admin/fsrs-lab", "Cá nhân hoá FSRS"),
+        ("eval", "/admin/eval", "Đánh giá")
     };
 }
 <nav class="td-admin-tabs" aria-label="Quản trị">
     @foreach (var (key, url, label) in tabs)
     {
+        if (key == "eval" && !TinhNang.Extras) { continue; }
         <a href="@url" class="@(Model == key ? "is-on" : "")" aria-current="@(Model == key ? "page" : null)">@label</a>
     }
 </nav>

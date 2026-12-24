@@ -988,10 +988,10 @@ const CMDK_COMMANDS = [
     { group: 'Điều hướng', icon: 'cards', title: 'Ôn thẻ',             sub: 'Thẻ ghi nhớ, ôn theo lịch lặp lại ngắt quãng', url: '/flashcard', keywords: 'flashcard the ghi nho on tap on the' },
     { group: 'Điều hướng', icon: 'chart', title: 'Điểm yếu',           sub: 'Chủ đề cần cải thiện + gợi ý', url: '/analysis', keywords: 'phan tich diem yeu weakness thong ke bao cao' },
     // 🆕 (2026-10-21, đợt 26) Hai trang mới.
-    { group: 'Điều hướng', icon: 'tutor', title: 'Gia sư',             sub: 'Gia sư AI kèm từng bước: giảng → kiểm tra → tạo thẻ', url: '/tutor', keywords: 'gia su ai tutor hoc kem day giang bai' },
-    { group: 'Điều hướng', icon: 'report', title: 'Báo cáo tuần',       sub: 'Tiến bộ tuần này so với tuần trước, in ra PDF', url: '/report', keywords: 'bao cao tuan tien bo weekly report pdf in' },
+    { group: 'Điều hướng', icon: 'tutor', title: 'Gia sư',             sub: 'Gia sư AI kèm từng bước: giảng → kiểm tra → tạo thẻ', url: '/tutor', keywords: 'gia su ai tutor hoc kem day giang bai', extra: true },
+    { group: 'Điều hướng', icon: 'report', title: 'Báo cáo tuần',       sub: 'Tiến bộ tuần này so với tuần trước, in ra PDF', url: '/report', keywords: 'bao cao tuan tien bo weekly report pdf in', extra: true },
     { group: 'Điều hướng', icon: 'book', title: 'Khoá học',           sub: 'Khoá do Admin soạn sẵn tài liệu và quiz', url: '/course', keywords: 'khoa hoc course lop mon hoc ghi danh' },
-    { group: 'Điều hướng', icon: 'clock', title: 'Lịch học',           sub: 'Nhắc giờ học và lịch ôn ngược từ ngày thi', url: '/reminder', keywords: 'lich hoc nhac nho reminder lich on thi ngay thi' },
+    { group: 'Điều hướng', icon: 'clock', title: 'Lịch học',           sub: 'Nhắc giờ học và lịch ôn ngược từ ngày thi', url: '/reminder', keywords: 'lich hoc nhac nho reminder lich on thi ngay thi', extra: true },
     // 🔧 (2026-12-13, đợt 54) Ba mục mang `game: true` thuộc nhóm game/động lực — chỉ hiện khi <body data-game="1">
     // (công tắc Features:Gamification). Tắt thì trang trả 404, để mục trong bảng lệnh là dẫn người dùng vào ngõ cụt.
     { group: 'Điều hướng', icon: 'swords', title: 'Thi đấu',            sub: 'Đấu quiz 1-1 với bạn', url: '/duel', keywords: 'thi dau duel dau 1-1 doi khang', game: true },
@@ -1125,7 +1125,9 @@ function cmdkRender(query) {
 
     // 🔧 (2026-12-13, đợt 54) Bỏ các lệnh của nhóm game khi nhóm đó tắt (xem chú thích ở CMDK_COMMANDS).
     const coGame = document.body.dataset.game === '1';
-    const lenhCoSan = CMDK_COMMANDS.filter(c => !c.game || coGame);
+    // 🔧 (2026-12-24, đợt 61) `extra: true` = nhóm mục phụ (công tắc Features:Extras) — cùng cách.
+    const coMucPhu = document.body.dataset.extras === '1';
+    const lenhCoSan = CMDK_COMMANDS.filter(c => (!c.game || coGame) && (!c.extra || coMucPhu));
     const matched = q === ''
         ? lenhCoSan
         : lenhCoSan

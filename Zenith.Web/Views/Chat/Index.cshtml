@@ -53,7 +53,7 @@
         <div class="chat-header">
             <div class="td-chat-title">
                 <b>Hỏi tài liệu</b>
-                <small>@Model.ScopeDescription</small>
+                @* 🔧 (2026-12-24, đợt 61) Bỏ dòng mô tả phạm vi: ô chọn ngay bên cạnh ghi đúng câu đó. *@
             </div>
             <label class="td-scope">
                 <span class="td-scope-label">Phạm vi</span>
@@ -84,7 +84,8 @@
                Là form POST có antiforgery chứ không phải thẻ <a>: nó TẠO một phiên hội thoại
                mới trong cơ sở dữ liệu. Xem ChatController.ToggleSocratic để biết vì sao đổi
                chế độ lại mở phiên mới thay vì sửa phiên đang mở. *@
-            @{
+            @if (TinhNang.Extras)
+            {
                 // Tính sẵn ra biến thay vì nhét biểu thức ba ngôi nhiều dòng vào trong thuộc
                 // tính HTML: chuỗi tiếng Việt ở đây có dấu nháy kép lồng bên trong một thuộc
                 // tính cũng dùng nháy kép, và Razor rất dễ hiểu sai chỗ kết thúc thuộc tính.
@@ -94,7 +95,6 @@
                     ? "Đang ở chế độ Socratic — AI hỏi ngược để bạn tự tìm ra đáp án. Bấm để mở phiên trả lời thẳng."
                     : "Bật chế độ Socratic — AI sẽ hỏi ngược dẫn dắt thay vì đưa đáp án ngay.";
                 var lopSocratic = Model.IsSocratic ? "btn btn-sm btn-primary" : "btn btn-sm btn-ghost";
-            }
             <form asp-controller="Chat" asp-action="ToggleSocratic" method="post" class="u-row socratic-switch">
                 <input type="hidden" name="socratic" value="@batSocratic" />
                 @if (Model.DocumentId.HasValue)
@@ -107,6 +107,7 @@
                 }
                 <button type="submit" class="@lopSocratic" title="@chuThichSocratic">@nhanSocratic</button>
             </form>
+            }
         </div>
 
         @* 🔧 (2026-10-07, đợt 23) Danh sách bong bóng + ô nhập nay nằm ở partial dùng chung với màn

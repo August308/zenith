@@ -66,7 +66,7 @@
         }
         else if (Model.Documents.Any())
         {
-            <a class="btn btn-secondary" href="/document/read/@Model.Documents[0].Id">@Icon.Show("party") Đã làm hết — đọc lại tài liệu</a>
+            <a class="btn btn-secondary" href="/document/study/@Model.Documents[0].Id">@Icon.Show("party") Đã làm hết — đọc lại tài liệu</a>
         }
     </section>
 }
@@ -113,7 +113,7 @@
         }
         else
         {
-            <p class="td-muted-note">Chưa ai hoàn thành đề này. Người đầu tiên sẽ đứng đầu bảng.</p>
+            <p class="td-muted-note">Chưa ai hoàn thành đề này.</p>
         }
     </section>
 }
@@ -130,8 +130,8 @@
                     @if (moKhoa)
                     {
                         <span class="td-row-act">
-                            <a class="btn btn-secondary btn-sm" href="/document/read/@d.Id">Đọc</a>
-                            <a class="btn btn-secondary btn-sm" href="/chat?documentId=@d.Id">Hỏi AI</a>
+                            @* 🔧 (2026-12-24, đợt 61) Hai nút Đọc / Hỏi AI gộp thành một: màn "Đọc + hỏi" có đủ cả hai, và trình đọc + ghi chú là mục phụ. *@
+                            <a class="btn btn-secondary btn-sm" href="/document/study/@d.Id">@Icon.Show("book") Đọc + hỏi</a>
                         </span>
                     }
                     else { <span class="td-muted-note">@Icon.Show("lock") Ghi danh để mở</span> }

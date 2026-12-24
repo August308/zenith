@@ -28,7 +28,7 @@
                họ mang dữ liệu đi làm TĂNG khả năng họ ở lại. Xuất TSV thay vì .apkg: đó là
                đường nhập chính thức của Anki và ổn định hơn hẳn qua nhiều phiên bản (xem
                ExportFormatter). *@
-            @if (Model.Any())
+            @if (TinhNang.Extras && Model.Any())
             {
                 <a href="/flashcard/export" class="btn btn-ghost"
                    title="Tải bộ thẻ về dạng tệp Anki nhập được (phân tách bằng Tab)">
@@ -45,15 +45,12 @@
    nói, và đẩy nút "Tạo thẻ đầu tiên" xuống dưới mép màn hình. *@
 @if (Model.Any())
 {
-<div class="grid-4 mb-24">
+<div class="grid-3 is-kpi mb-24">
     <div class="stat-card">
         <div class="stat-value">@Model.Count</div>
         <div class="stat-label">Tổng flashcard</div>
     </div>
-    <div class="stat-card">
-        <div class="stat-value @(dueCount > 0 ? "u-warning" : "u-success")">@dueCount</div>
-        <div class="stat-label">Cần ôn hôm nay</div>
-    </div>
+    @* 🔧 (2026-12-24, đợt 61) Bỏ ô "Cần ôn hôm nay": dải trọng tâm ngay dưới ghi đúng con số đó kèm nút Bắt đầu ôn. *@
     <div class="stat-card">
         <div class="stat-value u-success">@Model.Count(f => f.Repetitions >= 3)</div>
         <div class="stat-label">Đã thuộc</div>
@@ -80,18 +77,18 @@
         {
             @* 🔧 (đợt 53, rà soát) Không viết "học từ N lần ôn": N là số lần ôn HIỆN TẠI, còn bộ tham số học từ số lần ôn lúc job chạy
                — ghép hai con số đó vào một câu là nói sai. *@
-            <p><span class="td-state is-ok">Lịch riêng</span> Lịch ôn đang theo nhịp quên của chính bạn@(fs.UpdatedAtUtc is { } capNhat ? " · cập nhật " + Zenith.Application.Common.VietnamTime.FromUtc(capNhat).ToString("dd/MM/yyyy") : "") · Zenith học lại mỗi Chủ nhật từ lịch sử ôn mới nhất.</p>
+            <p><span class="td-state is-ok">Lịch riêng</span> Lịch ôn đang theo nhịp quên của chính bạn@(fs.UpdatedAtUtc is { } capNhat ? " · cập nhật " + Zenith.Application.Common.VietnamTime.FromUtc(capNhat).ToString("dd/MM/yyyy") : "")</p>
         }
         else
         {
             <p><span class="td-state is-warn">Lịch chung</span>
                 @if (fs.Remaining > 0)
                 {
-                    <text>Đang dùng lịch ôn chung của cộng đồng. Ôn thêm <b>@fs.Remaining lần</b> nữa, Zenith sẽ bắt đầu thử học nhịp quên riêng của bạn mỗi Chủ nhật — và chỉ đổi lịch khi chắc chắn tốt hơn.</text>
+                    <text>Ôn thêm <b>@fs.Remaining lần</b> nữa để Zenith thử học lịch riêng cho bạn.</text>
                 }
                 else
                 {
-                    <text>Đã đủ lần ôn để thử. Mỗi Chủ nhật Zenith học nhịp quên riêng của bạn nhưng chỉ đổi lịch khi chắc chắn tốt hơn — hiện chưa đủ chứng cứ để đổi, nên vẫn dùng lịch chung.</text>
+                    <text>Đã đủ lần ôn. Zenith thử lại mỗi Chủ nhật và chỉ đổi khi lịch riêng chắc chắn tốt hơn.</text>
                 }
             </p>
             <div class="td-meter u-mt-sm" role="progressbar" aria-valuemin="0" aria-valuemax="@fs.Threshold" aria-valuenow="@Math.Min(fs.ReviewCount, fs.Threshold)" aria-label="Số lần ôn đã có so với mức cần để thử cá nhân hoá"><i style="width:@(fs.ProgressPercent)%"></i></div>
@@ -105,7 +102,7 @@
     @* 🔧 (2026-10-22, đợt 28) Dải TRỌNG TÂM thay cho khung vàng tự vẽ bằng style nội tuyến. *@
     <div class="td-focus is-warn">
         <span class="td-focus-ic" aria-hidden="true">@Icon.Show("clock")</span>
-        <div class="td-focus-tx"><b><span class="td-em is-warn">@dueCount thẻ</span> cần ôn hôm nay</b><small>Khoảng @(Math.Max(1, (int)Math.Ceiling(dueCount * 8 / 60.0))) phút</small></div>
+        <div class="td-focus-tx"><b><span class="td-em is-warn">@dueCount thẻ</span> cần ôn hôm nay</b>@* 🔧 (2026-12-24, đợt 61) Trước tính 8 giây/thẻ ở đây còn Tổng quan tính 24 giây/thẻ: cùng 7 thẻ mà một nơi ghi 1 phút, một nơi ghi 3 phút. *@<small>~@Zenith.Application.Features.Dashboard.TodaySession.CardMinutes(dueCount) phút@(dueCount > Zenith.Application.Features.Dashboard.TodaySession.MaxCardsPerSession ? " cho " + Zenith.Application.Features.Dashboard.TodaySession.MaxCardsPerSession + " thẻ đầu" : "")</small></div>
         <a href="/flashcard/review" class="btn btn-primary">▶ Bắt đầu ôn</a>
     </div>
 }
@@ -115,7 +112,7 @@
     @* 🔧 (2026-10-07, đợt 23) Trạng thái rỗng dùng chung — xem Shared/_EmptyState.cshtml. *@
     @await Html.PartialAsync("_EmptyState", new Zenith.Web.Models.EmptyStateViewModel(
         "🃏", "Chưa có thẻ ghi nhớ nào",
-        "Chọn một tài liệu, Zenith rút các khái niệm chính thành thẻ hỏi–đáp và hẹn lịch ôn đúng lúc bạn sắp quên.",
+        "Chọn một tài liệu để rút khái niệm chính thành thẻ hỏi–đáp.",
         "Tạo bộ thẻ đầu tiên →", ActionAct: "openGenerateModal"))
 }
 else
@@ -133,7 +130,6 @@ else
                     <span class="badge @(card.IsDueToday ? "badge-yellow" : card.Repetitions >= 3 ? "badge-green" : "badge-blue")">
                         @(card.IsDueToday ? "Cần ôn" : card.Repetitions >= 3 ? "Đã thuộc" : $"{card.NextReviewAt:dd/MM}")
                     </span>
-                    <span class="fs-11 u-muted">Lv.@card.Repetitions</span>
                 </div>
 
                 <!-- Front -->

@@ -26,6 +26,9 @@ public class GetDashboardQuery
     /// (Đợt 54 đặt tên IncludeDailyChallenge; đổi tên vì cờ giờ điều khiển cả ba việc.)
     /// </summary>
     public bool IncludeGamification { get; set; } = true;
+
+    /// <summary>🆕 (2026-12-24, đợt 61) Nhóm mục phụ (FeatureFlags.Extras): tắt ⇒ không lấy lịch học, không gợi ý phiên Gia sư.</summary>
+    public bool IncludeExtras { get; set; } = true;
 }
 
 public class GetDashboardQueryHandler
@@ -145,7 +148,9 @@ public class GetDashboardQueryHandler
         var sao = SkyMap.Build(traLoi, tenTaiLieu, DateTime.UtcNow);
         var yeuNhat = sao.Where(s => !s.Tentative).OrderBy(s => s.Brightness).FirstOrDefault();
 
-        var lichGanNhat = (await _uow.StudyReminders.GetActiveByUserAsync(userId, ct)).FirstOrDefault();
+        var lichGanNhat = query.IncludeExtras
+            ? (await _uow.StudyReminders.GetActiveByUserAsync(userId, ct)).FirstOrDefault()
+            : null;
 
         var xp = user?.XpPoints ?? 0;
 
@@ -186,7 +191,8 @@ public class GetDashboardQueryHandler
             ReminderTitle: lichGanNhat?.Title,
             ReminderUrl: lichGanNhat?.Url,
             LatestReadyDocumentId: taiLieuMoiNhat?.Id,
-            LatestReadyDocumentTitle: taiLieuMoiNhat?.Title));
+            LatestReadyDocumentTitle: taiLieuMoiNhat?.Title,
+            IncludeExtras: query.IncludeExtras));
 
         return Result<DashboardDto>.Success(new DashboardDto
         {

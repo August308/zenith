@@ -54,7 +54,10 @@ public static class TodaySession
         string? WeakTopic, double WeakPercent, bool WeakIsDim, int WeakDaysSince,
         bool HasDailyChallenge, string? DailyChallengeUrl,
         bool ReminderDue, string? ReminderTitle, string? ReminderUrl,
-        Guid? LatestReadyDocumentId, string? LatestReadyDocumentTitle);
+        Guid? LatestReadyDocumentId, string? LatestReadyDocumentTitle,
+        // 🆕 (2026-12-24, đợt 61) Nhóm mục phụ (Features:Extras) có bật không. Tắt ⇒ không có việc "Đến giờ học" (trang Lịch học đã
+        // ẩn) và chủ đề yếu dẫn về trang Điểm yếu thay vì phiên Gia sư. Mặc định CÓ để chỗ gọi cũ giữ nguyên hành vi.
+        bool IncludeExtras = true);
 
     public static int CardMinutes(int dueCards)
     {
@@ -75,7 +78,7 @@ public static class TodaySession
 
         var viec = new List<Step>();
 
-        if (x.ReminderDue && !string.IsNullOrWhiteSpace(x.ReminderTitle))
+        if (x.IncludeExtras && x.ReminderDue && !string.IsNullOrWhiteSpace(x.ReminderTitle))
             viec.Add(new Step(StepKind.Reminder, "⏰", "Đến giờ học: " + x.ReminderTitle!.Trim(),
                 "Lịch bạn tự đặt", SafeUrl(x.ReminderUrl, "/reminder"), "Vào học", 0));
 
@@ -84,7 +87,7 @@ public static class TodaySession
             var soThe = Math.Min(x.DueCards, MaxCardsPerSession);
             var conLai = x.DueCards - soThe;
             // 🔧 (2026-12-02, đợt 47) Rút gọn chữ — August: câu không giúp dùng ứng dụng thì bỏ (đọc như văn AI).
-            var ghiChuThe = conLai > 0 ? $"Còn {conLai} thẻ cho phiên sau" : "Thẻ đến hạn hôm nay";
+            var ghiChuThe = conLai > 0 ? $"Còn {conLai} thẻ cho phiên sau" : "";   // 🔧 (đợt 61) bỏ "Thẻ đến hạn hôm nay" — lặp lại đúng tiêu đề
             viec.Add(new Step(StepKind.Flashcards, "🗂", $"Ôn {soThe} thẻ đến hạn", ghiChuThe, "/flashcard/review", "Bắt đầu", CardMinutes(x.DueCards)));
         }
 
@@ -95,8 +98,12 @@ public static class TodaySession
             // Trang Điểm yếu chỉ CHO BIẾT chỗ yếu rồi để người học tự tìm cách ôn; gia sư thì giảng lại
             // từ tài liệu, kiểm tra và tạo thẻ — đúng việc "luyện lại" mà dòng này hứa.
             var chuDeYeu = x.WeakTopic!.Trim();
-            viec.Add(new Step(StepKind.WeakTopic, "🎓", $"Học lại “{chuDeYeu}” với gia sư", ghiChuYeu,
-                "/tutor?topic=" + Uri.EscapeDataString(chuDeYeu), "Học", WeakTopicMinutes));
+            // 🔧 (2026-12-24, đợt 61) Gia sư là mục phụ: khi ẩn thì dẫn về trang Điểm yếu, nơi mở ca chữa cho đúng chủ đề này
+            // (vòng chữa đã có đủ giảng lại → tự giải thích → kiểm câu mới, nên không mất việc "luyện lại").
+            viec.Add(x.IncludeExtras
+                ? new Step(StepKind.WeakTopic, "🎓", $"Học lại “{chuDeYeu}” với gia sư", ghiChuYeu,
+                    "/tutor?topic=" + Uri.EscapeDataString(chuDeYeu), "Học", WeakTopicMinutes)
+                : new Step(StepKind.WeakTopic, "🎯", $"Chữa điểm yếu “{chuDeYeu}”", ghiChuYeu, "/analysis", "Xem", WeakTopicMinutes));
         }
 
         if (x.HasDailyChallenge)
@@ -109,9 +116,9 @@ public static class TodaySession
         {
             if (x.LatestReadyDocumentId is Guid ma)
                 viec.Add(new Step(StepKind.Reading, "📖", "Đọc tiếp: " + (x.LatestReadyDocumentTitle ?? "tài liệu mới nhất").Trim(),
-                    "Vừa đọc vừa hỏi ngay bên cạnh", "/document/study/" + ma, "Mở", ReadingMinutes));
+                    "", "/document/study/" + ma, "Mở", ReadingMinutes));
             viec.Add(new Step(StepKind.CreateQuiz, "✍️", "Tạo một bài quiz mới",
-                "Mọi thứ đang ổn — một bài mới giữ cho bầu trời sáng", "/quiz/create", "Tạo", 0));
+                "", "/quiz/create", "Tạo", 0));
         }
 
         var phien = viec.Take(MaxSteps).ToList();
@@ -128,19 +135,19 @@ public static class TodaySession
         {
             new(StepKind.Onboarding, "📄", "Tải lên tài liệu đầu tiên",
                 coTaiLieu ? "Đã có tài liệu sẵn sàng"
-                : dangXuLy ? "Tài liệu của bạn đang được xử lý — thường mất dưới một phút"
-                : "PDF, DOCX hoặc PPTX: giáo trình, slide, đề cương… Zenith đọc và lập chỉ mục cho bạn",
+                : dangXuLy ? "Tài liệu đang được xử lý — thường mất dưới một phút"
+                : "PDF, DOCX hoặc PPTX",
                 "/document", dangXuLy ? "Xem tiến độ" : "Tải lên", 0, Done: coTaiLieu),
 
             new(StepKind.Onboarding, "💬", "Hỏi tài liệu một câu",
                 x.HasAskedAi ? "Bạn đã hỏi câu đầu tiên"
-                : coTaiLieu ? "Câu trả lời lấy từ chính tài liệu của bạn, kèm đoạn nguồn để kiểm chứng"
+                : coTaiLieu ? "Câu trả lời kèm đoạn nguồn trong tài liệu"
                 : "Mở được sau khi có tài liệu",
                 x.LatestReadyDocumentId is Guid ma ? "/document/study/" + ma : "/chat", "Hỏi thử", 0, Done: x.HasAskedAi),
 
             new(StepKind.Onboarding, "📝", "Làm bài quiz đầu tiên",
                 daLamQuiz ? "Bạn đã làm bài đầu tiên"
-                : coTaiLieu ? "Mỗi chủ đề bạn làm sẽ thành một ngôi sao trên bầu trời"
+                : coTaiLieu ? "Có kết quả là xem được điểm yếu"
                 : "Mở được sau khi có tài liệu",
                 "/quiz/create", "Tạo quiz", 0, Done: daLamQuiz)
         };

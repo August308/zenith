@@ -111,7 +111,9 @@ public class HoiQuyDot54TatTests
         than = WebUtility.HtmlDecode(than);
         Assert.DoesNotContain("Cấp độ", than);
         Assert.DoesNotContain("Huy hiệu", than);
-        Assert.Contains("Bạn đã làm được", than);             // phần thống kê học tập vẫn còn
+        // 🔧 (2026-12-24, đợt 61) Khối "Bạn đã làm được" lặp số của trang Tổng quan ⇒ ẩn cùng nhóm này; phần sửa hồ sơ phải còn.
+        Assert.DoesNotContain("Bạn đã làm được", than);
+        Assert.Contains("Lưu thay đổi", than);
     }
 
     [Fact]

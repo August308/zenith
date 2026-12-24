@@ -115,15 +115,17 @@ public class HoiQuyDot49Tests
         }
     }
 
-    // ── #3 Trang chủ nói đúng số mẫu nhận dạng ─────────────────────────────────────────────────────────────
+    // ── #3 Trang chủ nói đúng số nguyên nhân ─────────────────────────────────────────────────────────────
 
     [Fact]
-    public async Task TrangChu_GhiDung14MauNhanDang()
+    public async Task TrangChu_GhiDungSoNguyenNhanDiemYeu()
     {
         var res = await _app.Client.GetAsync("/");
         var than = Chu(await res.Content.ReadAsStringAsync());
-        Assert.Contains("14 mẫu nhận dạng", than);
-        Assert.DoesNotContain("8 mẫu", than);
+        // 🔧 (2026-12-24, đợt 61) Trang chủ rút gọn không còn dòng "14 mẫu nhận dạng"; con số còn lại là số nguyên nhân điểm yếu —
+        // gắn với enum để thêm hay bớt một yếu tố mà quên sửa trang chủ thì test đỏ.
+        Assert.Equal(7, Enum.GetValues<Zenith.Application.Features.Analysis.WeaknessDiagnosis.Factor>().Length);
+        Assert.Contains("Bảy nguyên nhân", than);
     }
 
     // ── #4 Chữ thừa ─────────────────────────────────────────────────────────────────────────────────────
@@ -151,7 +153,7 @@ public class HoiQuyDot49Tests
         // Dòng dẫn dưới lời chào nhắc lại đúng thẻ "Bước 1/3" ⇒ bỏ; thẻ bước và mô tả của nó vẫn còn đúng một lần.
         Assert.DoesNotContain("Tải tài liệu đầu tiên lên để bắt đầu", than);
         Assert.Contains("Bước 1/3 để bắt đầu", than);
-        Assert.Single(Regex.Matches(than, "Zenith đọc và lập chỉ mục cho bạn"));
+        Assert.Single(Regex.Matches(than, "PDF, DOCX hoặc PPTX"));
         // Bước đang chờ vẫn nói vì sao chưa làm được.
         Assert.Contains("Mở được sau khi có tài liệu", than);
     }

@@ -78,9 +78,12 @@ public class NotificationController : ZenithControllerBase
 
         // 🆕 Lịch học người dùng tự đặt: tới giờ ⇒ "⏰ Đến giờ học", sắp tới ⇒ "🗓 Sắp tới".
         var nowUtc = DateTime.UtcNow;
-        var lich = (await Uow.StudyReminders.GetActiveByUserAsync(userId, ct))
-            .Select(r => new ReminderRules.ReminderInfo(r.Id, r.Title, r.Url, r.DueAtUtc, r.Repeat))
-            .ToList();
+        // 🔧 (2026-12-24, đợt 61) Lịch học là mục phụ: khi ẩn thì chuông không nhắc, vì bấm vào sẽ gặp trang 404.
+        var lich = !_tinhNang.Extras
+            ? new List<ReminderRules.ReminderInfo>()
+            : (await Uow.StudyReminders.GetActiveByUserAsync(userId, ct))
+                .Select(r => new ReminderRules.ReminderInfo(r.Id, r.Title, r.Url, r.DueAtUtc, r.Repeat))
+                .ToList();
         var thongBaoLich = ReminderRules.ToNotifications(lich, nowUtc, VietnamTime.FromUtc);
 
         // 🆕 (2026-09-12, đợt 10) Cảnh báo của Admin trong 7 ngày gần nhất (chưa đọc đứng đầu).

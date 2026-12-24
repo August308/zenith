@@ -31,10 +31,8 @@
 
 <div class="td-page-head">
     <div>
-        <div class="td-eyebrow">Ví token</div>
         <h1 class="td-h1">Token của bạn
             @Hint.Tip("Mỗi lượt AI (hỏi đáp, sinh quiz, sinh thẻ, phân tích, xử lý tài liệu tải lên) trừ đúng số token mà mô hình báo về: phần câu hỏi gửi đi cộng phần câu trả lời. Câu trả lời lấy từ bộ nhớ đệm và tin nhắn bị bộ lọc chặn không tốn token.", "token")</h1>
-        <p class="td-lead">Mỗi @s.WindowHours giờ bạn có @TokenCatalog.Number(s.WindowLimit) token miễn phí, tối đa @TokenCatalog.Number(s.WeekLimit) token mỗi tuần. Hết phần miễn phí thì dùng token đã nạp — token nạp không hết hạn.</p>
     </div>
 </div>
 
@@ -86,7 +84,7 @@ else if (!s.CanStart)
     <article class="tk-meter">
         <span class="tk-meter-label">Token đã nạp</span>
         <b class="tk-meter-value">@TokenCatalog.Number(s.Paid)</b>
-        <span class="tk-meter-note">Chỉ bị trừ khi phần miễn phí đã hết. Không hết hạn.</span>
+        <span class="tk-meter-note">Không hết hạn</span>
     </article>
 </section>
 
@@ -120,10 +118,10 @@ else if (!s.CanStart)
     <section class="td-panel" aria-labelledby="tk-how">
         <h2 class="td-h2" id="tk-how">@Icon.Show("info") Token được trừ thế nào</h2>
         <ol class="tk-steps">
-            <li><b>Miễn phí trước, đã nạp sau.</b> Token nạp chỉ bị trừ khi phần miễn phí của phiên hoặc của tuần đã hết.</li>
-            <li><b>Phiên @s.WindowHours giờ</b> bắt đầu từ lượt AI đầu tiên của bạn và tự hồi đầy khi hết giờ.</li>
+            <li><b>Miễn phí trước, đã nạp sau.</b></li>
+            <li><b>Phiên @s.WindowHours giờ</b> tính từ lượt AI đầu tiên, hết giờ thì hồi đầy.</li>
             <li><b>Hạn mức tuần</b> hồi lúc 00:00 thứ Hai. Hết tuần thì phiên còn token cũng không dùng được phần miễn phí.</li>
-            <li><b>Cần tối thiểu @TokenCatalog.Number(s.MinToStart) token</b> để bắt đầu một lượt AI, vì số token chỉ biết sau khi mô hình trả lời.</li>
+            <li><b>Cần tối thiểu @TokenCatalog.Number(s.MinToStart) token</b> để bắt đầu một lượt AI.</li>
         </ol>
     </section>
 </div>
@@ -149,11 +147,11 @@ else if (!s.CanStart)
         {
             @if (Model.PaymentMode == "simulated")
             {
-                <p class="td-muted-note u-mb-md">Máy chủ này chưa cấu hình cổng VNPay nên việc nạp chạy ở chế độ MÔ PHỎNG: không có tiền thật nào được chuyển.</p>
+                <p class="td-muted-note u-mb-md">Chưa cấu hình cổng VNPay: nạp thử, không có tiền thật nào được chuyển.</p>
             }
             else
             {
-                <p class="td-muted-note u-mb-md">Bạn sẽ được chuyển sang cổng VNPay (môi trường thử nghiệm) để thanh toán. Token được cộng ngay khi VNPay xác nhận.</p>
+                <p class="td-muted-note u-mb-md">Cổng VNPay môi trường thử nghiệm. Token được cộng khi VNPay xác nhận.</p>
             }
             <div class="tk-packs">
                 @foreach (var p in d.Packages)

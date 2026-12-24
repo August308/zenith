@@ -33,6 +33,8 @@ ADMIN_MK = sys.argv[3] if len(sys.argv) > 3 else ""
 # (Features:Gamification) và khớp container CI (không đặt biến đó). Kiểm một máy chủ đã bật nhóm game thì chạy kèm
 # biến môi trường ZENITH_NHOM_GAME=1.
 NHOM_GAME = os.environ.get("ZENITH_NHOM_GAME", "").strip().lower() in ("1", "true", "on", "yes")
+# 🆕 (2026-12-24, đợt 61) Nhóm mục phụ (Features:Extras), cùng cách làm: mặc định TẮT; kiểm máy chủ đã bật thì đặt ZENITH_MUC_PHU=1.
+MUC_PHU = os.environ.get("ZENITH_MUC_PHU", "").strip().lower() in ("1", "true", "on", "yes")
 
 
 class KhongDiTheo(urllib.request.HTTPRedirectHandler):
@@ -132,7 +134,7 @@ print("== các trang của sinh viên (dữ liệu trống)")
 # thì trả 404 CỐ Ý — danh sách cũ đòi 200 nên job docker của CI đỏ ở commit đợt 54 và Render không deploy. Ba trang
 # được kiểm riêng ngay bên dưới, theo đúng trạng thái công tắc.
 for duong in ["/dashboard", "/document", "/quiz", "/flashcard", "/flashcard/review", "/chat", "/analysis",
-              "/profile", "/reminder", "/course", "/report", "/tutor", "/tutor/due",
+              "/profile", "/course", "/tutor/due",
               "/exam", "/support", "/token"]:
     ma, tieu, _ = sv.goi(duong)
     # 302 chấp nhận được với vài trang khi chưa có dữ liệu (ví dụ ôn thẻ khi chưa có thẻ ⇒ về danh sách thẻ),
@@ -148,6 +150,11 @@ print("== nhóm game/động lực (" + ("bật" if NHOM_GAME else "tắt, mặc
 for duong in ["/leaderboard", "/wordshooter", "/duel"]:
     ma, _, _ = sv.goi(duong)
     kiem(duong + ("" if NHOM_GAME else " ⇒ 404 vì nhóm game tắt"), ma, (200, 302) if NHOM_GAME else (404,))
+# 🆕 (2026-12-24, đợt 61) Mục phụ: tắt ⇒ 404; /tutor/due (kiểm lại điểm yếu) KHÔNG thuộc nhóm này nên vẫn nằm ở danh sách trên.
+print("== nhóm mục phụ (" + ("bật" if MUC_PHU else "tắt, mặc định") + ")")
+for duong in ["/tutor", "/report", "/reminder"]:
+    ma, _, _ = sv.goi(duong)
+    kiem(duong + ("" if MUC_PHU else " ⇒ 404 vì mục phụ tắt"), ma, (200, 302) if MUC_PHU else (404,))
 ma, _, _ = sv.goi("/notification/list", cho_json=True)
 kiem("/notification/list (JSON)", ma)
 ma, _, _ = sv.goi("/admin")
@@ -187,9 +194,12 @@ if ADMIN_EMAIL and ADMIN_MK:
     ma, tieu, html = ad.goi("/auth/login", {"__RequestVerificationToken": token(html) or "", "Email": ADMIN_EMAIL, "Password": ADMIN_MK})
     kiem("POST /auth/login (Admin) ⇒ 302", ma, (302,))
     if ma == 302:
-        for duong in ["/admin", "/admin/course", "/admin/exams", "/admin/bank", "/admin/eval", "/admin/support", "/admin/tokens", "/demo"]:
+        for duong in ["/admin", "/admin/course", "/admin/exams", "/admin/bank", "/admin/support", "/admin/tokens", "/admin/model-eval",
+                      "/admin/chat-filter", "/admin/fsrs-lab", "/demo"]:
             ma, _, _ = ad.goi(duong)
             kiem(duong, ma, (200, 302))
+        ma, _, _ = ad.goi("/admin/eval")
+        kiem("/admin/eval" + ("" if MUC_PHU else " ⇒ 404 vì mục phụ tắt"), ma, (200, 302) if MUC_PHU else (404,))
 
 print()
 if LOI:

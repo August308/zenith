@@ -243,11 +243,6 @@ html:has(> body.lp-c-body) { scrollbar-gutter: auto; }
 
 /* Hai "huy hiệu" góc dưới — nói thứ KIỂM CHỨNG ĐƯỢC (đồ án, thuật toán), không bịa giải thưởng. */
 .lp-c-badges { display: flex; flex-wrap: wrap; gap: 22px 34px; margin-top: clamp(34px, 6vh, 64px); padding-top: 22px; border-top: 1px solid var(--lpc-line-dark); }
-.lp-c-badge { display: flex; align-items: center; gap: 14px; }
-.lp-c-badge-ico { display: grid; place-items: center; width: 40px; height: 40px; border: 1px solid var(--lpc-line-dark); }
-.lp-c-badge-ico svg { width: 20px; height: 20px; }
-.lp-c-badge b { display: block; font-size: 15px; font-weight: 600; letter-spacing: .04em; }
-.lp-c-badge small { display: block; font-size: 13px; color: var(--lpc-fg-dim); letter-spacing: .04em; }
 .lp-c-scroll { margin-left: auto; align-self: center; display: inline-flex; align-items: center; gap: 12px; }
 .lp-c-scroll i { position: relative; width: 1px; height: 40px; background: var(--lpc-line-dark); overflow: hidden; }
 .lp-c-scroll i::after { content: ""; position: absolute; left: 0; top: -40%; width: 1px; height: 40%; background: var(--lpc-fg); animation: lpcDrip 1.8s var(--lpc-ease) infinite; }
@@ -273,19 +268,11 @@ html:has(> body.lp-c-body) { scrollbar-gutter: auto; }
 .lp-c-lead { max-width: 520px; margin: 26px 0 0; font: 400 clamp(16px, 1.2vw, 18px)/1.65 var(--lpc-read); letter-spacing: 0; color: var(--lpc-fg-dim); }
 .lp-c-paper .lp-c-lead { color: var(--lpc-on-paper-dim); }
 
-/* ── SỐ LIỆU KHỔ LỚN (nền kem) ───────────────────────────────────────────────────────────────────────── */
-.lp-c-stats { border-top: 1px solid var(--lpc-line-paper); }
-.lp-c-stat { display: grid; grid-template-columns: 1fr 1fr; align-items: end; gap: 12px 40px; padding: 30px 0 34px; border-bottom: 1px solid var(--lpc-line-paper); }
-.lp-c-stat .lp-c-label { grid-column: 1 / -1; padding-bottom: 14px; border-bottom: 1px solid var(--lpc-line-paper); margin-bottom: 4px; }
-.lp-c-stat-num { font-size: clamp(84px, 12vw, 176px); font-weight: 600; line-height: .82; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
-.lp-c-stat-num sup { font-size: .42em; vertical-align: .95em; margin-left: .04em; }
-.lp-c-stat p { margin: 0; max-width: 380px; font: 400 16px/1.6 var(--lpc-read); letter-spacing: 0; color: var(--lpc-on-paper-dim); }
-
 /* ── TÍNH NĂNG (nền kem, danh sách đánh số) ──────────────────────────────────────────────────────────── */
-.lp-c-services-head { display: grid; grid-template-columns: 1fr; gap: 0; margin-top: clamp(90px, 14vh, 160px); margin-bottom: 54px; }
+.lp-c-services-head { display: grid; grid-template-columns: 1fr; gap: 0; margin-bottom: 54px; }
 .lp-c-svc { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--lpc-line-paper); }
 .lp-c-svc li {
-  position: relative; display: grid; grid-template-columns: 70px minmax(0, 1.1fr) minmax(0, 1fr) auto; align-items: baseline; gap: 10px 28px;
+  position: relative; display: grid; grid-template-columns: 70px minmax(0, 1.1fr) minmax(0, 1fr) 110px; align-items: baseline; gap: 10px 28px;
   padding: 30px 0; border-bottom: 1px solid var(--lpc-line-paper); isolation: isolate;
 }
 /* Rê chuột: dải mực trượt lên từ đáy hàng và đảo màu chữ — thay cho thẻ có bóng đổ quen thuộc. */
@@ -303,25 +290,8 @@ html:has(> body.lp-c-body) { scrollbar-gutter: auto; }
 .lp-c-svc-tag { justify-self: end; font-size: 13px; font-weight: 600; letter-spacing: .16em; text-transform: uppercase; color: var(--lpc-on-paper-dim); white-space: nowrap; transition: color .3s; }
 .lp-c-svc-cta { margin-top: 48px; }
 
-/* ── CÁCH DÙNG (nền tối, ba bước) ────────────────────────────────────────────────────────────────────── */
-.lp-c-steps { display: grid; grid-template-columns: repeat(3, 1fr); margin-top: 64px; border-top: 1px solid var(--lpc-line-dark); }
-.lp-c-step { padding: 34px 28px 10px 0; }
-.lp-c-step + .lp-c-step { padding-left: 28px; border-left: 1px solid var(--lpc-line-dark); }
-/* Số viền rỗng: chữ khổng lồ nhưng "nhẹ", không tranh với tiêu đề bước bên dưới. */
-.lp-c-step-no { display: block; font-size: clamp(90px, 10vw, 150px); font-weight: 700; line-height: .85; color: transparent; -webkit-text-stroke: 1px color-mix(in srgb, var(--lpc-fg) 55%, transparent); }
-.lp-c-step h3 { margin: 26px 0 10px; font-size: clamp(26px, 2.4vw, 34px); font-weight: 700; text-transform: uppercase; line-height: 1; }
-.lp-c-step p { margin: 0; color: var(--lpc-fg-dim); font: 400 16px/1.6 var(--lpc-read); letter-spacing: 0; }
-
 /* ── BÊN TRONG (nền tối, "dự án" khổ lớn) ────────────────────────────────────────────────────────────── */
-.lp-c-work-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 30px; flex-wrap: wrap; }
-.lp-c-filters { display: flex; flex-wrap: wrap; gap: 6px 26px; margin: 46px 0 34px; padding-bottom: 18px; border-bottom: 1px solid var(--lpc-line-dark); }
-.lp-c-filter {
-  position: relative; padding: 6px 0; border: 0; background: none; cursor: pointer; color: var(--lpc-fg-dim);
-  font: 600 14px/1.2 var(--lpc-font); letter-spacing: .2em; text-transform: uppercase; transition: color .25s;
-}
-.lp-c-filter::after { content: ""; position: absolute; left: 0; right: 0; bottom: -19px; height: 1px; background: var(--lpc-fg); transform: scaleX(0); transform-origin: left; transition: transform .45s var(--lpc-ease); }
-.lp-c-filter:hover, .lp-c-filter.is-on { color: var(--lpc-fg); }
-.lp-c-filter.is-on::after { transform: scaleX(1); }
+.lp-c-work-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 30px; flex-wrap: wrap; margin-bottom: 54px; }
 
 .lp-c-cases { display: grid; gap: clamp(70px, 10vh, 120px); }
 .lp-c-case[hidden] { display: none; }
@@ -341,10 +311,6 @@ html:has(> body.lp-c-body) { scrollbar-gutter: auto; }
 .lp-c-case-title { margin: 12px 0 0; font-size: clamp(38px, 5.4vw, 84px); font-weight: 700; line-height: 1.1; text-transform: uppercase; }
 .lp-c-case-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px 56px; margin-top: 24px; }
 .lp-c-case-body p { margin: 0; color: var(--lpc-fg-dim); font: 400 16px/1.65 var(--lpc-read); letter-spacing: 0; }
-.lp-c-facts { list-style: none; margin: 0; padding: 0; }
-.lp-c-facts li { display: flex; gap: 14px; padding: 11px 0; border-top: 1px solid var(--lpc-line-dark); font: 400 15px/1.5 var(--lpc-read); letter-spacing: 0; color: var(--lpc-fg-dim); }
-.lp-c-facts li::before { content: "✦"; color: var(--lpc-accent); font-size: 12px; line-height: 1.9; }
-.lp-c-facts b { color: var(--lpc-fg); font-weight: 600; }
 .lp-c-work-cta { margin-top: 70px; }
 
 /* Bản dựng HTML của Bảng điều khiển trong khung "dự án" — dựng lại chứ không chụp ảnh, nên luôn sắc nét. */
@@ -384,7 +350,6 @@ html:has(> body.lp-c-body) { scrollbar-gutter: auto; }
 .lp-c-contact .lp-c-h2 { font-size: clamp(60px, 11vw, 170px); }
 .lp-c-contact-links { display: grid; gap: 14px; justify-items: start; }
 .lp-c-contact-links .lp-c-btn { min-width: 280px; }
-.lp-c-shortcuts { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 40px; }
 .lp-c-foot { padding: 70px 0 40px; text-align: center; }
 .lp-c-foot-mark { display: inline-block; width: clamp(70px, 9vw, 120px); color: var(--lpc-fg); }
 .lp-c-foot-mark svg { width: 100%; height: auto; display: block; }
@@ -412,22 +377,9 @@ html:has(> body.lp-c-body) { scrollbar-gutter: auto; }
    4.989px và bốn con số xếp chồng chiếm 1.030px. Ở màn rộng: bốn con số thành MỘT hàng, bốn dự án thành lưới hai cột (auto-fit
    nên khi lọc chỉ còn một dự án thì nó tự chiếm hết bề ngang). Dưới 980px giữ nguyên xếp chồng như cũ. */
 @media (min-width: 981px) {
-  .lp-c-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-bottom: 1px solid var(--lpc-line-paper); }
-  .lp-c-stat { grid-template-columns: minmax(0, 1fr); align-content: start; gap: 18px; padding: 30px 28px 34px 0; border-bottom: 0; }
-  .lp-c-stat + .lp-c-stat { padding-left: 28px; border-left: 1px solid var(--lpc-line-paper); }
-  .lp-c-stat-num { font-size: clamp(64px, 7vw, 120px); }
   .lp-c-cases { grid-template-columns: repeat(auto-fit, minmax(min(100%, 520px), 1fr)); gap: clamp(56px, 8vh, 96px) clamp(28px, 3vw, 48px); align-items: start; }
   .lp-c-case-title { font-size: clamp(30px, 3.2vw, 52px); }
   .lp-c-case-body { grid-template-columns: minmax(0, 1fr); gap: 14px; }
-}
-/* Màn hẹp: bốn con số thành lưới 2 × 2 thay vì bốn khối xếp chồng (tiết kiệm ~420px chiều cao trên điện thoại 375px). Nhãn giữ
-   tối thiểu hai dòng để hai số cùng hàng thẳng nhau dù nhãn bên này một dòng, bên kia hai dòng. */
-@media (max-width: 980px) {
-  .lp-c-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 20px; }
-  .lp-c-stat { grid-template-columns: minmax(0, 1fr); align-content: start; gap: 12px; padding: 24px 0 26px; }
-  .lp-c-stat .lp-c-label { min-height: 2.6em; }
-  .lp-c-stat-num { font-size: clamp(56px, 15vw, 96px); }
-  .lp-c-stat p { font-size: 15px; }
 }
 
 /* ── MÀN HÌNH NHỎ ────────────────────────────────────────────────────────────────────────────────────── */
@@ -437,12 +389,10 @@ html:has(> body.lp-c-body) { scrollbar-gutter: auto; }
   .lp-c-grid span:nth-child(2) { border-right: 1px solid color-mix(in srgb, var(--lpc-white) 7.5%, transparent); }
   .lp-c-svc li { grid-template-columns: 46px 1fr; }
   .lp-c-svc p, .lp-c-svc-tag { grid-column: 2; justify-self: start; }
-  .lp-c-steps { grid-template-columns: 1fr; }
-  .lp-c-step, .lp-c-step + .lp-c-step { padding: 30px 0; border-left: 0; border-bottom: 1px solid var(--lpc-line-dark); }
   .lp-c-case-body, .lp-c-contact-grid { grid-template-columns: 1fr; }
   .lp-c-mock-body { grid-template-columns: 1fr; }
   .lp-c-mock-side { display: none; }
-  .lp-c-scroll { display: none; }
+  .lp-c-scroll, .lp-c-badges { display: none; }   /* 🔧 (2026-12-24, đợt 61) dải chân hero giờ chỉ còn chữ "Cuộn xuống" */
 }
 @media (max-width: 600px) {
   .lp-c { font-size: 17px; }
@@ -454,7 +404,6 @@ html:has(> body.lp-c-body) { scrollbar-gutter: auto; }
   /* 🔧 (2026-11-23, đợt 43) Mất chữ thì nút chỉ còn 26×32 — kéo về cỡ chạm tối thiểu 44×44. */
   .lp-c-menu-btn { min-width: 44px; min-height: 44px; justify-content: center; }
   .lp-c-line:first-child { padding-left: 0; }
-  .lp-c-stat { grid-template-columns: 1fr; }
   .lp-c-case-media { aspect-ratio: 4 / 3.4; }
   .lp-c-btn, .lp-c-contact-links .lp-c-btn { min-width: 0; width: 100%; }
   .lp-c-hero-cta { width: 100%; }
@@ -475,6 +424,6 @@ html:has(> body.lp-c-body) { scrollbar-gutter: auto; }
 
 /* 🆕 (2026-11-23, đợt 43) Cỡ chạm 44×44 trên thiết bị cảm ứng — cùng lý do với khối cuối cinema.css. */
 @media (max-width: 600px), (pointer: coarse) {
-  .lp-c-filter, .lp-c-top-link, .lp-c-mark { min-height: 44px; display: inline-flex; align-items: center; }
+  .lp-c-top-link, .lp-c-mark { min-height: 44px; display: inline-flex; align-items: center; }
   .lp-c-mark { min-width: 44px; justify-content: center; }
 }

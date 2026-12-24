@@ -41,20 +41,20 @@ public static class NextBestAction
         var ds = diagnoses ?? Array.Empty<WeaknessDiagnosis.TopicDiagnosis>();
         var ca = cases ?? Array.Empty<CaseRef>();
         var luuY = report?.Guessing is { LooksLikeGuessing: true } g
-            ? $"Lưu ý: {g.RapidAnswers} câu gần đây bạn chọn nhanh hơn cả thời gian đọc đề và chỉ đúng {g.RapidCorrect}/{g.RapidAnswers}. Đọc hết đề trước khi chọn — kết quả mới phản ánh đúng bạn."
+            ? $"Lưu ý: {g.RapidAnswers} câu gần đây bạn chọn nhanh hơn cả thời gian đọc đề và chỉ đúng {g.RapidCorrect}/{g.RapidAnswers}. Hãy đọc hết đề trước khi chọn."
             : null;
 
         var denHan = ca.Where(c => c.Due).ToList();
         if (denHan.Count > 0)
             return new Choice(Kind.KiemLai,
                 denHan.Count == 1 ? $"Kiểm lại «{denHan[0].Topic}»" : $"Kiểm lại {denHan.Count} chủ đề đến hạn",
-                "Lượt kiểm lại bằng câu MỚI đã đến hạn. Làm đúng hạn mới đo được bạn còn nhớ thật hay không — trễ thì phép đo mất giá trị.",
+                "Đến hạn kiểm lại bằng câu mới. Để trễ thì không còn đo đúng bạn nhớ được bao lâu.",
                 "Kiểm lại ngay", Href: denHan.Count == 1 ? $"/tutor/case/{denHan[0].Id}" : "/tutor/due", Caution: luuY);
 
         var dangChua = ca.FirstOrDefault(c => c.Open);
         if (dangChua is not null)
             return new Choice(Kind.TiepTucChua, $"Tiếp tục chữa «{dangChua.Topic}»",
-                "Ca chữa này đang dở. Đi hết vòng (giảng → tự giải thích → kiểm bằng câu mới) thì kết quả mới bền.",
+                "Ca chữa này đang dở.",
                 "Tiếp tục", Href: $"/tutor/case/{dangChua.Id}", Caution: luuY);
 
         // 🔧 (2026-12-10, đợt 51) Bỏ chủ đề ĐÃ CÓ ca chữa. Ca "Đạt tạm" đang chờ hạn kiểm lại không tính là "đang chữa dở"
@@ -69,12 +69,10 @@ public static class NextBestAction
             var tot = report?.Forecast?.BestTopic;
             var chon = yeu.FirstOrDefault(d => tot is not null && TopicCanonicalizer.SameTopic(d.Topic, tot)) ?? yeu[0];
             var f = chon.Primary ?? WeaknessDiagnosis.Factor.ChuaNam;
-            var loi = report?.Forecast is { BestTopicGain: > 0.5 } fc && tot is not null && TopicCanonicalizer.SameTopic(chon.Topic, tot)
-                ? $" Đưa chủ đề này lên mức vững thì điểm dự báo tăng khoảng {fc.BestTopicGain:0} điểm — nhiều nhất trong các chủ đề."
-                : "";
+            // 🔧 (2026-12-24, đợt 61) Bỏ câu "đưa lên mức vững thì điểm dự báo tăng khoảng n điểm": ô dự báo ngay bên cạnh đã ghi đúng con số đó.
             var bangChung = chon.Factors.FirstOrDefault()?.Evidence;
             return new Choice(Kind.ChuaDiemYeu, $"{WeaknessDiagnosis.Remedy(f)}: «{chon.Topic}»",
-                $"Yếu vì {WeaknessDiagnosis.Label(f).ToLowerInvariant()}" + (bangChung is null ? "." : $" — {bangChung}.") + loi,
+                $"Yếu vì {WeaknessDiagnosis.Label(f).ToLowerInvariant()}" + (bangChung is null ? "." : $" — {bangChung}."),
                 WeaknessDiagnosis.Remedy(f), OpenCaseTopic: chon.Topic, DocumentId: chon.DocumentId, Caution: luuY);
         }
 
@@ -83,13 +81,13 @@ public static class NextBestAction
             .OrderBy(t => t.RetentionPercent).FirstOrDefault();
         if (sapQuen is not null)
             return new Choice(Kind.OnChongQuen, $"Ôn nhanh «{sapQuen.Topic}» trước khi quên",
-                $"Bạn đã vững chủ đề này, nhưng mô hình trí nhớ ước bạn chỉ còn nhớ khoảng {sapQuen.RetentionPercent:0}%. Một lượt flashcard ngắn bây giờ giữ được lâu hơn nhiều so với để quên rồi học lại.",
+                $"Bạn đã vững chủ đề này, nhưng ước chỉ còn nhớ khoảng {sapQuen.RetentionPercent:0}%.",
                 "Ôn bằng flashcard", PracticeTopic: sapQuen.Topic, AsFlashcards: true, Caution: luuY);
 
         var chuaChac = report?.TopicStats.Where(t => t.Level == "Chưa chắc" && !CoCa(t.Topic)).OrderBy(t => t.AdjustedPercent).FirstOrDefault();
         if (chuaChac is not null)
             return new Choice(Kind.XacNhan, $"Chốt mức nắm «{chuaChac.Topic}»",
-                $"Ước lượng khoảng {chuaChac.AdjustedPercent:0}% nhưng khoảng tin cậy còn rộng ({chuaChac.LowerBound:0}–{chuaChac.UpperBound:0}%). Vài câu MỚI là đủ biết bạn đã vững hay cần ôn.",
+                $"Ước lượng khoảng {chuaChac.AdjustedPercent:0}% nhưng khoảng tin cậy còn rộng ({chuaChac.LowerBound:0}–{chuaChac.UpperBound:0}%). Thêm vài câu mới là biết đã vững hay cần ôn.",
                 "Làm 5 câu mới", PracticeTopic: chuaChac.Topic, Caution: luuY);
 
         // 🆕 (đợt 51) Còn ca đang chờ kiểm lại ⇒ nói thẳng là đang chờ tới khi nào, thay vì "các chủ đề đều vững".
@@ -97,7 +95,7 @@ public static class NextBestAction
         if (cho is not null)
             return new Choice(Kind.HocTiep, $"Chờ kiểm lại «{cho.Topic}»",
                 (cho.NextCheckAt is DateTime hen ? $"Lượt kiểm lại tiếp theo: {Zenith.Application.Common.VietnamTime.FromUtc(hen):HH:mm dd/MM}. " : "")
-                + "Trong lúc chờ, học tiếp phần mới — làm thêm bài về chủ đề này bây giờ sẽ làm hỏng phép đo trí nhớ của lượt kiểm lại.",
+                + "Trong lúc chờ, học phần mới; đừng luyện thêm chủ đề này kẻo lượt kiểm lại đo sai.",
                 "Tạo quiz", Href: "/quiz/create", Caution: luuY);
 
         // 🔧 (2026-12-02, đợt 47) Rút gọn chữ — August: câu không giúp dùng ứng dụng thì bỏ (đọc như văn AI).

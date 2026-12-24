@@ -49,6 +49,12 @@ public sealed class ZenithWebFactory : WebApplicationFactory<Program>
     public bool NhomGame { get; init; } = true;
 
     /// <summary>
+    /// 🆕 (2026-12-24, đợt 61) Nhóm mục phụ (Features:Extras). Null ⇒ đi theo <see cref="NhomGame"/>: ứng dụng thử chính bật cả hai
+    /// để quét được mọi trang, ứng dụng "như bản deploy" tắt cả hai.
+    /// </summary>
+    public bool? MucPhu { get; init; }
+
+    /// <summary>
     /// 🆕 (2026-12-17, đợt 55) Cổng VNPay của ứng dụng thử. Mặc định null ⇒ giữ cấu hình thật của Program.cs (không có
     /// khoá ⇒ thanh toán mô phỏng). <see cref="UngDungVnPayFixture"/> đặt một khoá thử để đi trọn luồng ký → IPN → cộng token.
     /// </summary>
@@ -87,7 +93,7 @@ public sealed class ZenithWebFactory : WebApplicationFactory<Program>
 
             // Thay công tắc đọc từ cấu hình bằng giá trị của ứng dụng thử này. Program.cs lấy FeatureFlags từ DI SAU khi Build
             // (map hub, lịch job), nên thay ở đây là đủ — không cần biến môi trường dùng chung cho cả tiến trình.
-            s.RemoveAll<FeatureFlags>(); s.AddSingleton(new FeatureFlags(NhomGame));
+            s.RemoveAll<FeatureFlags>(); s.AddSingleton(new FeatureFlags(NhomGame, MucPhu ?? NhomGame));
 
             if (VnPay != null)
             {

@@ -27,13 +27,12 @@
 <section class="wp" aria-labelledby="wp-title">
     @* ── ① Kết luận ── *@
     <div class="wp-hero">
-        <div class="td-eyebrow">Hồ sơ điểm yếu · @Model.AnsweredCount lượt trả lời</div>
+        <div class="td-eyebrow">Hồ sơ điểm yếu</div>
         <h2 class="wp-verdict" id="wp-title">@Model.Verdict</h2>
         @* 🔧 (2026-11-30, đợt 46) 7 yếu tố (thêm "thuộc đáp án"); số % là ƯỚC LƯỢNG đã trừ may rủi trên câu gặp LẦN ĐẦU —
            cùng con số với radar bên dưới (trước đây trang này dùng tỉ lệ thô của mọi lần trả lời). *@
         @* 🔧 (2026-12-02, đợt 47) Bỏ câu liệt kê 7 yếu tố — các yếu tố đã hiện ngay trong từng ca bên dưới. *@
-        <p class="wp-sub">Chủ đề chỉ tính là <b>đã khắc phục</b> sau 3 lần kiểm lại bằng câu hỏi mới
-            @Hint.Tip("Làm lại cùng bộ câu chỉ đo trí nhớ đáp án. Vòng chữa kiểm bằng câu MỚI, đổi dạng, có câu vận dụng, rồi kiểm lại sau 1 · 3 · 7 ngày.", "khắc phục bền")</p>
+        @* 🔧 (2026-12-24, đợt 61) Câu "chỉ tính là đã khắc phục sau 3 lần…" chuyển vào nút "?" của ô Khắc phục bền — đúng con số nó giải thích. *@
     </div>
 
     @if (tiTrong.Count > 1)
@@ -70,7 +69,7 @@
         {
             <div class="wp-kpi"><span class="wp-kpi-v">0</span><span class="wp-kpi-l">Cần kiểm lại hôm nay</span></div>
         }
-        <div class="wp-kpi"><span class="wp-kpi-v">@(Model.DurableRate is double r ? So(r) + "%" : "—")</span><span class="wp-kpi-l">Khắc phục bền (@Model.Mastered.Count ca)</span></div>
+        <div class="wp-kpi"><span class="wp-kpi-v">@(Model.DurableRate is double r ? So(r) + "%" : "—")</span><span class="wp-kpi-l">Khắc phục bền (@Model.Mastered.Count ca) @Hint.Tip("Chủ đề chỉ tính là đã khắc phục sau 3 lần kiểm lại bằng câu MỚI, cách nhau 1 · 3 · 7 ngày. Làm lại cùng bộ câu chỉ đo trí nhớ đáp án.", "khắc phục bền")</span></div>
     </div>
 
     @* ── ② Ưu tiên ── *@
@@ -114,7 +113,7 @@
         </div>
         @if (yeu.Count > uuTien.Count)
         {
-            <p class="td-muted-note">Còn @(yeu.Count - uuTien.Count) chủ đề yếu khác — xem bản đồ yếu tố bên dưới.</p>
+            <p class="td-muted-note">Còn @(yeu.Count - uuTien.Count) chủ đề yếu khác ở bản đồ bên dưới.</p>
         }
     }
 
@@ -172,6 +171,16 @@
                 </tbody>
             </table>
         </div>
+        @* 🔧 (2026-12-24, đợt 61) Dời từ cuối trang lên đây. Yếu tố "Hổng nền" chỉ tính được khi đã có bản đồ tiên quyết của các chủ đề
+           (PrerequisiteMap), mà bản đồ đó chỉ dựng khi bấm nút này — RemediationService cố ý không tự gọi AI. Cần từ 3 chủ đề trở lên. *@
+        @if (nhiet.Count >= 3)
+        {
+            <div class="wp-root" id="rootcause-box">
+                <button type="button" class="btn btn-secondary btn-sm" id="rootcause-btn">@Icon.Show("compass") Tìm kiến thức nền bị hổng</button>
+                @Hint.Tip("Dò quan hệ tiên quyết giữa các chủ đề để biết chỗ yếu có bắt nguồn từ một chủ đề nền không, rồi điền vào cột Hổng nền. Tốn một lượt AI, kết quả dùng lại trong 24 giờ.", "kiến thức nền")
+                <div class="rootcause-out" id="rootcause-out" hidden></div>
+            </div>
+        }
     }
 
     @* ── ③ Đang chữa + lịch kiểm lại ── *@

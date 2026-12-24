@@ -30,7 +30,7 @@ public class DashboardController : ZenithControllerBase
         var userId = CurrentUser.UserId;
         if (userId == null) return RedirectToAction("Login", "Auth");
 
-        var result = await _handler.HandleAsync(new GetDashboardQuery { UserId = userId.Value, IncludeGamification = _tinhNang.Gamification });
+        var result = await _handler.HandleAsync(new GetDashboardQuery { UserId = userId.Value, IncludeGamification = _tinhNang.Gamification, IncludeExtras = _tinhNang.Extras });
         if (!result.IsSuccess) return RedirectToAction("Login", "Auth");
 
         ViewBag.UserLevel = result.Data!.Level;

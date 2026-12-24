@@ -11,13 +11,14 @@
         @* 🔧 (2026-12-02, đợt 47) Bỏ nhãn trên và câu dẫn kiểu khẩu hiệu — August: chữ không giúp người dùng làm việc thì bỏ (đọc như văn AI). *@
         <h1 class="td-h1">Tài liệu</h1>
         @* 🔧 (2026-10-22, đợt 28) Lời dẫn rút còn một dòng; phần giải thích vào nút "?". *@
-        <p class="td-lead is-short">PDF, DOCX hoặc PPTX @Hint.Tip("Zenith đọc, lập chỉ mục, rồi bạn hỏi đáp, tạo quiz và thẻ ghi nhớ từ chính nội dung đó. Tệp phải có chữ bôi đen được (không phải ảnh chụp).")</p>
+        @* 🔧 (đợt 61) Bỏ luôn dòng dẫn: định dạng tệp đã ghi trong khung tải lên. *@
     </div>
     <div class="d-flex g-8 u-wrap">
         @* 🆕 (2026-10-21, đợt 25) Đánh chỉ mục lại TẤT CẢ — dùng khi đổi sang Qdrant mới (kho vector rỗng)
            hoặc sau khi sửa cấu hình AI. Chỉ hiện khi đã có tài liệu; hỏi xác nhận vì việc này gọi API
            nhúng vector cho từng tài liệu và mất vài phút. *@
-        @if (Model.Any())
+        @* 🔧 (2026-12-24, đợt 61) Việc bảo trì chỉ mục, không phải việc của người học ⇒ mục phụ. Từng tài liệu lỗi vẫn có nút "Xử lý lại". *@
+        @if (TinhNang.Extras && Model.Any())
         {
             <form asp-action="Reprocess" method="post" data-confirm="Đánh chỉ mục lại tất cả tài liệu? Việc này chạy nền và mất vài phút cho mỗi tài liệu.">
                 <button type="submit" class="btn btn-ghost btn-sm" title="Đánh chỉ mục lại mọi tài liệu">Xử lý lại tất cả</button>
@@ -109,7 +110,7 @@ else
                             <button type="submit" class="btn btn-secondary btn-sm" title="Xử lý lại tài liệu này">@Icon.Show("upload") Xử lý lại</button>
                         </form>
                     }
-                    <a href="/document/detail/@doc.Id" class="btn btn-ghost btn-sm" title="Bản tóm lược và mọi việc làm được với tài liệu này">Chi tiết</a>
+                    <a href="/document/detail/@doc.Id" class="btn btn-ghost btn-sm" >Chi tiết</a>
                     <button type="button" class="btn btn-ghost btn-sm td-menu-btn" popovertarget="@("dm-" + doc.Id.ToString("N"))"
                             style="anchor-name:--@("dm-" + doc.Id.ToString("N"))" aria-label="Thêm thao tác với tài liệu" title="Thêm thao tác">⋯</button>
                     <div id="@("dm-" + doc.Id.ToString("N"))" popover class="td-menu-pop" style="position-anchor:--@("dm-" + doc.Id.ToString("N"))">
@@ -117,9 +118,12 @@ else
                         {
                             <a href="/quiz/create?documentId=@doc.Id">@Icon.Show("quiz") Tạo quiz</a>
                             <a href="/flashcard?documentId=@doc.Id">@Icon.Show("cards") Tạo thẻ ghi nhớ</a>
+                            @if (TinhNang.Extras)
+                            {
                             <a href="/document/mindmap/@doc.Id">@Icon.Show("mindmap") Sơ đồ tư duy</a>
                             <a href="/document/audio/@doc.Id">@Icon.Show("headphones") Tổng quan âm thanh</a>
                             <a href="/document/read/@doc.Id">@Icon.Show("note") Đọc và ghi chú</a>
+                            }
                             <hr />
                         }
                         <form asp-action="Delete" asp-route-id="@doc.Id" method="post" data-confirm="Xoá tài liệu này? Quiz và thẻ đã tạo vẫn còn.">

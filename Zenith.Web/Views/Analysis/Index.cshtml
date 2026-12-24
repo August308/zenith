@@ -2,18 +2,6 @@
 @{
     ViewData["Title"] = "Phân tích điểm yếu";
     var totalQuestions = Model.TopicStats.Sum(t => t.TotalQuestions);
-    var totalCorrect = Model.TopicStats.Sum(t => t.CorrectCount);
-    var overallAccuracy = totalQuestions > 0 ? Math.Round((double)totalCorrect / totalQuestions * 100, 0) : 0;
-    // 🔧 (2026-09-19, đợt 16) Chọn "yếu nhất" theo CẬN TRÊN của khoảng tin cậy, chỉ trong số
-    // chủ đề ĐỦ CHỨNG CỨ. Bản cũ sắp theo tỉ lệ thô, nên một chủ đề đúng 0/2 câu luôn leo lên
-    // đầu trang với huy hiệu đỏ "0%", trong khi danh sách chi tiết ngay bên dưới lại gắn đúng
-    // cho nó nhãn xám "Chưa rõ" — hai kết luận trái ngược trên cùng một màn hình.
-    // 🔧 (2026-12-10, đợt 51) Bỏ nhánh lùi về chủ đề CHƯA đủ chứng cứ: radar nay không vẽ điểm cho những chủ đề đó, nên gọi
-    // một trong số chúng là "yếu nhất" là kết luận từ thứ chính trang vừa nói là chưa đo được.
-    var weakestTopic = Model.TopicStats.Where(t => t.IsConfident)
-                            .OrderBy(t => t.UpperBound)
-                            .FirstOrDefault();
-
     // 🆕 (2026-09-01) Dữ liệu xu hướng theo thời gian — đọc từ bảng WeaknessSnapshots, bảng
     // vốn đã được ghi hằng đêm suốt từ đầu nhưng chưa từng có màn hình nào đọc ra.
     var trend = ViewBag.Trend as Zenith.Application.Common.DTOs.Analysis.WeaknessTrendDto
@@ -119,11 +107,10 @@
            "câu đã làm" nên đọc như lỗi. Thật ra là hai thước đo khác nhau — gọi đúng tên từng thước đo. *@
         <h1 class="td-h1">Điểm yếu
             @Hint.Tip("Mức thành thạo chỉ tính lần đầu gặp mỗi câu: làm lại câu vừa xem đáp án là đo trí nhớ đáp án, không đo mức hiểu. Các lần làm lại vẫn được dùng để phát hiện “thuộc đáp án” và “lung lay”.", "điểm yếu")</h1>
-        <p class="td-lead">@totalQuestions câu gặp lần đầu · cập nhật @(Zenith.Application.Common.VietnamTime.FromUtc(Model.GeneratedAt).ToString("HH:mm dd/MM"))</p>
     </div>
     @* 🆕 (2026-09-13, đợt 12) Mang dữ liệu ra khỏi màn hình: trước kỳ thi người ta ôn trên giấy,
        trên điện thoại, trong lớp — không ngồi trước trang phân tích này. *@
-    @if (totalQuestions > 0)
+    @if (TinhNang.Extras && totalQuestions > 0)
     {
         <a class="btn btn-secondary" href="/analysis/revisionpack" title="Tải tệp gồm chủ đề yếu, câu từng sai và ghi chú của bạn">@Icon.Show("arrow-down") Tải gói ôn thi</a>
     }
@@ -143,11 +130,6 @@ else
     // 🔧 (2026-08-25) FIX BUG BUILD: else-block của @if đã là code-block C# sẵn rồi, viết thêm
     // "@{" lồng bên trong bị Razor báo lỗi RZ1010 (Unexpected "{" after "@") vì dư thừa —
     // chỉ cần khai báo biến C# trực tiếp, không bọc @{ } nữa.
-    var riskClass = Model.RiskLevel == Zenith.Domain.Enums.RiskLevel.Safe ? "badge-green" :
-                    Model.RiskLevel == Zenith.Domain.Enums.RiskLevel.Medium ? "badge-yellow" : "badge-red";
-    var riskLabel = Model.RiskLevel == Zenith.Domain.Enums.RiskLevel.Safe ? "An toàn" :
-                    Model.RiskLevel == Zenith.Domain.Enums.RiskLevel.Medium ? "Trung bình" : "Cao";
-
     @* 🔧 (2026-10-26, đợt 29) Bỏ hàng "độ chính xác · rủi ro · số chủ đề": ba con số chung chung, không nói được bạn
        yếu Ở ĐÂU và VÌ SAO (August: "không liên quan gì tới điểm yếu của người dùng"). Thay bằng HỒ SƠ ĐIỂM YẾU — chẩn
        đoán 7 yếu tố + ca chữa + lịch kiểm lại (Analysis/_WeaknessProfile.cshtml). Các phần bên dưới (kế hoạch, xu
@@ -229,24 +211,13 @@ else
         await Html.RenderPartialAsync("_WeaknessProfile", hoSo);
     }
 
-    @* 🆕 (đợt 46) Nói rõ phần bằng chứng KHÔNG được tính, để "làm lại thì hết yếu" không còn là kỳ vọng ngầm. *@
-    if (Model.Evidence.TotalRepeats > 0)
-    {
-        <p class="td-muted-note u-mb-md">@Icon.Show("repeat") @Model.Evidence.TotalRepeats lần làm lại câu đã gặp không được tính vào mức nắm
-            @Hint.Tip("Mức nắm chỉ tính LẦN ĐẦU bạn gặp mỗi câu. Làm lại ngay sau khi xem đáp án (" + Model.Evidence.SameDayRepeats + " lần) không tính là bằng chứng gì; làm lại sau ít nhất một ngày (" + Model.Evidence.DelayedRepeats + " lần) được dùng để ước lượng trí nhớ và phát hiện việc nhớ đáp án. Muốn mức nắm tăng, hãy làm câu MỚI.", "lần làm lại")</p>
-    }
-    if (Model.Guessing is { LooksFluent: true } nhanh)
-    {
-        <p class="td-muted-note u-mb-md">@Icon.Show("bolt") @nhanh.RapidCorrect/@nhanh.RapidAnswers câu bạn trả lời rất nhanh đều đúng — được ghi nhận là thành thạo, không phải đoán.</p>
-    }
-    <h2 class="wp-more-title">Số liệu bổ trợ <span class="td-muted-note">· độ chính xác @overallAccuracy% · rủi ro @Model.RiskScore.ToString("F0")/100 (@riskLabel) · @Model.TopicStats.Count chủ đề</span></h2>
+    @* 🔧 (2026-12-24, đợt 61) DỌN CHỮ THỪA giữa hồ sơ và biểu đồ: hai dòng ghi chú ("N lần làm lại không được tính", "N câu trả lời nhanh
+       được ghi nhận…") lặp lại đúng nút "?" cạnh tiêu đề trang; ba con số độ chính xác · rủi ro · số chủ đề không gắn với việc nào.
+       Giờ học hiệu quả là mục phụ. *@
+    <h2 class="wp-more-title">Số liệu chi tiết</h2>
 
-    @* 🆕 (2026-08-25) BestStudyHour: dữ liệu này ActivityLogRepository đã tính sẵn từ lâu
-       (GetBestStudyHourAsync) nhưng chưa ai hiển thị ở đâu — chỉ hiện khi đủ dữ liệu. *@
-    @if (Model.BestStudyHour.HasValue)
+    @if (TinhNang.Extras && Model.BestStudyHour.HasValue)
     {
-        @* 🔧 (2026-10-22, đợt 28) Gọn: chỉ còn con số; lời khuyên nằm sau nút "?". *@
-        @* 🔧 (đợt 43) u-mb-md thay u-mb-sm: vùng chạm 44px của nút "?" thò xuống 11px — cách thẻ bên dưới đủ xa để không bị thẻ đè mất. *@
         <div class="u-row u-gap-xs u-mb-md u-sm u-secondary">
             @Icon.Show("clock") Giờ học hiệu quả nhất: <b class="td-em">@(Model.BestStudyHour)h – @((Model.BestStudyHour + 1) % 24)h</b>
             @Hint.Tip("Tính từ những lúc bạn trả lời đúng nhiều nhất. Nên sắp lịch ôn vào khung giờ này.", "giờ học hiệu quả")
@@ -267,6 +238,10 @@ else
        tự sang tab Quiz, tự chọn tài liệu, tự bấm tạo, rồi hy vọng AI tình cờ hỏi đúng chủ đề
        ấy. Gần như không ai đi hết chuỗi năm bước đó, nên toàn bộ phần phân tích phía dưới
        trở thành thông tin đọc cho biết. Mỗi nút ở đây rút chuỗi đó xuống còn một cú bấm. *@
+    @* 🔧 (2026-12-24, đợt 61) Danh sách này liệt kê lại đúng các chủ đề ở "Nên chữa trước" và "Bản đồ yếu tố" phía trên, với một bộ nút thứ
+       ba ⇒ mục phụ. Vòng chữa là đường chính. *@
+    @if (TinhNang.Extras)
+    {
     <div class="card study-plan-card">
         <div class="study-plan-head">
             <h3 class="section-title">@Icon.Show("target") Việc nên làm tiếp theo
@@ -378,6 +353,7 @@ else
             </div>
         }
     </div>
+    }
 
     @* ══ 🆕 (2026-09-01) XU HƯỚNG THEO THỜI GIAN ══════════════════════════════════════════
        Radar phía dưới trả lời "hiện tại tôi yếu chỗ nào". Phần này trả lời câu quan trọng
@@ -395,7 +371,6 @@ else
     <details class="card u-mb-md analysis-fold" id="trend-fold" open="@(Context.Request.Query.ContainsKey("days") ? "open" : null)">
         <summary class="analysis-fold-head">
             <span class="section-title u-mb-0">@Icon.Show("chart") Tiến bộ theo thời gian</span>
-            <span class="u-sm u-muted">Bấm để xem</span>
         </summary>
         <div class="u-row u-between u-wrap u-gap-sm u-mb-sm u-mt-sm">
             <span class="u-sm u-muted">Khoảng thời gian</span>
@@ -480,20 +455,7 @@ else
                 <p class="chart-note u-center">@soChuDeDuDuLieu/@Model.TopicStats.Count chủ đề đủ dữ liệu để vẽ
                     @Hint.Tip("Chủ đề cần đủ số câu gặp lần đầu thì ước lượng mới đáng tin. Một hai câu đúng không có nghĩa là vững 100%, nên trục đó để trống cho tới khi bạn làm thêm câu mới về chủ đề ấy.", "chủ đề chưa đủ dữ liệu")</p>
             }
-            @if (weakestTopic != null)
-            {
-                <div class="u-mt-sm u-center">
-                    <span class="u-sm u-muted">Yếu nhất: </span>
-                    <span class="badge badge-@weakestTopic.LevelColor" title="@weakestTopic.RangeText">
-                        @weakestTopic.Topic — @weakestTopic.AdjustedPercent.ToString("F0")% (@weakestTopic.Level)
-                    </span>
-                    @* 🆕 (2026-09-20, đợt 17) Câu diễn giải năng lực ngay dưới chủ đề yếu nhất.
-                       Đây là chỗ người xem dừng mắt lâu nhất, và là chỗ tỉ lệ đúng thô dễ gây
-                       hiểu nhầm nhất: bài thích ứng kéo mọi người về quanh 70%. Tự nó nói
-                       "chưa đủ dữ liệu" khi chưa đủ, nên không cần bọc thêm điều kiện. *@
-                    @Hint.Tip(weakestTopic.AbilityText + "\n" + weakestTopic.RangeText, weakestTopic.Topic)
-                </div>
-            }
+            @* 🔧 (đợt 61) Bỏ dòng "Yếu nhất: …": chủ đề đó đã đứng đầu "Nên chữa trước"; năng lực và khoảng tin cậy ở nút "?" từng chủ đề. *@
         </div>
 
         @* 🔧 (2026-09-13, đợt 11) ĐÃ BỎ khối "Gợi ý từ AI".
@@ -511,27 +473,19 @@ else
                khác hẳn: "bạn hiểu SAI CÁI GÌ" — dựa trên những phương án sai mà người học chọn
                đi chọn lại. Gọi khi bấm chứ không sinh sẵn: đây là lượt gọi mô hình có tính tiền
                và không phải ai vào trang cũng cần. Xem DistractorAnalysis. *@
+            @* 🔧 (đợt 61) Mục phụ: yếu tố "Hiểu nhầm" trong hồ sơ đã nêu phương án sai chọn lại nhiều lần, không tốn lượt AI. *@
+            @if (TinhNang.Extras)
+            {
             <section class="td-panel u-mt-md" id="misconception-box">
                 <h3 class="section-title u-mb-xs">@Icon.Show("search") Bạn đang hiểu nhầm điều gì?
                     @Hint.Tip("Tìm những phương án sai bạn chọn đi chọn lại — chỗ đó thường là một hiểu lầm cụ thể, không phải \"yếu chung chung\". Mỗi lần bấm tốn một lượt AI.", "phân tích hiểu nhầm")</h3>
                 <button type="button" class="btn btn-secondary btn-sm" id="misconception-btn">@Icon.Show("search") Phân tích</button>
                 <div class="misconception-out" id="misconception-out" hidden></div>
             </section>
+            }
 
-            @* 🆕 (2026-09-19, đợt 16) NÊN BẮT ĐẦU TỪ ĐÂU.
-
-               Khối "hiểu nhầm" ở trên nói bạn SAI CÁI GÌ. Khối này trả lời câu thứ ba, và là
-               câu quyết định thứ tự hành động: sai ở đây, nhưng NÊN HỌC CÁI NÀO TRƯỚC. Nó chỉ
-               có ý nghĩa khi các chủ đề yếu có quan hệ tiên quyết với nhau — nếu không, máy
-               chủ trả về một câu nói rõ là "cứ ôn lần lượt", chứ không bịa ra đường đi.
-               Xem PrerequisiteMap + FindRootCausesQuery. *@
-            <section class="td-panel u-mt-md" id="rootcause-box">
-                <h3 class="section-title u-mb-xs">@Icon.Show("target") Nên bắt đầu từ đâu?
-                    @Hint.Tip("Dò xem chỗ yếu có bắt nguồn từ một kiến thức nền nào không — ôn đúng gốc thường nhanh hơn ôn lại chính chỗ đang sai.", "truy gốc rễ")</h3>
-                <button type="button" class="btn btn-secondary btn-sm" id="rootcause-btn">@Icon.Show("compass") Truy gốc rễ</button>
-                <div class="rootcause-out" id="rootcause-out" hidden></div>
-            </section>
-
+            @* 🔧 (2026-12-24, đợt 61) Khối "Nên bắt đầu từ đâu?" dời lên _WeaknessProfile, ngay dưới Bản đồ yếu tố: kết quả của nó chính là
+               cột "Hổng nền" của bản đồ, để xa nhau thì không ai biết vì sao cột đó luôn trống. *@
             <h3 class="section-title u-mt-md">@Icon.Show("chart") Chi tiết theo chủ đề</h3>
             @{
                 // 🔧 (2026-09-18, đợt 15) Sắp theo CẬN TRÊN của khoảng tin cậy, không theo tỉ lệ
@@ -739,6 +693,13 @@ else
                         ul.className = "rc-list";
                         data.chains.forEach(function (c) { ul.appendChild(veChuoi(c)); });
                         out.appendChild(ul);
+                        // 🆕 (đợt 61) Bản đồ tiên quyết vừa dựng xong nhưng bảng yếu tố trên trang vẽ từ TRƯỚC đó — tải lại là cột
+                        // "Hổng nền" có số. Để người học tự bấm: tự tải lại sẽ làm mất chuỗi kiến thức vừa hiện ra.
+                        const lai = document.createElement("a");
+                        lai.className = "btn btn-ghost btn-sm";
+                        lai.href = "/analysis";
+                        lai.textContent = "Cập nhật bản đồ yếu tố";
+                        out.appendChild(lai);
                     } else {
                         out.classList.add("is-empty");
                         out.textContent = data.message || "Chưa dò được lúc này.";
@@ -840,6 +801,12 @@ else
             // 🔧 (đợt 51) Màn hẹp: chữ trục nhỏ hơn và dòng phụ rút gọn — bấm thử ở 390px thấy "Mo hinh quan he" và "Dạng
             // chuẩn" bị cắt ở hai mép khung. Đọc bề rộng KHUNG biểu đồ (không phải cửa sổ) mỗi lần vẽ ⇒ xoay máy vẫn đúng.
             const hep = () => canvasEl.clientWidth < 420;
+            // 🆕 (2026-12-24, đợt 61) Chart.js in mảng chuỗi thành nhiều dòng.
+            const ngatDong = (t, toiDa) => String(t).split(' ').reduce((d, tu) => {
+                const cuoi = d.length - 1;
+                if (cuoi >= 0 && (d[cuoi] + ' ' + tu).length <= toiDa) d[cuoi] += ' ' + tu; else d.push(tu);
+                return d;
+            }, []);
             const nhanGoc = @Html.Raw(radarLabels);
             const nhanRadar = nhanGoc.map(l => Array.isArray(l) && hep() ? [l[0], "(chưa đủ)"] : l);
             toMauDuLieuRadar(radarDs, mau);   // 🔧 (đợt 45) màu từ token, không còn rgba tím viết cứng
@@ -863,7 +830,8 @@ else
                             angleLines: { color: gridColor },
                             // 🔧 (đợt 51) Nhãn trục của chủ đề chưa đủ dữ liệu nhạt hơn — màu đọc lại từ token mỗi lần vẽ
                             // (đổi sáng/tối vẫn đúng), không lưu sẵn một mã màu.
-                            pointLabels: { font: () => ({ size: hep() ? 10 : 12 }), color: (c) => radarDu[c.index] ? mauBieuDo().chu : mauBieuDo().mo }
+                            // 🔧 (2026-12-24, đợt 61) Màn hẹp: tên chủ đề dài bị cắt ở mép ⇒ ngắt thành nhiều dòng ≤ 14 ký tự.
+                            pointLabels: { callback: (t) => hep() ? ngatDong(t, 14) : t, font: () => ({ size: hep() ? 10 : 12 }), color: (c) => radarDu[c.index] ? mauBieuDo().chu : mauBieuDo().mo }
                         }
                     },
                     plugins: { legend: { display: false } }

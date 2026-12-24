@@ -67,6 +67,8 @@ public class AnalysisController : ZenithControllerBase
     /// POST + antiforgery + hạn mức "ai" vì nó gọi mô hình có tính tiền. Trả JSON để trang
     /// Phân tích chèn kết quả tại chỗ, không phải tải lại cả trang.
     /// </summary>
+    // 🆕 (2026-12-24, đợt 61) Mục phụ: ẩn khi Features:Extras tắt (404 — FeatureGateMiddleware).
+    [Zenith.Web.Helpers.ExtraFeature]
     [HttpPost]
     [ValidateAntiForgeryToken]
     [Microsoft.AspNetCore.RateLimiting.EnableRateLimiting("ai")]
@@ -110,6 +112,8 @@ public class AnalysisController : ZenithControllerBase
     /// GET (không phải POST) vì nó chỉ đọc và không đổi gì — người dùng bấm được từ thanh địa
     /// chỉ, lưu được vào dấu trang, và trình duyệt tải về như một liên kết bình thường.
     /// </summary>
+    // 🆕 (2026-12-24, đợt 61) Mục phụ: ẩn khi Features:Extras tắt (404 — FeatureGateMiddleware).
+    [Zenith.Web.Helpers.ExtraFeature]
     public async Task<IActionResult> RevisionPack(CancellationToken ct)
     {
         if (CurrentUser.UserId is not Guid userId) return RedirectToAction("Login", "Auth");

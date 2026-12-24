@@ -29,7 +29,7 @@
                 <option value="@(s.CourseId?.ToString() ?? "")" selected="@(s.CourseId == Model.CourseId)">@s.Label</option>
             }
         </select>
-        <button type="submit" class="btn btn-secondary btn-sm">Chọn</button>
+        <noscript><button type="submit" class="btn btn-secondary btn-sm">Chọn</button></noscript>
     </form>
 </div>
 
@@ -53,7 +53,7 @@
         <summary>Nhập câu hỏi từ một bài quiz đã có</summary>
         @if (Model.ImportableQuizzes.Count == 0)
         {
-            <p class="td-muted-note">Bạn chưa có bài quiz nào. Vào trang Quiz, tạo một bài từ tài liệu (AI sinh câu hỏi), rồi quay lại đây để nhập các câu đó vào ngân hàng.</p>
+            <p class="td-muted-note">Bạn chưa có bài quiz nào để nhập. <a href="/quiz/create">Tạo quiz từ tài liệu</a></p>
         }
         else
         {
@@ -153,7 +153,7 @@
             else
             {
                 <b>Ngân hàng này chưa có câu hỏi nào</b>
-                <p>Soạn câu đầu tiên, hoặc nhập các câu AI đã sinh trong một bài quiz ở mục phía trên.</p>
+                <p>Soạn câu đầu tiên, hoặc nhập từ một bài quiz ở trên.</p>
             }
         </div>
     }

@@ -90,17 +90,13 @@ public class HoiQuyDot541TatTests
     }
 
     [Fact]
-    public async Task TongQuan_VaHoSo_DemQuiz_KhongTinhBaiThuThach()
+    public async Task TongQuan_DemQuiz_KhongTinhBaiThuThach()
     {
         // Danh sách /quiz đã ẩn bài thử thách; con số "N quiz" phải nói cùng một chuyện với danh sách đó.
         var nguoi = await Dot541.NguoiCoThuThachAsync(_app, soThuThach: 3);
 
         var (_, tongQuan) = await nguoi.GetTextAsync("/dashboard");
         Assert.Contains("<b>1</b> quiz", tongQuan);
-
-        var (_, hoSo) = await nguoi.GetTextAsync("/profile");
-        hoSo = WebUtility.HtmlDecode(hoSo);
-        Assert.Matches(@"stat-value fs-24"">1</div>\s*<div class=""stat-label"">Quiz đã tạo", hoSo);
     }
 
     [Fact]
@@ -109,19 +105,6 @@ public class HoiQuyDot541TatTests
         var nguoi = await Dot541.NguoiCoThuThachAsync(_app);
         Assert.Empty(await Dot541.TimAsync(nguoi, "Thử thách"));
         Assert.Contains(Dot541.QuizThat, await Dot541.TimAsync(nguoi, "Quiz thật"));
-    }
-
-    [Theory]
-    [InlineData("/reminder")]
-    [InlineData("/reminder/exam")]
-    public async Task BoChonQuiz_LichHoc_KhongCoBaiThuThach(string url)
-    {
-        var nguoi = await Dot541.NguoiCoThuThachAsync(_app);
-        var (ma, than) = await nguoi.GetTextAsync(url);
-        Assert.Equal(200, ma);
-        than = WebUtility.HtmlDecode(than);
-        Assert.Contains(Dot541.QuizThat, than);
-        Assert.DoesNotContain(DailyChallengeRules.TitlePrefix, than);
     }
 
     [Fact]
@@ -200,5 +183,26 @@ public class HoiQuyDot541BatTests
         var (_, tongQuan) = await nguoi.GetTextAsync("/dashboard");
         Assert.Contains("<b>3</b> quiz", tongQuan);
         Assert.NotEmpty(await Dot541.TimAsync(nguoi, "Thử thách"));
+    }
+}
+
+// 🔧 (2026-12-24, đợt 61) Trang Lịch học thuộc nhóm mục phụ, nay ẩn cùng cấu hình mặc định ⇒ test này chạy trên ứng dụng riêng có mục phụ bật.
+[Collection(UngDungTatGameBatMucPhuCollection.Ten)]
+public class HoiQuyDot541LichHocTests
+{
+    private readonly UngDungTatGameBatMucPhuFixture _app;
+    public HoiQuyDot541LichHocTests(UngDungTatGameBatMucPhuFixture app) => _app = app;
+
+    [Theory]
+    [InlineData("/reminder")]
+    [InlineData("/reminder/exam")]
+    public async Task BoChonQuiz_LichHoc_KhongCoBaiThuThach(string url)
+    {
+        var nguoi = await Dot541.NguoiCoThuThachAsync(_app);
+        var (ma, than) = await nguoi.GetTextAsync(url);
+        Assert.Equal(200, ma);
+        than = WebUtility.HtmlDecode(than);
+        Assert.Contains(Dot541.QuizThat, than);
+        Assert.DoesNotContain(DailyChallengeRules.TitlePrefix, than);
     }
 }

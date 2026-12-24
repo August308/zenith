@@ -17,6 +17,8 @@ namespace Zenith.Web.Controllers;
 /// và bản PDF giữ đúng phông tiếng Việt mà trình duyệt đã có.
 /// Kiểm quyền (sinh viên chỉ xem của mình) nằm trong handler — controller không tự quyết.
 /// </summary>
+// 🆕 (2026-12-24, đợt 61) Thuộc nhóm mục phụ: công tắc Features:Extras tắt ⇒ 404 (FeatureGateMiddleware).
+[Zenith.Web.Helpers.ExtraFeature]
 public class ReportController : ZenithControllerBase
 {
     private readonly GetWeeklyReportQueryHandler _weekly;

@@ -126,7 +126,8 @@ public class HoiQuyDot43Tests
         var (p, doc, _) = await _app.NguoiCoDuLieuDemoAsync();
         var res = await p.GetAsync($"/chat?documentId={doc}");
         Assert.Equal(HttpStatusCode.OK, res.StatusCode);
-        Assert.Contains("Đang hỏi trên một tài liệu", await ChuAsync(res));
+        // 🔧 (2026-12-24, đợt 61) Dòng "Đang hỏi trên một tài liệu" đã bỏ (ô chọn tài liệu nói đúng điều đó) ⇒ kiểm chính phạm vi gửi đi.
+        Assert.Contains($"name=\"documentId\" value=\"{doc}\"", await ChuAsync(res));
     }
 
     // ── Chat: giới hạn độ dài câu hỏi ───────────────────────────────────────────────────────────

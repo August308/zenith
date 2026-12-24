@@ -99,10 +99,17 @@
                 if (!r.ok) return;
                 items = await r.json();
                 ve();
-                // Bật toast cho thông báo MỚI CHƯA ĐỌC quan trọng nhất — nhưng mỗi Id chỉ một
-                // lần mỗi phiên, nếu không cứ chuyển trang là toast lặp lại gây khó chịu.
+                // Toast chỉ dành cho việc MỚI XẢY RA trong lúc đang dùng; mỗi Id một lần mỗi phiên.
+                // 🔧 (2026-12-24, đợt 61) Trước đây lần tải trang đầu tiên của phiên cũng bật toast cho thông báo tồn từ trước, nên vừa đăng nhập
+                // đã có một hộp chữ đè lên trang (ở trang Học nó che luôn ô nhập câu hỏi). Số đỏ trên chuông đã nói đúng điều đó ⇒ lần
+                // đầu chỉ ghi nhận là đã báo. Tài liệu xử lý xong thì zenith.js đã có toast riêng, đứng sẵn ở khu đó thì trang đã nói.
+                const phienMoi = docPhien(KHOA_DA_BAO) === null;   // bị chặn lưu trữ cũng ra null ⇒ không toast, chuông vẫn đủ
+                const khu = u => (String(u || '').split(/[?#]/)[0].split('/')[1] || '').toLowerCase();
+                const oDay = khu(location.pathname);
+                const boQua = i => khu(i.url) === 'document' || khu(i.url) === oDay || (oDay === 'dashboard' && khu(i.url) === 'flashcard');
                 const doc = daDoc(), daBao = docSet(docPhien, KHOA_DA_BAO);
-                const moi = items.find(i => !doc.has(i.id) && !daBao.has(i.id));
+                const moi = phienMoi ? null : items.find(i => !doc.has(i.id) && !daBao.has(i.id) && !boQua(i));
+                if (phienMoi) luuPhien(KHOA_DA_BAO, JSON.stringify(items.map(i => i.id)));
                 if (moi && typeof showToast === 'function') {
                     daBao.add(moi.id); luuPhien(KHOA_DA_BAO, JSON.stringify([...daBao]));
                     // 🔧 (2026-09-28, đợt 18) BỎ escapeHtml — showToast đã dựng bằng textContent

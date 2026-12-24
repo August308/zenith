@@ -491,7 +491,9 @@ builder.Services.AddSingleton(sp => new Zenith.Application.Features.Chat.Intent.
 // Mặc định TẮT — xem FeatureFlags. Đọc từ IConfiguration ĐÃ DỰNG XONG (trong factory) chứ không từ builder.Configuration:
 // test tích hợp thay đăng ký này bằng ConfigureServices để dựng một ứng dụng có nhóm game tắt và một ứng dụng có bật.
 builder.Services.AddSingleton(sp => Zenith.Application.Common.FeatureFlags.FromConfig(
-    sp.GetRequiredService<IConfiguration>()[Zenith.Application.Common.FeatureFlags.GamificationKey]));
+    sp.GetRequiredService<IConfiguration>()[Zenith.Application.Common.FeatureFlags.GamificationKey],
+    // 🆕 (2026-12-24, đợt 61) Nhóm mục phụ — mặc định cũng TẮT.
+    sp.GetRequiredService<IConfiguration>()[Zenith.Application.Common.FeatureFlags.ExtrasKey]));
 
 // 🆕 (2026-09-19, đợt 16) Kho đồ thị tiên quyết. Singleton vì nó là BỘ NHỚ ĐỆM dùng chung —
 // đăng ký Scoped thì mỗi request có một kho rỗng riêng và lượt gọi mô hình không bao giờ được

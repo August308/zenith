@@ -31,8 +31,7 @@
     </div>
     <p class="td-muted-note">
         Hạn mức mỗi người: @TokenCatalog.Number(cfg.Limits.WindowTokens) token / phiên @cfg.Limits.WindowHours giờ,
-        @TokenCatalog.Number(cfg.Limits.WeekTokens) token / tuần, tối thiểu @TokenCatalog.Number(cfg.Limits.MinToStart) token để bắt đầu một lượt.
-        Đổi bằng cấu hình <code>Tokens:WindowTokens</code>, <code>Tokens:WeekTokens</code>, <code>Tokens:WindowHours</code>, <code>Tokens:MinToStart</code>.
+        @TokenCatalog.Number(cfg.Limits.WeekTokens) token / tuần.
     </p>
     @if (o.UsageThisWeek.Count > 0)
     {
@@ -56,11 +55,16 @@
         else if (Model.PaymentMode == "simulated") { <span class="td-state is-warn">Mô phỏng (chưa có khoá VNPay)</span> }
         else { <span class="td-state is-bad">Đang tắt</span> }
     </h2>
-    <dl class="tk-receipt">
-        <div><dt>IPN URL (khai trong cổng VNPay)</dt><dd><code>@Model.IpnUrl</code></dd></div>
-        <div><dt>Return URL</dt><dd><code>@Model.ReturnUrl</code></dd></div>
-    </dl>
-    <p class="td-muted-note u-mt-sm">Khoá đặt bằng biến môi trường <code>Vnpay__TmnCode</code> và <code>Vnpay__HashSecret</code>; không có khoá thì trang nạp chạy thanh toán mô phỏng (tắt bằng <code>Tokens__AllowSimulated=false</code>).</p>
+    @* 🔧 (2026-12-24, đợt 61) Địa chỉ gọi lại và tên biến cấu hình chỉ cần một lần lúc cài đặt ⇒ gấp lại; trạng thái cổng vẫn hiện ở tiêu đề. *@
+    <details class="td-fold">
+        <summary>@Icon.Show("chevron-down") Cấu hình kỹ thuật</summary>
+        <dl class="tk-receipt">
+            <div><dt>IPN URL</dt><dd><code>@Model.IpnUrl</code></dd></div>
+            <div><dt>Return URL</dt><dd><code>@Model.ReturnUrl</code></dd></div>
+            <div><dt>Khoá cổng</dt><dd><code>Vnpay__TmnCode</code>, <code>Vnpay__HashSecret</code></dd></div>
+            <div><dt>Hạn mức</dt><dd><code>Tokens__WindowTokens</code>, <code>Tokens__WeekTokens</code></dd></div>
+        </dl>
+    </details>
 </section>
 
 <section class="td-panel u-mb-md" aria-labelledby="at-grant">

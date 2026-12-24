@@ -1,7 +1,7 @@
 # 📋 BÀN GIAO — Dự án Zenith
 
 > **Dành cho phiên trò chuyện MỚI.** Đọc hết file này trước khi làm bất cứ việc gì.
-> Cập nhật: 07/12/2026 · Sau đợt 49 (mục 6zd.8) — trên đợt 48 (6zd.7) + đợt 47 (6zd, 6zd.4–6zd.6) · Phiên bản service worker `zenith-v43-2026-12-07-dot49`
+> Cập nhật: 24/12/2026 · Sau đợt 61 (mục 6zd.26) · Phiên bản service worker `zenith-v47-2026-12-24-dot61`
 
 ---
 
@@ -2401,7 +2401,45 @@ tạo quiz từ tài liệu mẫu, bộ cũ một-quiz gieo lại ngay) · `chec
 `HoiQuyDot47Tests.cs`, `HUONG-DAN-DEPLOY-RENDER.md`, `BAN-GIAO.md`, `DAY-LEN-GITHUB.cmd` (sửa lỗi cắt cụt do chính Claude gây ra
 ngày 30/11 + chặn chạy khi tiến trình test khác còn giữ DLL).
 
-### 6zd.25 🆕 Đợt 60 — thêm dữ liệu cho hai mô hình: FSRS riêng tốt hơn hẳn, bộ lọc tin nhắn giữ bản 1.4 (24/12)
+### 6zd.26 🆕 Đợt 61 — ẩn mục phụ, bỏ chữ thừa (24/12)
+
+August (24/12, 12:47): *"giờ hệ thống chỗ nào text thừa thì hãy xoá hết đi và cải thiện lại hệ thống, cái nào không phải là mục chính thì ẩn hết"*.
+
+**Tiêu chí chính / phụ:** mục nào báo cáo có mô tả là chức năng thì giữ; còn lại ẩn. Ẩn bằng công tắc, không xoá mã.
+
+**Công tắc `Features:Extras`** (`Features__Extras` trên Render, mặc định tắt), cùng cơ chế với `Features:Gamification` của đợt 54:
+`FeatureFlags.Extras` → nhãn `[ExtraFeature]` trên controller hoặc action → `FeatureGateMiddleware` trả 404. View đọc `TinhNang.Extras`,
+`zenith.js` đọc `data-extras` trên `<body>` để bỏ mục khỏi bảng lệnh.
+
+| Đã ẩn | Ghi chú |
+|---|---|
+| Gia sư theo phiên (`/tutor`) | Vòng chữa `/tutor/case/*` và kiểm lại `/tutor/due` **vẫn chạy** (RemediationController) |
+| Báo cáo tuần, Lịch học | chuông không nhắc lịch; Tổng quan không còn việc "Đến giờ học" |
+| Sơ đồ tư duy, tổng quan âm thanh, đề cương, bản tóm lược, ghi chú theo đoạn, trình đọc cũ `/document/read` | học viên trong khoá nay mở `/document/study` (đã kiểm quyền) |
+| Thi thử, xuất quiz ra Word, xuất thẻ ra Anki, chế độ Socratic, nói bằng micro, bong bóng chat nổi | |
+| Phân tích hiểu nhầm bằng AI, kế hoạch ôn, gói ôn tập ở trang Điểm yếu | nút "Tìm kiến thức nền bị hổng" **giữ**: yếu tố Hổng nền chỉ tính được sau khi có bản đồ tiên quyết |
+| Bản đồ nhiệt, nhật ký hoạt động ở Tổng quan; trang đo RAG `/admin/eval` | `/demo` chỉ bỏ khỏi menu, Admin gõ địa chỉ vẫn vào được |
+
+**Chữ:** đếm trên 30 trang còn hiển thị, cùng bộ dữ liệu mẫu, 5.523 → 3.755 từ (bớt 32%). Trang chủ 995 → 355 (bỏ dải bốn con số, mục Ba bước, bộ lọc thẻ, 12 gạch
+đầu dòng). Tham số kỹ thuật ở trang quản trị nằm trong khối mở ra xem. Lời khuyên ở `NextBestAction` còn một câu.
+
+**Lỗi thấy trong lúc dọn, đã sửa:**
+- Cùng 7 thẻ mà Tổng quan ghi ~3 phút, trang Ôn thẻ ghi 1 phút (hai công thức 24 giây và 8 giây một thẻ) ⇒ dùng chung `TodaySession.CardMinutes`.
+- Vừa đăng nhập là một toast nhắc lại thông báo cũ đè lên trang; ở màn Đọc + hỏi nó che ô nhập câu hỏi. Nay toast chỉ dành cho việc mới xảy ra
+  trong lúc đang dùng, chuông vẫn giữ đủ.
+- Tài liệu xử lý xong bật hai toast (một từ SignalR, một từ chuông) ⇒ còn một.
+- Điện thoại: tên quiz dài bị cắt, nhãn biểu đồ mức nắm bị cắt ở mép ⇒ xuống dòng.
+- Trang Mô hình điểm yếu in thẳng tên enum (Steady, Guesser…) ⇒ tiếng Việt.
+- `tools/kiem-tra/smoke_test.py` còn đòi 200 cho `/reminder`, `/report`, `/tutor`, `/admin/eval` ⇒ CI sẽ đỏ đúng kiểu đợt 54.2. Nay kiểm 404 khi tắt;
+  máy chủ đã bật mục phụ thì chạy kèm `ZENITH_MUC_PHU=1`.
+
+**Test mới:** `Dot61Tests` (9) và `HoiQuyDot61Tests` (6). Trong đó có hai test đi hết trang của Sinh viên và Admin, gom mọi liên kết và mọi form rồi gọi thử,
+để không còn nút nào dẫn vào trang đã ẩn; đã thử chiều đỏ bằng cách bỏ cổng và bằng cách trả một nút về đường dẫn cũ.
+
+**Đã kiểm:** build Release 0 cảnh báo; 2.257 test đơn vị + 214 test tích hợp xanh; `check_all.sh` sạch; `smoke_test.py` qua hết trên máy chủ thử;
+sáng/tối, 1280px và 390px. `sw.js` v47. Không migration.
+
+### 6zd.25 Đợt 60 — thêm dữ liệu cho hai mô hình: FSRS riêng tốt hơn hẳn, bộ lọc tin nhắn giữ bản 1.4 (24/12)
 
 **A. Bộ lọc tin nhắn: đã thử bản 1.5, KHÔNG đưa vào web**
 
@@ -3760,6 +3798,7 @@ Sau khi đổi CSS/JS nhớ **Ctrl + Shift + R** một lần (service worker gi�
 | 58 | **Bộ phân loại tin nhắn 1.3.0** (mục 6zd.22): đọc được chữ của các thứ tiếng khác; 151.078 câu huấn luyện; chặn nhầm câu học tiếng nước ngoài 63,6% → 2,0%, câu học tiếng Việt 7,5% → 2,8% trên câu mới; đạt 5/7 tiêu chí đặt trước; vẫn chạy bóng |
 | 59 | **Bộ phân loại tin nhắn 1.4.0** (mục 6zd.23): 214.279 câu huấn luyện; ngưỡng riêng cho chèn lệnh; chặn nhầm câu học tiếng Việt 1,7% → 0,5%, tiếng Anh 4,1% → 1,5%, tiếng nước ngoài 3,3% → 0,4% trên câu mới; đạt cả 7 tiêu chí đặt trước ở lượt 2; vẫn chạy bóng. +4 test đơn vị, +1 test tích hợp. Không migration · kèm sửa AUC tràn số (mục 6zd.24) |
 | 60 | **Thêm dữ liệu cho hai mô hình** (mục 6zd.25): FSRS riêng kéo tham số về mức thường gặp của 3.852 người dùng Anki rồi học lại trên toàn bộ lịch sử, đo trên 11 người thật: lợi ích 0,0014 → 0,0089, nhận nhầm 21% → 6%; job hằng tuần gỡ bộ riêng khi nó kém rõ rệt; bộ lọc 1.5 thử hai lượt đều 6/7 nên giữ 1.4; lời đáp cho tin có dấu hiệu nguy hiểm tới bản thân. +16 test đơn vị, +5 test tích hợp. Không migration |
+| 61 | **Ẩn mục phụ, bỏ chữ thừa** (mục 6zd.26): công tắc `Features:Extras` (mặc định tắt) ẩn Gia sư theo phiên, Báo cáo tuần, Lịch học, sơ đồ tư duy, âm thanh, đề cương, thi thử, xuất Word/Anki, trang đo RAG; 30 trang còn lại 5.523 → 3.755 từ, trang chủ 995 → 355; toast không còn đè lên trang lúc vừa đăng nhập; ước lượng phút ôn thẻ thống nhất; kịch bản thử của CI theo công tắc mới. +9 + 6 test. Không migration |
 | 54.1 | **Rà lỗi đợt 54:** bài thử thách còn lộ ở chuông (kể cả khi bật: thử thách hết hạn thành "quiz chưa làm"; 10 bài thử thách đẩy mất quiz thật), con số đếm Tổng quan/Hồ sơ, ⌘K, bộ chọn Lịch học/Lịch ôn thi/Ngân hàng/Khoá học; chữ XP ở thông báo làm lại và chế độ trình diễn. Một luật chung `DailyChallengeRules.HiddenFromLists`; 9 + 10 test mới (viết đỏ trước). Không migration. Xem 6zd.18 |
 | 32 | **Giao diện Aurora + tối ưu hiệu năng**: nền quầng tĩnh, bề mặt hơi trong, một gradient thương hiệu cho điểm nhấn, thang chữ mới, thẻ nổi bật viền gradient · quầng sáng theo chuột, gợn sóng khi bấm · nền sao canvas → CSS (Tổng quan ~30 → ~40 khung/giây khi CPU chậm 4×), chỉ hoạt cảnh transform/opacity, luồng chính giảm 10–49% (Tổng quan ≈ ngang) · máy chủ nén CSS/JS + cache dài hạn (~460 → ~120 KB lần đầu). Không migration. Chưa có `dotnet build` thật |
 | 18 | **21 lỗi từ ba lượt soi độc lập** — không thêm tính năng. Kế hoạch ôn tập chưa bao giờ chạy đúng · hai màn hình nói hai con số · ô tìm kiếm tài liệu làm mất cả danh sách · mọi lỗi 500 nền báo thành "lỗi kết nối" · 5 nơi vi phạm luật cận trên · lỗi tương phản màu đo được · **4 lỗi do chính đợt 17 tạo ra**, 2 lỗi do chính đợt 18 tạo ra |

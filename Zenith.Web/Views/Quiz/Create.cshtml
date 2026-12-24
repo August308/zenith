@@ -11,7 +11,6 @@
 
     <div class="page-header">
         <h1>@Icon.Show("quiz") Tạo Quiz mới</h1>
-        <p>AI sẽ đọc tài liệu và sinh câu hỏi tự động</p>
     </div>
 
     <div class="card">
@@ -70,8 +69,8 @@
                       
                        data-mirror-text="count-display" />
                 <div class="d-flex jc-between fs-11 u-muted mt-4">
-                    <span>@Zenith.Application.Common.GenerationLimits.MinQuizQuestions câu (nhanh)</span>
-                    <span>@Zenith.Application.Common.GenerationLimits.MaxQuizQuestions câu (toàn diện)</span>
+                    <span>@Zenith.Application.Common.GenerationLimits.MinQuizQuestions câu</span>
+                    <span>@Zenith.Application.Common.GenerationLimits.MaxQuizQuestions câu</span>
                 </div>
             </div>
 
@@ -83,14 +82,13 @@
                         <input class="ac-accent" type="radio" name="QuestionType" value="multiple_choice" checked />
                         <div>
                             <div class="fs-13 fw-semi">Trắc nghiệm 4 lựa chọn</div>
-                            <div class="fs-12 u-muted">A / B / C / D — phù hợp nhất cho ôn tập</div>
+                            <div class="fs-12 u-muted">A / B / C / D</div>
                         </div>
                     </label>
                     <label class="type-option pick-option">
                         <input class="ac-accent" type="radio" name="QuestionType" value="true_false" />
                         <div>
                             <div class="fs-13 fw-semi">Đúng / Sai</div>
-                            <div class="fs-12 u-muted">Kiểm tra khái niệm nhanh</div>
                         </div>
                     </label>
                     @* 🆕 (2026-09-02, đợt 4) Dạng ĐIỀN KHUYẾT. Đây không phải một biến thể cho
@@ -101,7 +99,7 @@
                         <input class="ac-accent" type="radio" name="QuestionType" value="fill_blank" />
                         <div>
                             <div class="fs-13 fw-semi">Điền vào chỗ trống</div>
-                            <div class="fs-12 u-muted">Tự gõ đáp án — khó hơn, nhớ lâu hơn hẳn trắc nghiệm</div>
+                            <div class="fs-12 u-muted">Tự gõ đáp án</div>
                         </div>
                     </label>
                 </div>

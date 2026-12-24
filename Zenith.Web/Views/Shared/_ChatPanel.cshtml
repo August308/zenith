@@ -145,11 +145,11 @@
         @* 🆕 (2026-08-27) Nút nhập bằng giọng nói — Web Speech API, chạy hoàn toàn phía
            trình duyệt (không thêm endpoint nào). initVoiceInput() tự phát hiện trình
            duyệt không hỗ trợ và giải thích rõ, thay vì để nút bấm mà không phản ứng. *@
-        <button id="voice-btn" class="voice-btn" type="button" title="Nhập bằng giọng nói">@Icon.Show("mic")</button>
+        @if (TinhNang.Extras) { <button id="voice-btn" class="voice-btn" type="button" title="Nhập bằng giọng nói">@Icon.Show("mic")</button> }
         @* 🔧 (2026-10-22, đợt 28) Bỏ dòng chữ "Enter để gửi · Shift+Enter xuống dòng · 🎙 để nói" luôn nằm dưới ô nhập — ai
            dùng chat cũng biết Enter là gửi; ai cần thì rê chuột vào ô nhập (title) là thấy. *@
         <textarea id="chat-input" maxlength="4000" class="chat-input" aria-label="Câu hỏi cho trợ lý" placeholder="@Model.InputPlaceholder" rows="1"
-                  title="Enter để gửi · Shift+Enter xuống dòng · nút micro để nói"></textarea>
+                  title="Enter để gửi · Shift+Enter xuống dòng"></textarea>
         <button id="chat-send" class="chat-send-btn" aria-label="Gửi">→</button>
     </div>
 </div>

@@ -33,26 +33,12 @@
         @* 🔧 (2026-10-27, đợt 32) Tên người học bằng chữ gradient — điểm nhấn màu đầu tiên của trang (zenith-ui.css .td-grad). *@
         @* 🔧 (2026-11-11, đợt 40) .is-hero: lời chào là chỗ DUY NHẤT giữ cỡ tiêu đề khổng lồ — các trang làm việc khác đã nhỏ lại (cinema.css). *@
         <h1 class="td-h1 is-hero">@loiChao, <span class="td-grad">@firstName</span></h1>
-        @* 🔧 (2026-12-07, đợt 49) Người mới (chế độ "Ba bước đầu tiên") chưa có tài liệu, hoặc đã có tài liệu sẵn sàng nhưng chưa
-           có sao: không in dòng dẫn — "Tải tài liệu đầu tiên lên…" / "Làm một bài quiz ngắn…" nói đúng điều thẻ "Bước n/3 để bắt
-           đầu" ngay bên dưới đã nói, kèm nút bấm (trang người mới từng nhắc việc tải lên bốn lần). GIỮ dòng "Chưa có tài liệu
-           nào sẵn sàng…": thẻ bước 1 khi đó ghi "đang được xử lý", nhưng tài liệu cũng có thể đã xử lý LỖI (xem ghi chú đợt 41). *@
-        @if (!(Model.Today is { IsOnboarding: true } && soSaoMo == 0 && Model.FlashcardsDueToday == 0 && !Model.Stars.Any()
-               && (Model.TotalDocuments == 0 || Model.ReadyDocuments > 0)))
+        @* 🔧 (2026-12-24, đợt 61) Bỏ dòng dẫn dưới lời chào ("7 thẻ đến hạn ôn hôm nay", "Mọi chủ đề đang sáng…"): thẻ "Việc nên làm
+           ngay" ngay bên dưới nói đúng việc đó kèm nút bấm. GIỮ một trường hợp không thẻ nào nói thay được: đã có tài liệu mà chưa cái
+           nào sẵn sàng — thẻ bước 1 ghi "đang được xử lý", nhưng tài liệu cũng có thể đã xử lý LỖI (đợt 41). *@
+        @if (Model.TotalDocuments > 0 && Model.ReadyDocuments == 0)
         {
-        <p class="td-lead is-short">
-            @if (soSaoMo > 0 && Model.FlashcardsDueToday > 0) { <text><b class="td-em">@Model.FlashcardsDueToday thẻ</b> đến hạn · <b class="td-em is-warn">@soSaoMo chủ đề</b> đang mờ</text> }
-            else if (soSaoMo > 0) { <text><b class="td-em is-warn">@soSaoMo chủ đề</b> đang mờ — bấm một ngôi sao để xem nên ôn gì</text> }
-            else if (Model.FlashcardsDueToday > 0) { <text><b class="td-em">@Model.FlashcardsDueToday thẻ</b> đến hạn ôn hôm nay</text> }
-            else if (Model.Stars.Any()) { <text>Mọi chủ đề đang sáng — giữ nhịp bằng một bài quiz ngắn</text> }
-            @* 🔧 (2026-11-16, đợt 41) Trước đây mọi trường hợp "chưa có sao" đều rơi vào "Tải tài liệu đầu tiên lên" — kể cả người
-               ĐÃ có tài liệu sẵn sàng (bầu trời chỉ có sao khi đã làm quiz). Dòng chữ nói ngược với "1 tài liệu" và bước
-               "XONG" ngay bên dưới. Nay tách ba trường hợp theo đúng thứ tự của "Ba bước đầu tiên". Trường hợp giữa không nói
-               "đang xử lý" vì tài liệu cũng có thể đã xử lý LỖI — chỉ trỏ tới nơi xem được trạng thái thật. *@
-            else if (Model.TotalDocuments == 0) { <text>Tải tài liệu đầu tiên lên để bắt đầu</text> }
-            else if (Model.ReadyDocuments == 0) { <text>Chưa có tài liệu nào sẵn sàng — mở mục Tài liệu để xem tiến độ xử lý</text> }
-            else { <text>Làm một bài quiz ngắn để bầu trời tri thức bắt đầu sáng</text> }
-        </p>
+            <p class="td-lead is-short">Chưa có tài liệu nào sẵn sàng — mở mục Tài liệu để xem tiến độ xử lý</p>
         }
     </div>
     <div class="td-mini-stats" aria-label="Tổng quan số liệu">
@@ -80,7 +66,7 @@
         <div class="dash-next-tx">
             <div class="td-eyebrow">@(homNay.IsOnboarding ? "Bước " + soThuTu + "/" + homNay.Steps.Count + " để bắt đầu" : "Việc nên làm ngay")@(viecDau.Minutes > 0 ? " · ~" + viecDau.Minutes + " phút" : "")</div>
             <h2 id="next-title">@viecDau.Title</h2>
-            <p>@viecDau.Detail</p>
+            @if (!string.IsNullOrEmpty(viecDau.Detail)) { <p>@viecDau.Detail</p> }
         </div>
         <a class="btn btn-primary btn-lg" href="@viecDau.Url">@viecDau.Action →</a>
     </section>
@@ -92,7 +78,7 @@
         <div class="td-sky-head">
             <h2 class="td-h2" id="sky-title">Bầu trời tri thức
                 @Hint.Tip("Mỗi ngôi sao là một chủ đề, mỗi chòm là một tài liệu.\nSáng: nắm vững · Mờ: sai nhiều hoặc lâu chưa ôn · Nhạt: chưa đủ dữ liệu.\nBấm một ngôi sao để xem nên ôn gì.", "bản đồ sao")</h2>
-            <span class="td-muted-note">@Model.Stars.Count chủ đề · @chomSao.Count chòm</span>
+            @if (Model.Stars.Any()) { <span class="td-muted-note">@Model.Stars.Count chủ đề · @chomSao.Count chòm</span> }
         </div>
         @if (Model.Stars.Any())
         {
@@ -195,7 +181,6 @@
                 <b>Bầu trời còn trống</b>
                 @* 🔧 (2026-12-07, đợt 49) Bỏ "Bắt đầu với một tài liệu nhé" — nút ngay dưới đã nói đúng việc đó. *@
                 <p>Mỗi chủ đề bạn làm quiz sẽ thành một ngôi sao.</p>
-                <a href="/document" class="btn btn-primary">Tải tài liệu lên</a>
             </div>
         }
     </section>
@@ -225,23 +210,24 @@
         }
         else
         {
-            <h2 class="td-h2" id="today-title">
-                Hôm nay
-                @if (homNay is { TotalMinutes: > 0 }) { <span class="td-chip" title="Ước lượng cho cả phiên">~@homNay.TotalMinutes phút</span> }
-            </h2>
+            // 🔧 (2026-12-24, đợt 61) Chỉ liệt kê các việc CÒN LẠI: việc đầu tiên đã nằm ở thẻ "Việc nên làm ngay" phía trên, in lại ở đây là
+            // nói một điều hai lần trên cùng màn hình. Không còn việc nào thì khối này chỉ là chuỗi ngày học.
+            var viecConLai = homNay?.Steps.Where(v => !ReferenceEquals(v, viecDau)).ToList() ?? new();
+            var coLich = TinhNang.Extras;
+            <h2 class="td-h2" id="today-title">@(viecConLai.Count > 0 ? "Tiếp theo" : "Chuỗi ngày học")</h2>
+            @if (viecConLai.Count > 0 || coLich)
+            {
             <div class="td-tasks">
-                @if (homNay != null)
+                @foreach (var viec in viecConLai)
                 {
-                    foreach (var viec in homNay.Steps)
-                    {
-                        <a class="td-task @(ReferenceEquals(viec, viecDau) ? "is-lead" : "")" href="@viec.Url">
-                            <span class="td-task-ic" aria-hidden="true">@Icon.Emoji(viec.Icon)</span>
-                            <span class="td-task-tx"><b>@viec.Title</b><small>@(viec.Detail + (viec.Minutes > 0 ? " · ~" + viec.Minutes + " phút" : ""))</small></span>
-                            <span class="td-task-go" aria-hidden="true">→</span>
-                        </a>
-                    }
+                    var phuViec = string.Join(" · ", new[] { viec.Detail, viec.Minutes > 0 ? "~" + viec.Minutes + " phút" : "" }.Where(x => x.Length > 0));
+                    <a class="td-task" href="@viec.Url">
+                        <span class="td-task-ic" aria-hidden="true">@Icon.Emoji(viec.Icon)</span>
+                        <span class="td-task-tx"><b>@viec.Title</b>@if (phuViec.Length > 0) { <small>@phuViec</small> }</span>
+                        <span class="td-task-go" aria-hidden="true">→</span>
+                    </a>
                 }
-                @if (Model.NextReminder is { IsDue: false } sapToi)
+                @if (coLich && Model.NextReminder is { IsDue: false } sapToi)
                 {
                     <a class="td-task" href="/reminder">
                         <span class="td-task-ic" aria-hidden="true">@Icon.Show("calendar")</span>
@@ -249,7 +235,7 @@
                         <span class="td-task-go" aria-hidden="true">→</span>
                     </a>
                 }
-                else if (Model.NextReminder is null)
+                else if (coLich && Model.NextReminder is null)
                 {
                     <a class="td-task is-ghost" href="/reminder?kind=flashcards">
                         <span class="td-task-ic" aria-hidden="true">＋</span>
@@ -257,20 +243,25 @@
                     </a>
                 }
             </div>
+            }
         }
-        @if (Model.Streak is { } st)
+        @* 🔧 (đợt 61) Người mới chưa có ngày học nào thì không in ba số 0. *@
+        @if (Model.Streak is { } st && (st.ActiveDays > 0 || homNay is not { IsOnboarding: true }))
         {
             <div class="td-streak">
                 <div><b class="@(st.AtRisk ? "is-risk" : "")">@st.CurrentStreak</b><small>ngày liên tiếp</small></div>
                 <div><b>@st.LongestStreak</b><small>kỷ lục</small></div>
                 <div><b>@st.ActiveDays</b><small>ngày có học</small></div>
             </div>
-            <p class="td-streak-msg @(st.AtRisk ? "is-risk" : "")">@st.Message</p>
+            @* 🔧 (2026-12-24, đợt 61) Câu này đọc lại đúng ba con số ngay trên nó — chỉ giữ khi chuỗi sắp đứt, vì lúc đó nó là lời nhắc. *@
+            @if (st.AtRisk) { <p class="td-streak-msg is-risk">@st.Message</p> }
         }
     </section>
 </div>
 
-@* ③ Nhịp học *@
+@* ③ Nhịp học — 🔧 (2026-12-24, đợt 61) mục phụ: bản đồ nhiệt và nhật ký hoạt động không dẫn tới việc nào. *@
+@if (TinhNang.Extras)
+{
 <div class="dash-row">
     @if (Model.Streak is { } streak && streak.Cells.Count > 0)
     {
@@ -337,6 +328,7 @@
         </div>
     </section>
 </div>
+}
 
 @* 🔧 (2026-12-13, đợt 54) Huy hiệu thuộc nhóm game: tắt nhóm thì không vẽ khối này. *@
 @if (TinhNang.Gamification && Model.Badges.Any())
@@ -378,7 +370,7 @@
     <p id="sd-msg" class="td-lead"></p>
     <div class="td-dialog-act">
         <a class="btn btn-primary" id="sd-practice" href="/analysis">Luyện chủ đề này</a>
-        <a class="btn btn-secondary" id="sd-plan" href="/reminder">@Icon.Show("clock") Đặt lịch ôn</a>
+        @if (TinhNang.Extras) { <a class="btn btn-secondary" id="sd-plan" href="/reminder">@Icon.Show("clock") Đặt lịch ôn</a> }
     </div>
 </dialog>
 
@@ -402,7 +394,8 @@
                     ? 'Đang mờ: bạn đúng ' + d.correct + '/' + d.total + ' câu' + (Number(d.days) > 0 ? ' và đã ' + d.days + ' ngày chưa ôn' : '') + '. Ôn ngay để nó sáng lại.'
                     : 'Đang sáng: đúng ' + d.correct + '/' + d.total + ' câu' + (Number(d.days) > 0 ? ', lần cuối ' + d.days + ' ngày trước' : ', vừa ôn hôm nay') + '.');
             // "Đặt lịch ôn" mở sẵn form Lịch học với tên buổi học điền trước qua tham số.
-            document.getElementById('sd-plan').href = '/reminder?kind=' + (d.doc ? 'document&targetId=' + encodeURIComponent(d.doc) : 'custom');
+            const nutLich = document.getElementById('sd-plan');   // null khi mục Lịch học đang ẩn
+            if (nutLich) nutLich.href = '/reminder?kind=' + (d.doc ? 'document&targetId=' + encodeURIComponent(d.doc) : 'custom');
             dlg.showModal();
         };
         document.querySelectorAll('.td-star').forEach(g => {

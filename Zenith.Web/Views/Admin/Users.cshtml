@@ -50,7 +50,7 @@
                 <td class="td-right-col">
                     <div class="td-row-act">
                         @* 🆕 (2026-10-21, đợt 26) Góc nhìn giảng viên: báo cáo tiến bộ tuần của từng người. *@
-                        @if (!laAdmin)
+                        @if (TinhNang.Extras && !laAdmin)
                         {
                             <a href="/report?student=@u.Id" class="btn btn-ghost btn-sm" title="Báo cáo tiến bộ tuần của @u.FullName">@Icon.Show("report", "icon-sm") Báo cáo</a>
                         }
@@ -69,7 +69,7 @@
                         }
                         else
                         {
-                            <span class="td-muted-note">Không tự thao tác trên chính mình</span>
+                            <span class="td-muted-note">—</span>
                         }
                     </div>
                 </td>

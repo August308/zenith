@@ -4,6 +4,16 @@
     ViewData["Title"] = "Đánh giá mô hình điểm yếu";
     var inv = System.Globalization.CultureInfo.InvariantCulture;
     string F3(double v) => v.ToString("0.000", inv);
+    // 🆕 (2026-12-24, đợt 61) Bảng trước in thẳng tên enum (Steady, Guesser…).
+    string TenKieu(Zenith.Application.Features.Analysis.StudentSimulator.Kind k) => k switch
+    {
+        Zenith.Application.Features.Analysis.StudentSimulator.Kind.Steady => "Học đều",
+        Zenith.Application.Features.Analysis.StudentSimulator.Kind.Guesser => "Đoán bừa",
+        Zenith.Application.Features.Analysis.StudentSimulator.Kind.FastExpert => "Giỏi, làm nhanh",
+        Zenith.Application.Features.Analysis.StudentSimulator.Kind.RetakeAbuser => "Làm lại nhiều lần",
+        Zenith.Application.Features.Analysis.StudentSimulator.Kind.Forgetter => "Nghỉ lâu rồi quên",
+        _ => k.ToString()
+    };
     string Pct(double v) => (v * 100).ToString("0", inv) + "%";
     // Mô hình tốt nhất theo từng độ đo — đánh dấu bằng chữ đậm + chữ ẩn cho trình đọc màn hình, không chỉ bằng màu.
     ModelEvaluation.Model? TotNhat(ModelEvaluation.Report r, Func<ModelEvaluation.Metrics, double> f, bool caoHonLaTot)
@@ -24,8 +34,8 @@
 
 @foreach (var (tieuDe, ghiChu, bc) in new[]
 {
-    ("Dữ liệu thật", $"{Model.LookbackDays} ngày gần nhất, bỏ bài thích ứng", Model.Real),
-    ("Học sinh mô phỏng", $"{Model.StudentsPerKind} em × 5 kiểu, hạt giống cố định", Model.Simulated),
+    ("Dữ liệu thật", $"{Model.LookbackDays} ngày gần nhất", Model.Real),
+    ("Học sinh mô phỏng", $"{Model.StudentsPerKind} em × 5 kiểu", Model.Simulated),
 })
 {
     <section class="td-panel u-mb-md" aria-labelledby="me-@tieuDe.GetHashCode()">
@@ -63,7 +73,7 @@
             if (moi is not null && moi.Calibration.Count > 0)
             {
                 <details class="u-mt-sm">
-                    <summary class="u-sm">Bảng hiệu chuẩn của mô hình mới — dự đoán so với thực tế theo từng ngăn</summary>
+                    <summary class="u-sm">Dự đoán so với thực tế</summary>
                     <div class="td-table-wrap u-mt-sm">
                         <table class="td-table">
                             <thead><tr><th scope="col">Ngăn dự đoán</th><th scope="col" class="td-right-col">Số câu</th><th scope="col" class="td-right-col">Dự đoán TB</th><th scope="col" class="td-right-col">Thực tế đúng</th><th scope="col" class="td-right-col">Lệch</th></tr></thead>
@@ -92,7 +102,7 @@
                 {
                     var dat = s.IsOk;
                     <tr>
-                        <th scope="row">@s.Kind</th>
+                        <th scope="row">@TenKieu(s.Kind)</th>
                         <td>@s.Expectation</td>
                         <td class="td-num me-num"><span class="td-state @(dat ? "is-ok" : "is-warn")">@s.Passed/@s.Students</span></td>
                         <td class="td-num me-num">@(s.MeanAbsError is double e ? e.ToString("0.0", inv) : "—")</td>
