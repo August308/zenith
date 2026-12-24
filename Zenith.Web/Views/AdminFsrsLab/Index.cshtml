@@ -19,7 +19,7 @@
 <div class="td-page-head">
     <div>
         <h1 class="td-h1">Cá nhân hoá FSRS
-            @Hint.Tip("FSRS-6 dự đoán xác suất còn nhớ của từng thẻ bằng 21 tham số. Bộ mặc định học từ hàng triệu người; mỗi Chủ nhật 3:00 Zenith thử học bộ RIÊNG cho từng người từ chính lịch sử ôn của họ, và chỉ dùng khi nó dự đoán tốt hơn bộ chung một cách chắc chắn về thống kê trên 20% lịch sử mới nhất.", "cá nhân hoá FSRS")</h1>
+            @Hint.Tip("FSRS-6 dự đoán xác suất còn nhớ của từng thẻ bằng 21 tham số. Bộ mặc định học từ hàng triệu người; mỗi Chủ nhật 3:00 Zenith thử học bộ RIÊNG cho từng người từ chính lịch sử ôn của họ, và chỉ dùng khi nó dự đoán tốt hơn bộ chung một cách chắc chắn về thống kê trên 20% lịch sử mới nhất. Lúc học, tham số được kéo về mức thường gặp ở 3.852 người dùng Anki, nên lịch sử còn ngắn thì bộ riêng không đi quá xa người thường.", "cá nhân hoá FSRS")</h1>
     </div>
 </div>
 
@@ -73,6 +73,11 @@
             else { <span class="td-state is-warn">Từ chối — giữ lịch chung</span> }
             @kq.Reason
         </p>
+        @if (kq.Accepted && lab.Profile == FsrsLab.LearnerProfile.TrungBinh)
+        {
+            // Số đo của đợt 60: 4 cỡ dữ liệu × 300 lần mô phỏng, xem BAN-GIAO.md 6zd.25.
+            <p class="td-muted-note">Người này đúng bằng trung bình, nên đây là một lần nhận nhầm do may rủi: 57 trong 1.200 lần mô phỏng (4,8%), khớp mức sai cho phép 5% của phép kiểm định. Mỗi lần như vậy làm log-loss tăng khoảng 0,005.</p>
+        }
 
         @if (lab.CandidateSchedule != null)
         {

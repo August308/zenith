@@ -47,13 +47,17 @@ namespace Zenith.Application.Features.Flashcards;
 ///
 /// ━━ CHỐNG HỌC VẸT (overfitting) ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 /// Với 19 tham số và vài trăm lần ôn, việc "học thuộc" dữ liệu quá khứ là rủi ro có thật.
-/// Ba lớp phòng vệ:
+/// Bốn lớp phòng vệ:
 ///   • Chia theo THỜI GIAN, không chia ngẫu nhiên: 80% đầu để huấn luyện, 20% cuối để kiểm
 ///     chứng. Chia ngẫu nhiên sẽ rò rỉ tương lai vào quá khứ (biết trước lần ôn sau của cùng
 ///     một thẻ), và con số đẹp thu được là con số giả.
 ///   • CHỈ CHẤP NHẬN bộ tham số mới khi nó tốt hơn bộ mặc định TRÊN PHẦN KIỂM CHỨNG. Tốt hơn
 ///     trên phần huấn luyện là chuyện đương nhiên, không chứng minh được gì.
 ///   • Đòi tối thiểu <see cref="MinPredictionsToTrain"/> lần dự đoán mới cho phép huấn luyện.
+///   • 🆕 (2026-12-24, đợt 60) Kéo tham số về giá trị thường gặp ở 3.852 người dùng Anki khác (<see cref="FsrsPrior"/>): lịch
+///     sử ngắn thì bộ học được gần người thường, lịch sử dài thì thật sự là của riêng người đó. Đo trên 11 người thật không
+///     dùng để chọn cấu hình: log-loss ở các lần ôn TƯƠNG LAI giảm 0,0089 (bản trước 0,0014), và số lần nhận nhầm một bộ
+///     làm dự đoán xấu đi giảm từ 21% còn 6%.
 /// </summary>
 public static class FsrsOptimizer
 {
@@ -69,6 +73,12 @@ public static class FsrsOptimizer
 
     /// <summary>Số vòng quét qua toàn bộ 19 tham số.</summary>
     public const int MaxSweeps = 6;
+
+    /// <summary>
+    /// 🆕 (đợt 60) Số vòng quét khi học LẠI trên toàn bộ lịch sử, sau khi bộ học từ 80% đầu đã qua kiểm định. Xuất phát từ
+    /// chính bộ vừa được nhận nên chỉ cần vài vòng để chỉnh theo 20% lần ôn mới nhất.
+    /// </summary>
+    public const int RefitSweeps = 3;
 
     /// <summary>Số lần chia đoạn của lát cắt vàng cho mỗi tham số.</summary>
     public const int GoldenSectionIterations = 24;
@@ -136,6 +146,20 @@ public static class FsrsOptimizer
         /// Null khi chưa tới bước huấn luyện (thiếu dữ liệu).
         /// </summary>
         public double[]? CandidateParameters { get; init; }
+
+        /// <summary>
+        /// 🆕 (đợt 60) Log-loss trên phần kiểm chứng của bộ riêng ĐANG DÙNG (startFrom). NaN khi người học chưa có bộ riêng hoặc
+        /// chưa đủ dữ liệu để chấm.
+        /// </summary>
+        public double StartingValidationLoss { get; init; } = double.NaN;
+
+        /// <summary>
+        /// 🆕 (đợt 60) Bộ riêng đang dùng kém lịch chung MỘT CÁCH RÕ RỆT trên phần kiểm chứng: cùng hai điều kiện như khi nhận bộ mới
+        /// (chênh ≥ MinValidationGain và > SignificanceZ × sai số chuẩn), chỉ đảo chiều.
+        /// Không gỡ chỉ vì "kém hơn một chút": phát lại 79 đoạn lịch sử của 12 người thật thì gỡ theo số đo thô làm dự đoán tương lai
+        /// xấu đi ở 9 trong 13 đoạn có khác biệt — phần kiểm chứng ngắn nên con số đó chủ yếu là nhiễu.
+        /// </summary>
+        public bool StartingWorseThanDefault { get; init; }
     }
 
     /// <summary>
@@ -180,7 +204,7 @@ public static class FsrsOptimizer
     /// </summary>
     public static EvaluationResult Evaluate(
         IReadOnlyList<ReviewLog> logsAsc, double[] w, DateTime splitAtUtc)
-        => EvaluateCore(logsAsc, w, splitAtUtc, null);
+        => EvaluateCore(GroupByCard(logsAsc), w, splitAtUtc, null);
 
     /// <summary>
     /// 🆕 (đợt 53) Tổng log-loss KIỂM CHỨNG theo từng thẻ — để tính sai số chuẩn của phần cải thiện. Dùng CHUNG vòng lặp
@@ -190,22 +214,27 @@ public static class FsrsOptimizer
         IReadOnlyList<ReviewLog> logsAsc, double[] w, DateTime splitAtUtc)
     {
         var theoThe = new Dictionary<Guid, (double Sum, int Count)>();
-        EvaluateCore(logsAsc, w, splitAtUtc, theoThe);
+        EvaluateCore(GroupByCard(logsAsc), w, splitAtUtc, theoThe);
         return theoThe;
     }
 
+    /// <summary>
+    /// 🔧 (đợt 60) Gom lịch sử theo thẻ MỘT lần cho cả lượt huấn luyện. Trước đây việc gom nằm trong hàm chấm điểm, tức làm lại
+    /// vài nghìn lần cho cùng một lịch sử.
+    /// KHÔNG sắp lại bên trong nhóm: GroupBy của LINQ giữ nguyên thứ tự gặp phải, mà đầu vào đã được yêu cầu sắp tăng dần theo
+    /// thời gian (Optimize tự sắp trước khi gọi).
+    /// </summary>
+    private static ReviewLog[][] GroupByCard(IReadOnlyList<ReviewLog> logsAsc)
+        => logsAsc.GroupBy(l => l.CardId).Select(g => g.ToArray()).ToArray();
+
     private static EvaluationResult EvaluateCore(
-        IReadOnlyList<ReviewLog> logsAsc, double[] w, DateTime splitAtUtc,
+        ReviewLog[][] cards, double[] w, DateTime splitAtUtc,
         Dictionary<Guid, (double Sum, int Count)>? validationByCard)
     {
         double trainLoss = 0, validationLoss = 0;
         int trainCount = 0, validationCount = 0;
 
-        // Nhóm theo thẻ. KHÔNG sắp lại bên trong nhóm: GroupBy của LINQ giữ nguyên thứ tự
-        // gặp phải, mà đầu vào đã được yêu cầu sắp tăng dần theo thời gian (Optimize tự sắp
-        // trước khi gọi). Bỏ được phép sắp lồng nhau này là đáng kể — hàm này bị gọi hàng
-        // nghìn lần trong một lượt huấn luyện, nên mỗi phép sắp thừa đều nhân lên hàng nghìn.
-        foreach (var byCard in logsAsc.GroupBy(l => l.CardId))
+        foreach (var byCard in cards)
         {
             var memory = new FsrsScheduler.CardMemory(0, 0, FsrsState.New, 0, 0);
             DateTime? lastReview = null;
@@ -307,39 +336,17 @@ public static class FsrsOptimizer
         var w = startFrom == null
             ? (double[])baseline.Clone()
             : (double[])FsrsScheduler.NormalizeParameters(startFrom).Clone();
-        var current = Evaluate(sorted, w, splitAt).TrainLoss;
-        var sweepsDone = 0;
-
-        for (var sweep = 0; sweep < MaxSweeps; sweep++)
+        var cards = GroupByCard(sorted);
+        // 🆕 (đợt 60) Chấm bộ đang dùng TRƯỚC khi vòng dưới sửa w tại chỗ — để nơi gọi biết có nên giữ nó khi lượt này bị từ chối.
+        var lossDangDung = double.NaN;
+        var dangDungKem = false;
+        if (startFrom != null)
         {
-            var before = current;
-
-            for (var i = 0; i < ParameterCount; i++)
-            {
-                var (lo, hi) = Bounds[i];
-                var best = GoldenSectionMinimize(x =>
-                {
-                    var saved = w[i];
-                    w[i] = x;
-                    var value = Evaluate(sorted, w, splitAt).TrainLoss;
-                    w[i] = saved;
-                    return double.IsNaN(value) ? double.MaxValue : value;
-                }, lo, hi);
-
-                var savedValue = w[i];
-                w[i] = best;
-                var after = Evaluate(sorted, w, splitAt).TrainLoss;
-
-                // Chỉ giữ nếu THỰC SỰ tốt hơn. Lát cắt vàng giả định hàm một cực tiểu trên
-                // đoạn; hàm mục tiêu ở đây không đảm bảo điều đó, nên phải kiểm lại chứ không
-                // tin tưởng mù quáng — nếu không, một bước dò tệ có thể làm hỏng cả vòng.
-                if (double.IsNaN(after) || after >= current) w[i] = savedValue;
-                else current = after;
-            }
-
-            sweepsDone = sweep + 1;
-            if (before - current < MinValidationGain / 10.0) break;   // không nhúc nhích nữa
+            lossDangDung = EvaluateCore(cards, w, splitAt, null).ValidationLoss;
+            var kem = lossDangDung - baseEval.ValidationLoss;
+            dangDungKem = kem >= MinValidationGain && kem > SignificanceZ * GainStandardError(sorted, w, baseline, splitAt, kem);
         }
+        var sweepsDone = Descend(cards, w, splitAt, MaxSweeps);
 
         // ── Phán quyết trên phần KIỂM CHỨNG ──────────────────────────────────────────────
         var trainedEval = Evaluate(sorted, w, splitAt);
@@ -350,10 +357,10 @@ public static class FsrsOptimizer
             return new OptimizationResult(
                 baseline, false,
                 $"Bộ tham số học được không tốt hơn bộ mặc định trên dữ liệu kiểm chứng " +
-                $"(chênh {gain:F4}, cần tối thiểu {MinValidationGain:F4}) — giữ nguyên bộ mặc định.",
+                $"(chênh {gain:F4}, cần tối thiểu {MinValidationGain:F4}) — không nhận bộ mới.",
                 baseEval.ValidationLoss, trainedEval.ValidationLoss,
                 baseEval.TrainCount, baseEval.ValidationCount, sweepsDone)
-                { GainStandardError = se, CandidateParameters = (double[])w.Clone() };
+                { GainStandardError = se, CandidateParameters = (double[])w.Clone(), StartingValidationLoss = lossDangDung, StartingWorseThanDefault = dangDungKem };
 
         // 🆕 (đợt 53) Tốt hơn nhưng chưa CHẮC tốt hơn ⇒ vẫn giữ bộ mặc định. Nhận nhầm đắt hơn từ chối nhầm: từ chối
         // nhầm thì người học dùng lịch chung (vẫn ổn) và tuần sau có thêm dữ liệu để thử lại; nhận nhầm thì lịch ôn
@@ -362,11 +369,16 @@ public static class FsrsOptimizer
             return new OptimizationResult(
                 baseline, false,
                 $"Bộ tham số học được tốt hơn {gain:F4} nhưng chưa đủ chắc chắn (sai số chuẩn {se:F4}, cần chênh > " +
-                $"{SignificanceZ:F3} × sai số) — có thể chỉ do may rủi của dữ liệu; giữ nguyên bộ mặc định, " +
+                $"{SignificanceZ:F3} × sai số) — có thể chỉ do may rủi của dữ liệu; chưa nhận bộ mới, " +
                 "đợi thêm lần ôn.",
                 baseEval.ValidationLoss, trainedEval.ValidationLoss,
                 baseEval.TrainCount, baseEval.ValidationCount, sweepsDone)
-                { GainStandardError = se, CandidateParameters = (double[])w.Clone() };
+                { GainStandardError = se, CandidateParameters = (double[])w.Clone(), StartingValidationLoss = lossDangDung, StartingWorseThanDefault = dangDungKem };
+
+        // 🆕 (đợt 60) Đã qua kiểm định ⇒ học LẠI trên toàn bộ lịch sử rồi mới đem dùng. 20% cuối vừa được giữ lại chỉ để chấm; nó
+        // cũng là phần MỚI NHẤT, tức phần nói đúng nhất về trí nhớ hiện tại của người học, bỏ phí thì tiếc.
+        var ungVien = (double[])w.Clone();
+        Descend(cards, w, DateTime.MaxValue, RefitSweeps);
 
         return new OptimizationResult(
             w, true,
@@ -375,7 +387,53 @@ public static class FsrsOptimizer
             $"(chênh {gain:F4}, sai số chuẩn {se:F4}).",
             baseEval.ValidationLoss, trainedEval.ValidationLoss,
             baseEval.TrainCount, baseEval.ValidationCount, sweepsDone)
-            { GainStandardError = se, CandidateParameters = (double[])w.Clone() };
+            { GainStandardError = se, CandidateParameters = ungVien, StartingValidationLoss = lossDangDung, StartingWorseThanDefault = dangDungKem };
+    }
+
+    /// <summary>
+    /// Hạ theo toạ độ: chỉnh <paramref name="w"/> TẠI CHỖ cho tới khi mục tiêu trên các lần ôn trước <paramref name="splitAt"/>
+    /// không giảm thêm đáng kể, tối đa <paramref name="maxSweeps"/> vòng. Trả về số vòng đã chạy.
+    ///
+    /// 🆕 (đợt 60) Mục tiêu = log-loss trung bình + khoản phạt đi xa người thường (<see cref="FsrsPrior.Penalty"/>) chia cho số lần
+    /// ôn dùng được. Bốn tham số độ bền ban đầu dò theo thang logarit: trên thang thường, 24 bước chia đoạn [0,001; 100] chỉ mịn
+    /// tới 0,006 ngày và gần như không bao giờ thử các giá trị dưới 1 ngày.
+    /// </summary>
+    private static int Descend(ReviewLog[][] cards, double[] w, DateTime splitAt, int maxSweeps)
+    {
+        double MucTieu()
+        {
+            var e = EvaluateCore(cards, w, splitAt, null);
+            var v = e.TrainLoss + FsrsPrior.Penalty(w) / e.TrainCount;
+            return double.IsNaN(v) ? double.MaxValue : v;
+        }
+
+        var current = MucTieu();
+        var sweepsDone = 0;
+        for (var sweep = 0; sweep < maxSweeps; sweep++)
+        {
+            var before = current;
+            for (var i = 0; i < ParameterCount; i++)
+            {
+                var savedValue = w[i];
+                var best = GoldenSectionMinimize(x =>
+                {
+                    w[i] = FsrsPrior.FromScale(i, x);
+                    return MucTieu();
+                }, FsrsPrior.ToScale(i, Bounds[i].Lo), FsrsPrior.ToScale(i, Bounds[i].Hi));
+
+                w[i] = FsrsPrior.FromScale(i, best);
+                var after = MucTieu();
+
+                // Chỉ giữ nếu THỰC SỰ tốt hơn. Lát cắt vàng giả định hàm một cực tiểu trên đoạn; hàm mục tiêu ở đây không đảm
+                // bảo điều đó, nên phải kiểm lại chứ không tin tưởng mù quáng — nếu không, một bước dò tệ có thể làm hỏng cả vòng.
+                if (after >= current) w[i] = savedValue;
+                else current = after;
+            }
+
+            sweepsDone = sweep + 1;
+            if (before - current < MinValidationGain / 10.0) break;   // không nhúc nhích nữa
+        }
+        return sweepsDone;
     }
 
     /// <summary>

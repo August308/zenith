@@ -33,7 +33,7 @@ public class AdminFsrsLabController : AdminControllerBase
     /// <param name="lanMp">Chỉ số lần mô phỏng (hạt giống cố định, 0–4).</param>
     [HttpGet("")]
     public async Task<IActionResult> Index(int? hoSo = null, int the = FsrsLab.DefaultCards,
-        int lan = FsrsLab.DefaultReviewsPerCard, int lanMp = 0, CancellationToken ct = default)
+        int lan = FsrsLab.DefaultReviewsPerCard, int lanMp = FsrsLab.DefaultSeedIndex, CancellationToken ct = default)
     {
         var real = new RealData(
             await Uow.Users.CountFsrsPersonalizedAsync(ct),

@@ -7,11 +7,11 @@ using Zenith.Domain.Interfaces;
 namespace Zenith.Infrastructure.Services.Background;
 
 /// <summary>
-/// 🆕 (2026-09-02, đợt 4) Job Hangfire chạy HẰNG TUẦN — học lại bộ 19 tham số FSRS riêng cho
+/// 🆕 (2026-09-02, đợt 4) Job Hangfire chạy HẰNG TUẦN — học lại bộ 21 tham số FSRS riêng cho
 /// từng người học đã có đủ lịch sử ôn tập. Xem <see cref="FsrsOptimizer"/> để biết thuật toán.
 ///
 /// ━━ VÌ SAO LÀ JOB NỀN, KHÔNG PHẢI TÍNH NGAY LÚC ÔN ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-/// Một lượt huấn luyện phát lại toàn bộ lịch sử ôn tập vài nghìn lần (6 vòng × 19 tham số ×
+/// Một lượt huấn luyện phát lại toàn bộ lịch sử ôn tập vài nghìn lần (6 vòng × 21 tham số ×
 /// 25 lần dò). Với người dùng có 2000 lần ôn thì đó là vài triệu phép tính — mất vài giây.
 /// Nhét vào đường bấm nút "Nhớ / Quên" sẽ biến một thao tác lẽ ra tức thì thành treo màn hình.
 ///
@@ -22,12 +22,14 @@ namespace Zenith.Infrastructure.Services.Background;
 /// nhịp đủ để dữ liệu mới thực sự nói lên điều gì đó.
 ///
 /// ━━ NGUYÊN TẮC AN TOÀN ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-/// Job này KHÔNG BAO GIỜ được phép làm lịch ôn tệ đi. Ba lớp bảo vệ:
+/// Job này KHÔNG BAO GIỜ được phép làm lịch ôn tệ đi. Bốn lớp bảo vệ:
 ///   ① FsrsOptimizer chỉ trả Accepted = true khi bộ mới thắng bộ mặc định TRÊN PHẦN KIỂM
 ///      CHỨNG (dữ liệu nó chưa từng được nhìn khi huấn luyện).
 ///   ② Lỗi ở MỘT người dùng không được làm dừng cả lượt chạy — bắt lỗi trong vòng lặp.
 ///   ③ Từ chối cũng được ghi nhật ký kèm lý do, nên luôn giải thích được vì sao một người
 ///      chưa được cá nhân hoá.
+///   ④ 🆕 (đợt 60) Lượt này bị từ chối mà bộ riêng ĐANG DÙNG thua lịch chung rõ rệt ⇒ gỡ bộ riêng. Trước đó một bộ nhận
+///      nhầm nằm lại vĩnh viễn: tuần nào cũng "từ chối", và từ chối nghĩa là không đụng tới bộ cũ.
 /// </summary>
 public class FsrsTrainingJob
 {
@@ -58,7 +60,7 @@ public class FsrsTrainingJob
             return;
         }
 
-        int hocDuoc = 0, tuChoi = 0, loi = 0;
+        int hocDuoc = 0, tuChoi = 0, goBo = 0, loi = 0;
 
         foreach (var userId in userIds)
         {
@@ -78,6 +80,7 @@ public class FsrsTrainingJob
                 // từ đầu — vừa nhanh hơn vừa cho kết quả ổn định giữa các tuần.
                 var dangDung = FsrsPersonalization.Parse(user.FsrsParametersJson);
                 var result = FsrsOptimizer.Optimize(logs, dangDung);
+                var lyDo = result.Reason;
 
                 if (result.Accepted)
                 {
@@ -102,8 +105,18 @@ public class FsrsTrainingJob
                 else
                 {
                     tuChoi++;
+                    if (dangDung == null) lyDo += " Tiếp tục dùng lịch chung.";
+                    else if (!result.StartingWorseThanDefault) lyDo += " Tiếp tục giữ bộ riêng đang dùng.";
+                    else
+                    {
+                        goBo++;
+                        user.FsrsParametersJson = null;          // null = dùng bộ mặc định, xem FsrsPersonalization.Parse
+                        user.FsrsParametersUpdatedAt = null;
+                        lyDo += $" Bộ riêng đang dùng dự đoán kém lịch chung rõ rệt ({result.StartingValidationLoss:F4} so với " +
+                                $"{result.BaselineValidationLoss:F4}) nên trả về lịch chung.";
+                    }
                     _logger.LogInformation(
-                        "FsrsTrainingJob: người dùng {UserId} — {Reason}", userId, result.Reason);
+                        "FsrsTrainingJob: người dùng {UserId} — {Reason}", userId, lyDo);
                 }
 
                 // Ghi nhật ký để trang Hồ sơ hiện được lịch sử cá nhân hoá, và để sau này còn
@@ -114,7 +127,7 @@ public class FsrsTrainingJob
                     JsonSerializer.Serialize(new
                     {
                         accepted = result.Accepted,
-                        reason = result.Reason,
+                        reason = lyDo,
                         baselineLoss = double.IsFinite(result.BaselineValidationLoss)
                             ? Math.Round(result.BaselineValidationLoss, 4) : (double?)null,
                         trainedLoss = double.IsFinite(result.TrainedValidationLoss)
@@ -139,7 +152,7 @@ public class FsrsTrainingJob
         }
 
         _logger.LogInformation(
-            "FsrsTrainingJob: xong sau {Ms} ms — {Accepted} người có bộ tham số riêng, {Rejected} giữ bộ mặc định, {Errors} lỗi (trên {Total} người xét)",
-            tongThoiGian.ElapsedMilliseconds, hocDuoc, tuChoi, loi, userIds.Count);
+            "FsrsTrainingJob: xong sau {Ms} ms — {Accepted} người có bộ tham số riêng, {Rejected} không nhận bộ mới (trong đó {Dropped} người được trả về lịch chung), {Errors} lỗi (trên {Total} người xét)",
+            tongThoiGian.ElapsedMilliseconds, hocDuoc, tuChoi, goBo, loi, userIds.Count);
     }
 }

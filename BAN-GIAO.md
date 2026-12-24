@@ -2401,7 +2401,47 @@ tạo quiz từ tài liệu mẫu, bộ cũ một-quiz gieo lại ngay) · `chec
 `HoiQuyDot47Tests.cs`, `HUONG-DAN-DEPLOY-RENDER.md`, `BAN-GIAO.md`, `DAY-LEN-GITHUB.cmd` (sửa lỗi cắt cụt do chính Claude gây ra
 ngày 30/11 + chặn chạy khi tiến trình test khác còn giữ DLL).
 
-### 6zd.24 🆕 Kiểm tra lần cuối trước khi đẩy đợt 56–59 (23/12)
+### 6zd.25 🆕 Đợt 60 — thêm dữ liệu cho hai mô hình: FSRS riêng tốt hơn hẳn, bộ lọc tin nhắn giữ bản 1.4 (24/12)
+
+**A. Bộ lọc tin nhắn: đã thử bản 1.5, KHÔNG đưa vào web**
+
+- Thêm dữ liệu tới 269.489 câu, mạng lớn hơn, đo hai lượt trên hai bộ tập khoá mới. **Mỗi lượt đạt 6/7 tiêu chí đặt trước; quy tắc là đủ bảy mới thay**, nên web vẫn chạy 1.4.0 (tệp mô hình không đổi một byte).
+- Tính chung, tin không phải học từ nguồn lạ bị chặn nhiều hơn 8,5 và 10,7 điểm, nhưng phần tăng nằm ở tiếng Anh, tiếng Trung. Ở bốn nguồn **tiếng Việt** chưa từng thấy thì không hơn: 138/299 so với 147/299 của bản 1.4.
+- Bảng số, lý do và mã đã dùng: `tools/ml/phan-loai-tin-nhan/thu-nghiem-1.5/`. Hướng tiếp theo có cơ sở: phân loại trên vector Cohere đã có sẵn của câu hỏi, và tin thật của người dùng Zenith.
+- **Sửa kèm một câu đáp có hại** (`ChatIntentGate.cs`): ở chế độ Chặn, tin kiểu "em chán sống quá" nhận câu "Học lâu thấy mệt là chuyện bình thường, nghỉ năm phút…" vì có chữ "chán". Nay tin **đã bị chặn** mà có dấu hiệu nguy hiểm tới bản
+  thân thì nhận lời hỏi thăm kèm 115, đường dây Ngày Mai 096 306 1414 và tổng đài 111. Chế độ Bóng (mặc định) không đổi: tin vẫn đi tới AI như trước.
+
+**B. Bộ huấn luyện FSRS riêng cho từng người**
+
+- **Lỗi được sửa (đo trên người thật mới thấy):** 21 tham số học tự do từ vài trăm lần ôn thì học vẹt. Trên 11 người dùng Anki thật, 29 trong 137 lần nhận bộ riêng (21%) làm dự đoán các lần ôn **sau đó** kém đi.
+- **Cách sửa** (`FsrsPrior.cs` mới, `FsrsOptimizer.cs`): cộng vào mục tiêu một khoản phạt khi tham số đi xa mức thường gặp ở 3.852 người dùng Anki khác (trung vị và độ lệch từng tham số, độ mạnh 4). Bốn tham số độ bền
+  ban đầu dò theo thang logarit. Qua được kiểm định thì học lại trên **toàn bộ** lịch sử rồi mới đem dùng. Cổng kiểm định giữ nguyên (0,005 và 1,645 × sai số chuẩn).
+- **Đo:** cấu hình chọn trên 1 người và chốt trước; đo một lần trên 11 người khác (299 đoạn lịch sử). Số dưới là phần log-loss giảm được ở các lần ôn tương lai so với lịch chung.
+
+| Trên 11 người thật không dùng để chọn cấu hình | Trước đợt 60 | Đợt 60 |
+|---|---|---|
+| Trung bình theo người, qua cổng | 0,0014 | **0,0089** (hơn 0,0075; khoảng tin cậy 95% 0,0041 – 0,0109) |
+| Số người được lợi hơn / kém hơn / như cũ | — | 10 / 0 / 1 |
+| Đoạn được nhận bộ riêng | 137/299 | **210/299** |
+| Trong đó làm dự đoán kém đi hơn 0,005 | 29 (21%) | **13 (6%)** |
+| Lần tệ nhất | −0,175 | −0,167 |
+
+- **Mô phỏng (chính mã C#, hạt giống mới):** người quên nhanh, 720 lần ôn: được nhận 100/200 → **155/200**; 240 lần ôn: 19/200 → **66/200**. Người trung bình bị nhận nhầm 45/1.200 → 57/1.200 (4,8%, mức cho phép của
+  kiểm định là 5%), nhưng mỗi lần nhầm chỉ làm log-loss tăng khoảng 0,005 thay vì 0,013 – 0,042.
+- **Tiêu chí đặt trước:** đạt 3/4. Tiêu chí 4 đòi người trung bình bị nhận nhầm ≤ 1/20 trên 20 hạt giống: 720 lần ôn ra 0/20 (đạt), 240 lần ôn ra 4/20 (**không đạt**; bản cũ trên đúng 20 hạt giống đó 3/20). Vì 20 lần quá ít để
+  biết tỉ lệ thật nên đo thêm 1.200 lần, ra 4,8% như trên. Riêng cỡ 30 thẻ × 12 lần là 8% (bản cũ 5,7%).
+- **C# khớp bản cài độc lập** (C + Python) trên 30 đoạn lịch sử thật: cùng quyết định 30/30, tham số lệch tối đa 4e-14.
+- **Job hằng tuần** (`FsrsTrainingJob.cs`): lượt học bị từ chối thì bộ riêng cũ nằm lại vĩnh viễn dù nhật ký ghi "giữ nguyên bộ mặc định". Nay nhật ký nói đúng bộ nào đang dùng, và bộ cũ **kém lịch chung rõ rệt** (cùng hai điều
+  kiện như khi nhận, đảo chiều) thì bị gỡ. Đã thử luật dễ hơn, "hễ kém là gỡ": phát lại 79 đoạn lịch sử của 12 người thì nó làm dự đoán xấu đi ở 9/13 chỗ có khác biệt ⇒ không dùng. Luật đang dùng chỉ kích hoạt 1 lần trong 79 đoạn
+  đó, và lần ấy cũng không có lợi; nó là lưới an toàn cho bộ sai hẳn (mô phỏng: người thường hoặc người nhớ lâu mang nhầm bộ "quên nhanh" bị gỡ 50/57 và 53/54; người thường mang bộ "nhớ lâu", vốn khó phân biệt, chỉ 7/57; bộ đúng bị gỡ oan 1/66).
+- **Phòng thử nghiệm** (`/admin/fsrs-lab`): bảng lịch khi được nhận nay là lịch của bộ **đem dùng** (trước là của bộ ứng viên). Mặc định mở **lần mô phỏng #2**: ở lần #1 người trung bình nay rơi vào số ít lần nhận nhầm. Chọn lại
+  #1 thì trang giải thích đó là nhận nhầm do may rủi.
+- **Khi trình bày:** Quên nhanh (#2) học được 3 → 7 → 13 → 23 → 37 ngày, đáp án 1 → 3 → 7 → 13 → 23, lịch chung 2 → 11 → 46 → 163 → 498. Trung bình (#2) bị từ chối. Con số trong báo cáo (mục 3.5.3) và phần "Khi trình bày" của đợt 53 là của bản trước đợt 60.
+
+**Đã kiểm:** build Release 0 cảnh báo; 2.248 test đơn vị + 208 test tích hợp xanh; `check_all.sh` sạch; không migration.
+**Tệp mới:** `FsrsPrior.cs`, `Dot60Tests.cs`, `HoiQuyDot60Tests.cs`, thư mục `thu-nghiem-1.5/`. **Tệp sửa:** `FsrsOptimizer.cs`, `FsrsLab.cs`, `FsrsTrainingJob.cs`, `ChatIntentGate.cs`, `AdminFsrsLabController.cs`, `Views/AdminFsrsLab/Index.cshtml`, `README.md`, `BAN-GIAO.md`, `DAY-LEN-GITHUB.cmd`.
+
+### 6zd.24 Kiểm tra lần cuối trước khi đẩy đợt 56–59 (23/12)
 
 - **Lỗi đã sửa:** `ModelEvaluation.cs` tính AUC bằng `duong * (duong + 1)` kiểu `int` nên tràn số khi có hơn 46.340 câu đúng, AUC in ra 1,5 (không thể có). Ép `double` trước khi nhân; thêm phép thử 50.000 cặp vào `WeaknessEvidenceTests` (đỏ trên mã cũ).
 - `DAY-LEN-GITHUB.cmd`: lời commit vẫn ghi "Đợt 55" ⇒ viết lại cho đợt 56–59. Phần lệnh giữ nguyên từng byte.
@@ -2951,7 +2991,7 @@ và tới buổi chấm cũng không kịp: cần ≥ 120 lần ôn lại cách 
   mọi bảng quản trị.
 - Lỗi Razor bắt được khi xem trang: "Học được@if" bị hiểu là địa chỉ email và in nguyên văn — đã thêm dấu cách.
 
-**Khi trình bày:**
+**Khi trình bày** (số của đợt 53; từ đợt 60 trang mở sẵn lần mô phỏng #2, xem số mới ở 6zd.25)**:**
 - **Bấm trước mỗi hồ sơ một lần.** Lần đầu máy Render miễn phí mất vài giây (bản Debug trên máy dựng mất ~2 giây); các
   lần sau lấy kết quả đã tính.
 - **Thứ tự gợi ý:**
@@ -3719,6 +3759,7 @@ Sau khi đổi CSS/JS nhớ **Ctrl + Shift + R** một lần (service worker gi�
 | 57 | **Bộ phân loại tin nhắn 1.2.0** (mục 6zd.21): huấn luyện lại bằng câu Việt, Anh, thuật ngữ 13 ngành và câu công khai; thêm lớp ẩn; chặn nhầm câu học tiếng Anh 45,5% → 2,1%, tin thật 5,3% → 2,1%; vẫn chạy bóng |
 | 58 | **Bộ phân loại tin nhắn 1.3.0** (mục 6zd.22): đọc được chữ của các thứ tiếng khác; 151.078 câu huấn luyện; chặn nhầm câu học tiếng nước ngoài 63,6% → 2,0%, câu học tiếng Việt 7,5% → 2,8% trên câu mới; đạt 5/7 tiêu chí đặt trước; vẫn chạy bóng |
 | 59 | **Bộ phân loại tin nhắn 1.4.0** (mục 6zd.23): 214.279 câu huấn luyện; ngưỡng riêng cho chèn lệnh; chặn nhầm câu học tiếng Việt 1,7% → 0,5%, tiếng Anh 4,1% → 1,5%, tiếng nước ngoài 3,3% → 0,4% trên câu mới; đạt cả 7 tiêu chí đặt trước ở lượt 2; vẫn chạy bóng. +4 test đơn vị, +1 test tích hợp. Không migration · kèm sửa AUC tràn số (mục 6zd.24) |
+| 60 | **Thêm dữ liệu cho hai mô hình** (mục 6zd.25): FSRS riêng kéo tham số về mức thường gặp của 3.852 người dùng Anki rồi học lại trên toàn bộ lịch sử, đo trên 11 người thật: lợi ích 0,0014 → 0,0089, nhận nhầm 21% → 6%; job hằng tuần gỡ bộ riêng khi nó kém rõ rệt; bộ lọc 1.5 thử hai lượt đều 6/7 nên giữ 1.4; lời đáp cho tin có dấu hiệu nguy hiểm tới bản thân. +16 test đơn vị, +5 test tích hợp. Không migration |
 | 54.1 | **Rà lỗi đợt 54:** bài thử thách còn lộ ở chuông (kể cả khi bật: thử thách hết hạn thành "quiz chưa làm"; 10 bài thử thách đẩy mất quiz thật), con số đếm Tổng quan/Hồ sơ, ⌘K, bộ chọn Lịch học/Lịch ôn thi/Ngân hàng/Khoá học; chữ XP ở thông báo làm lại và chế độ trình diễn. Một luật chung `DailyChallengeRules.HiddenFromLists`; 9 + 10 test mới (viết đỏ trước). Không migration. Xem 6zd.18 |
 | 32 | **Giao diện Aurora + tối ưu hiệu năng**: nền quầng tĩnh, bề mặt hơi trong, một gradient thương hiệu cho điểm nhấn, thang chữ mới, thẻ nổi bật viền gradient · quầng sáng theo chuột, gợn sóng khi bấm · nền sao canvas → CSS (Tổng quan ~30 → ~40 khung/giây khi CPU chậm 4×), chỉ hoạt cảnh transform/opacity, luồng chính giảm 10–49% (Tổng quan ≈ ngang) · máy chủ nén CSS/JS + cache dài hạn (~460 → ~120 KB lần đầu). Không migration. Chưa có `dotnet build` thật |
 | 18 | **21 lỗi từ ba lượt soi độc lập** — không thêm tính năng. Kế hoạch ôn tập chưa bao giờ chạy đúng · hai màn hình nói hai con số · ô tìm kiếm tài liệu làm mất cả danh sách · mọi lỗi 500 nền báo thành "lỗi kết nối" · 5 nơi vi phạm luật cận trên · lỗi tương phản màu đo được · **4 lỗi do chính đợt 17 tạo ra**, 2 lỗi do chính đợt 18 tạo ra |

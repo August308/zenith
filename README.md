@@ -79,7 +79,7 @@ hết thì nạp qua VNPay sandbox — gói 10.000đ / 20.000đ / 50.000đ) và 
 | Tài liệu | Tải PDF/DOCX/PPTX, xử lý nền có thanh tiến độ thời gian thực, đọc theo trang kèm mục lục, ghi chú theo đoạn, bản tóm lược, sơ đồ tư duy, tổng quan dạng âm thanh |
 | Hỏi đáp có dẫn nguồn | Hỏi trên một tài liệu, mọi tài liệu hoặc cả khoá học; tìm kiếm lai vector + từ khoá, xếp hạng lại; câu trả lời kèm trích dẫn bấm được và kiểm tra bám nguồn |
 | Quiz | Sinh từ tài liệu (trắc nghiệm, đúng/sai, điền khuyết), quiz thích ứng theo năng lực, thi thử có đếm giờ, làm lại câu sai, "vì sao mình sai?", tự báo độ chắc chắn |
-| Thẻ ghi nhớ | Tạo từ tài liệu hoặc đoạn bôi đen, ôn theo FSRS, tham số được huấn luyện lại theo chính người học (chỉ dùng khi chắc chắn tốt hơn lịch chung — kiểm định thống kê); ô "Nhịp quên của bạn" cho người học thấy trạng thái mô hình riêng của mình |
+| Thẻ ghi nhớ | Tạo từ tài liệu hoặc đoạn bôi đen, ôn theo FSRS, tham số được huấn luyện lại theo chính người học, kéo về mức thường gặp khi lịch sử còn ngắn (chỉ dùng khi chắc chắn tốt hơn lịch chung — kiểm định thống kê); ô "Nhịp quên của bạn" cho người học thấy trạng thái mô hình riêng của mình |
 | Phân tích điểm yếu | Mức nắm theo chủ đề, 7 nhóm nguyên nhân yếu, đoán bừa theo kiểm định nhị thức, quên theo FSRS, hiểu nhầm theo phương án sai, dự báo điểm thi, lộ trình chữa điểm yếu |
 | Lịch học | Nhắc lịch, lịch ôn ngược từ ngày thi, kế hoạch học đề xuất |
 | Nhịp học | Chuỗi ngày + bản đồ nhiệt |
@@ -248,8 +248,8 @@ dotnet test                         # toàn bộ
 bash tools/kiem-tra/check_all.sh    # bộ kiểm tĩnh + mô phỏng thuật toán (cần Python 3)
 ```
 
-- **2.232** test đơn vị (`Zenith.Application.Tests`) cho luật nghiệp vụ và thuật toán (IRT, FSRS, phân tích điểm yếu, chấm điểm, ...).
-- **203** test tích hợp (`Zenith.Web.Tests`) chạy cả ứng dụng: phân quyền mọi trang, CSRF mọi POST, IDOR mọi action, mọi POST của
+- **2.248** test đơn vị (`Zenith.Application.Tests`) cho luật nghiệp vụ và thuật toán (IRT, FSRS, phân tích điểm yếu, chấm điểm, ...).
+- **208** test tích hợp (`Zenith.Web.Tests`) chạy cả ứng dụng: phân quyền mọi trang, CSRF mọi POST, IDOR mọi action, mọi POST của
   chủ dữ liệu khi AI sập, kiến trúc, hồi quy từng lỗi đã sửa, tài khoản thử nghiệm.
 - CI (`.github/workflows/ci.yml`) build bản Release, chạy toàn bộ test, dựng image Docker và mở thử các trang trên một SQL Server 2022 trống.
 

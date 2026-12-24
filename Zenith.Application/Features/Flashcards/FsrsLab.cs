@@ -33,6 +33,11 @@ public static class FsrsLab
     public const int ScheduleSteps = 5;
     /// <summary>Hạt giống cho các lần mô phỏng khác nhau — cố định để trang, test và báo cáo ra cùng con số.</summary>
     public static readonly ulong[] Seeds = { 12345, 2026, 777, 31337, 99 };
+    /// <summary>
+    /// 🆕 (đợt 60) Lần mô phỏng mở sẵn trên trang: #2, nơi cả ba hồ sơ cho kết quả THƯỜNG GẶP. Từ khi kéo tham số về người thường, lần #1
+    /// (60 × 12) rơi đúng vào số ít lần nhận nhầm người trung bình; vẫn giữ trong danh sách và trang có giải thích khi gặp.
+    /// </summary>
+    public const int DefaultSeedIndex = 1;
     /// <summary>Mốc ngày để so "còn nhớ bao nhiêu" — một tuần sau lần học đầu.</summary>
     public const int RecallCheckDays = 7;
 
@@ -109,12 +114,15 @@ public static class FsrsLab
         var ketQua = FsrsOptimizer.Optimize(logs);
         var lossDapAn = FsrsOptimizer.Evaluate(logs, dapAn, FsrsOptimizer.SplitPoint(logs)).ValidationLoss;
         dongHo.Stop();
+        // 🔧 (đợt 60) Bảng lịch ghi "đang dùng" khi được nhận ⇒ phải là lịch của bộ ĐEM DÙNG (đã học lại trên toàn bộ lịch sử), không
+        // phải của bộ ứng viên học từ 80%. Bị từ chối thì vẫn cho xem bộ ứng viên.
+        var boHienRa = ketQua.Accepted ? ketQua.Parameters : ketQua.CandidateParameters;
         return new LabResult(profile, cards, reviewsPerCard, seed, logs.Count, ketQua, lossDapAn,
             Schedule(FsrsScheduler.DefaultParameters),
-            ketQua.CandidateParameters is { } uv ? Schedule(uv) : null,
+            boHienRa is null ? null : Schedule(boHienRa),
             Schedule(dapAn),
             RecallAfterFirstGood(FsrsScheduler.DefaultParameters),
-            ketQua.CandidateParameters is { } uv2 ? RecallAfterFirstGood(uv2) : null,
+            boHienRa is null ? null : RecallAfterFirstGood(boHienRa),
             RecallAfterFirstGood(dapAn), dongHo.Elapsed.TotalMilliseconds);
     }
 

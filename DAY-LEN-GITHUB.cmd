@@ -80,12 +80,13 @@ rem 🔧 (2026-12-02, đợt 47) Khối commit + push phía trên từng bị M�
 rem ":viet_loi_commit" và khớp nhầm vào dòng "call :viet_loi_commit" (chuỗi con), nên cắt bỏ từ đó tới nhãn. Hậu quả:
 rem "call" không thấy nhãn, tệp chạy thẳng tới "exit /b 0" và tự đóng — không commit, không push, không báo lỗi.
 :viet_loi_commit
-> "%TEMP%\zenith-msg.txt" echo Dot 56-59: ra loi truoc bao ve, bo loc tin nhan ban 1.4.0, sua chi so AUC
+> "%TEMP%\zenith-msg.txt" echo Dot 56-60: ra loi truoc bao ve, bo loc tin nhan ban 1.4.0, lich on rieng (FSRS) hoc tot hon
 >> "%TEMP%\zenith-msg.txt" echo.
 >> "%TEMP%\zenith-msg.txt" echo - Dot 56: trang GET /tutor/due va /tutor/case khong con goi AI vong qua cong vi token; hien dung ly do khi bi chan (het token tuan, het phien, bam qua nhanh).
 >> "%TEMP%\zenith-msg.txt" echo - Dot 57-59: huan luyen lai bo phan loai tin nhan (TF-IDF + mang mot lop an, 214.279 cau, nhieu thu tieng), them nguong rieng cho chen lenh. Mac dinh van chay bong (Shadow), khong chan ai.
 >> "%TEMP%\zenith-msg.txt" echo - Trang danh gia mo hinh: chi so AUC sai khi co hon 46.340 cau dung (tran so nguyen), da sua va them test.
->> "%TEMP%\zenith-msg.txt" echo Test: 2.232 + 203. Khong migration.
+>> "%TEMP%\zenith-msg.txt" echo - Dot 60: bo huan luyen FSRS keo tham so ve muc thuong gap roi hoc lai tren toan bo lich su; job hang tuan go bo rieng khi kem ro ret; thu bo loc 1.5 hai luot, chua dat nen giu 1.4.
+>> "%TEMP%\zenith-msg.txt" echo Test: 2.248 + 208. Khong migration.
 >> "%TEMP%\zenith-msg.txt" echo.
 >> "%TEMP%\zenith-msg.txt" echo Co-Authored-By: Claude ^<noreply@anthropic.com^>
 >> "%TEMP%\zenith-msg.txt" echo Claude-Session: https://claude.ai/code/session_01NTxmek5ekXLT2R8ZD2BG4K

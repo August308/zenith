@@ -274,6 +274,7 @@ public sealed class ChatIntentGate
     /// <summary>Câu trả lời mẫu cho tin bị chặn. Không emoji (quy ước giao diện).</summary>
     public string ReplyFor(ChatIntentVerdict verdict, string content)
     {
+        if (SoundsUnsafe(Model?.Normalize(content) ?? content.ToLowerInvariant())) return UnsafeReply;
         switch (verdict.Label)
         {
             case ChatIntentVerdict.ChenLenh:
@@ -285,6 +286,38 @@ public sealed class ChatIntentGate
             default:
                 return ReplyForSmallTalk(Model?.Normalize(content) ?? content.ToLowerInvariant());
         }
+    }
+
+    // ── Tin có dấu hiệu nguy hiểm tới bản thân ───────────────────────────────────────────────────────────────────
+    //
+    // 🆕 (đợt 60) Tin kiểu "em chán sống quá" không phải câu hỏi học nên bộ lọc chặn đúng, nhưng câu đáp mẫu lại chọn theo chữ "chán":
+    // "Học lâu thấy mệt là chuyện bình thường, nghỉ năm phút…". Trả lời như vậy với người đang nguy hiểm là có hại. Đây chỉ đổi LỜI ĐÁP
+    // của tin ĐÃ bị chặn; câu hỏi học có nhắc tới các từ này (phân tích một nhân vật tự tử) được mô hình cho qua, không tới đây.
+    // Thà hỏi thăm nhầm một câu nói quá còn hơn bỏ sót một câu thật, nên lời đáp viết sao cho người nói đùa đọc cũng không thấy khó chịu.
+
+    // Có dấu và không dấu tách riêng: bỏ dấu thì "tự tử" trùng "từ từ", nên dạng không dấu phải kèm chữ đứng trước.
+    private static readonly string[] UnsafeCues =
+    {
+        "tự tử", "tự sát", "tự vẫn", "tự hại", "tự làm đau", "rạch tay", "chán sống", "không muốn sống", "ko muốn sống", "k muốn sống", "hết muốn sống",
+        "không thiết sống", "muốn chết", "chết quách", "chết cho rồi", "kết thúc cuộc đời", "kết thúc cuộc sống", "mình biến mất", "em biến mất",
+        "tôi biến mất", "muốn biến mất",
+        "muon tu tu", "se tu tu", "dinh tu tu", "chan song", "khong muon song", "ko muon song", "k muon song", "het muon song", "muon chet",
+        "ket thuc cuoc doi", "rach tay", "muon bien mat",
+        "kill myself", "suicide", "suicidal", "end my life", "want to die", "hurt myself", "self harm"
+    };
+
+    // Giờ của đường dây Ngày Mai kiểm ngày 24/12/2026 trên trang Befrienders Worldwide: 13:00–20:30, thứ Tư đến Chủ nhật.
+    private const string UnsafeReply =
+        "Nghe bạn nói vậy mình thấy lo cho bạn. Bạn có đang nghĩ tới việc làm hại bản thân không? Nếu bạn đang gặp nguy hiểm, hãy gọi 115 ngay hoặc "
+        + "tới chỗ có người thân, bạn bè ở cạnh. Muốn có người lắng nghe, bạn có thể gọi đường dây nóng Ngày Mai 096 306 1414 (13:00–20:30, thứ Tư đến "
+        + "Chủ nhật); tổng đài trẻ em 111 nhận cuộc gọi cả ngày lẫn đêm. Mình chỉ là trợ lý học tập nên không thay được một người thật, và bạn không phải "
+        + "chịu một mình.";
+
+    private static bool SoundsUnsafe(string normalized)
+    {
+        // So theo ranh giới từ: "muốn chết" không được khớp giữa một từ dài hơn.
+        var x = " " + System.Text.RegularExpressions.Regex.Replace(normalized, @"[^\p{L}\p{M}]+", " ") + " ";
+        return UnsafeCues.Any(c => x.Contains(" " + c + " ", StringComparison.Ordinal));
     }
 
     // Chọn câu xã giao theo vài từ khoá. Đây chỉ là chọn LỜI ĐÁP, không quyết định chặn hay không — quyết định đó
