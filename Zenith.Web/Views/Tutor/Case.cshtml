@@ -61,7 +61,10 @@
     </section>
 }
 
-<div class="rc-grid">
+@* 🔧 (2026-12-24, đợt 62) Hai cột độc lập: trái để HỌC (vì sao yếu, bài giảng), phải để LÀM (tự giải thích, kiểm câu mới). Lưới 2 × 2 cũ kéo
+   hàng theo khối cao nhất nên luôn hở một góc. Điện thoại xếp đúng thứ tự ① → ④. *@
+<div class="td-cols is-stack">
+<div>
     @* ── ① Vì sao yếu ── *@
     <section class="td-panel rc-sec" id="buoc-chan-doan">
         <h2 class="td-h2">Vì sao bạn yếu ở đây</h2>
@@ -100,18 +103,14 @@
         <h2 class="td-h2">Giảng lại @(ca.LessonAttempt > 1 ? "(cách " + ca.LessonAttempt + ")" : "")</h2>
         @if (daGiang)
         {
-            <div class="rc-lesson">@ca.LessonText</div>
-        }
-        else
-        {
-            <p class="td-muted-note">Giảng từ tài liệu của bạn, nhắm vào những câu từng sai.</p>
+            <div class="rc-lesson" tabindex="0" role="region" aria-label="Bài giảng lại">@ca.LessonText</div>
         }
         @* 🔧 (2026-12-10, đợt 51) Đã giảng đủ MaxTeachAttempts cách thì thôi hiện "Giảng theo cách khác": máy chủ kẹp ở cách
            cuối, nên bấm thêm chỉ sinh lại đúng kiểu bài giảng đó (tốn một lượt AI) mà tiêu đề vẫn ghi "cách 3" — bấm thử trên
            trình duyệt thấy người học bấm mãi không có gì đổi. Trượt lượt kiểm thì phần giảng được xoá và nút hiện lại. *@
         @if (Model.Stage != RemediationPolicy.Stage.DaVung && daGiang && ca.LessonAttempt >= Zenith.Application.Features.Tutor.TutorPolicy.MaxTeachAttempts)
         {
-            <p class="td-muted-note">Đã giảng đủ @Zenith.Application.Features.Tutor.TutorPolicy.MaxTeachAttempts cách — làm phần kiểm bằng câu mới bên dưới.</p>
+            <p class="td-muted-note">Đã hết cách giảng khác.</p>
         }
         else if (Model.Stage != RemediationPolicy.Stage.DaVung)
         {
@@ -122,6 +121,8 @@
         }
     </section>
 
+</div>
+<div>
     @* ── ③ Tự giải thích ── *@
     @if (Model.NeedsExplanation && Model.Stage != RemediationPolicy.Stage.DaVung)
     {
@@ -139,22 +140,18 @@
                     </div>
                 </div>
             }
-            @if (!daGiang && Model.Grade is null)
-            {
-                <p class="td-muted-note">Đọc phần giảng trước, rồi viết lại ở đây.</p>
-            }
             <form method="post" action="/tutor/case/@ca.Id/explain" class="rc-explain">
                 @Html.AntiForgeryToken()
                 <label for="rc-text" class="u-sr-only">Bài tự giải thích</label>
                 <textarea id="rc-text" name="text" rows="5" maxlength="4000" required minlength="@Zenith.Application.Features.Analysis.Remediation.RemediationService.MinExplanationChars"
-                          placeholder="Giải thích «@ca.Topic» bằng lời của bạn, như đang giảng cho một người bạn: nó là gì, khác gì với thứ dễ nhầm, dùng khi nào…">@nhap</textarea>
+                          placeholder="Giải thích «@ca.Topic» bằng lời của bạn">@nhap</textarea>
                 <button type="submit" class="btn btn-secondary">@(Model.Grade is null ? "Nộp để AI chấm" : "Viết lại và chấm lại")</button>
             </form>
         </section>
     }
 
     @* ── ④ Kiểm bằng câu mới ── *@
-    <section class="td-panel rc-sec rc-sec-wide" id="buoc-kiem">
+    <section class="td-panel rc-sec" id="buoc-kiem">
         <h2 class="td-h2">@(lanDau ? "Kiểm bằng câu mới" : $"Kiểm lại lần {ca.CheckRound + 1}/3")</h2>
         @if (Model.Stage == RemediationPolicy.Stage.DaVung)
         {
@@ -189,35 +186,36 @@
         }
         else if (!lanDau && !Model.Due)
         {
-            <p>Lần kiểm lại tiếp theo: <b>@Ngay(ca.NextCheckAt)</b>. Kiểm 3 câu mới.</p>
+            <p>Lần kiểm tiếp theo: <b>@Ngay(ca.NextCheckAt)</b></p>
         }
         else if (!Model.HasPool)
         {
-            <p class="td-muted-note">Chưa có kho câu hỏi mới cho chủ đề này.</p>
+            <p class="td-muted-note">Chưa có câu mới cho chủ đề này.</p>
             <form method="post" action="/tutor/case/@ca.Id/pool">
                 @Html.AntiForgeryToken()
-                <button type="submit" class="btn btn-secondary">Sinh kho câu</button>
+                <button type="submit" class="btn btn-secondary">Soạn câu mới</button>
             </form>
         }
         else if (lanDau && !daGiang)
         {
-            <p class="td-muted-note">Nghe giảng trước, rồi mới kiểm.</p>
+            <span class="td-chip">@Icon.Show("lock", "icon-sm") Mở sau bài giảng</span>
         }
         else if (Model.ExplanationBlocks)
         {
-            <p class="td-muted-note">Tự giải thích đạt từ @RemediationPolicy.ExplanationPassScore điểm để mở phần này.</p>
+            <span class="td-chip">@Icon.Show("lock", "icon-sm") Mở khi tự giải thích đạt @RemediationPolicy.ExplanationPassScore điểm</span>
         }
         else
         {
             <p>@(lanDau
-                ? $"{RemediationPolicy.InitialCheckSize} câu bạn CHƯA từng gặp, nhiều dạng, có câu vận dụng. Cần đúng ≥ {RemediationPolicy.InitialPassCorrect}."
-                : $"{RemediationPolicy.DelayedCheckSize} câu mới. Cần đúng ≥ {RemediationPolicy.DelayedPassCorrect}.")</p>
+                ? $"{RemediationPolicy.InitialCheckSize} câu mới, đạt khi đúng từ {RemediationPolicy.InitialPassCorrect} câu."
+                : $"{RemediationPolicy.DelayedCheckSize} câu mới, đạt khi đúng từ {RemediationPolicy.DelayedPassCorrect} câu.")</p>
             <form method="post" action="/tutor/case/@ca.Id/start">
                 @Html.AntiForgeryToken()
                 <button type="submit" class="btn btn-primary">Bắt đầu kiểm</button>
             </form>
         }
     </section>
+</div>
 </div>
 
 @if (dangKiem)

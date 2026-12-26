@@ -12,7 +12,7 @@
     <p>@Model.Message</p>
     @if (Model.Simulated)
     {
-        <p class="td-muted-note">Đây là thanh toán MÔ PHỎNG — không có tiền thật nào được chuyển.</p>
+        <p class="td-muted-note">Thanh toán MÔ PHỎNG, không có tiền thật nào được chuyển.</p>
     }
     @if (o != null)
     {
@@ -24,7 +24,7 @@
         </dl>
     }
     <div class="tk-result-act">
-        <a class="btn btn-primary btn-sm" href="/token">@Icon.Show("arrow-right") Về trang Token của bạn</a>
+        <a class="btn btn-primary btn-sm" href="/token">@Icon.Show("arrow-right") Về trang Token</a>
         <a class="btn btn-secondary btn-sm" href="/chat">@Icon.Show("chat") Hỏi tài liệu</a>
     </div>
 </section>

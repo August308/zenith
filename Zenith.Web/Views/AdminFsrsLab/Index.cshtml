@@ -2,13 +2,13 @@
 @using Zenith.Application.Features.Flashcards
 @{
     ViewData["Title"] = "Cá nhân hoá FSRS";
-    var inv = System.Globalization.CultureInfo.InvariantCulture;
-    string Pct(double v) => (v * 100).ToString("0", inv) + "%";
-    string F4(double v) => double.IsFinite(v) ? v.ToString("0.0000", inv) : "—";
+    var so = System.Globalization.CultureInfo.GetCultureInfo("vi-VN");   // 🔧 (đợt 62) số hiện cho người đọc: dấu phẩy thập phân, như mọi trang khác
+    string Pct(double v) => (v * 100).ToString("0", so) + "%";
+    string F4(double v) => double.IsFinite(v) ? v.ToString("0.0000", so) : "—";
     // Khoảng ôn dài vài trăm ngày đọc thành tháng/năm cho dễ hình dung; dưới 60 ngày giữ nguyên số ngày.
     string Khoang(int d) => d < 60 ? d + " ngày"
-        : d < 365 ? (d / 30.0).ToString("0", inv) + " tháng"
-        : (d / 365.0).ToString("0.#", inv) + " năm";
+        : d < 365 ? (d / 30.0).ToString("0", so) + " tháng"
+        : (d / 365.0).ToString("0.#", so) + " năm";
     var r = Model.Real;
     var lab = Model.Lab;
     var hoSo = new[] { FsrsLab.LearnerProfile.QuenNhanh, FsrsLab.LearnerProfile.TrungBinh, FsrsLab.LearnerProfile.NhoLau };
@@ -23,18 +23,26 @@
     </div>
 </div>
 
-<section class="td-panel u-mb-md" aria-labelledby="fl-real">
-    <h2 class="td-h2" id="fl-real">@Icon.Show("users") Trên dữ liệu thật</h2>
-    <div class="td-kpis">
-        <div class="td-kpi"><b>@r.Personalized</b><small>người đang dùng lịch riêng</small></div>
-        <div class="td-kpi"><b>@r.Eligible</b><small>người đủ ≥ @r.Threshold lần ôn để được thử</small></div>
-        <div class="td-kpi"><b>@r.MaxReviews</b><small>lần ôn của người ôn nhiều nhất</small></div>
-    </div>
-</section>
+@* 🔧 (2026-12-24, đợt 62) August: bỏ hết chữ chú thích và thông số ở trang này. Số liệu thật là hàng ba con số; cách làm nằm trong nút "?". *@
+<div class="td-kpis" role="group" aria-label="Trên dữ liệu thật">
+    <div class="td-kpi"><b>@r.Personalized</b><small>đang dùng lịch riêng</small></div>
+    <div class="td-kpi"><b>@r.Eligible</b><small>đủ @r.Threshold lần ôn</small></div>
+    <div class="td-kpi"><b>@r.MaxReviews</b><small>lần ôn nhiều nhất</small></div>
+</div>
 
-<section class="td-panel u-mb-md" aria-labelledby="fl-lab">
+<section class="td-panel" aria-labelledby="fl-lab">
     <h2 class="td-h2" id="fl-lab">@Icon.Show("flask") Phòng thử nghiệm <span class="td-state is-warn">Mô phỏng</span>
-        @Hint.Tip("Người học giả có mô hình trí nhớ ĐÃ BIẾT (đáp án). Hệ thống sinh lịch sử ôn của họ, rồi chạy đúng bộ huấn luyện thật như job Chủ nhật — bộ huấn luyện không được thấy đáp án. Không ghi gì vào cơ sở dữ liệu.", "phòng thử nghiệm")</h2>
+        @Hint.Tip("Người học giả có trí nhớ ĐÃ BIẾT (dòng Đáp án). Hệ thống sinh lịch sử ôn của họ rồi chạy đúng bộ huấn luyện thật, không cho nó thấy đáp án. Lịch riêng được nhận khi sai số trên 20% lịch sử mới nhất giảm chắc chắn về thống kê. Không ghi gì vào cơ sở dữ liệu.", "phòng thử nghiệm")
+        @if (lab is { } l0)
+        {
+            @if (l0.Result.Accepted) { <span class="td-state is-ok">Nhận lịch riêng</span> } else { <span class="td-state is-warn">Giữ lịch chung</span> }
+            @if (l0.Result.Accepted && l0.Profile == FsrsLab.LearnerProfile.TrungBinh)
+            {
+                // Số đo của đợt 60: 4 cỡ dữ liệu × 300 lần mô phỏng, xem BAN-GIAO.md 6zd.25.
+                @Hint.Tip("Người này đúng bằng trung bình nên đây là một lần nhận nhầm do may rủi: 57 trong 1.200 lần mô phỏng (4,8%), khớp mức sai cho phép 5%.", "nhận nhầm")
+            }
+        }
+    </h2>
     <form method="get" action="/admin/fsrs-lab" class="td-inline-form">
         <label class="td-field"><span>Số thẻ</span>
             <select name="the" class="td-input">
@@ -58,60 +66,26 @@
         }
     </form>
 
-    @if (lab == null)
-    {
-        <p class="u-muted">Chọn một kiểu người học để chạy.</p>
-    }
-    else
+    @if (lab != null)
     {
         var kq = lab.Result;
-        var gain = kq.BaselineValidationLoss - kq.TrainedValidationLoss;
-        <p class="u-mt-sm"><b>@FsrsLab.ProfileName(lab.Profile):</b> @FsrsLab.ProfileDescription(lab.Profile)</p>
-        <p class="u-mt-sm">
-            @if (kq.Accepted) { <span class="td-state is-ok">Nhận bộ riêng</span> }
-            else { <span class="td-state is-warn">Từ chối — giữ lịch chung</span> }
-            @kq.Reason
-        </p>
-        @if (kq.Accepted && lab.Profile == FsrsLab.LearnerProfile.TrungBinh)
+        if (lab.CandidateSchedule == null)
         {
-            // Số đo của đợt 60: 4 cỡ dữ liệu × 300 lần mô phỏng, xem BAN-GIAO.md 6zd.25.
-            <p class="td-muted-note">Người này đúng bằng trung bình, nên đây là một lần nhận nhầm do may rủi: 57 trong 1.200 lần mô phỏng (4,8%), khớp mức sai cho phép 5% của phép kiểm định. Mỗi lần như vậy làm log-loss tăng khoảng 0,005.</p>
+            @* Chưa đủ dữ liệu để học ⇒ không có lịch nào để so: chỉ nói lý do. *@
+            <p class="u-mt-sm">@kq.Reason</p>
         }
-
-        @if (lab.CandidateSchedule != null)
+        else
         {
-            <h3 class="td-eval-sub">Lịch ôn một thẻ mới khi bấm "Tốt" mỗi lần</h3>
-            <div class="td-table-wrap">
+            <div class="td-table-wrap u-mt-sm" tabindex="0" role="region" aria-label="Lịch hẹn của ba bộ tham số">
                 <table class="td-table">
-                    <thead><tr><th scope="col">Bộ tham số</th>@for (var i = 1; i <= FsrsLab.ScheduleSteps; i++) { <th scope="col" class="td-right-col">Sau lần @i</th> }<th scope="col" class="td-right-col">Còn nhớ sau @FsrsLab.RecallCheckDays ngày</th></tr></thead>
+                    <thead><tr><th scope="col">Lịch hẹn một thẻ mới</th>@for (var i = 1; i <= FsrsLab.ScheduleSteps; i++) { <th scope="col" class="td-right-col">Lần @i</th> }<th scope="col" class="td-right-col">Nhớ sau @FsrsLab.RecallCheckDays ngày</th><th scope="col" class="td-right-col">Sai số ↓</th></tr></thead>
                     <tbody>
-                        <tr><th scope="row">Chung (cộng đồng) @if (!kq.Accepted) { <span class="td-muted-note">· đang dùng</span> }</th>@foreach (var d in lab.CommunitySchedule) { <td class="td-num">@Khoang(d)</td> }<td class="td-num">@Pct(lab.CommunityRecall)</td></tr>
-                        <tr><th scope="row">Học được @if (kq.Accepted) { <span class="td-muted-note">· đang dùng</span> } else { <span class="td-muted-note">· bị từ chối</span> }</th>@foreach (var d in lab.CandidateSchedule) { <td class="td-num">@Khoang(d)</td> }<td class="td-num">@(lab.CandidateRecall is { } cr ? Pct(cr) : "—")</td></tr>
-                        <tr><th scope="row">Đáp án <span class="td-muted-note">· của mô phỏng</span></th>@foreach (var d in lab.TrueSchedule) { <td class="td-num">@Khoang(d)</td> }<td class="td-num">@Pct(lab.TrueRecall)</td></tr>
+                        <tr class="@(kq.Accepted ? "" : "is-on")"><th scope="row">Lịch chung</th>@foreach (var d in lab.CommunitySchedule) { <td class="td-num">@Khoang(d)</td> }<td class="td-num">@Pct(lab.CommunityRecall)</td><td class="td-num">@F4(kq.BaselineValidationLoss)</td></tr>
+                        <tr class="@(kq.Accepted ? "is-on" : "")"><th scope="row">Lịch riêng</th>@foreach (var d in lab.CandidateSchedule) { <td class="td-num">@Khoang(d)</td> }<td class="td-num">@(lab.CandidateRecall is { } cr ? Pct(cr) : "—")</td><td class="td-num">@F4(kq.TrainedValidationLoss)</td></tr>
+                        <tr><th scope="row">Đáp án</th>@foreach (var d in lab.TrueSchedule) { <td class="td-num">@Khoang(d)</td> }<td class="td-num">@Pct(lab.TrueRecall)</td><td class="td-num">@F4(lab.TrueValidationLoss)</td></tr>
                     </tbody>
                 </table>
             </div>
         }
-
-        <h3 class="td-eval-sub">Sai số dự đoán trên 20% lịch sử mới nhất</h3>
-        <div class="td-table-wrap">
-            <table class="td-table">
-                <thead><tr><th scope="col">Bộ tham số</th><th scope="col" class="td-right-col">Log-loss ↓</th></tr></thead>
-                <tbody>
-                    <tr><th scope="row">Chung (cộng đồng)</th><td class="td-num">@F4(kq.BaselineValidationLoss)</td></tr>
-                    <tr><th scope="row">Học được</th><td class="td-num">@F4(kq.TrainedValidationLoss)</td></tr>
-                    <tr><th scope="row">Đáp án</th><td class="td-num">@F4(lab.TrueValidationLoss)</td></tr>
-                </tbody>
-            </table>
-        </div>
-        <details class="td-fold u-mt-sm">
-        <summary>@Icon.Show("chevron-down") Chi tiết phép thử</summary>
-        <p class="td-muted-note">
-            @lab.Reviews lần ôn mô phỏng (@lab.Cards thẻ × @lab.ReviewsPerCard lần, lần mô phỏng #@(Model.SeedIndex + 1)) ·
-            @kq.TrainPredictions dự đoán để học / @kq.ValidationPredictions để kiểm ·
-            log-loss giảm @F4(gain), sai số chuẩn @F4(kq.GainStandardError) — nhận khi giảm ≥ @FsrsOptimizer.MinValidationGain.ToString("0.000", inv) và lớn hơn @FsrsOptimizer.SignificanceZ.ToString("0.000", inv) × sai số ·
-            tính trong @lab.ElapsedMs.ToString("0", inv) ms.
-        </p>
-        </details>
     }
 </section>

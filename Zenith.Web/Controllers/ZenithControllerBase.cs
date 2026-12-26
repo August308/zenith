@@ -78,6 +78,18 @@ public abstract class ZenithControllerBase : Controller
                 context.Result = RedirectToAction("Login", "Auth");
                 return;
             }
+            // 🆕 (2026-12-24, đợt 63) Phiên đã đăng xuất, hoặc mật khẩu đã đổi sau khi mã này được phát ⇒ mã không còn giá trị dù
+            // chữ ký vẫn đúng và chưa hết hạn. Dùng dòng Users vừa nạp ở trên nên không tốn thêm truy vấn — xem LoginSession.
+            if (user != null && !HttpContext.PhienConHieuLuc(user))
+            {
+                if (laGoiNen) { context.Result = Unauthorized(); return; }      // JavaScript nhận 401 và tự đưa về trang đăng nhập
+                Zenith.Web.Helpers.AuthCookies.Clear(Response);
+                context.Result = RedirectToAction("Login", "Auth", new
+                {
+                    returnUrl = HttpMethods.IsGet(Request.Method) ? Request.Path + Request.QueryString.ToString() : null
+                });
+                return;
+            }
             // 🆕 (2026-09-11, đợt 10) Cờ cho _Layout hiện mục "Quản trị". Đọc từ CƠ SỞ DỮ LIỆU mỗi
             // request chứ không từ claim trong JWT: thu quyền Admin có hiệu lực ngay, không phải
             // chờ token cũ (còn mang claim Admin) hết hạn.
@@ -159,6 +171,13 @@ public abstract class ZenithControllerBase : Controller
             ViewBag.PendingAlert = maCanhBao is Guid maCb
                 ? await Uow.StudentAlerts.FirstOrDefaultAsync(a => a.Id == maCb)
                 : null;
+
+            // 🔧 (2026-12-24, đợt 63) Action PHẢI chạy trong khối này, không được để dành cho lệnh next() chung ở cuối hàm:
+            // _nguoiTraToken khai báo bằng `using var` nên bị giải phóng ngay khi ra khỏi khối ⇒ mọi biểu mẫu thường (tạo quiz,
+            // tạo thẻ, luyện chủ đề yếu, vòng chữa, tải tài liệu…) chạy khi KHÔNG còn người trả, và ví không bị trừ đồng nào.
+            // Chỉ lời gọi nền (chat, gia sư) đúng, vì nhánh laGoiNen phía trên gọi next() ngay trong khối.
+            await next();
+            return;
         }
         else
         {

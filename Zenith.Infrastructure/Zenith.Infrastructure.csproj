@@ -39,4 +39,13 @@
     <PackageReference Include="Serilog.Sinks.File" Version="6.0.0" />
     <PackageReference Include="Serilog.Sinks.Console" Version="6.0.0" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- 🆕 (2026-12-24, đợt 63) Ba gói KHÔNG dùng trực tiếp: EF Core SqlServer 8.0.10 kéo về qua Microsoft.Data.SqlClient ở bản có cảnh
+         báo bảo mật (GHSA-wvxc-855f-jvrv, GHSA-x674-v45j-fwxw, GHSA-447r-wph3-92pm). Ghim bản đã vá gần nhất cùng dòng thay vì nâng cả
+         EF Core / SqlClient, để không đổi cách làm việc với CSDL. Khi nâng EF Core mà bản kéo theo đã mới hơn thì bỏ ba dòng này.
+         Kiểm lại: dotnet list package vulnerable include-transitive (thêm hai gạch trước hai tuỳ chọn), mong đợi không còn gói nào. -->
+    <PackageReference Include="Azure.Identity" Version="1.11.4" />
+    <PackageReference Include="Microsoft.Identity.Client" Version="4.61.3" />
+    <PackageReference Include="System.Formats.Asn1" Version="8.0.2" />
+  </ItemGroup>
 </Project>

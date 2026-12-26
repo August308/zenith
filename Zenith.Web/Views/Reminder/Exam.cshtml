@@ -33,15 +33,15 @@
    bằng cách dán lại đường dẫn, và bấm F5 không được tạo ra lời nhắc nào. *@
 <form class="td-panel td-exam-form" method="get" asp-controller="Reminder" asp-action="Exam">
     <div class="td-field">
-        <label for="examDate">Ngày thi</label>
-        <input type="date" id="examDate" name="examDate" required
+        <label for="examDate" class="form-label">Ngày thi</label>
+        <input type="date" id="examDate" name="examDate" class="td-input" required
                value="@(Model.ExamDate?.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture))"
                min="@homNay.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)" />
     </div>
 
     <div class="td-field">
-        <label for="quizId">Đề luyện (không bắt buộc)</label>
-        <select id="quizId" name="quizId">
+        <label for="quizId" class="form-label">Đề luyện (không bắt buộc)</label>
+        <select id="quizId" name="quizId" class="td-input">
             <option value="">— Trang quiz chung —</option>
             @foreach (var q in Model.Quizzes)
             {

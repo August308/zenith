@@ -23,7 +23,7 @@
     </div>
 }
 
-<div class="grid-2 ai-start">
+<div class="td-cols">
 
     <!-- ── Cột trái: form chỉnh sửa ─────────────────────── -->
     <div class="card">
@@ -53,10 +53,9 @@
                            vẫn gửi cùng form); nhãn <label for> đóng vai nút, dòng bên cạnh hiện tên tệp vừa chọn (script cuối trang). *@
                         <input type="file" name="avatar" id="avatar-input" accept="image/png,image/jpeg,image/webp,image/gif" class="u-sr-only" />
                         <div class="d-flex ai-center g-8 u-wrap">
-                            <label for="avatar-input" class="btn btn-secondary btn-sm">@Icon.Show("upload", "icon-sm") Chọn ảnh mới</label>
-                            <span class="form-hint u-break" id="avatar-file-name">Chưa chọn ảnh mới</span>
+                            <label for="avatar-input" class="btn btn-secondary btn-sm" title="JPG, PNG, WEBP hoặc GIF, tối đa 5MB">@Icon.Show("upload", "icon-sm") Chọn ảnh mới</label>
+                            <span class="form-hint u-break" id="avatar-file-name"></span>
                         </div>
-                        <div class="form-hint mt-6">JPG, PNG, WEBP hoặc GIF · tối đa 5MB</div>
                     </div>
                 </div>
             </div>
@@ -73,12 +72,11 @@
             <div class="form-group">
                 @* 🔧 (2026-11-23, đợt 43) for/id + aria-describedby: ô khoá vẫn phải đọc được tên và lý do khoá. *@
                 <label class="form-label" for="profile-email">Email</label>
-                <input type="email" id="profile-email" value="@Model.Email" class="form-input op-65 cur-no" disabled aria-describedby="profile-email-hint"
+                <input type="email" id="profile-email" value="@Model.Email" class="form-input op-65 cur-no" disabled title="Email dùng để đăng nhập nên không đổi được"
                        />
-                <div class="form-hint" id="profile-email-hint">Email dùng để đăng nhập nên không đổi được.</div>
             </div>
 
-            <button type="submit" class="btn btn-primary w-full jc-center p-12">
+            <button type="submit" class="btn btn-primary">
                 @Icon.Show("check") Lưu thay đổi
             </button>
         </form>
@@ -139,7 +137,7 @@
             <h3 class="section-title">@Icon.Show("clock") Tài khoản</h3>
             @* 🔧 (2026-10-29, đợt 33) Bỏ ToLocalTime(): nó đổi theo múi giờ CỦA MÁY CHỦ — máy Windows ở Việt Nam thì đúng,
                máy chủ Render chạy giờ UTC thì lệch 7 tiếng. VietnamTime.FromUtc cho cùng một kết quả trên mọi máy. *@
-            <div class="d-flex fd-col g-10 fs-13">
+            <div class="d-flex fd-col g-16 fs-18">
                 <div class="d-flex jc-between g-12">
                     <span class="u-muted">Tham gia từ</span>
                     <strong>@(Zenith.Application.Common.VietnamTime.FromUtc(Model.CreatedAt).ToString("dd/MM/yyyy"))</strong>

@@ -1181,6 +1181,12 @@ def main():
     from mau_14 import sinh_14
     r14, tn = random.Random(HAT_GIONG + 15), doc_thuat_ngu()
     dong += sinh_14(r14, bien_the, bien_the_anh, bien_the_ngoai, bo_dau, lambda: dien12(r14.choice(TRON), r14, tn))
+    from mau_15 import sinh_15
+    dong += sinh_15(random.Random(HAT_GIONG + 16), bien_the, bien_the_anh)
+    from mau_15b import sinh_15b
+    dong += sinh_15b(random.Random(HAT_GIONG + 17), bien_the)
+    from mau_16 import sinh_16
+    dong += sinh_16(random.Random(HAT_GIONG + 18), bien_the)
     co_tu = (THU_MUC / "du-lieu" / "cong-khai-tu.csv").exists()
     if co_tu:
         cau_tu = sinh_tu(random.Random(HAT_GIONG + 14))
@@ -1204,7 +1210,9 @@ def main():
     for ten, chi_mau_moi in (("that-claude-kiem-tra.csv", False), ("tay_niem_phong.csv", True), ("cong-khai-kiem-tra.csv", True),
                              ("that-claude-kiem-tra-2.csv", True), ("tay_niem_phong_2.csv", True), ("cong-khai-kiem-tra-2.csv", True),
                              ("tay_niem_phong_3.csv", True), ("cong-khai-kiem-tra-3.csv", True),
-                             ("tay_niem_phong_4.csv", True), ("cong-khai-kiem-tra-4.csv", True), ("tay_niem_phong_5.csv", True), ("cong-khai-kiem-tra-5.csv", True)):
+                             ("tay_niem_phong_4.csv", True), ("cong-khai-kiem-tra-4.csv", True), ("tay_niem_phong_5.csv", True), ("cong-khai-kiem-tra-5.csv", True),
+                             ("tay_niem_phong_6.csv", True), ("cong-khai-kiem-tra-6.csv", True),
+                             ("tay_niem_phong_7.csv", True), ("cong-khai-kiem-tra-7.csv", True), ("tay_niem_phong_8.csv", True), ("cong-khai-kiem-tra-8.csv", True)):
         kiem_tra = THU_MUC / "du-lieu" / ten
         if not kiem_tra.exists():
             continue

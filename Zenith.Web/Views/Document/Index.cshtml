@@ -155,7 +155,7 @@ else
                     <b>Kéo thả tệp vào đây</b>
                     <small>hoặc bấm để chọn · PDF, DOCX, PPTX · tối đa 20MB</small>
                 </div>
-                <input class="d-none" type="file" id="file-input" name="File" aria-label="Chọn tệp tài liệu" accept=".pdf,.docx,.pptx" data-act-change="handleFileSelect" required />
+                <input class="d-none" type="file" id="file-input" name="File" aria-label="Chọn tệp tài liệu" accept=".pdf,.docx,.pptx" data-max-bytes="@Zenith.Application.Features.Documents.Commands.UploadDocumentCommandHandler.MaxFileBytes" data-act-change="handleFileSelect" required />
                 <div id="file-preview" class="file-preview d-none">
                     <span id="file-icon">@Icon.Show("doc")</span>
                     <span class="file-preview-name" id="file-name"></span>
@@ -224,9 +224,17 @@ function handleFileSelect(input) {
     if (input.files[0]) setFilePreview(input.files[0]);
 }
 function setFilePreview(file) {
+    const oTep = document.getElementById('file-input');
+    // 🆕 (2026-12-24, đợt 63) Kiểm dung lượng NGAY khi chọn: tệp quá lớn mà vẫn gửi thì người dùng chờ tải xong mới biết hỏng.
+    if (file.size > Number(oTep.dataset.maxBytes)) {
+        oTep.value = '';
+        document.getElementById('file-preview').classList.add('d-none');
+        showToast(`Tệp ${(file.size/1024/1024).toFixed(1)} MB vượt giới hạn 20 MB. Hãy giảm dung lượng hoặc tách tệp.`, 'error', 7000);
+        return;
+    }
     const dt = new DataTransfer();
     dt.items.add(file);
-    document.getElementById('file-input').files = dt.files;
+    oTep.files = dt.files;
 
     // 🔧 (2026-11-04, đợt 36) Không đổi biểu tượng theo đuôi tệp nữa (trước là ba emoji sách màu): #file-icon giữ icon
     // tài liệu nét mảnh, gán textContent ở đây sẽ xoá mất thẻ <svg> bên trong. Đuôi tệp vẫn đọc được trong #file-name.

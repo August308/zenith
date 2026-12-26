@@ -15,7 +15,7 @@
         <h1 class="td-h1">Hộp thư hỗ trợ &amp; góp ý
             @Hint.Tip("Thư chưa đọc đứng đầu. Mặc định ẩn thư đã xong — chọn bộ lọc “Đã xong” để xem lại.", "hộp thư")</h1>
     </div>
-    <form method="get" class="td-filter">
+    <form method="get" class="td-search-inline">
         <select name="kind" class="td-input" aria-label="Loại" data-act-change="submitForm">
             <option value="">Mọi loại</option>
             @if (kind == 0) { <option value="0" selected>Hỗ trợ</option> } else { <option value="0">Hỗ trợ</option> }

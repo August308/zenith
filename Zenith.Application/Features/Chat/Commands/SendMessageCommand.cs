@@ -158,6 +158,12 @@ public class SendMessageCommandHandler
                     _logger.LogWarning(ex, "SendMessage: mô hình sinh văn bản lỗi — trả thông báo thay vì 500");
                     return Result<ChatMessageDto>.Failure(ThongBaoAi.KhongGoiDuoc("trả lời"), 503);
                 }
+                // 🔧 (2026-12-24, đợt 63) AI trả về rỗng: báo lỗi, không lưu và không đệm — trước đây thành bong bóng trống kèm nguồn.
+                if (string.IsNullOrWhiteSpace(answer))
+                {
+                    _logger.LogWarning("SendMessage: AI trả về rỗng");
+                    return Result<ChatMessageDto>.Failure(ThongBaoAi.KhongGoiDuoc("trả lời"), 503);
+                }
             }
 
             // 🔧 (2026-09-01, đợt 2) Lưu KÈM documentId theo dạng "{documentId}:{chunkIndex}"

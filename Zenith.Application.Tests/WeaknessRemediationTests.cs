@@ -161,7 +161,7 @@ public class WeaknessRemediationTests
     {
         var r = new[] { R(1, QuestionType.MultipleChoice, 1, true), R(2, QuestionType.TrueFalse, 2, true), R(3, QuestionType.FillInBlank, 3, true),
                         R(4, QuestionType.MultipleChoice, 2, true), R(5, QuestionType.MultipleChoice, 1, false) };
-        var o = AfterInitialCheck(r, T0, poolHasLevel3: true, poolHasTwoTypes: true);
+        var o = AfterInitialCheck(r, T0, askedLevel3: true, askedTwoTypes: true);
         Assert.True(o.Passed);
         Assert.Equal(Stage.DatTam, o.Stage);
         Assert.Equal(T0.AddDays(1), o.NextCheckAt);
@@ -187,7 +187,7 @@ public class WeaknessRemediationTests
                         R(4, QuestionType.MultipleChoice, 2, true), R(5, QuestionType.TrueFalse, 1, false) };
         Assert.False(AfterInitialCheck(r, T0, true, true).Passed);
         // Kho chỉ có một dạng thì không đòi hai dạng (tiêu chí không thể đạt thì không được đặt ra).
-        Assert.True(AfterInitialCheck(r, T0, true, poolHasTwoTypes: false).Passed);
+        Assert.True(AfterInitialCheck(r, T0, true, askedTwoTypes: false).Passed);
     }
 
     [Fact]

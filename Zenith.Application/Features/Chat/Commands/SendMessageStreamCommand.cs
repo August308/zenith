@@ -190,7 +190,9 @@ public class SendMessageStreamCommandHandler
         // CheckAsync không bao giờ ném (xem GroundednessChecker): trả null nghĩa là "không
         // kiểm được", và cột để null đúng bằng ý nghĩa đó. Câu trả lời vẫn được lưu và hiển
         // thị bình thường dù dịch vụ xếp hạng lại có sập.
-        var groundedness = await _grounding.CheckAsync(fullAnswer, prep.RetrievedContents, ct);
+        // 🔧 (2026-12-24, đợt 63) Câu trả lời bị ngắt giữa chừng thì KHÔNG kiểm: nhãn xanh "1/1 ý được tìm thấy trong tài liệu"
+        // trên nửa câu khiến người học tin đó là câu hoàn chỉnh đã được xác nhận.
+        var groundedness = prep.AnswerIncomplete ? null : await _grounding.CheckAsync(fullAnswer, prep.RetrievedContents, ct);
 
         var assistantMessage = new ChatMessage
         {
@@ -306,6 +308,8 @@ public class SendMessageStreamCommandHandler
                         hong = true;
                         break;
                     }
+                    // 🔧 (đợt 63) Mẩu đầu toàn khoảng trắng thì bỏ: gửi đi là trình duyệt vẽ ra một bong bóng trống.
+                    if (answer.Length == 0 && string.IsNullOrWhiteSpace(manh)) continue;
                     if (!daGhiChuDau)
                     {
                         daGhiChuDau = true;
@@ -316,8 +320,22 @@ public class SendMessageStreamCommandHandler
                 }
             }
 
+            // 🔧 (2026-12-24, đợt 63) Mô hình chạy xong mà không viết chữ nào cũng là hỏng: bản cũ lưu một câu trả lời rỗng, đưa
+            // vào bộ nhớ đệm và hiện bong bóng trống kèm nguồn. Báo lỗi trước chữ đầu tiên ⇒ client tự thử lại qua /chat/send.
+            if (!hong && answer.Length == 0)
+            {
+                _logger.LogWarning("Chat stream: AI trả về rỗng");
+                yield return new { type = "error", message = ThongBaoAi.KhongGoiDuoc("trả lời") };
+                yield break;
+            }
             if (hong)
             {
+                // Ghi thẳng vào câu trả lời (cả bản đang hiện lẫn bản được lưu) để mở lại trang vẫn biết đây là câu cụt.
+                if (answer.Length > 0)
+                {
+                    answer.Append(ChatRules.GhiChuBiNgat);
+                    yield return new { type = "delta", text = ChatRules.GhiChuBiNgat };
+                }
                 yield return new { type = "error", message = "Mất kết nối tới AI khi đang trả lời" };
                 // Hỏng mà chưa có chữ nào ⇒ không lưu gì, để client lùi về đường không streaming.
                 if (answer.Length == 0) yield break;

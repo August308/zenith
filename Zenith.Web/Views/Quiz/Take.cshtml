@@ -144,18 +144,11 @@
            HIỂU NHẦM (cần chữa khác hẳn "chưa học"). Bấm lại nút đang chọn để bỏ chọn. Lưu ở sessionStorage cùng chỗ với
            đáp án và thời gian từng câu, gửi lên lúc nộp (ConfidenceJson). *@
         <div class="conf-row" role="group" aria-labelledby="conf-label-@Model.Question.Id">
-            <span class="conf-label" id="conf-label-@Model.Question.Id">Bạn chắc chắn đến đâu? <span class="conf-optional">Không bắt buộc</span></span>
+            <span class="conf-label" id="conf-label-@Model.Question.Id">Bạn chắc chắn đến đâu?</span>
             <button type="button" class="conf-btn" data-conf="1" aria-pressed="false">@Icon.Show("check") Chắc chắn</button>
             <button type="button" class="conf-btn" data-conf="0" aria-pressed="false">@Icon.Show("help") Còn phân vân</button>
         </div>
 
-        <div class="kbd-hint">
-            @if (Model.Question.Type != Zenith.Domain.Enums.QuestionType.FillInBlank)
-            {
-                <span><kbd>1</kbd>-<kbd>4</kbd> hoặc <kbd>A</kbd>-<kbd>D</kbd> để chọn</span>
-            }
-            <span><kbd>Enter</kbd> để tiếp tục</span>
-        </div>
     </div>
     </main>
 

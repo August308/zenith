@@ -78,7 +78,6 @@
         <div class="td-sky-head">
             <h2 class="td-h2" id="sky-title">Bầu trời tri thức
                 @Hint.Tip("Mỗi ngôi sao là một chủ đề, mỗi chòm là một tài liệu.\nSáng: nắm vững · Mờ: sai nhiều hoặc lâu chưa ôn · Nhạt: chưa đủ dữ liệu.\nBấm một ngôi sao để xem nên ôn gì.", "bản đồ sao")</h2>
-            @if (Model.Stars.Any()) { <span class="td-muted-note">@Model.Stars.Count chủ đề · @chomSao.Count chòm</span> }
         </div>
         @if (Model.Stars.Any())
         {
@@ -168,7 +167,6 @@
                                 </li>
                             }
                         </ul>
-                        <p>Chạm vào một ngôi sao để xem chi tiết chủ đề.</p>
                     </figcaption>
                     </figure>
                 }

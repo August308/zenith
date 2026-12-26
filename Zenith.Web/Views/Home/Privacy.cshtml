@@ -16,38 +16,34 @@
    DocumentProcessingJob (gửi nội dung tài liệu tới nhà cung cấp mô hình) và
    CloudinaryStorageService (nơi tệp gốc được lưu). *@
 
-<div class="page-header">
-    <div class="page-header-row">
-        <div>
-            <h1>@Icon.Show("shield") Chính sách quyền riêng tư</h1>
-            <p>Zenith xử lý dữ liệu học tập của bạn như thế nào</p>
-        </div>
-    </div>
+<div class="td-page-head">
+    <div><h1 class="td-h1">Chính sách quyền riêng tư</h1></div>
 </div>
 
-<div class="card">
-    <h3 class="section-title">Dữ liệu Zenith lưu lại</h3>
-    <ul class="u-secondary">
-        <li>Tài khoản: tên hiển thị, địa chỉ email và mật khẩu đã băm bằng BCrypt — mật khẩu gốc không được lưu ở bất kỳ đâu.</li>
-        <li>Tài liệu bạn tải lên, cùng phần văn bản được tách ra để hệ thống tìm kiếm và trả lời câu hỏi.</li>
-        <li>Kết quả học tập: bài quiz, flashcard, ghi chú, và nhật ký hoạt động dùng để tính lịch ôn và mức thành thạo.</li>
-    </ul>
-
-    <h3 class="section-title u-mt-md">Dữ liệu được gửi ra ngoài</h3>
-    <p class="u-secondary">
-        Để sinh câu hỏi và trả lời, Zenith gửi <strong>nội dung phần tài liệu liên quan</strong> tới nhà cung cấp
-        mô hình ngôn ngữ (OpenRouter) và dịch vụ nhúng/xếp hạng văn bản (Cohere). Vector của các đoạn văn được lưu
-        trên Qdrant Cloud, còn tệp gốc lưu trên Cloudinary. Zenith <strong>không</strong> gửi email hay mật khẩu của
-        bạn tới bất kỳ dịch vụ nào trong số đó.
-    </p>
-
-    <h3 class="section-title u-mt-md">Quyền của bạn</h3>
-    <p class="u-secondary">
-        Xoá một tài liệu sẽ xoá luôn các đoạn văn, vector và ghi chú gắn với nó. Nếu bạn muốn xoá toàn bộ tài khoản,
-        hãy liên hệ người quản trị hệ thống.
-    </p>
-
-    <p class="u-sm u-muted u-mt-md u-mb-0">
-        Đây là đồ án môn học, không phải dịch vụ thương mại. Đừng tải lên tài liệu chứa thông tin nhạy cảm.
-    </p>
+@* 🔧 (2026-12-24, đợt 62) Ba khối cạnh nhau thay cho một khối rộng mà chữ chỉ chiếm nửa trái. *@
+<div class="td-tiles is-doc">
+    <section class="td-panel">
+        <h2 class="td-h2">Dữ liệu lưu lại</h2>
+        <ul class="u-secondary">
+            <li>Tên hiển thị, email và mật khẩu đã băm bằng BCrypt.</li>
+            <li>Tài liệu bạn tải lên và phần văn bản tách ra từ đó.</li>
+            <li>Bài quiz, flashcard, ghi chú và nhật ký học.</li>
+        </ul>
+    </section>
+    <section class="td-panel">
+        <h2 class="td-h2">Gửi ra ngoài</h2>
+        <ul class="u-secondary">
+            <li>Phần tài liệu liên quan tới câu hỏi: OpenRouter (mô hình ngôn ngữ) và Cohere (nhúng, xếp hạng).</li>
+            <li>Vector của các đoạn văn: Qdrant Cloud. Tệp gốc: Cloudinary.</li>
+            <li>Không gửi email hay mật khẩu của bạn.</li>
+        </ul>
+    </section>
+    <section class="td-panel">
+        <h2 class="td-h2">Quyền của bạn</h2>
+        <ul class="u-secondary">
+            <li>Xoá một tài liệu là xoá luôn đoạn văn, vector và ghi chú của nó.</li>
+            <li>Muốn xoá cả tài khoản thì nhắn người quản trị.</li>
+            <li>Đây là đồ án môn học: đừng tải lên tài liệu chứa thông tin nhạy cảm.</li>
+        </ul>
+    </section>
 </div>

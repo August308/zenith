@@ -26,6 +26,8 @@ public sealed record MessageIntentParityCase(string Text, string Normalized, dou
 ///    tổng có trọng số của từng n-gram không tách được.
 /// 🔧 (2026-12-23, bản 1.3) Chuẩn hoá giữ nguyên chữ của các thứ tiếng khác (Hán, Nhật, Hàn, Nga, Thái…) thay vì đổi hết về ★.
 /// 🔧 (2026-12-23, bản 1.4) Thêm ngưỡng riêng cho nhãn chèn lệnh, xem <see cref="ShouldBlock"/>.
+/// 🔧 (2026-12-24, bản 1.6) Thêm nhánh VÉC-TƠ TỪ (<see cref="WordVectorBranch"/>), trộn điểm với nhánh n-gram. N-gram chỉ biết chữ đã gặp;
+///    véc-tơ học từ văn bản không nhãn đặt "vé tàu" gần "vé xe", nên từ chưa có trong dữ liệu có nhãn vẫn đoán được.
 ///
 /// Huấn luyện bằng Python (tools/ml/phan-loai-tin-nhan/huan_luyen.py), xuất trọng số ra JSON nhúng trong DLL; lớp này
 /// cài lại PHẦN SUY LUẬN bằng C# thuần. Vì sao không gọi Python hay ONNX Runtime lúc chạy:
@@ -68,6 +70,8 @@ public sealed class MessageIntentModel
     private readonly int _an;
     private readonly int _passIndex;
     private readonly int _injectionIndex;
+    private readonly HashSet<char> _ngatAmTiet;
+    private readonly WordVectorBranch? _vec;
 
     public string Version { get; }
     public string? TrainedAt { get; }
@@ -84,6 +88,8 @@ public sealed class MessageIntentModel
     /// <summary>Số nơ-ron lớp ẩn — trang quản trị hiển thị.</summary>
     public int HiddenSize => _an;
     public int WordNGramMax => _tuNMax;
+    /// <summary>Số từ và cụm từ có véc-tơ; 0 với tệp mô hình trước bản 1.6.</summary>
+    public int WordVectorCount => _vec?.Count ?? 0;
     public int NGramMin => _nMin;
     public int NGramMax => _nMax;
     /// <summary>Nguyên khối "chi_so" của tệp mô hình — trang quản trị hiển thị lại, không tự tính.</summary>
@@ -143,6 +149,10 @@ public sealed class MessageIntentModel
             throw new InvalidDataException("Kích thước trọng số không khớp từ vựng/nhãn");
         _w1 = new float[soDacTrung * _an];
         for (var i = 0; i < _w1.Length; i++) _w1[i] = (float)BinaryPrimitives.ReadHalfLittleEndian(tho.AsSpan(i * 2, 2));
+
+        // Ký tự cắt âm tiết: dấu cách, dấu câu và ★ — đúng NGAT_AM_TIET trong huan_luyen.py.
+        _ngatAmTiet = new HashSet<char>(ch.GetProperty("dau_cau").GetString()!) { ' ', _kyTuLa };
+        _vec = goc.TryGetProperty("vec_tu", out var vt) ? new WordVectorBranch(vt, Labels.Count) : null;
 
         MetricsJson = goc.TryGetProperty("chi_so", out var cs) ? cs.GetRawText() : "{}";
         ParityCases = goc.TryGetProperty("doi_chieu", out var dc)
@@ -269,6 +279,20 @@ public sealed class MessageIntentModel
                 yield return n == 1 ? tu[o] : string.Join(' ', tu, o, n);
     }
 
+    /// <summary>🆕 (bản 1.6) Cắt chuỗi đã chuẩn hoá thành âm tiết, bỏ dấu câu và ★ — khớp tach_am_tiet() trong huan_luyen.py.</summary>
+    private List<string> Syllables(string normalized)
+    {
+        var ra = new List<string>();
+        var dau = -1;
+        for (var i = 0; i <= normalized.Length; i++)
+        {
+            var ngat = i == normalized.Length || _ngatAmTiet.Contains(normalized[i]);
+            if (!ngat) { if (dau < 0) dau = i; continue; }
+            if (dau >= 0) { ra.Add(normalized[dau..i]); dau = -1; }
+        }
+        return ra;
+    }
+
     /// <summary>
     /// Luật chặn của mô hình — khớp quyet_dinh() trong huan_luyen.py: 1 − p(hoc_tap) ≥ τ, hoặc p(chen_lenh) ≥ ngưỡng riêng.
     /// Khi chặn theo vế sau thì <see cref="MessageIntentPrediction.BlockLabel"/> chắc chắn là chen_lenh, vì ngưỡng riêng luôn ≥ 0,5.
@@ -314,6 +338,9 @@ public sealed class MessageIntentModel
         for (var h = 0; h < _an; h++)
             if (an[h] > 0)
                 for (var k = 0; k < soNhan; k++) diem[k] += an[h] * _w2[h * soNhan + k];
+
+        // Bản 1.6: trộn với nhánh véc-tơ từ TRƯỚC softmax.
+        _vec?.Blend(Syllables(s), diem);
 
         // Softmax trừ max để không tràn số với điểm lớn.
         var max = diem.Max();

@@ -70,9 +70,9 @@ public class HoiQuyDot60Tests
     }
 
     [Theory]
-    [InlineData("hoSo=0", "Nhận bộ riêng", false)]
-    [InlineData("hoSo=1", "Từ chối — giữ lịch chung", false)]
-    [InlineData("hoSo=1&lanMp=0", "Nhận bộ riêng", true)]
+    [InlineData("hoSo=0", "Nhận lịch riêng", false)]
+    [InlineData("hoSo=1", "Giữ lịch chung", false)]
+    [InlineData("hoSo=1&lanMp=0", "Nhận lịch riêng", true)]
     public async Task PhongThuNghiem_MacDinhLaTruongHopThuongGap_LanNhanNhamThiNoiRo(string thamSo, string kyVong, bool nhanNham)
     {
         // Người trung bình được nhận là nhận NHẦM (khoảng 5% số lần, đúng mức của phép kiểm định). Trang mở mặc định ở một lần thường gặp;

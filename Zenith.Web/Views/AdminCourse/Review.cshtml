@@ -46,7 +46,7 @@
             <label class="td-field"><span>Nội dung</span><textarea name="content" class="td-input" rows="2" maxlength="2000" required>@q.Content</textarea></label>
             @if (!laDienKhuyet)
             {
-                <label class="td-field"><span>Lựa chọn <small>(mỗi dòng một lựa chọn)</small></span><textarea name="options" class="td-input" rows="@Math.Max(2, opts.Count)">@(string.Join("\n", opts))</textarea></label>
+                <label class="td-field"><span>Lựa chọn</span><textarea name="options" class="td-input" title="Mỗi dòng một lựa chọn" rows="@Math.Max(2, opts.Count)">@(string.Join("\n", opts))</textarea></label>
             }
             <div class="td-review-row">
                 <label class="td-field"><span>Đáp án đúng @(laDienKhuyet ? "(nhiều đáp án ngăn bằng |)" : "")</span><input name="correctAnswer" class="td-input" value="@q.CorrectAnswer" required /></label>

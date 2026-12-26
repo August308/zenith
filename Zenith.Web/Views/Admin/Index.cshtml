@@ -22,11 +22,11 @@
         @* 🔧 (2026-12-07, đợt 49) Bỏ nhãn trên và câu dẫn — cùng luật đợt 47: chữ không giúp người dùng làm việc thì bỏ;
            phần giải thích cần thiết chuyển vào nút "?" cạnh tiêu đề. *@
         <h1 class="td-h1">Giám sát học tập
-            @Hint.Tip("Điểm, chủ đề yếu và chuyên cần của từng sinh viên. Gửi cảnh báo để sinh viên thấy popup nhắc làm lại ngay lần mở trang kế tiếp.", "giám sát")</h1>
+            @Hint.Tip("Điểm, chủ đề yếu và chuyên cần của từng sinh viên. Đang học: có hoạt động trong 2 ngày gần nhất. Điểm trung bình tính trên điểm cao nhất của mỗi người. Gửi cảnh báo để sinh viên thấy lời nhắc ngay lần mở trang kế tiếp.", "giám sát")</h1>
     </div>
     @if (Model.Courses.Any())
     {
-        <form method="get" class="td-filter">
+        <form method="get" class="td-search-inline">
             <select name="course" class="td-input" aria-label="Chọn khoá học" data-act-change="submitForm">
                 @foreach (var k in Model.Courses)
                 {
@@ -50,15 +50,15 @@
 
 @if (c == null)
 {
-    <section class="td-panel"><p class="td-lead">Chưa có khoá học nào. <a href="/admin/course">Tạo khoá học đầu tiên →</a></p></section>
+    <section class="td-panel"><div class="td-empty"><div class="td-empty-art" aria-hidden="true">@Icon.Show("graduation")</div><b>Chưa có khoá học nào</b><a href="/admin/course" class="btn btn-primary btn-sm">Tạo khoá học</a></div></section>
 }
 else
 {
     <div class="td-kpis">
         <div class="td-kpi"><b>@Model.TotalStudents</b><small>học viên ghi danh</small></div>
-        <div class="td-kpi"><b>@Model.ActiveStudents</b><small>đang học (≤ 2 ngày)</small></div>
+        <div class="td-kpi"><b>@Model.ActiveStudents</b><small>đang học</small></div>
         <div class="td-kpi"><b>@Model.AbsentStudents</b><small>vắng trên 7 ngày</small></div>
-        <div class="td-kpi"><b>@(Model.CourseAverage?.ToString("0.#") ?? "—")</b><small>điểm TB (cao nhất mỗi người)</small></div>
+        <div class="td-kpi"><b>@(Model.CourseAverage?.ToString("0.#") ?? "—")</b><small>điểm trung bình</small></div>
     </div>
 
     <section class="td-panel td-table-wrap td-mb" tabindex="0" role="region" aria-label="Điểm theo bài kiểm tra">

@@ -13,7 +13,7 @@
         ? System.Text.Json.JsonSerializer.Serialize(Model.DocTitles.ToDictionary(kv => kv.Key.ToString(), kv => Zenith.Web.Models.ChatPanelViewModel.RutGon(kv.Value)))
         : null;
 }
-<div class="chat-messages" id="chat-messages" data-show-doc-names="@(Model.ShowDocumentNames ? "1" : null)" data-doc-titles="@tenTaiLieuJson">
+<div class="chat-messages" id="chat-messages" tabindex="0" role="region" aria-label="Nội dung hội thoại" data-show-doc-names="@(Model.ShowDocumentNames ? "1" : null)" data-doc-titles="@tenTaiLieuJson">
     <!-- Welcome message -->
     @if (!Model.Messages.Any())
     {

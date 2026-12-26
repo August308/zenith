@@ -59,10 +59,8 @@
                     <button type="button" class="password-toggle-btn" data-act="togglePasswordVisibility" data-pass-self="true" aria-label="Hiện mật khẩu" aria-pressed="false">@Icon.Show("eye")</button>
                 </div>
             </div>
-            <div class="d-flex ai-center jc-between mb-20">
-                <label class="d-flex ai-center g-8 fs-13 cur-pointer">
-                    <input asp-for="RememberMe" type="checkbox" /> Nhớ đăng nhập
-                </label>
+            @* 🔧 (đợt 63) Bỏ ô "Nhớ đăng nhập": không nơi nào đọc nó — phiên luôn kéo dài 7 ngày dù chọn hay không. *@
+            <div class="d-flex mb-20">
                 @* 🔧 (2026-08-25) FIX BUG: action thật tên "ForgotPassword" (không có dấu gạch
                    ngang) — "/auth/forgot-password" là 1 chuỗi route hoàn toàn khác, 404. *@
                 <a class="fs-13 u-accent td-none" href="/auth/forgotpassword">Quên mật khẩu?</a>

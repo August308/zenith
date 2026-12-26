@@ -80,13 +80,15 @@ rem 🔧 (2026-12-02, đợt 47) Khối commit + push phía trên từng bị M�
 rem ":viet_loi_commit" và khớp nhầm vào dòng "call :viet_loi_commit" (chuỗi con), nên cắt bỏ từ đó tới nhãn. Hậu quả:
 rem "call" không thấy nhãn, tệp chạy thẳng tới "exit /b 0" và tự đóng — không commit, không push, không báo lỗi.
 :viet_loi_commit
-> "%TEMP%\zenith-msg.txt" echo Dot 61: an muc phu, bo chu thua tren toan he thong
+> "%TEMP%\zenith-msg.txt" echo Dot 62-64: can lai bo cuc; sua 17 loi kiem thu; bo loc tin nhan 1.6
 >> "%TEMP%\zenith-msg.txt" echo.
 >> "%TEMP%\zenith-msg.txt" echo - Cong tac Features__Extras (mac dinh tat): an Gia su theo phien, Bao cao tuan, Lich hoc, so do tu duy, am thanh, de cuong, thi thu, xuat Word va Anki, trang do RAG. Bat lai bang true.
 >> "%TEMP%\zenith-msg.txt" echo - Rut gon chu o trang chu va moi trang chinh; tham so ky thuat o trang quan tri nam trong khoi mo ra xem.
 >> "%TEMP%\zenith-msg.txt" echo - Sua: thong bao cu khong con de len trang luc vua dang nhap; uoc luong phut on the thong nhat; ten quiz va nhan bieu do khong bi cat tren dien thoai.
 >> "%TEMP%\zenith-msg.txt" echo - CI: smoke_test.py kiem 404 cho cac trang da an.
->> "%TEMP%\zenith-msg.txt" echo Test: 2.257 + 214. Khong migration.
+>> "%TEMP%\zenith-msg.txt" echo - Sua 17 loi bao cao kiem thu: vi token, vong chua, cau AI bi ngat, tep nen doc, thu hoi ma dang nhap khi dang xuat.
+>> "%TEMP%\zenith-msg.txt" echo - Bo loc tin nhan 1.6.0: 306.148 cau co nhan, them nhanh vec-to tu. Van chay o che do Bong.
+>> "%TEMP%\zenith-msg.txt" echo Test: 2.277 + 284. Khong migration.
 >> "%TEMP%\zenith-msg.txt" echo.
 >> "%TEMP%\zenith-msg.txt" echo Co-Authored-By: Claude ^<noreply@anthropic.com^>
 >> "%TEMP%\zenith-msg.txt" echo Claude-Session: https://claude.ai/code/session_01NTxmek5ekXLT2R8ZD2BG4K

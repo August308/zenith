@@ -83,7 +83,7 @@ public static class ChatIntentStats
             Them("tap_tay", "Tập viết tay (đã xem khi chỉnh bộ sinh dữ liệu)");
             Them("tap_niem_phong", "Tập niêm phong viết tay (đo một lần)");
             Them("tap_that", "Tin nhắn thật đã gán nhãn (đã xem, chỉ tham khảo)");
-            Them("tap_cong_khai", "Câu do người khác viết, 15 nguồn nhiều thứ tiếng (đo một lần)");
+            Them("tap_cong_khai", "Câu do người khác viết, 16 nguồn, phần lớn tiếng Việt (đo một lần)");
             Them("luat_tu_khoa_niem_phong", "Đối chứng: luật từ khoá trên tập niêm phong");
         }
         catch (Exception ex) when (ex is JsonException or KeyNotFoundException or InvalidOperationException)

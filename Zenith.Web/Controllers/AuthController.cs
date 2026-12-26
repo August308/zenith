@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
+using Zenith.Application.Common;
 using Zenith.Application.Common.DTOs.Auth;
 using Zenith.Application.Features.Auth.Commands;
 using Zenith.Domain.Interfaces;
@@ -21,6 +22,7 @@ public class AuthController : Controller
     private readonly IWebHostEnvironment _env;
     private readonly IUnitOfWork _uow;
     private readonly IConfiguration _config;   // 🆕 (2026-10-29, đợt 33) Auth:AllowRegistration, App:PublicBaseUrl
+    private readonly ClosedSessions _phienDaDong;   // 🆕 (đợt 63) xem LoginSession
 
     public AuthController(
         RegisterCommandHandler register,
@@ -28,7 +30,8 @@ public class AuthController : Controller
         ForgotPasswordCommandHandler forgotPassword,
         IWebHostEnvironment env,
         IUnitOfWork uow,
-        IConfiguration config)
+        IConfiguration config,
+        ClosedSessions phienDaDong)
     {
         _register = register;
         _login = login;
@@ -36,6 +39,7 @@ public class AuthController : Controller
         _env = env;
         _uow = uow;
         _config = config;
+        _phienDaDong = phienDaDong;
     }
 
     /// <summary>
@@ -119,8 +123,15 @@ public class AuthController : Controller
         var raw = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
         if (Guid.TryParse(raw, out var userId))
         {
+            // 🔧 (2026-12-24, đợt 63) Đóng cả access token, không chỉ refresh token — trước đây bản JWT cũ còn dùng được tới 60 phút.
+            // Giữ dấu phiên tới lúc mã cuối cùng của nó hết hạn (một mã có thể vừa được phát ngay trước khi bấm Đăng xuất).
+            var maPhien = User.FindFirst(LoginSession.SessionClaim)?.Value;
+            if (maPhien != null)
+                _phienDaDong.Add(maPhien, DateTime.UtcNow.AddMinutes(int.TryParse(_config["Jwt:ExpiryMinutes"], out var phut) ? phut : 60));
+
             var user = await _uow.Users.GetByIdAsync(userId, ct);
-            if (user != null)
+            // Phiên đang mở trong CSDL có thể là của MÁY KHÁC (đăng nhập sau máy này) — khi đó không đụng tới nó.
+            if (user != null && (maPhien == null || maPhien == LoginSession.SessionIdOf(user.RefreshToken)))
             {
                 user.RefreshToken = null;
                 user.RefreshTokenExpiry = null;

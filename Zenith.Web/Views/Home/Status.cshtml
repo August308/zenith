@@ -8,6 +8,8 @@
     {
         404 or 403 => ("compass", "Không tìm thấy trang này",
             "Đường dẫn có thể đã cũ, hoặc nội dung này không thuộc về tài khoản của bạn."),
+        413 => ("upload", "Tệp quá lớn",
+            "Tệp bạn gửi vượt dung lượng cho phép (tài liệu tối đa 20 MB). Hãy giảm dung lượng hoặc tách thành vài tệp rồi tải lại."),
         500 => ("alert", "Máy chủ gặp sự cố",
             "Lỗi đã được ghi lại. Bạn thử lại sau ít phút, hoặc nhắn cho Admin nếu vẫn không được."),
         _ => ("activity", $"Lỗi {Model}",
@@ -18,7 +20,6 @@
 
 <section class="td-panel td-status-page">
     <div class="td-status-icon" aria-hidden="true">@Icon.Show(icon)</div>@* 🔧 (2026-11-04, đợt 36) tên icon thay emoji *@
-    <div class="td-eyebrow">Mã lỗi @Model</div>
     <h1 class="td-h1">@tieuDe</h1>
     <p class="td-lead">@moTa</p>
     @* 🔧 (2026-11-01, đợt 35) Khách chưa đăng nhập cũng tới được đây (gõ sai đường dẫn) — ba nút cũ đều cần đăng nhập. *@

@@ -12,7 +12,6 @@
         <div class="td-eyebrow"><a href="/course">← Khoá học</a></div>
         <h1 class="td-h1">@Model.Course.Title</h1>
         @if (!string.IsNullOrEmpty(Model.Course.Description)) { <p class="td-lead">@Model.Course.Description</p> }
-        <p class="td-muted-note">@Icon.Show("users") @Model.StudentCount học viên</p>
     </div>
     <div class="td-row-act">
         @if (Model.IsAdmin) { <a class="btn btn-secondary" href="/admin/course/@Model.Course.Id">@Icon.Show("shield") Soạn khoá này</a> }
@@ -54,15 +53,14 @@
     var keTiep = Model.Quizzes.FirstOrDefault(x => x.Attempts == 0);
     <section class="td-panel td-progress-strip">
         <div>
-            <div class="td-eyebrow">Tiến độ của bạn</div>
             <b class="td-progress-num">@ptTienDo%</b>
-            <span class="td-muted-note">@soXong/@Model.Quizzes.Count bài đã làm</span>
+            <span class="td-muted-note">@soXong/@Model.Quizzes.Count bài</span>
             <div class="td-bar"><i style="width:@ptTienDo%"></i></div>
         </div>
         @if (keTiep.Quiz != null)
         {
             @* 🔧 (2026-12-02, đợt 47) "▶" (ký tự) → icon SVG cùng bộ; btn-wrap cho tên quiz dài xuống dòng thay vì bị cắt ở khổ điện thoại. *@
-            <a class="btn btn-primary btn-wrap" href="/quiz/take/@keTiep.Quiz.Id">@Icon.Show("play") Học tiếp: @keTiep.Quiz.Title</a>
+            <a class="btn btn-primary btn-wrap" href="/quiz/take/@keTiep.Quiz.Id" title="@keTiep.Quiz.Title">@Icon.Show("play") Học tiếp</a>
         }
         else if (Model.Documents.Any())
         {
@@ -78,7 +76,6 @@
     <section class="td-panel td-exam">
         <div class="td-exam-head">
             <div>
-                <div class="td-eyebrow">Thi tổng kết</div>
                 <h2 class="td-h2">@Icon.Show("graduation") @de.Title</h2>
                 <p class="td-muted-note">
                     @de.TotalQuestions câu
@@ -113,14 +110,13 @@
         }
         else
         {
-            <p class="td-muted-note">Chưa ai hoàn thành đề này.</p>
         }
     </section>
 }
 
-<div class="td-course-cols">
+<div class="td-cols">
     <section class="td-panel">
-        <h2 class="td-h2">@Icon.Show("doc") Tài liệu mẫu</h2>
+        <h2 class="td-h2">@Icon.Show("doc") Tài liệu</h2>
         @if (!Model.Documents.Any()) { <p class="td-muted-note">Khoá chưa có tài liệu nào.</p> }
         <ul class="td-list">
             @foreach (var d in Model.Documents)

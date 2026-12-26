@@ -8,7 +8,7 @@ các migration đó.
 
 | Tệp | Nội dung |
 |---|---|
-| `schema.sql` | Script **idempotent** tạo toàn bộ bảng, khoá, chỉ mục (gồm cả 21 migration). Chạy nhiều lần không lỗi: mỗi migration được bọc trong kiểm tra `__EFMigrationsHistory`, migration nào đã có thì bỏ qua. Chỉ mục toàn văn (Full-Text Search) chỉ được tạo khi máy chủ có cài tính năng này. |
+| `schema.sql` | Script **idempotent** tạo toàn bộ bảng, khoá, chỉ mục (gồm cả 22 migration). Chạy nhiều lần không lỗi: mỗi migration được bọc trong kiểm tra `__EFMigrationsHistory`, migration nào đã có thì bỏ qua. Chỉ mục toàn văn (Full-Text Search) chỉ được tạo khi máy chủ có cài tính năng này. |
 
 ## Tạo cơ sở dữ liệu
 

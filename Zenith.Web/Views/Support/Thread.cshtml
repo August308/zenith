@@ -24,7 +24,7 @@
     </div>
     @if (laAdmin)
     {
-        <form method="post" action="/admin/support/@Model.Id/status" class="td-filter">
+        <form method="post" action="/admin/support/@Model.Id/status" class="td-search-inline">
             @Html.AntiForgeryToken()
             <select name="status" class="td-input" aria-label="Trạng thái">
                 @for (var s = 0; s <= 2; s++)
@@ -40,7 +40,7 @@
 @if (TempData["Success"] != null) { <div class="td-alert is-ok" role="status">@Icon.Show("check") @TempData["Success"]</div> }
 
 <section class="td-panel td-support">
-    <div class="td-support-log" id="support-thread" data-thread="@Model.Id" data-me-admin="@(laAdmin ? "1" : "0")" aria-live="polite">
+    <div class="td-support-log" id="support-thread" data-thread="@Model.Id" data-me-admin="@(laAdmin ? "1" : "0")" tabindex="0" role="log" aria-label="Tin nhắn">
         @foreach (var m in msgs)
         {
             var cuaToi = m.FromAdmin == laAdmin;

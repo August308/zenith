@@ -43,18 +43,19 @@ else
 {
     if (!tk.EnoughForDiscrimination)
     {
-        <div class="td-alert is-warn">Mới có @tk.N bài. Dưới @ItemAnalysis.MinForDiscrimination bài thì nhóm điểm cao / điểm thấp chỉ gồm một hai người, nên trang này <b>không tính</b> độ phân biệt và độ tin cậy — chỉ hiện tỉ lệ làm đúng.</div>
+        @* 🔧 (đợt 63) Cả câu nằm trong MỘT mẩu chữ: .td-alert xếp ngang các phần tử con nên một thẻ b giữa câu làm khung vỡ ba cột. *@
+        <div class="td-alert is-warn">@Icon.Show("alert") <span>Mới có @tk.N bài nộp — cần từ @ItemAnalysis.MinForDiscrimination bài mới tính được độ phân biệt và độ tin cậy.</span></div>
     }
 
     <section class="td-panel td-mb">
         <h2 class="td-h2">@Icon.Show("chart") Cả đề</h2>
         <div class="td-kpis">
-            <div class="td-kpi"><b>@tk.Mean.ToString("0.00")</b><small>điểm trung bình (thang 10)</small></div>
+            <div class="td-kpi"><b>@tk.Mean.ToString("0.00")</b><small>điểm trung bình</small></div>
             <div class="td-kpi"><b>@tk.Median.ToString("0.00")</b><small>trung vị</small></div>
             <div class="td-kpi"><b>@tk.StdDev.ToString("0.00")</b><small>độ lệch chuẩn</small></div>
-            <div class="td-kpi"><b>@tk.Min.ToString("0.##") – @tk.Max.ToString("0.##")</b><small>thấp nhất – cao nhất</small></div>
+            <div class="td-kpi"><b>@tk.Min.ToString("0.#")–@tk.Max.ToString("0.#")</b><small>thấp nhất – cao nhất</small></div>
             <div class="td-kpi"><b>@Pct(tk.PassShare)</b><small>đạt từ @ItemAnalysis.PassMark.ToString("0.#") điểm</small></div>
-            <div class="td-kpi"><b>@So(tk.Kr20)</b><small>độ tin cậy KR-20 · @ItemAnalysis.Kr20Label(tk.Kr20)</small></div>
+            <div class="td-kpi" title="@ItemAnalysis.Kr20Label(tk.Kr20)"><b>@So(tk.Kr20)</b><small>tin cậy KR-20</small></div>
         </div>
 
         <h3 class="td-eval-sub">Phổ điểm</h3>

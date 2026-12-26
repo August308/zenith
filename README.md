@@ -25,7 +25,7 @@ yếu ở đâu, và ôn dồn sát ngày thi rồi quên nhanh. **Zenith** gom 
    "làm nhanh vì giỏi", phát hiện quên, hiểu nhầm, học thuộc đáp án — rồi đề xuất việc nên làm ngay và lộ trình chữa.
 5. **Khoá học và ra đề thi** cho vai trò quản trị: giao tài liệu/quiz cho lớp, theo dõi chuyên cần, ma trận đề, nhiều mã đề, ca thi có
    đồng hồ phía máy chủ, phân tích câu hỏi sau thi.
-6. **Bộ lọc tin nhắn tự huấn luyện**: một mô hình phân loại (TF-IDF n-gram ký tự và từ + mạng một lớp ẩn, huấn luyện bằng Python trên câu tiếng Việt, tiếng Anh và hơn 20 thứ tiếng khác,
+6. **Bộ lọc tin nhắn tự huấn luyện**: một mô hình phân loại hai nhánh (TF-IDF n-gram ký tự và từ, cộng véc-tơ từ tự học; mỗi nhánh một lớp ẩn, huấn luyện bằng Python trên câu tiếng Việt, tiếng Anh và hơn 20 thứ tiếng khác,
    suy luận bằng C# thuần, < 1 ms/tin) đọc từng tin chat trước khi tin tốn lượt gọi AI — xã giao, lạc đề và chèn lệnh nhận
    câu trả lời mẫu. Đánh giá trên tập niêm phong viết trước khi huấn luyện; xem
    [tools/ml/phan-loai-tin-nhan](tools/ml/phan-loai-tin-nhan/README.md).
@@ -107,7 +107,7 @@ hết thì nạp qua VNPay sandbox — gói 10.000đ / 20.000đ / 50.000đ) và 
 | Tầng | Công nghệ |
 |---|---|
 | Backend | ASP.NET Core 8 MVC, Clean Architecture 4 tầng (Domain · Application · Infrastructure · Web) |
-| Cơ sở dữ liệu | SQL Server, Entity Framework Core 8 (21 migration), Full-Text Search khi máy chủ hỗ trợ |
+| Cơ sở dữ liệu | SQL Server, Entity Framework Core 8 (22 migration), Full-Text Search khi máy chủ hỗ trợ |
 | Frontend | Razor Views, JavaScript thuần (không framework), CSS tự thiết kế bằng design token (sáng/tối), icon SVG, Chart.js tự host, PWA (service worker) |
 | AI sinh văn bản | Gemini qua OpenRouter |
 | Embedding + rerank | Cohere `embed-v4.0` (1024 chiều) + `rerank-v3.5` |
@@ -247,8 +247,8 @@ dotnet test                         # toàn bộ
 bash tools/kiem-tra/check_all.sh    # bộ kiểm tĩnh + mô phỏng thuật toán (cần Python 3)
 ```
 
-- **2.257** test đơn vị (`Zenith.Application.Tests`) cho luật nghiệp vụ và thuật toán (IRT, FSRS, phân tích điểm yếu, chấm điểm, ...).
-- **214** test tích hợp (`Zenith.Web.Tests`) chạy cả ứng dụng: phân quyền mọi trang, CSRF mọi POST, IDOR mọi action, mọi POST của
+- **2.277** test đơn vị (`Zenith.Application.Tests`) cho luật nghiệp vụ và thuật toán (IRT, FSRS, phân tích điểm yếu, chấm điểm, ...).
+- **284** test tích hợp (`Zenith.Web.Tests`) chạy cả ứng dụng: phân quyền mọi trang, CSRF mọi POST, IDOR mọi action, mọi POST của
   chủ dữ liệu khi AI sập, kiến trúc, hồi quy từng lỗi đã sửa, tài khoản thử nghiệm.
 - CI (`.github/workflows/ci.yml`) build bản Release, chạy toàn bộ test, dựng image Docker và mở thử các trang trên một SQL Server 2022 trống.
 

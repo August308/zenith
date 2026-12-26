@@ -886,6 +886,14 @@ function fireConfettiCu() {
 // ─────────────────────────────────────────────────────────────
 // 9. DOM READY
 // ─────────────────────────────────────────────────────────────
+// 🆕 (2026-12-24, đợt 62) Màn hẹp: thanh tab Quản trị là một hàng cuộn ngang — mở trang là thấy ngay tab đang đứng.
+document.addEventListener('DOMContentLoaded', function () {
+    document.querySelectorAll('.td-admin-tabs').forEach(thanh => {
+        const dangMo = thanh.querySelector('.is-on');
+        if (dangMo) thanh.scrollLeft = dangMo.offsetLeft - (thanh.clientWidth - dangMo.offsetWidth) / 2;
+    });
+});
+
 document.addEventListener('DOMContentLoaded', function() {
     // 🔧 (2026-10-04, đợt 22) Đã bỏ đoạn bật/tắt #sidebar-toggle: thanh bên bị thay bằng thanh
     // trên từ đợt 9, không view nào còn phần tử đó.
@@ -1432,6 +1440,8 @@ async function sendMessageStreaming(content) {
                     } else if (evt.type === 'error') {
                         if (!renderedSomething) { suyNghi.xoa(); return false; }   // chưa hiện gì ⇒ để fallback lo
                         showToast(evt.message || 'Lỗi khi trả lời', 'error');
+                        // Phần đã viết vẫn bị trừ token ⇒ làm mới ô đếm, giống lúc trả lời xong.
+                        document.dispatchEvent(new Event('zenith:tokens-changed'));
                         finished = true;
                     } else if (evt.type === 'done') {
                         // 🆕 (đợt 55) Luồng trả lời trừ token ở CUỐI luồng (khung usage tới sau cùng) — làm mới ô đếm lúc này,
@@ -1678,6 +1688,9 @@ function renderExplainBlock(x) {
 
     const wrap = document.createElement('div');
     wrap.className = 'rx-table-wrap';
+    wrap.tabIndex = 0;   // 🔧 (đợt 63) khung cuộn chỉ có chữ: phải tự nhận tiêu điểm thì bàn phím mới cuộn được
+    wrap.setAttribute('role', 'region');
+    wrap.setAttribute('aria-label', 'Các đoạn đã xét');
     const table = document.createElement('table');
     table.className = 'rx-table';
 
@@ -1938,6 +1951,9 @@ function initSourceChips() {
 
             const than = document.createElement('div');
             than.className = 'source-panel-body';
+            than.tabIndex = 0;   // 🔧 (đợt 63) đoạn dài thì khung này cuộn; không có tiêu điểm thì bàn phím không cuộn được
+            than.setAttribute('role', 'region');
+            than.setAttribute('aria-label', 'Đoạn tài liệu nguồn');
             (data.paragraphs || []).forEach((doanVan, i) => {
                 const p = document.createElement('p');
                 dungDoanVanCoToSang(p, doanVan, (data.evidence || []).filter(e => e.paragraph === i).map(e => e.text));
@@ -2181,7 +2197,7 @@ function renderMarkdown(text, sources) {
             const tb = body.map(r => '<tr>' + r.map(c => '<td>' + renderMdInline(c, sources) + '</td>').join('') + '</tr>').join('');
             // Bọc trong khối cuộn ngang riêng: bảng rộng KHÔNG được phép đẩy cả
             // trang trượt ngang (đúng bài học từ lỗi tràn ngang ở 1366px).
-            html.push('<div class="md-table-wrap"><table class="md-table"><thead><tr>' + th + '</tr></thead><tbody>' + tb + '</tbody></table></div>');
+            html.push('<div class="md-table-wrap" tabindex="0" role="region" aria-label="Bảng trong câu trả lời"><table class="md-table"><thead><tr>' + th + '</tr></thead><tbody>' + tb + '</tbody></table></div>');
             continue;
         }
 
@@ -2245,7 +2261,7 @@ function renderMarkdown(text, sources) {
         // $'\n'), sed (s/a/$&/), công thức LaTeX ($$x^2$$). Triệu chứng: khối mã hiện thiếu ký
         // tự, hoặc tệ hơn là cả đoạn trả lời phía sau bị chép lồng vào giữa khối mã.
         // Khi đối số là hàm thì giá trị trả về được chèn nguyên văn, không diễn giải gì.
-        const khoiHtml = '<div class="md-pre' + (block.open ? ' is-streaming' : '') + '">' + nhan + '<pre><code>' + noiDung + '</code></pre></div>';
+        const khoiHtml = '<div class="md-pre' + (block.open ? ' is-streaming' : '') + '">' + nhan + '<pre tabindex="0"><code>' + noiDung + '</code></pre></div>';
         out = out.replace(MD_CODE_MARK + idx + MD_CODE_MARK, () => khoiHtml);
     });
 
@@ -2837,7 +2853,6 @@ document.addEventListener('input', function (e) {
         el('tk-pill-bar').style.width = conMienPhi + '%';
         pill.classList.toggle('is-bad', !s.canStart);
         pill.classList.toggle('is-warn', s.canStart && conMienPhi <= 20);
-        pill.setAttribute('aria-label', 'Token còn dùng được ngay: ' + s.text.available);
         pill.title = 'Còn ' + s.text.available + ' token dùng được ngay';
         el('tk-pop-hours').textContent = s.window.hours;
         el('tk-pop-window').textContent = s.text.window;
@@ -2846,8 +2861,8 @@ document.addEventListener('input', function (e) {
         datThanh(el('tk-pop-window-bar'), s.window.percent);
         datThanh(el('tk-pop-week-bar'), s.week.percent);
         el('tk-pop-window-reset').textContent = s.window.resets
-            ? 'Hồi lại lúc ' + s.window.resets : 'Phiên mới bắt đầu từ lượt AI tiếp theo';
-        el('tk-pop-week-reset').textContent = 'Hồi lại lúc ' + s.week.resets;
+            ? 'Hồi lúc ' + s.window.resets : '';
+        el('tk-pop-week-reset').textContent = 'Hồi lúc ' + s.week.resets;
         const loi = el('tk-pop-msg');
         loi.textContent = s.message || '';
         loi.hidden = !s.message;

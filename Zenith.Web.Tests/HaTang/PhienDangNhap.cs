@@ -19,6 +19,9 @@ public sealed class PhienDangNhap
 
     public Guid UserId { get; }
 
+    /// <summary>🆕 (đợt 63) Địa chỉ IP giả (xem GanIpThuNghiem): test quét các trang đăng nhập/đăng ký cần ô hạn mức riêng, không ăn vào hạn mức của test khác.</summary>
+    public string? IpThu { get; init; }
+
     public PhienDangNhap(HttpClient client, Guid userId, string jwt)
     {
         _client = client;
@@ -26,10 +29,15 @@ public sealed class PhienDangNhap
         _jwt = jwt;
     }
 
+    /// <summary>🆕 (đợt 63) Cùng người dùng, gửi qua một HttpClient khác (máy chủ Kestrel của UngDungKestrelFixture).</summary>
+    public PhienDangNhap TrenMayKhac(HttpClient client) => new(client, UserId, _jwt);
+    public PhienDangNhap VoiIp(string ip) => new(_client, UserId, _jwt) { IpThu = ip };
+
     public async Task<HttpResponseMessage> GuiAsync(HttpRequestMessage req)
     {
         req.Headers.Add("Cookie", "zenith_access=" + _jwt + (_cookieChongCsrf is { Length: > 0 } ? "; " + _cookieChongCsrf : ""));
         if (!req.Headers.Accept.Any()) req.Headers.Accept.ParseAdd("text/html, application/json");
+        if (IpThu is { } ip) req.Headers.Add("X-Test-Ip", ip);
         return await _client.SendAsync(req);
     }
 
@@ -66,6 +74,21 @@ public sealed class PhienDangNhap
             await DamBaoTokenAsync();
             req.Headers.Add("RequestVerificationToken", _tokenChongCsrf);
         }
+        return await GuiAsync(req);
+    }
+
+    /// <summary>🆕 (2026-12-24, đợt 63) Gửi biểu mẫu có tệp (multipart), đúng cách hộp "Tải tài liệu lên" gửi.</summary>
+    public async Task<HttpResponseMessage> PostTepAsync(string url, string oTep, string tenTep, byte[] noiDung, params (string Ten, string GiaTri)[] o)
+    {
+        await DamBaoTokenAsync();
+        var than = new MultipartFormDataContent { { new StringContent(_tokenChongCsrf!), "__RequestVerificationToken" } };
+        foreach (var (ten, giaTri) in o) than.Add(new StringContent(giaTri), ten);
+        than.Add(new ByteArrayContent(noiDung), oTep, tenTep);
+        var req = new HttpRequestMessage(HttpMethod.Post, url) { Content = than };
+        // Chờ máy chủ đồng ý rồi mới gửi thân: máy chủ từ chối tệp quá lớn bằng cách trả lời và đóng kết nối ngay, gửi dở thì
+        // HttpClient chỉ thấy "Broken pipe" chứ không đọc được câu trả lời.
+        req.Headers.ExpectContinue = true;
+        req.Headers.Accept.ParseAdd("text/html");   // trình duyệt gửi biểu mẫu thì chờ một trang, không chờ JSON
         return await GuiAsync(req);
     }
 

@@ -186,21 +186,14 @@ else
                 var giua = Math.Clamp(duBao.Expected, 0, 100).ToString("0.#", inv);
                 <aside class="nba-forecast" aria-label="Dự báo điểm nếu thi hôm nay">
                     <div class="nba-fc-label">Nếu thi hôm nay
+                        @if (!duBao.IsReliable) { <span class="td-chip" title="Mới @So0(duBao.CoveragePercent)% đề nằm ở chủ đề đủ dữ liệu">Tham khảo</span> }
                         @Hint.Tip("Giả định đề hỏi các chủ đề theo đúng tỉ trọng bạn đã gặp. Mỗi chủ đề: xác suất làm đúng = mức nắm (đã trừ may rủi) + phần đoán trúng khi chưa biết. Chủ đề chưa đủ dữ liệu được tính ở mức 50% với khoảng 0–100%, nên khoảng dự báo rộng ra đúng bằng phần chưa biết.", "dự báo điểm")</div>
                     <div class="nba-fc-value">≈ @So0(duBao.Expected)<span>/100</span></div>
                     <div class="nba-fc-range" role="img" aria-label="Khoảng dự báo @So0(duBao.Low) đến @So0(duBao.High) điểm">
                         <span class="nba-fc-band" style="left:@trai%;width:@rong%"></span>
                         <span class="nba-fc-mark" style="left:@giua%"></span>
                     </div>
-                    <div class="nba-fc-sub">Khoảng @So0(duBao.Low)–@So0(duBao.High) điểm</div>
-                    @if (!duBao.IsReliable)
-                    {
-                        <div class="nba-fc-note">Tham khảo — mới @So0(duBao.CoveragePercent)% đề nằm ở chủ đề đủ dữ liệu.</div>
-                    }
-                    else if (duBao.BestTopic is not null && duBao.BestTopicGain >= 1)
-                    {
-                        <div class="nba-fc-note">Ôn «@duBao.BestTopic» lên mức vững: +@So0(duBao.BestTopicGain) điểm dự báo.</div>
-                    }
+                    <div class="nba-fc-sub">@So0(duBao.Low)–@So0(duBao.High)</div>
                 </aside>
             }
         </section>
@@ -214,8 +207,6 @@ else
     @* 🔧 (2026-12-24, đợt 61) DỌN CHỮ THỪA giữa hồ sơ và biểu đồ: hai dòng ghi chú ("N lần làm lại không được tính", "N câu trả lời nhanh
        được ghi nhận…") lặp lại đúng nút "?" cạnh tiêu đề trang; ba con số độ chính xác · rủi ro · số chủ đề không gắn với việc nào.
        Giờ học hiệu quả là mục phụ. *@
-    <h2 class="wp-more-title">Số liệu chi tiết</h2>
-
     @if (TinhNang.Extras && Model.BestStudyHour.HasValue)
     {
         <div class="u-row u-gap-xs u-mb-md u-sm u-secondary">
@@ -355,6 +346,146 @@ else
     </div>
     }
 
+    @* 🔧 (2026-12-24, đợt 62) Hai khối cùng cỡ đặt cạnh nhau: biểu đồ mức nắm và danh sách từng chủ đề; đường xu hướng (gập sẵn) xuống cuối. *@
+    <div class="td-cols">
+        <section class="td-panel chart-card" aria-labelledby="muc-nam">
+            <h2 class="td-h2" id="muc-nam">Mức nắm
+                @if (soChuDeDuDuLieu < Model.TopicStats.Count)
+                {
+                    @Hint.Tip(soChuDeDuDuLieu + "/" + Model.TopicStats.Count + " chủ đề đủ dữ liệu để vẽ. Chủ đề cần đủ số câu gặp lần đầu thì ước lượng mới đáng tin; một hai câu đúng không có nghĩa là vững 100%, nên trục đó để trống.", "chủ đề chưa đủ dữ liệu")
+                }
+            </h2>
+            <div class="chart-card-canvas-wrap">
+                <canvas id="radar-chart" role="img" aria-label="Mức nắm ước lượng theo chủ đề: @string.Join(", ", Model.TopicStats.Select(t => t.Topic + " " + (t.IsConfident ? t.AdjustedPercent.ToString("F0") + "%" : "chưa đủ dữ liệu")))"></canvas>
+            </div>
+            @* 🔧 (đợt 61) Bỏ dòng "Yếu nhất: …": chủ đề đó đã đứng đầu "Nên chữa trước"; năng lực và khoảng tin cậy ở nút "?" từng chủ đề. *@
+        </section>
+
+        @* 🔧 (2026-09-13, đợt 11) ĐÃ BỎ khối "Gợi ý từ AI".
+           Nó và "Việc nên làm tiếp theo" nói CÙNG một điều từ cùng một nguồn dữ liệu — ảnh chụp
+           màn hình của người dùng cho thấy "Kiến trúc hệ thống 0%" xuất hiện hai lần trên một
+           màn hình, một lần có nút bấm và một lần không. Giữ bản có nút, bỏ bản chỉ để đọc. *@
+        <section class="td-panel" aria-labelledby="tung-chu-de">
+            @* 🔧 (2026-09-13, đợt 11) Chỉ hiện 5 chủ đề YẾU NHẤT; phần còn lại nằm sau một cú
+               bấm. Người dùng có 19 chủ đề và than là "quá nhiều thứ, khó hiểu" — mà 14 dòng
+               cuối toàn 67–100%, tức là những chỗ KHÔNG cần làm gì. Danh sách đầy đủ vẫn còn
+               nguyên cho ai muốn soi, chỉ là không bắt mọi người cuộn qua nó. *@
+            @* 🆕 (2026-09-18, đợt 15) "BẠN ĐANG HIỂU NHẦM ĐIỀU GÌ?"
+
+               Mọi khối khác trên trang này trả lời "bạn yếu CHỖ NÀO". Khối này trả lời câu hỏi
+               khác hẳn: "bạn hiểu SAI CÁI GÌ" — dựa trên những phương án sai mà người học chọn
+               đi chọn lại. Gọi khi bấm chứ không sinh sẵn: đây là lượt gọi mô hình có tính tiền
+               và không phải ai vào trang cũng cần. Xem DistractorAnalysis. *@
+            @* 🔧 (đợt 61) Mục phụ: yếu tố "Hiểu nhầm" trong hồ sơ đã nêu phương án sai chọn lại nhiều lần, không tốn lượt AI. *@
+            @if (TinhNang.Extras)
+            {
+            <section class="td-panel u-mt-md" id="misconception-box">
+                <h3 class="section-title u-mb-xs">@Icon.Show("search") Bạn đang hiểu nhầm điều gì?
+                    @Hint.Tip("Tìm những phương án sai bạn chọn đi chọn lại — chỗ đó thường là một hiểu lầm cụ thể, không phải \"yếu chung chung\". Mỗi lần bấm tốn một lượt AI.", "phân tích hiểu nhầm")</h3>
+                <button type="button" class="btn btn-secondary btn-sm" id="misconception-btn">@Icon.Show("search") Phân tích</button>
+                <div class="misconception-out" id="misconception-out" hidden></div>
+            </section>
+            }
+
+            @* 🔧 (2026-12-24, đợt 61) Khối "Nên bắt đầu từ đâu?" dời lên _WeaknessProfile, ngay dưới Bản đồ yếu tố: kết quả của nó chính là
+               cột "Hổng nền" của bản đồ, để xa nhau thì không ai biết vì sao cột đó luôn trống. *@
+            <h2 class="td-h2" id="tung-chu-de">Từng chủ đề</h2>
+            @{
+                // 🔧 (2026-09-18, đợt 15) Sắp theo CẬN TRÊN của khoảng tin cậy, không theo tỉ lệ
+                // thô: chủ đề "0% trên 2 câu" không còn được coi là yếu nhất chỉ vì con số 0.
+                var dsChuDe = Model.TopicStats.OrderBy(t => t.UpperBound).ThenBy(t => t.AdjustedPercent).ToList();
+                var soHien = Math.Min(5, dsChuDe.Count);
+            }
+            <div class="td-topics">
+            @foreach (var topic in dsChuDe.Take(soHien))
+            {
+                // 🔧 (2026-09-19, đợt 16) Dùng THẲNG LevelColor cho cả hai, đủ năm mức.
+                //
+                // Bản cũ chỉ liệt kê đỏ/vàng/xám rồi cho mọi thứ còn lại rơi về xanh lá — mà
+                // LevelColor còn có "blue" cho mức "Khá". Kết quả: cùng một chủ đề "Khá" hiện
+                // XANH LÁ ở danh sách này nhưng XANH DƯƠNG ở khối "Xem tất cả" ngay bên dưới,
+                // hai màu cho một mức trên cùng một màn hình.
+                // 🔧 (2026-11-30, đợt 46) Thêm "blue" (mức "Chưa chắc") và "gray" (trước là "grey" — không khớp lớp nào).
+                var thanhClass = topic.LevelColor switch
+                {
+                    "red" => "is-danger",
+                    "yellow" => "is-warning",
+                    "blue" => "is-info",
+                    "gray" => "is-muted",
+                    _ => "is-success"
+                };
+                var nhanClass  = "badge-" + topic.LevelColor;
+
+                <div>
+                    <div class="u-row u-between u-sm u-mb-xs">
+                        <span class="u-break">@topic.Topic
+                            @* 🔧 (2026-10-22, đợt 28) Khoảng tin cậy + năng lực θ chuyển vào nút "?" — trước đây là hai, ba dòng
+                               chữ nhỏ dưới MỖI chủ đề, năm chủ đề thành mười lăm dòng cần lướt qua. *@
+                            @Hint.Tip(topic.RangeText
+                                + (topic.AbilityPredicted.HasValue ? "\nTrình độ: " + topic.AbilityPredicted.Value.ToString("F0") + "% trên câu độ khó trung bình." : "")
+                                + (topic.AbilityVsAccuracyNote != null ? "\n" + topic.AbilityVsAccuracyNote : "")
+                                + (topic.MemoryText != null ? "\n" + topic.MemoryText + "." : "")
+                                + (topic.RepeatAnswers + topic.IgnoredRepeats > 0 ? "\n" + (topic.RepeatAnswers + topic.IgnoredRepeats) + " lần làm lại câu cũ không tính vào mức nắm." : ""), topic.Topic)
+                        </span>
+                        <span class="badge @nhanClass" title="@topic.RangeText">@topic.Level</span>
+                    </div>
+                    @* 🆕 (2026-09-18, đợt 15) Hiện CẢ KHOẢNG, không chỉ một con số.
+                       "46% (khoảng 28–63%, 50 câu · tạm đủ tin cậy)" nói thật về mức chắc chắn;
+                       "46%" một mình thì 3/5 câu và 300/500 câu trông y hệt nhau. *@
+                    @* (đợt 28) dòng khoảng tin cậy đã chuyển vào nút "?" cạnh tên chủ đề. *@
+                    @* Chiều rộng là thứ DUY NHẤT còn phải viết nội tuyến ở đây, vì nó là dữ
+                       liệu thật đổi theo từng chủ đề — không có lớp CSS nào biểu diễn được. *@
+                    @* 🔧 (2026-09-03) PHẢI định dạng bằng InvariantCulture.
+                       Đây là số THẬP PHÂN đi thẳng vào một giá trị CSS. Nếu culture của máy chủ là
+                       vi-VN — rất có khả năng ở môi trường chạy thật — thì 33.33 render thành "33,33",
+                       CSS đọc "width:33,33%" là không hợp lệ và bỏ qua cả khai báo ⇒ thanh tiến trình
+                       tụt về 0 và trông như tính năng bị hỏng. Lỗi chỉ xuất hiện trên máy có culture
+                       khác máy phát triển, nên gần như không thể phát hiện khi tự chạy thử. *@
+                    <div class="u-bar"><div class="u-bar-fill @thanhClass" style="width:@topic.AdjustedPercent.ToString("F1", System.Globalization.CultureInfo.InvariantCulture)%"></div></div>
+
+                    @* 🆕 (2026-09-20, đợt 17) NĂNG LỰC (θ) — tính từ đợt 15 nhưng tới giờ mới hiện.
+                       Chỉ hiện khi AbilityIsReliable, tức đã qua cả hai cổng: đủ chứng cứ theo
+                       Wilson VÀ sai số của θ đủ nhỏ. Không bao giờ in logit thô ra màn hình.
+                       🔧 (2026-10-22, đợt 28) Nay hiện trong nút "?" cạnh tên chủ đề (xem phía trên), không còn
+                       là hai dòng chữ riêng. *@
+                </div>
+            }
+            </div>
+
+            @if (dsChuDe.Count > soHien)
+            {
+                <details class="analysis-fold is-plain">
+                    <summary class="analysis-fold-head">
+                        <span class="u-sm">Xem tất cả @dsChuDe.Count chủ đề</span>
+                    </summary>
+                    <div class="u-mt-sm">
+                        @foreach (var topic in dsChuDe.Skip(soHien))
+                        {
+                            // 🔧 (2026-09-19, đợt 16) Dùng CÙNG luật ngưỡng với danh sách chính
+                            // (Level/LevelColor) thay vì ngưỡng thô 40/70 chép tay ở đây.
+                            var thanhClass2 = topic.LevelColor switch
+                            {
+                                "red" => "is-danger",
+                                "yellow" => "is-warning",
+                                "blue" => "is-info",
+                                "gray" => "is-muted",
+                                _ => "is-success"
+                            };
+                            var nhanClass2  = "badge-" + topic.LevelColor;
+                            <div class="u-mb-sm">
+                                <div class="u-row u-between u-sm u-mb-xs">
+                                    <span class="u-break">@topic.Topic</span>
+                                    <span class="badge @nhanClass2" title="@topic.RangeText">@topic.AdjustedPercent.ToString("F0")%</span>
+                                </div>
+                                <div class="u-bar"><div class="u-bar-fill @thanhClass2" style="width:@topic.AdjustedPercent.ToString("F1", System.Globalization.CultureInfo.InvariantCulture)%"></div></div>
+                            </div>
+                        }
+                    </div>
+                </details>
+            }
+        </section>
+    </div>
+
     @* ══ 🆕 (2026-09-01) XU HƯỚNG THEO THỜI GIAN ══════════════════════════════════════════
        Radar phía dưới trả lời "hiện tại tôi yếu chỗ nào". Phần này trả lời câu quan trọng
        hơn: "tôi CÓ ĐANG KHÁ LÊN KHÔNG". Cùng một điểm rủi ro 62 mang ý nghĩa trái ngược tuỳ
@@ -370,10 +501,9 @@ else
        bấm "30 ngày" xong thấy khối tự gập lại và tưởng mình bấm hỏng. *@
     <details class="card u-mb-md analysis-fold" id="trend-fold" open="@(Context.Request.Query.ContainsKey("days") ? "open" : null)">
         <summary class="analysis-fold-head">
-            <span class="section-title u-mb-0">@Icon.Show("chart") Tiến bộ theo thời gian</span>
+            <span class="td-h2 is-flush">Tiến bộ theo thời gian</span>
         </summary>
         <div class="u-row u-between u-wrap u-gap-sm u-mb-sm u-mt-sm">
-            <span class="u-sm u-muted">Khoảng thời gian</span>
             <div class="u-row u-gap-xs">
                 @foreach (var d in mocNgay)
                 {
@@ -392,8 +522,7 @@ else
         @if (trend.HasLegacyGap)
         {
             <div class="u-sm u-muted u-mb-sm">
-                @trend.SkippedLegacyPoints mốc cũ không hiện
-                @Hint.Tip("Các mốc đó được tính theo cách cũ (chưa trừ phần may rủi khi đoán); đặt chung trục với số hiện tại sẽ tạo ra một cú tụt giả. Từ nay mọi mốc đều cùng thang đo.", "mốc cũ không hiện")
+                @Hint.Tip(trend.SkippedLegacyPoints + " mốc cũ không hiện. Các mốc đó được tính theo cách cũ (chưa trừ phần may rủi khi đoán); đặt chung trục với số hiện tại sẽ tạo ra một cú tụt giả. Từ nay mọi mốc đều cùng thang đo.", "mốc cũ không hiện")
             </div>
         }
 
@@ -436,150 +565,9 @@ else
                 <canvas id="trend-chart"></canvas>
             </div>
 
-            <p class="chart-note">
-                Cách đọc biểu đồ
-                @Hint.Tip("Đường nét đứt: điểm rủi ro (càng thấp càng tốt, trục phải).\nĐường liền: độ chính xác từng chủ đề (càng cao càng tốt, trục trái).\nĐường đứt quãng: hôm đó không làm câu nào thuộc chủ đề ấy.", "cách đọc biểu đồ")
-            </p>
+            <p class="chart-note">@Hint.Tip("Đường nét đứt: điểm rủi ro (càng thấp càng tốt, trục phải).\nĐường liền: độ chính xác từng chủ đề (càng cao càng tốt, trục trái).\nĐường đứt quãng: hôm đó không làm câu nào thuộc chủ đề ấy.", "cách đọc biểu đồ")</p>
         }
     </details>
-
-    <div class="analysis-layout">
-        <!-- RADAR CHART -->
-        <div class="card chart-card">
-            <div class="chart-card-canvas-wrap">
-                <canvas id="radar-chart" role="img" aria-label="Mức nắm ước lượng theo chủ đề: @string.Join(", ", Model.TopicStats.Select(t => t.Topic + " " + (t.IsConfident ? t.AdjustedPercent.ToString("F0") + "%" : "chưa đủ dữ liệu")))"></canvas>
-            </div>
-            @if (soChuDeDuDuLieu < Model.TopicStats.Count)
-            {
-                @* 🆕 (đợt 51) Nói rõ vì sao có trục không có điểm. *@
-                <p class="chart-note u-center">@soChuDeDuDuLieu/@Model.TopicStats.Count chủ đề đủ dữ liệu để vẽ
-                    @Hint.Tip("Chủ đề cần đủ số câu gặp lần đầu thì ước lượng mới đáng tin. Một hai câu đúng không có nghĩa là vững 100%, nên trục đó để trống cho tới khi bạn làm thêm câu mới về chủ đề ấy.", "chủ đề chưa đủ dữ liệu")</p>
-            }
-            @* 🔧 (đợt 61) Bỏ dòng "Yếu nhất: …": chủ đề đó đã đứng đầu "Nên chữa trước"; năng lực và khoảng tin cậy ở nút "?" từng chủ đề. *@
-        </div>
-
-        @* 🔧 (2026-09-13, đợt 11) ĐÃ BỎ khối "Gợi ý từ AI".
-           Nó và "Việc nên làm tiếp theo" nói CÙNG một điều từ cùng một nguồn dữ liệu — ảnh chụp
-           màn hình của người dùng cho thấy "Kiến trúc hệ thống 0%" xuất hiện hai lần trên một
-           màn hình, một lần có nút bấm và một lần không. Giữ bản có nút, bỏ bản chỉ để đọc. *@
-        <div>
-            @* 🔧 (2026-09-13, đợt 11) Chỉ hiện 5 chủ đề YẾU NHẤT; phần còn lại nằm sau một cú
-               bấm. Người dùng có 19 chủ đề và than là "quá nhiều thứ, khó hiểu" — mà 14 dòng
-               cuối toàn 67–100%, tức là những chỗ KHÔNG cần làm gì. Danh sách đầy đủ vẫn còn
-               nguyên cho ai muốn soi, chỉ là không bắt mọi người cuộn qua nó. *@
-            @* 🆕 (2026-09-18, đợt 15) "BẠN ĐANG HIỂU NHẦM ĐIỀU GÌ?"
-
-               Mọi khối khác trên trang này trả lời "bạn yếu CHỖ NÀO". Khối này trả lời câu hỏi
-               khác hẳn: "bạn hiểu SAI CÁI GÌ" — dựa trên những phương án sai mà người học chọn
-               đi chọn lại. Gọi khi bấm chứ không sinh sẵn: đây là lượt gọi mô hình có tính tiền
-               và không phải ai vào trang cũng cần. Xem DistractorAnalysis. *@
-            @* 🔧 (đợt 61) Mục phụ: yếu tố "Hiểu nhầm" trong hồ sơ đã nêu phương án sai chọn lại nhiều lần, không tốn lượt AI. *@
-            @if (TinhNang.Extras)
-            {
-            <section class="td-panel u-mt-md" id="misconception-box">
-                <h3 class="section-title u-mb-xs">@Icon.Show("search") Bạn đang hiểu nhầm điều gì?
-                    @Hint.Tip("Tìm những phương án sai bạn chọn đi chọn lại — chỗ đó thường là một hiểu lầm cụ thể, không phải \"yếu chung chung\". Mỗi lần bấm tốn một lượt AI.", "phân tích hiểu nhầm")</h3>
-                <button type="button" class="btn btn-secondary btn-sm" id="misconception-btn">@Icon.Show("search") Phân tích</button>
-                <div class="misconception-out" id="misconception-out" hidden></div>
-            </section>
-            }
-
-            @* 🔧 (2026-12-24, đợt 61) Khối "Nên bắt đầu từ đâu?" dời lên _WeaknessProfile, ngay dưới Bản đồ yếu tố: kết quả của nó chính là
-               cột "Hổng nền" của bản đồ, để xa nhau thì không ai biết vì sao cột đó luôn trống. *@
-            <h3 class="section-title u-mt-md">@Icon.Show("chart") Chi tiết theo chủ đề</h3>
-            @{
-                // 🔧 (2026-09-18, đợt 15) Sắp theo CẬN TRÊN của khoảng tin cậy, không theo tỉ lệ
-                // thô: chủ đề "0% trên 2 câu" không còn được coi là yếu nhất chỉ vì con số 0.
-                var dsChuDe = Model.TopicStats.OrderBy(t => t.UpperBound).ThenBy(t => t.AdjustedPercent).ToList();
-                var soHien = Math.Min(5, dsChuDe.Count);
-            }
-            @foreach (var topic in dsChuDe.Take(soHien))
-            {
-                // 🔧 (2026-09-19, đợt 16) Dùng THẲNG LevelColor cho cả hai, đủ năm mức.
-                //
-                // Bản cũ chỉ liệt kê đỏ/vàng/xám rồi cho mọi thứ còn lại rơi về xanh lá — mà
-                // LevelColor còn có "blue" cho mức "Khá". Kết quả: cùng một chủ đề "Khá" hiện
-                // XANH LÁ ở danh sách này nhưng XANH DƯƠNG ở khối "Xem tất cả" ngay bên dưới,
-                // hai màu cho một mức trên cùng một màn hình.
-                // 🔧 (2026-11-30, đợt 46) Thêm "blue" (mức "Chưa chắc") và "gray" (trước là "grey" — không khớp lớp nào).
-                var thanhClass = topic.LevelColor switch
-                {
-                    "red" => "is-danger",
-                    "yellow" => "is-warning",
-                    "blue" => "is-info",
-                    "gray" => "is-muted",
-                    _ => "is-success"
-                };
-                var nhanClass  = "badge-" + topic.LevelColor;
-
-                <div class="u-mb-sm">
-                    <div class="u-row u-between u-sm u-mb-xs">
-                        <span class="u-break">@topic.Topic
-                            @* 🔧 (2026-10-22, đợt 28) Khoảng tin cậy + năng lực θ chuyển vào nút "?" — trước đây là hai, ba dòng
-                               chữ nhỏ dưới MỖI chủ đề, năm chủ đề thành mười lăm dòng cần lướt qua. *@
-                            @Hint.Tip(topic.RangeText
-                                + (topic.AbilityPredicted.HasValue ? "\nTrình độ: " + topic.AbilityPredicted.Value.ToString("F0") + "% trên câu độ khó trung bình." : "")
-                                + (topic.AbilityVsAccuracyNote != null ? "\n" + topic.AbilityVsAccuracyNote : "")
-                                + (topic.MemoryText != null ? "\n" + topic.MemoryText + "." : "")
-                                + (topic.RepeatAnswers + topic.IgnoredRepeats > 0 ? "\n" + (topic.RepeatAnswers + topic.IgnoredRepeats) + " lần làm lại câu cũ không tính vào mức nắm." : ""), topic.Topic)
-                        </span>
-                        <span class="badge @nhanClass" title="@topic.RangeText">@topic.Level</span>
-                    </div>
-                    @* 🆕 (2026-09-18, đợt 15) Hiện CẢ KHOẢNG, không chỉ một con số.
-                       "46% (khoảng 28–63%, 50 câu · tạm đủ tin cậy)" nói thật về mức chắc chắn;
-                       "46%" một mình thì 3/5 câu và 300/500 câu trông y hệt nhau. *@
-                    @* (đợt 28) dòng khoảng tin cậy đã chuyển vào nút "?" cạnh tên chủ đề. *@
-                    @* Chiều rộng là thứ DUY NHẤT còn phải viết nội tuyến ở đây, vì nó là dữ
-                       liệu thật đổi theo từng chủ đề — không có lớp CSS nào biểu diễn được. *@
-                    @* 🔧 (2026-09-03) PHẢI định dạng bằng InvariantCulture.
-                       Đây là số THẬP PHÂN đi thẳng vào một giá trị CSS. Nếu culture của máy chủ là
-                       vi-VN — rất có khả năng ở môi trường chạy thật — thì 33.33 render thành "33,33",
-                       CSS đọc "width:33,33%" là không hợp lệ và bỏ qua cả khai báo ⇒ thanh tiến trình
-                       tụt về 0 và trông như tính năng bị hỏng. Lỗi chỉ xuất hiện trên máy có culture
-                       khác máy phát triển, nên gần như không thể phát hiện khi tự chạy thử. *@
-                    <div class="u-bar"><div class="u-bar-fill @thanhClass" style="width:@topic.AdjustedPercent.ToString("F1", System.Globalization.CultureInfo.InvariantCulture)%"></div></div>
-
-                    @* 🆕 (2026-09-20, đợt 17) NĂNG LỰC (θ) — tính từ đợt 15 nhưng tới giờ mới hiện.
-                       Chỉ hiện khi AbilityIsReliable, tức đã qua cả hai cổng: đủ chứng cứ theo
-                       Wilson VÀ sai số của θ đủ nhỏ. Không bao giờ in logit thô ra màn hình.
-                       🔧 (2026-10-22, đợt 28) Nay hiện trong nút "?" cạnh tên chủ đề (xem phía trên), không còn
-                       là hai dòng chữ riêng. *@
-                </div>
-            }
-
-            @if (dsChuDe.Count > soHien)
-            {
-                <details class="analysis-fold is-plain">
-                    <summary class="analysis-fold-head">
-                        <span class="u-sm">Xem tất cả @dsChuDe.Count chủ đề</span>
-                    </summary>
-                    <div class="u-mt-sm">
-                        @foreach (var topic in dsChuDe.Skip(soHien))
-                        {
-                            // 🔧 (2026-09-19, đợt 16) Dùng CÙNG luật ngưỡng với danh sách chính
-                            // (Level/LevelColor) thay vì ngưỡng thô 40/70 chép tay ở đây.
-                            var thanhClass2 = topic.LevelColor switch
-                            {
-                                "red" => "is-danger",
-                                "yellow" => "is-warning",
-                                "blue" => "is-info",
-                                "gray" => "is-muted",
-                                _ => "is-success"
-                            };
-                            var nhanClass2  = "badge-" + topic.LevelColor;
-                            <div class="u-mb-sm">
-                                <div class="u-row u-between u-sm u-mb-xs">
-                                    <span class="u-break">@topic.Topic</span>
-                                    <span class="badge @nhanClass2" title="@topic.RangeText">@topic.AdjustedPercent.ToString("F0")%</span>
-                                </div>
-                                <div class="u-bar"><div class="u-bar-fill @thanhClass2" style="width:@topic.AdjustedPercent.ToString("F1", System.Globalization.CultureInfo.InvariantCulture)%"></div></div>
-                            </div>
-                        }
-                    </div>
-                </details>
-            }
-        </div>
-    </div>
 }
 
 @section Scripts {

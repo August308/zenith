@@ -60,6 +60,45 @@ public sealed class ZenithWebFactory : WebApplicationFactory<Program>
     /// </summary>
     public Zenith.Application.Features.Tokens.VnPayConfig? VnPay { get; init; }
 
+    /// <summary>
+    /// 🆕 (2026-12-24, đợt 63) Mở thêm một máy chủ Kestrel THẬT (cổng ngẫu nhiên trên 127.0.0.1) chạy cùng cấu hình và cùng CSDL thử.
+    /// Cần cho thứ TestServer không có: giới hạn dung lượng yêu cầu — TestServer bỏ qua [RequestSizeLimit] nên lỗi "tệp quá lớn" không
+    /// bao giờ lộ ra ở đó.
+    /// </summary>
+    public bool ChayKestrel { get; init; }
+    public Uri? DiaChiKestrel { get; private set; }
+    private IHost? _mayKestrel;
+
+    protected override IHost CreateHost(IHostBuilder builder)
+    {
+        if (!ChayKestrel) return base.CreateHost(builder);
+        // 🔧 (2026-12-24, đợt 64) Máy thứ nhất phải chạy XONG phần khởi động rồi mới dựng máy thứ hai — xem ChayToiKhiSanSang.
+        var mayThu = builder.Build();
+        ChayToiKhiSanSang(mayThu);
+        builder.ConfigureWebHost(w => w.UseKestrel(o => o.Listen(System.Net.IPAddress.Loopback, 0)));
+        _mayKestrel = builder.Build();
+        ChayToiKhiSanSang(_mayKestrel);
+        DiaChiKestrel = new Uri(_mayKestrel.Services.GetRequiredService<Microsoft.AspNetCore.Hosting.Server.IServer>().Features
+            .Get<Microsoft.AspNetCore.Hosting.Server.Features.IServerAddressesFeature>()!.Addresses.Last());
+        return mayThu;
+    }
+
+    /// <summary>
+    /// 🆕 (2026-12-24, đợt 64) Khởi động một máy và chờ tới khi Program.cs đi tới app.Run().
+    ///
+    /// Vì sao không chỉ gọi Start(): hai máy dựng từ CÙNG một builder dùng chung một cờ "đã chạy" bên trong WebApplicationFactory, nên Start()
+    /// của máy thứ hai trả về ngay dù máy đó còn đang gieo tài khoản Admin. Khi ấy hai luồng cùng động vào MỘT SqliteConnection: EF Core
+    /// đăng ký các hàm ef_* vào Dictionary thường của kết nối, còn KetNoi.Open() đang duyệt chính Dictionary đó ⇒ NullReferenceException
+    /// trong SQLitePCL. Lỗi chỉ thỉnh thoảng mới trúng: máy August đỏ 1/284 lúc 19:07 ngày 24/12, lần đẩy đó phải dừng.
+    /// </summary>
+    private static void ChayToiKhiSanSang(IHost may)
+    {
+        may.Start();
+        var daChay = may.Services.GetRequiredService<IHostApplicationLifetime>().ApplicationStarted;
+        if (!daChay.WaitHandle.WaitOne(TimeSpan.FromMinutes(2)))
+            throw new TimeoutException("Ứng dụng thử không khởi động xong trong 2 phút.");
+    }
+
     public SqliteConnection KetNoi { get; } = new("DataSource=:memory:");
     public BoDemTruyVan BoDem { get; } = new();
 
@@ -90,6 +129,8 @@ public sealed class ZenithWebFactory : WebApplicationFactory<Program>
             s.RemoveAll<IBackgroundJobService>(); s.AddScoped(_ => DichVuGia<IBackgroundJobService>.Tao());
 
             s.AddSingleton<IStartupFilter, GanIpThuNghiem>();
+            // 🆕 (2026-12-24, đợt 63) Ghi lại "ai trả token" nhìn từ BÊN TRONG action — xem GhiNguoiTraVi.
+            s.Configure<Microsoft.AspNetCore.Mvc.MvcOptions>(o => o.Filters.Add(new GhiNguoiTraVi()));
 
             // Thay công tắc đọc từ cấu hình bằng giá trị của ứng dụng thử này. Program.cs lấy FeatureFlags từ DI SAU khi Build
             // (map hub, lịch job), nên thay ở đây là đủ — không cần biến môi trường dùng chung cho cả tiến trình.
@@ -122,6 +163,7 @@ public sealed class ZenithWebFactory : WebApplicationFactory<Program>
 
     protected override void Dispose(bool disposing)
     {
+        if (disposing) _mayKestrel?.Dispose();
         base.Dispose(disposing);
         if (disposing) KetNoi.Dispose();
     }
@@ -144,6 +186,27 @@ internal sealed class GanIpThuNghiem : IStartupFilter
         });
         next(app);
     };
+}
+
+/// <summary>
+/// 🆕 (2026-12-24, đợt 63) Bộ lọc chạy SÁT action nhất (Order lớn nhất, sau OnActionExecutionAsync của ZenithControllerBase):
+/// thứ nó thấy ở AiBilling.Current là đúng thứ dịch vụ AI sẽ thấy khi action chạy. Test chỉ gọi thẳng TokenUsageRecorder với người
+/// trả đặt bằng tay (đợt 55) không thấy được việc người trả bị xoá TRƯỚC khi action chạy — đó là lỗi ví token ở báo cáo kiểm thử.
+/// </summary>
+internal sealed class GhiNguoiTraVi : Microsoft.AspNetCore.Mvc.Filters.IAsyncActionFilter, Microsoft.AspNetCore.Mvc.Filters.IOrderedFilter
+{
+    public int Order => int.MaxValue;
+
+    private static readonly System.Collections.Concurrent.ConcurrentQueue<(Guid? NguoiTra, string? ChucNang, string Action)> Ds = new();
+    public static int SoLan => Ds.Count;
+    public static IReadOnlyList<(Guid? NguoiTra, string? ChucNang, string Action)> TuLan(int batDau) => Ds.Skip(batDau).ToList();
+
+    public Task OnActionExecutionAsync(Microsoft.AspNetCore.Mvc.Filters.ActionExecutingContext context, Microsoft.AspNetCore.Mvc.Filters.ActionExecutionDelegate next)
+    {
+        var cad = context.ActionDescriptor as Microsoft.AspNetCore.Mvc.Controllers.ControllerActionDescriptor;
+        Ds.Enqueue((AiBilling.Current?.UserId, AiBilling.Current?.Feature, $"{cad?.ControllerName}.{cad?.ActionName}"));
+        return next();
+    }
 }
 
 /// <summary>Hangfire cần một JobStorage để dựng dashboard; test không chạy việc nền nên kho này không làm gì.</summary>

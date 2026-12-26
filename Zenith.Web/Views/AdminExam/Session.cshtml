@@ -35,9 +35,8 @@
 <section class="td-panel td-mb" id="session-root" data-sid="@ca.Id" data-state="@Model.State" data-started="@Model.Rows.Count" data-submitted="@daNop">
     <div class="td-de-codebox">
         <div>
-            <small>Mã vào thi — đọc cho cả phòng</small>
+            <small>Mã vào thi</small>
             <b class="td-de-bigcode">@ca.AccessCode</b>
-            <small>Sinh viên vào <b>Menu → Ca thi</b>, gõ mã này.</small>
         </div>
         <div class="td-kpis">
             <div class="td-kpi"><b>@Model.Rows.Count</b><small>đã vào thi</small></div>
@@ -58,7 +57,7 @@
                 @Html.AntiForgeryToken()
                 <input type="hidden" name="act" value="extend" />
                 <input type="number" name="minutes" class="td-input td-de-cell" value="10" min="1" max="120" aria-label="Số phút gia hạn" />
-                <button type="submit" class="btn btn-ghost btn-sm">Gia hạn (phút)</button>
+                <button type="submit" class="btn btn-secondary btn-sm">Gia hạn (phút)</button>
             </form>
         }
 

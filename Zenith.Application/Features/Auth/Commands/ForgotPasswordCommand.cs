@@ -79,11 +79,16 @@ public class ForgotPasswordCommandHandler
         // đòi 8. Kiểm TRƯỚC khi tra token để một request hỏng không tốn lượt truy vấn nào.
         if (string.IsNullOrEmpty(command.NewPassword) || command.NewPassword.Length < AuthLimits.MinPasswordLength)
             return Result<string>.Failure($"Mật khẩu phải có ít nhất {AuthLimits.MinPasswordLength} ký tự", 400);
+        if (CredentialRules.KiemMatKhau(command.NewPassword) is { } deDoan)      // 🆕 (đợt 63) cùng luật với đăng ký
+            return Result<string>.Failure(deDoan, 400);
         if (string.IsNullOrWhiteSpace(command.Token))
             return Result<string>.Failure("Token không hợp lệ hoặc đã hết hạn", 400);
 
         var user = await _uow.Users.GetByResetTokenAsync(TokenHash.Of(command.Token.Trim()), ct);   // 🔧 (đợt 45) tra theo bản băm
         if (user == null) return Result<string>.Failure("Token không hợp lệ hoặc đã hết hạn");
+
+        if (CredentialRules.KiemMatKhau(command.NewPassword, user.Email) is { } trungEmail)
+            return Result<string>.Failure(trungEmail, 400);
 
         user.PasswordHash = _hasher.Hash(command.NewPassword);
         user.PasswordResetToken = null;
@@ -91,8 +96,8 @@ public class ForgotPasswordCommandHandler
 
         // 🔧 (2026-10-04, đợt 22) HUỶ phiên đang mở. Người ta đặt lại mật khẩu thường vì nghi
         // tài khoản bị lộ; bản cũ đổi mật khẩu xong thì refresh token cũ VẪN dùng được tới 7
-        // ngày — kẻ đang giữ phiên không mất gì cả. Xoá ở đây thì access token của họ sống thêm
-        // nhiều nhất 60 phút rồi không làm mới được nữa.
+        // ngày — kẻ đang giữ phiên không mất gì cả.
+        // 🔧 (2026-12-24, đợt 63) Access token cũ cũng chết NGAY, không còn 60 phút: nó mang dấu của mật khẩu cũ — xem LoginSession.
         user.RefreshToken = null;
         user.RefreshTokenExpiry = null;
 

@@ -48,7 +48,7 @@
 <div class="grid-3 is-kpi mb-24">
     <div class="stat-card">
         <div class="stat-value">@Model.Count</div>
-        <div class="stat-label">Tổng flashcard</div>
+        <div class="stat-label">Tổng thẻ</div>
     </div>
     @* 🔧 (2026-12-24, đợt 61) Bỏ ô "Cần ôn hôm nay": dải trọng tâm ngay dưới ghi đúng con số đó kèm nút Bắt đầu ôn. *@
     <div class="stat-card">
@@ -65,38 +65,8 @@
 </div>
 }
 
-@* 🆕 (2026-12-11, đợt 53) NHỊP QUÊN CỦA BẠN — cho người học thấy mô hình trí nhớ RIÊNG của họ (FSRS học từ lịch sử ôn
-   của chính họ, job chạy mỗi Chủ nhật). Nói thật cả khi chưa có: đang dùng lịch chung, còn thiếu bao nhiêu lần ôn. Ô chỉ
-   hiện khi đã có thẻ (controller không hỏi trạng thái cho trang rỗng). *@
-@if (ViewBag.FsrsStatus is Zenith.Application.Features.Flashcards.Queries.FsrsStatusDto fs)
-{
-    <section class="td-panel mb-24" aria-labelledby="fsrs-nhip">
-        <h2 class="td-h2" id="fsrs-nhip">@Icon.Show("activity") Nhịp quên của bạn
-            @Hint.Tip("Mỗi người quên với tốc độ khác nhau. Mỗi Chủ nhật, Zenith thử học 21 tham số trí nhớ riêng của bạn từ chính lịch sử ôn (FSRS-6), rồi kiểm trên phần lịch sử mới nhất: chỉ đổi sang lịch riêng khi nó dự đoán tốt hơn lịch chung một cách chắc chắn về thống kê. Chưa chắc thì giữ lịch chung — lịch chung vẫn tốt, lịch riêng học sai mới có hại.", "nhịp quên")</h2>
-        @if (fs.Personalized)
-        {
-            @* 🔧 (đợt 53, rà soát) Không viết "học từ N lần ôn": N là số lần ôn HIỆN TẠI, còn bộ tham số học từ số lần ôn lúc job chạy
-               — ghép hai con số đó vào một câu là nói sai. *@
-            <p><span class="td-state is-ok">Lịch riêng</span> Lịch ôn đang theo nhịp quên của chính bạn@(fs.UpdatedAtUtc is { } capNhat ? " · cập nhật " + Zenith.Application.Common.VietnamTime.FromUtc(capNhat).ToString("dd/MM/yyyy") : "")</p>
-        }
-        else
-        {
-            <p><span class="td-state is-warn">Lịch chung</span>
-                @if (fs.Remaining > 0)
-                {
-                    <text>Ôn thêm <b>@fs.Remaining lần</b> nữa để Zenith thử học lịch riêng cho bạn.</text>
-                }
-                else
-                {
-                    <text>Đã đủ lần ôn. Zenith thử lại mỗi Chủ nhật và chỉ đổi khi lịch riêng chắc chắn tốt hơn.</text>
-                }
-            </p>
-            <div class="td-meter u-mt-sm" role="progressbar" aria-valuemin="0" aria-valuemax="@fs.Threshold" aria-valuenow="@Math.Min(fs.ReviewCount, fs.Threshold)" aria-label="Số lần ôn đã có so với mức cần để thử cá nhân hoá"><i style="width:@(fs.ProgressPercent)%"></i></div>
-            <p class="td-muted-note u-mt-sm">@fs.ReviewCount / @fs.Threshold lần ôn</p>
-        }
-    </section>
-}
-
+@* 🔧 (2026-12-24, đợt 62) Việc cần làm và nhịp quên đứng cạnh nhau, cao bằng nhau; thiếu một trong hai thì khối còn lại chiếm cả hàng. *@
+<div class="td-cols is-flex">
 @if (dueCount > 0)
 {
     @* 🔧 (2026-10-22, đợt 28) Dải TRỌNG TÂM thay cho khung vàng tự vẽ bằng style nội tuyến. *@
@@ -106,6 +76,30 @@
         <a href="/flashcard/review" class="btn btn-primary">▶ Bắt đầu ôn</a>
     </div>
 }
+
+@* 🆕 (2026-12-11, đợt 53) NHỊP QUÊN CỦA BẠN — cho người học thấy mô hình trí nhớ RIÊNG của họ (FSRS học từ lịch sử ôn
+   của chính họ, job chạy mỗi Chủ nhật). Nói thật cả khi chưa có: đang dùng lịch chung, còn thiếu bao nhiêu lần ôn. Ô chỉ
+   hiện khi đã có thẻ (controller không hỏi trạng thái cho trang rỗng). *@
+@if (ViewBag.FsrsStatus is Zenith.Application.Features.Flashcards.Queries.FsrsStatusDto fs)
+{
+    <section class="td-panel" aria-labelledby="fsrs-nhip">
+        <h2 class="td-h2" id="fsrs-nhip">Nhịp quên của bạn
+            @if (fs.Personalized) { <span class="td-state is-ok">Lịch riêng</span> } else { <span class="td-state is-warn">Lịch chung</span> }
+            @Hint.Tip("Mỗi người quên với tốc độ khác nhau. Mỗi Chủ nhật, Zenith thử học 21 tham số trí nhớ riêng của bạn từ chính lịch sử ôn (FSRS-6), rồi kiểm trên phần lịch sử mới nhất: chỉ đổi sang lịch riêng khi nó dự đoán tốt hơn lịch chung một cách chắc chắn về thống kê. Chưa chắc thì giữ lịch chung — lịch chung vẫn tốt, lịch riêng học sai mới có hại.", "nhịp quên")</h2>
+        @if (fs.Personalized)
+        {
+            @* 🔧 (đợt 53, rà soát) Không viết "học từ N lần ôn": N là số lần ôn HIỆN TẠI, còn bộ tham số học từ số lần ôn lúc job chạy
+               — ghép hai con số đó vào một câu là nói sai. *@
+            @if (fs.UpdatedAtUtc is { } capNhat) { <p class="td-muted-note">cập nhật @Zenith.Application.Common.VietnamTime.FromUtc(capNhat).ToString("dd/MM/yyyy")</p> }
+        }
+        else
+        {
+            <div class="td-meter u-mt-sm" role="progressbar" aria-valuemin="0" aria-valuemax="@fs.Threshold" aria-valuenow="@Math.Min(fs.ReviewCount, fs.Threshold)" aria-label="Số lần ôn đã có so với mức cần để thử cá nhân hoá" title="@(fs.Remaining > 0 ? "Còn " + fs.Remaining + " lần ôn nữa thì thử học lịch riêng" : "Đã đủ lần ôn, thử học lịch riêng vào mỗi Chủ nhật")"><i style="width:@(fs.ProgressPercent)%"></i></div>
+            <p class="td-muted-note u-mt-sm">@fs.ReviewCount / @fs.Threshold lần ôn</p>
+        }
+    </section>
+}
+</div>
 
 @if (!Model.Any())
 {
@@ -118,7 +112,7 @@
 else
 {
     <!-- Flashcard grid -->
-    <div class="grid-3">
+    <div class="td-tiles">
         @foreach (var card in Model.OrderBy(f => f.NextReviewAt))
         {
             @* 🔧 (2026-09-20, đợt 17) Hiệu ứng di chuột chuyển sang CSS (.card-hover-lift).
@@ -133,7 +127,7 @@ else
                 </div>
 
                 <!-- Front -->
-                <div class="fs-13 fw-bold u-primary-text mb-8 lh-tight">
+                <div class="td-tile-title">
                     @(card.Front.Length > 80 ? card.Front.Substring(0, 80) + "…" : card.Front)
                 </div>
 
@@ -146,16 +140,8 @@ else
                     </div>
                 </details>
 
-                @* 🔧 (2026-09-01) Hiện trạng thái FSRS thật thay cho EaseFactor của SM-2. *@
-                @* 🔧 (2026-10-22, đợt 28) Dòng phụ chỉ giữ thứ người học dùng để quyết định (hẹn bao lâu, quên mấy lần);
-                   trạng thái và độ bền vào title của chính dòng đó. *@
-                <div class="mt-10 fs-11 u-muted d-flex g-10 u-wrap" title="@(card.StateLabel + (card.Stability > 0 ? " · bền " + card.Stability.ToString("F0") + " ngày" : ""))">
-                    <span>Hẹn @card.Interval ngày</span>
-                    @if (card.Lapses > 0)
-                    {
-                        <span class="u-danger" title="Số lần bạn đã quên thẻ này">Quên @card.Lapses×</span>
-                    }
-                </div>
+                @* 🔧 (2026-12-24, đợt 62) Bỏ dòng "Hẹn n ngày" (nhãn ngày ở góc trên đã nói hẹn hôm nào); chỉ giữ số lần quên khi có. *@
+                @if (card.Lapses > 0) { <div class="mt-10 fs-12 u-danger">Quên @card.Lapses×</div> }
             </div>
         }
     </div>

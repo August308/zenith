@@ -78,15 +78,18 @@ public static class RemediationPolicy
 
     public sealed record Outcome(Stage Stage, int CheckRound, DateTime? NextCheckAt, bool Passed, string Title, string Message, bool Reteach);
 
-    /// <summary>Đánh giá lượt kiểm ĐẦU (ngay sau khi chữa).</summary>
-    public static Outcome AfterInitialCheck(IReadOnlyList<ItemResult> r, DateTime nowUtc, bool poolHasLevel3, bool poolHasTwoTypes)
+    /// <summary>
+    /// Đánh giá lượt kiểm ĐẦU (ngay sau khi chữa). <paramref name="askedLevel3"/> / <paramref name="askedTwoTypes"/>: LƯỢT NÀY có
+    /// câu Vận dụng / có hai dạng câu không — chỉ đòi những gì người học thật sự được hỏi (🔧 đợt 63, trước là "cả kho có không").
+    /// </summary>
+    public static Outcome AfterInitialCheck(IReadOnlyList<ItemResult> r, DateTime nowUtc, bool askedLevel3, bool askedTwoTypes)
     {
         var dung = r.Count(x => x.Correct);
         var dangDung = r.Where(x => x.Correct).Select(x => x.Type).Distinct().Count();
         var vdDung = r.Any(x => x.Correct && x.Level >= VanDung);
         var duCau = dung >= Math.Min(InitialPassCorrect, r.Count);
-        var duDang = !poolHasTwoTypes || dangDung >= 2;
-        var duMuc = !poolHasLevel3 || vdDung;
+        var duDang = !askedTwoTypes || dangDung >= 2;
+        var duMuc = !askedLevel3 || vdDung;
 
         if (r.Count > 0 && duCau && duDang && duMuc)
             return new Outcome(Stage.DatTam, 0, nowUtc.AddDays(DelayDays[0]), true, $"Đạt tạm — {dung}/{r.Count} câu mới",

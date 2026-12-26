@@ -125,18 +125,26 @@ public class RemediationService
     // ── Kho câu ─────────────────────────────────────────────────────────────────────────────────
 
     /// <summary>Bảo đảm ca có kho câu; kho còn ít hơn <paramref name="minUnseen"/> câu chưa gặp thì sinh thêm vào chính quiz đó.</summary>
-    public async Task<bool> EnsurePoolAsync(WeaknessCase ca, CancellationToken ct, int minUnseen = 0)
+    /// <param name="canVanDung">
+    /// 🆕 (2026-12-24, đợt 63) true cho lượt kiểm ĐẦU: kho phải còn ít nhất một câu mức Vận dụng chưa gặp. Lượt kiểm ưu tiên mức
+    /// cao nên một lượt trượt thường dùng hết câu Vận dụng; bản cũ chỉ đếm số câu nên lượt sau không có câu nào để qua tiêu chí đó.
+    /// Soạn thêm không được (AI lỗi, tài liệu chưa sẵn sàng) mà số câu vẫn đủ thì vẫn cho kiểm — đừng chặn người học vì AI.
+    /// </param>
+    public async Task<bool> EnsurePoolAsync(WeaknessCase ca, CancellationToken ct, int minUnseen = 0, bool canVanDung = false)
     {
         Quiz? kho = ca.PoolQuizId is Guid id ? await _uow.Quizzes.GetWithQuestionsAsync(id, ct) : null;
-        if (kho is not null && minUnseen > 0)
+        var duCau = false;
+        if (kho is not null)
         {
+            if (minUnseen <= 0) return true;
             var daGap = await SeenAsync(ca.UserId, kho.Id, ct);
-            if (kho.Questions.Count(q => !daGap.Contains(q.Id)) >= minUnseen) return true;
+            var chuaGap = kho.Questions.Where(q => !daGap.Contains(q.Id)).ToList();
+            duCau = chuaGap.Count >= minUnseen;
+            if (duCau && (!canVanDung || chuaGap.Any(q => q.CognitiveLevel >= RemediationPolicy.VanDung))) return true;
         }
-        else if (kho is not null) return true;
 
         var (doan, _) = await PassagesAsync(ca.UserId, ca.Topic, ca.DocumentId, ct);
-        if (doan.Count == 0) return false;
+        if (doan.Count == 0) return duCau;
         var bc = ReadEvidence(ca.EvidenceJson);
         string raw;
         try
@@ -150,10 +158,10 @@ public class RemediationService
         catch (Exception ex)
         {
             _logger.LogWarning(ex, "Vòng chữa: không sinh được kho câu cho «{Topic}»", ca.Topic);
-            return false;
+            return duCau;
         }
         var cau = RemediationPrompts.ParsePool(raw, ca.Topic);
-        if (cau.Count == 0) return false;
+        if (cau.Count == 0) return duCau;
 
         if (kho is null)
         {
@@ -365,7 +373,7 @@ public class RemediationService
         {
             if (allowAi)
             {
-                if (!await EnsurePoolAsync(ca, ct, can))
+                if (!await EnsurePoolAsync(ca, ct, can, canVanDung: lanDau))
                     return Result<List<CheckItem>>.Failure("Chưa sinh được câu hỏi mới cho chủ đề này (AI hoặc tài liệu chưa sẵn sàng). Thử lại sau ít phút.");
             }
             else if (!await CoDuCauChuaGapAsync(ca, can, ct))
@@ -453,8 +461,11 @@ public class RemediationService
         var ketQua = nop.Data.Questions.Where(q => theoId.ContainsKey(q.QuestionId))
             .Select(q => new RemediationPolicy.ItemResult(q.QuestionId, theoId[q.QuestionId].Type, theoId[q.QuestionId].CognitiveLevel, q.IsCorrect)).ToList();
         var bay = DateTime.UtcNow;
+        // 🔧 (2026-12-24, đợt 63) Tiêu chí "có câu Vận dụng" và "đúng ở 2 dạng" xét theo CÂU CỦA LƯỢT NÀY, không theo cả kho.
+        // Bản cũ hỏi cả kho — gồm những câu Vận dụng đã dùng hết ở lượt trước — nên lượt sau đúng 5/5 vẫn "Chưa đạt: chưa làm
+        // đúng câu vận dụng" dù không hề được hỏi câu nào như vậy, và không cách nào qua được.
         var kq = lanDau
-            ? RemediationPolicy.AfterInitialCheck(ketQua, bay, kho.Questions.Any(q => q.CognitiveLevel >= RemediationPolicy.VanDung), kho.Questions.Select(q => q.Type).Distinct().Count() >= 2)
+            ? RemediationPolicy.AfterInitialCheck(ketQua, bay, ketQua.Any(q => q.Level >= RemediationPolicy.VanDung), ketQua.Select(q => q.Type).Distinct().Count() >= 2)
             : RemediationPolicy.AfterDelayedCheck(ca.CheckRound, ketQua, bay);
 
         // "Thuộc đáp án": đúng nhiều ở câu CŨ nhưng sai nhiều ở câu MỚI của vòng chữa.

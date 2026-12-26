@@ -43,8 +43,18 @@ public class HomeController : Controller
     // range(100,599): mã ngoài khoảng đó làm Response.StatusCode ném ArgumentOutOfRangeException —
     // tức là trang lỗi lại tự gây ra một lỗi khác, kiểu hỏng khó chịu nhất khi đang chẩn đoán.
     [Route("Home/Status/{code:int:range(100,599)}")]
-    public IActionResult Status(int code)
+    public IActionResult Status()
     {
+        // 🔧 (2026-12-24, đợt 63) Đọc mã từ RouteData, KHÔNG nhận qua tham số action. Trang lỗi được dựng lại ngay trên yêu cầu bị
+        // hỏng; khi yêu cầu đó là một tệp quá lớn thì bước gắn tham số cũng phải đọc biểu mẫu, đọc hỏng, và mọi tham số thành giá trị
+        // mặc định ⇒ code = 0: mã HTTP không hợp lệ và trang ghi "Lỗi 0". RouteData không đụng tới thân yêu cầu.
+        var code = int.TryParse(RouteData.Values["code"]?.ToString(), out var ma) ? ma : 500;
+
+        // Tệp vượt giới hạn: bộ lọc chống giả mạo là nơi đầu tiên đọc biểu mẫu nên nó báo 400 ("thiếu mã"), che mất lý do thật.
+        if (HttpContext.Features.Get<Microsoft.AspNetCore.Http.Features.IHttpMaxRequestBodySizeFeature>()?.MaxRequestBodySize is long toiDa
+            && Request.ContentLength > toiDa)
+            code = StatusCodes.Status413PayloadTooLarge;
+
         Response.StatusCode = code;
         return View(code);
     }

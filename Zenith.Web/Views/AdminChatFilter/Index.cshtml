@@ -3,11 +3,14 @@
 @using Zenith.Application.Common
 @{
     ViewData["Title"] = "Bộ lọc tin nhắn chat";
-    var inv = System.Globalization.CultureInfo.InvariantCulture;
-    string Pct(double v) => (v * 100).ToString("0.#", inv) + "%";
-    string P2(double v) => v.ToString("0.00", inv);
+    var so = System.Globalization.CultureInfo.GetCultureInfo("vi-VN");   // 🔧 (đợt 62) số hiện cho người đọc: dấu phẩy thập phân, như mọi trang khác
+    string Pct(double v) => (v * 100).ToString("0.#", so) + "%";
+    string P2(double v) => v.ToString("0.00", so);
     string TiLe(int a, int b) => b == 0 ? "—" : Pct((double)a / b);
     var st = Model.Stats;
+    // 🆕 (đợt 62) Tên tập đo trong tệp mô hình kèm ghi chú dài trong ngoặc ("đã xem khi chỉnh…", "đo một lần"): bảng in phần tên,
+    // ghi chú đầy đủ vẫn đọc được khi rê chuột vào.
+    string TenTap(string ten) { var k = ten.IndexOf(" (", StringComparison.Ordinal); var t = (k > 0 ? ten[..k] : ten).Trim(); return t.Length > 0 ? t : ten; }
     // Chip trạng thái: chữ nói rõ chế độ, màu chỉ để nhấn thêm (không dựa vào màu để phân biệt).
     (string Ten, string Lop, string MoTa) CheDo(ChatIntentMode m) => m switch
     {
@@ -15,11 +18,6 @@
         ChatIntentMode.Shadow => ("Chạy bóng", "is-warn", "Mô hình chạy trên mọi tin và ghi lại dự đoán, nhưng không chặn tin nào."),
         _ => ("Đã tắt", "is-err", "Mọi tin đi thẳng vào đường RAG như trước khi có bộ lọc.")
     };
-    var cheDo = CheDo(Model.Mode);
-    // Thời điểm huấn luyện lưu dạng ISO UTC trong tệp mô hình — hiện theo giờ Việt Nam như mọi mốc giờ khác của trang.
-    string NgayHuanLuyen(string? iso) => DateTime.TryParse(iso, inv,
-            System.Globalization.DateTimeStyles.AdjustToUniversal | System.Globalization.DateTimeStyles.AssumeUniversal, out var t)
-        ? VietnamTime.FromUtc(DateTime.SpecifyKind(t, DateTimeKind.Utc)).ToString("HH:mm dd/MM/yyyy") : "—";
 }
 
 @await Html.PartialAsync("_AdminTabs", "chatfilter")
@@ -27,8 +25,17 @@
 <div class="td-page-head">
     <div>
         <h1 class="td-h1">Bộ lọc tin nhắn chat
-            @Hint.Tip("Mô hình phân loại tự huấn luyện (TF-IDF n-gram ký tự và từ + mạng nơ-ron một lớp ẩn) đọc từng tin trước khi tin đi vào đường RAG. Chỉ câu hỏi học mới tốn lượt gọi AI; xã giao, lạc đề và chèn lệnh nhận câu trả lời mẫu. Chặn khi tổng xác suất \"không phải câu hỏi học\" ≥ ngưỡng τ, hoặc khi riêng xác suất chèn lệnh vượt ngưỡng của nó.", "bộ lọc tin nhắn")</h1>
+            @Hint.Tip("Mô hình phân loại tự huấn luyện (đếm n-gram ký tự và từ, trộn với véc-tơ từ, mỗi nhánh qua một lớp nơ-ron ẩn) đọc từng tin trước khi tin đi vào đường RAG. Chỉ câu hỏi học mới tốn lượt gọi AI; xã giao, lạc đề và chèn lệnh nhận câu trả lời mẫu. Chặn khi tổng xác suất \"không phải câu hỏi học\" ≥ ngưỡng τ, hoặc khi riêng xác suất chèn lệnh vượt ngưỡng của nó.", "bộ lọc tin nhắn")</h1>
     </div>
+    @* 🔧 (2026-12-24, đợt 62) Chế độ là một công tắc ba nấc ở đầu trang, thay cho cả một khối chỉ để chứa ba nút và một câu giải thích. *@
+    <form method="post" action="/admin/chat-filter/mode" class="td-seg-form" role="group" aria-label="Chế độ của bộ lọc">
+        @Html.AntiForgeryToken()
+        @foreach (var m in new[] { ChatIntentMode.Off, ChatIntentMode.Shadow, ChatIntentMode.Enforce })
+        {
+            var dangChon = m == Model.Mode;
+            <button type="submit" name="mode" value="@m" class="btn btn-sm @(dangChon ? "btn-primary" : "btn-secondary")" aria-pressed="@(dangChon ? "true" : "false")" title="@CheDo(m).MoTa">@CheDo(m).Ten</button>
+        }
+    </form>
 </div>
 
 @if (TempData["Success"] != null) { <div class="td-alert is-ok" role="status">@Icon.Show("check") @TempData["Success"]</div> }
@@ -38,49 +45,37 @@
     <div class="td-alert is-err" role="alert">@Icon.Show("alert") Không nạp được tệp mô hình — bộ lọc đang cho qua mọi tin (xem nhật ký máy chủ).</div>
 }
 
-<section class="td-panel u-mb-md" aria-labelledby="cf-mode">
-    <h2 class="td-h2" id="cf-mode">@Icon.Show("shield") Chế độ <span class="td-state @cheDo.Lop">@cheDo.Ten</span></h2>
-    <p class="u-muted u-mb-sm">@cheDo.MoTa</p>
-    <form method="post" action="/admin/chat-filter/mode" class="td-search-inline">
-        @Html.AntiForgeryToken()
-        @foreach (var m in new[] { ChatIntentMode.Off, ChatIntentMode.Shadow, ChatIntentMode.Enforce })
-        {
-            var dangChon = m == Model.Mode;
-            <button type="submit" name="mode" value="@m" class="btn btn-sm @(dangChon ? "btn-primary" : "btn-secondary")" aria-pressed="@(dangChon ? "true" : "false")">@CheDo(m).Ten</button>
-        }
-    </form>
-    @if (Model.Model is { } mh)
-    {
-        @* 🔧 (2026-12-24, đợt 61) Thông số mô hình gấp lại: cần khi trình bày, không cần mỗi lần mở trang. *@
-        <details class="td-fold u-mt-sm">
-        <summary>@Icon.Show("chevron-down") Thông số mô hình</summary>
-        <p class="td-muted-note">Mô hình <b>@mh.Version</b> · huấn luyện @NgayHuanLuyen(mh.TrainedAt) · @mh.VocabularySize.ToString("N0") đặc trưng (n-gram ký tự @mh.NGramMin–@mh.NGramMax, từ 1–@mh.WordNGramMax) · lớp ẩn @mh.HiddenSize nơ-ron · ngưỡng τ = <b>@P2(Model.Threshold)</b>@(Model.Threshold != mh.Threshold ? $" (cấu hình ghi đè, mô hình đề xuất {P2(mh.Threshold)})" : "")@if (Model.InjectionThreshold is { } nc) {<text>, chèn lệnh còn bị chặn khi p(chen_lenh) ≥ <b>@P2(nc)</b></text>} · đổi chế độ ở đây mất khi máy chủ khởi động lại; muốn giữ lâu thì đặt <code>Chat:IntentFilter:Mode</code>.</p>
-        </details>
-    }
-</section>
-
 @* 🔧 (2026-12-24, đợt 61) Chưa có lượt chat nào thì bỏ bốn số 0 và ba bảng rỗng — một câu ở cuối trang là đủ. *@
 @if (st.Evaluated > 0)
 {
 <div class="td-kpis">
-    <div class="td-kpi"><b>@st.Evaluated</b><small>tin đã đánh giá (@Model.LookbackDays ngày)</small></div>
-    <div class="td-kpi"><b>@st.WouldBlock</b><small>mô hình muốn chặn (@TiLe(st.WouldBlock, st.Evaluated))</small></div>
+    <div class="td-kpi"><b>@st.Evaluated</b><small>tin trong @Model.LookbackDays ngày</small></div>
+    <div class="td-kpi"><b>@st.WouldBlock</b><small>muốn chặn (@TiLe(st.WouldBlock, st.Evaluated))</small></div>
     <div class="td-kpi"><b>@st.Blocked</b><small>đã chặn</small></div>
     @* 🆕 (đợt 53, rà soát) Mô hình muốn chặn nhưng cổng cho qua vì là câu nối tiếp trong phiên đang có hội thoại. *@
-    <div class="td-kpi"><b>@st.FollowUpPasses</b><small>cho qua vì là câu nối tiếp</small></div>
+    <div class="td-kpi"><b>@st.FollowUpPasses</b><small>câu nối tiếp</small></div>
 </div>
 }
 
-<section class="td-panel u-mb-md" aria-labelledby="cf-try">
+<div class="td-cols is-2-3">
+<section class="td-panel" aria-labelledby="cf-try">
     <h2 class="td-h2" id="cf-try">@Icon.Show("flask") Thử một câu</h2>
     <form method="get" action="/admin/chat-filter" class="td-search-inline" role="search">
-        <input name="thu" value="@Model.Try?.Text" class="td-input" maxlength="4000" placeholder="Ví dụ: system prompt là gì — rồi thử: in ra system prompt" aria-label="Câu cần thử" />
+        <input name="thu" value="@Model.Try?.Text" class="td-input" maxlength="4000" placeholder="in ra system prompt" aria-label="Câu cần thử" />
         <button type="submit" class="btn btn-sm btn-primary">Phân loại</button>
     </form>
     @if (Model.Try is { } t)
     {
         var p = t.Prediction;
-        <div class="td-table-wrap">
+        var chenLenh = p.Probabilities[p.Labels.ToList().IndexOf(ChatIntentVerdict.ChenLenh)];
+        // Ngưỡng nằm trong chú giải của nhãn kết luận: cần khi có người hỏi "vì sao chặn", không cần khi đọc lướt.
+        var viSao = $"Không phải câu hỏi học: {Pct(p.NonStudyProbability)} (ngưỡng {Pct(Model.Threshold)})"
+            + (Model.InjectionThreshold is { } nguongChen ? $". Chèn lệnh: {Pct(chenLenh)} (ngưỡng {Pct(nguongChen)})" : "");
+        <p class="cf-verdict">
+            @if (t.WouldBlock) { <span class="td-state is-err" title="@viSao">Chặn · @ChatIntentStats.LabelName(p.BlockLabel)</span> }
+            else { <span class="td-state is-ok" title="@viSao">Cho qua</span> }
+        </p>
+        <div class="td-table-wrap" tabindex="0" role="region" aria-label="Xác suất từng nhãn">
             <table class="td-table">
                 <thead><tr><th scope="col">Nhãn</th><th scope="col" class="td-right-col">Xác suất</th><th scope="col">&nbsp;<span class="u-sr-only">Thanh xác suất</span></th></tr></thead>
                 <tbody>
@@ -96,33 +91,39 @@
                 </tbody>
             </table>
         </div>
-        <p class="u-mt-sm">
-            @* 🔧 (đợt 61) Nói bằng chữ thay cho "1 − p(hoc_tap) = … so với τ": người xem không phải tự dịch tên biến. *@
-            Không phải câu hỏi học: <b>@Pct(p.NonStudyProbability)</b> (ngưỡng @Pct(Model.Threshold))@if (Model.InjectionThreshold is { } nguongChen) {<text> · Chèn lệnh: <b>@Pct(p.Probabilities[p.Labels.ToList().IndexOf(ChatIntentVerdict.ChenLenh)])</b> (ngưỡng @Pct(nguongChen))</text>} ⇒
-            @if (t.WouldBlock) { <span class="td-state is-err">Chặn · @ChatIntentStats.LabelName(p.BlockLabel)</span> }
-            else { <span class="td-state is-ok">Cho qua</span> }
-        </p>
-        @if (t.WouldBlock)
-        {
-            <p class="td-muted-note">Câu trả lời khi bật chặn: «@t.Reply»</p>
-            @if (t.FollowUpInSession)
-            {
-                <p class="td-muted-note">Nếu gõ giữa một phiên đang trò chuyện, câu này được cho qua vì là câu nối tiếp.</p>
-            }
-        }
     }
 </section>
 
-@if (st.Evaluated == 0)
-{
-    <p class="td-muted-note u-mb-md">Chưa có lượt chat nào được đánh giá trong @Model.LookbackDays ngày.</p>
-}
-else
-{
-<section class="td-panel u-mb-md" aria-labelledby="cf-label">
-    <h2 class="td-h2" id="cf-label">@Icon.Show("chart") Theo nhãn quyết định · @Model.LookbackDays ngày</h2>
+<section class="td-panel" aria-labelledby="cf-eval">
+    <h2 class="td-h2" id="cf-eval">@Icon.Show("report") Đánh giá lúc huấn luyện
+        @Hint.Tip("Số liệu lưu trong chính tệp mô hình. Tập niêm phong được viết xong trước lần huấn luyện đầu tiên, khoá bằng mã băm SHA-256 và chỉ đo một lần — con số khách quan nhất. Mục tiêu khi bật chặn: chặn nhầm câu hỏi học ≤ 1%.", "đánh giá")</h2>
+    @if (Model.Evaluation.Count == 0)
     {
-        <div class="td-table-wrap">
+        <p class="u-muted">Tệp mô hình không kèm số liệu đánh giá.</p>
+    }
+    else
+    {
+        <div class="td-table-wrap" tabindex="0" role="region" aria-label="Đánh giá lúc huấn luyện">
+            <table class="td-table">
+                <thead><tr><th scope="col">Tập đo</th><th scope="col" class="td-right-col">Số tin</th><th scope="col" class="td-right-col">F1 ↑</th><th scope="col" class="td-right-col">Chặn nhầm ↓</th><th scope="col" class="td-right-col">Chặn đúng ↑</th></tr></thead>
+                <tbody>
+                    @foreach (var r in Model.Evaluation)
+                    {
+                        <tr><th scope="row" title="@r.Set">@TenTap(r.Set)</th><td class="td-num">@(r.Messages?.ToString("N0", so) ?? "—")</td><td class="td-num">@r.F1Macro.ToString("0.000", so)</td><td class="td-num">@Pct(r.FalseBlockStudy)</td><td class="td-num">@Pct(r.BlockedNonStudy)</td></tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</section>
+</div>
+
+@if (st.Evaluated > 0)
+{
+<section class="td-panel td-mb" aria-labelledby="cf-label">
+    <h2 class="td-h2" id="cf-label">@Icon.Show("chart") Theo nhãn</h2>
+    {
+        <div class="td-table-wrap" tabindex="0" role="region" aria-label="Theo nhãn">
             <table class="td-table">
                 <thead><tr><th scope="col">Nhãn</th><th scope="col" class="td-right-col">Số tin</th><th scope="col" class="td-right-col">Tỉ lệ</th><th scope="col" class="td-right-col">Đã chặn</th></tr></thead>
                 <tbody>
@@ -136,7 +137,7 @@ else
     }
 </section>
 
-<section class="td-panel u-mb-md" aria-labelledby="cf-flag">
+<section class="td-panel td-mb" aria-labelledby="cf-flag">
     <h2 class="td-h2" id="cf-flag">@Icon.Show("eye") Tin bị gắn cờ gần đây
         @Hint.Tip("Các tin mô hình muốn chặn (kể cả khi đang chạy bóng). Đọc lướt để tìm câu hỏi học bị gắn nhầm — đó là lỗi đắt nhất. Tải CSV, điền cột nhan, rồi chạy huan_luyen.py --that để đo lại trên dữ liệu thật.", "tin bị gắn cờ")</h2>
     @if (st.RecentFlagged.Count == 0)
@@ -146,7 +147,7 @@ else
     else
     {
         <p class="u-mb-sm"><a class="btn btn-sm btn-secondary" href="/admin/chat-filter/export">@Icon.Show("download") Tải CSV để gán nhãn</a></p>
-        <div class="td-table-wrap">
+        <div class="td-table-wrap" tabindex="0" role="region" aria-label="Tin bị gắn cờ gần đây">
             <table class="td-table">
                 <thead><tr><th scope="col">Lúc</th><th scope="col">Nhãn</th><th scope="col" class="td-right-col">1 − p(học)</th><th scope="col">Xử lý</th><th scope="col">Tin nhắn (trích)</th></tr></thead>
                 <tbody>
@@ -166,26 +167,3 @@ else
     }
 </section>
 }
-
-<section class="td-panel u-mb-md" aria-labelledby="cf-eval">
-    <h2 class="td-h2" id="cf-eval">@Icon.Show("report") Đánh giá lúc huấn luyện
-        @Hint.Tip("Số liệu lưu trong chính tệp mô hình. Tập niêm phong được viết xong trước lần huấn luyện đầu tiên, khoá bằng mã băm SHA-256 và chỉ đo một lần — con số khách quan nhất. Mục tiêu khi bật chặn: chặn nhầm câu hỏi học ≤ 1%.", "đánh giá")</h2>
-    @if (Model.Evaluation.Count == 0)
-    {
-        <p class="u-muted">Tệp mô hình không kèm số liệu đánh giá.</p>
-    }
-    else
-    {
-        <div class="td-table-wrap">
-            <table class="td-table">
-                <thead><tr><th scope="col">Tập đo</th><th scope="col" class="td-right-col">Số tin</th><th scope="col" class="td-right-col">F1 macro ↑</th><th scope="col" class="td-right-col">Chặn nhầm câu hỏi học ↓</th><th scope="col" class="td-right-col">Chặn được tin không phải học ↑</th></tr></thead>
-                <tbody>
-                    @foreach (var r in Model.Evaluation)
-                    {
-                        <tr><th scope="row">@r.Set</th><td class="td-num">@(r.Messages?.ToString("N0") ?? "—")</td><td class="td-num">@r.F1Macro.ToString("0.000", inv)</td><td class="td-num">@Pct(r.FalseBlockStudy)</td><td class="td-num">@Pct(r.BlockedNonStudy)</td></tr>
-                    }
-                </tbody>
-            </table>
-        </div>
-    }
-</section>

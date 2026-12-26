@@ -39,7 +39,7 @@
        cổng ví token) — người học bấm nút để POST soạn câu, lượt đó trừ token như mọi lượt AI khác. *@
     <section class="td-panel td-mb" id="can-soan-cau">
         <h2 class="td-h2">Cần soạn thêm câu kiểm</h2>
-        <p class="td-muted-note">@Model.NeedPool.Count chủ đề đã dùng hết câu bạn chưa gặp. AI sẽ soạn câu mới từ tài liệu của bạn — lượt này tính vào token.</p>
+        <p class="td-muted-note">@Model.NeedPool.Count chủ đề cần soạn câu mới</p>
         <ul class="rc-due-results u-mb-sm">
             @foreach (var c in Model.NeedPool)
             {

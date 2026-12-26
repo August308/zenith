@@ -26,14 +26,28 @@
         <p class="td-muted-note td-doc-meta">
             <span>@doc.FileType.ToUpperInvariant()</span>
             <span>@doc.FileSizeFormatted</span>
-            <span>Tải lên @Zenith.Application.Common.VietnamTime.FromUtc(doc.CreatedAt).ToString("dd/MM/yyyy HH:mm")</span>
+            <span>@Zenith.Application.Common.VietnamTime.FromUtc(doc.CreatedAt).ToString("dd/MM/yyyy")</span>
             @if (doc.TotalChunks > 0) { <span>@doc.TotalChunks đoạn</span> }
         </p>
     </div>
-    <span class="td-chip td-doc-state @(doc.Status == DocumentStatus.Ready ? "is-ready" : doc.Status == DocumentStatus.Failed ? "is-weak" : "is-mid")"
-          data-doc-id="@doc.Id">
-        <span class="doc-status-badge">@doc.StatusLabel</span>
-    </span>
+    @* 🔧 (2026-12-24, đợt 62) "Sẵn sàng" là trạng thái bình thường ⇒ chỉ hiện nhãn khi đang xử lý hoặc hỏng. Nút xoá lên đầu trang, thay cho một
+       nút lẻ loi dưới cột phải. *@
+    <div class="td-row-act">
+        @if (!Model.IsReady)
+        {
+            <span class="td-chip td-doc-state @(doc.Status == DocumentStatus.Ready ? "is-ready" : doc.Status == DocumentStatus.Failed ? "is-weak" : "is-mid")"
+                  data-doc-id="@doc.Id">
+                <span class="doc-status-badge">@doc.StatusLabel</span>
+            </span>
+        }
+        @if (Model.IsOwner && Model.IsReady)
+        {
+            <form asp-action="Delete" asp-route-id="@doc.Id" method="post" class="td-doc-delete"
+                  data-confirm="Xoá tài liệu này? Các phiên hỏi đáp gắn với nó sẽ mất nguồn; quiz và thẻ đã tạo vẫn còn.">
+                <button type="submit" class="btn btn-ghost td-btn-danger">@Icon.Show("trash", "icon-sm") Xoá tài liệu</button>
+            </form>
+        }
+    </div>
 </div>
 
 @if (TempData["Success"] != null) { <div class="td-alert is-ok" role="status">@Icon.Show("check") @TempData["Success"]</div> }
@@ -114,7 +128,7 @@ else
                     }
                     else if (!TinhNang.Extras)
                     {
-                        <p class="td-muted-note">Tài liệu này chưa có tóm tắt.</p>
+                        <p class="td-muted-note">Chưa có tóm tắt.</p>
                     }
                     @if (TinhNang.Extras)
                     {
@@ -200,14 +214,6 @@ else
                     <div><b>@Model.NoteCount</b><small>ghi chú</small></div>
                 </div>
             </section>
-            }
-
-            @if (Model.IsOwner)
-            {
-                <form asp-action="Delete" asp-route-id="@doc.Id" method="post" class="td-doc-delete"
-                      data-confirm="Xoá tài liệu này? Các phiên hỏi đáp gắn với nó sẽ mất nguồn; quiz và thẻ đã tạo vẫn còn.">
-                    <button type="submit" class="btn btn-ghost btn-sm td-btn-danger">@Icon.Show("trash", "icon-sm") Xoá tài liệu</button>
-                </form>
             }
         </aside>
     </div>

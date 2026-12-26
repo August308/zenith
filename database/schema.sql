@@ -1837,3 +1837,129 @@ GO
 COMMIT;
 GO
 
+BEGIN TRANSACTION;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261220045232_Dot55ViToken'
+)
+BEGIN
+    CREATE TABLE [TokenTopUpOrders] (
+        [Id] uniqueidentifier NOT NULL,
+        [UserId] uniqueidentifier NOT NULL,
+        [TxnRef] nvarchar(32) NOT NULL,
+        [PackageCode] nvarchar(20) NOT NULL,
+        [AmountVnd] bigint NOT NULL,
+        [Tokens] bigint NOT NULL,
+        [Provider] nvarchar(16) NOT NULL,
+        [Status] int NOT NULL,
+        [PaidAtUtc] datetime2 NULL,
+        [ProviderTransactionNo] nvarchar(40) NULL,
+        [BankCode] nvarchar(20) NULL,
+        [ResponseCode] nvarchar(8) NULL,
+        [Note] nvarchar(200) NULL,
+        [CreatedByAdminId] uniqueidentifier NULL,
+        [CreatedAt] datetime2 NOT NULL,
+        [UpdatedAt] datetime2 NOT NULL,
+        CONSTRAINT [PK_TokenTopUpOrders] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_TokenTopUpOrders_Users_UserId] FOREIGN KEY ([UserId]) REFERENCES [Users] ([Id]) ON DELETE CASCADE
+    );
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261220045232_Dot55ViToken'
+)
+BEGIN
+    CREATE TABLE [TokenUsageLogs] (
+        [Id] uniqueidentifier NOT NULL,
+        [UserId] uniqueidentifier NOT NULL,
+        [Feature] nvarchar(40) NOT NULL,
+        [PromptTokens] int NOT NULL,
+        [CompletionTokens] int NOT NULL,
+        [TotalTokens] int NOT NULL,
+        [FromFree] int NOT NULL,
+        [FromPaid] int NOT NULL,
+        [Estimated] bit NOT NULL,
+        [CreatedAt] datetime2 NOT NULL,
+        [UpdatedAt] datetime2 NOT NULL,
+        CONSTRAINT [PK_TokenUsageLogs] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_TokenUsageLogs_Users_UserId] FOREIGN KEY ([UserId]) REFERENCES [Users] ([Id]) ON DELETE CASCADE
+    );
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261220045232_Dot55ViToken'
+)
+BEGIN
+    CREATE TABLE [TokenWallets] (
+        [Id] uniqueidentifier NOT NULL,
+        [PaidBalance] bigint NOT NULL,
+        [WindowStartedAtUtc] datetime2 NULL,
+        [WindowUsed] bigint NOT NULL,
+        [WeekStartUtc] datetime2 NULL,
+        [WeekUsed] bigint NOT NULL,
+        [LifetimeUsed] bigint NOT NULL,
+        [LifetimePurchased] bigint NOT NULL,
+        [Version] uniqueidentifier NOT NULL,
+        [CreatedAt] datetime2 NOT NULL,
+        [UpdatedAt] datetime2 NOT NULL,
+        CONSTRAINT [PK_TokenWallets] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_TokenWallets_Users_Id] FOREIGN KEY ([Id]) REFERENCES [Users] ([Id]) ON DELETE CASCADE
+    );
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261220045232_Dot55ViToken'
+)
+BEGIN
+    CREATE UNIQUE INDEX [IX_TokenTopUpOrders_TxnRef] ON [TokenTopUpOrders] ([TxnRef]);
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261220045232_Dot55ViToken'
+)
+BEGIN
+    CREATE INDEX [IX_TokenTopUpOrders_UserId_CreatedAt] ON [TokenTopUpOrders] ([UserId], [CreatedAt]);
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261220045232_Dot55ViToken'
+)
+BEGIN
+    CREATE INDEX [IX_TokenUsageLogs_CreatedAt] ON [TokenUsageLogs] ([CreatedAt]);
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261220045232_Dot55ViToken'
+)
+BEGIN
+    CREATE INDEX [IX_TokenUsageLogs_UserId_CreatedAt] ON [TokenUsageLogs] ([UserId], [CreatedAt]);
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261220045232_Dot55ViToken'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261220045232_Dot55ViToken', N'8.0.10');
+END;
+GO
+
+COMMIT;
+GO
+

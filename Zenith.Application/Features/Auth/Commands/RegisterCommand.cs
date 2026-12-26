@@ -49,8 +49,12 @@ public class RegisterCommandHandler
             return Result<AuthResultDto>.ValidationError(new List<string> { "Họ tên không được để trống" });
         if (hoTen.Length > 128)
             return Result<AuthResultDto>.ValidationError(new List<string> { "Họ tên tối đa 128 ký tự" });
-        if (email.Length > 256 || email.IndexOf('@') <= 0 || email.IndexOf('@') == email.Length - 1)
-            return Result<AuthResultDto>.ValidationError(new List<string> { "Email không hợp lệ" });
+        // 🔧 (2026-12-24, đợt 63) Trước chỉ đòi có một dấu @ ở giữa, nên a@b@c.vn vẫn tạo được tài khoản — và không bao giờ nhận được
+        // thư đặt lại mật khẩu. Luật nằm ở CredentialRules, dùng chung với đặt lại mật khẩu.
+        if (!CredentialRules.LaEmail(email))
+            return Result<AuthResultDto>.ValidationError(new List<string> { CredentialRules.EmailSai });
+        if (CredentialRules.KiemMatKhau(dto.Password, email) is { } deDoan)
+            return Result<AuthResultDto>.ValidationError(new List<string> { deDoan });
 
         if (await _uow.Users.EmailExistsAsync(email, ct))
             return Result<AuthResultDto>.Failure("Email đã được sử dụng", 400);
@@ -64,10 +68,11 @@ public class RegisterCommandHandler
             LastLogin = DateTime.UtcNow
         };
 
-        var accessToken  = _jwt.GenerateAccessToken(user);
         var refreshToken = _jwt.GenerateRefreshToken();
         user.RefreshToken       = TokenHash.Of(refreshToken);   // 🔧 (đợt 45) lưu bản băm — xem TokenHash
         user.RefreshTokenExpiry = DateTime.UtcNow.AddDays(AuthLimits.RefreshTokenDays);
+        // 🔧 (đợt 63) SAU khi gán RefreshToken: access token mang dấu của chính phiên này (LoginSession).
+        var accessToken = _jwt.GenerateAccessToken(user);
 
         await _uow.Users.AddAsync(user, ct);
         await _uow.SaveChangesAsync(ct);

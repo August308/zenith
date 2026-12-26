@@ -22,6 +22,7 @@ using Zenith.Infrastructure.Services.Health;
 using Zenith.Infrastructure.Services.Notification;
 using Zenith.Infrastructure.Services.Notification.Hubs;
 using Zenith.Infrastructure.Services.Storage;
+using Zenith.Web.Helpers;      // 🆕 (đợt 63) PhienConHieuLuc
 using Zenith.Web.Middleware;
 using Zenith.Web.Startup;   // 🆕 (2026-11-16, đợt 41) AddZenithFeatureHandlers
 
@@ -80,7 +81,12 @@ builder.Host.UseSerilog(); // ♻️ EduRAG
 // ─────────────────────────────────────────────────────────────
 // MVC + SIGNALR
 // ─────────────────────────────────────────────────────────────
-builder.Services.AddControllersWithViews();
+builder.Services.AddControllersWithViews(o =>
+{
+    // 🆕 (2026-12-24, đợt 63) Dữ liệu sai khuôn do người gửi tự chế ⇒ 400 hoặc bỏ qua, không phải 500 — xem RequestShape.cs.
+    o.ModelBinderProviders.Insert(0, new GuidAnswersBinderProvider());
+    o.Filters.Add(new RequiredBodyFilter());
+});
 
 // 🆕 (2026-10-27, đợt 32) NÉN TỆP TĨNH (Brotli trước, Gzip dự phòng).
 // Vì sao: trước đợt này zenith-ui.css (~270 KB, nhiều chú thích tiếng Việt) và zenith.js (~150 KB) đi nguyên trạng
@@ -219,6 +225,29 @@ builder.Services.AddAuthentication(options =>
     // Đọc JWT từ cookie (JwtCookieMiddleware set Authorization header trước)
     options.Events = new JwtBearerEvents
     {
+        // 🆕 (2026-12-24, đợt 63) Trang và API đi qua ZenithControllerBase — nơi đã kiểm phiên bằng dòng Users vừa nạp. Kênh thời gian
+        // thực và /health không qua lớp đó nên kiểm ở đây; chỉ hai đường dẫn này, để trang thường không tốn thêm một vòng tới CSDL.
+        OnTokenValidated = async context =>
+        {
+            var duong = context.Request.Path;
+            if (!duong.StartsWithSegments("/hubs") && !duong.StartsWithSegments("/health")) return;
+            if (!Guid.TryParse(context.Principal?.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value, out var ma)) return;
+            try
+            {
+                var nguoi = await context.HttpContext.RequestServices.GetRequiredService<Zenith.Domain.Interfaces.IUnitOfWork>()
+                    .Users.GetByIdAsync(ma, context.HttpContext.RequestAborted);
+                if (nguoi is not { IsActive: true } || !context.HttpContext.PhienConHieuLuc(nguoi, context.Principal))
+                    context.Fail("Phiên đăng nhập đã kết thúc");
+            }
+            catch (Exception ex)
+            {
+                // CSDL trục trặc ⇒ coi như chưa đăng nhập, KHÔNG để thành 500: /health phải trả lời được đúng lúc CSDL hỏng, và
+                // SignalR tự nối lại sau vài giây.
+                Log.Warning(ex, "Không kiểm được phiên cho {Path}", duong);
+                context.Fail("Chưa kiểm được phiên đăng nhập");
+            }
+        },
+
         // 🔧 (2026-09-07, đợt 7) VIẾT LẠI HOÀN TOÀN. Bản cũ có HAI lỗi độc lập, cả hai
         // đều im lặng và cả hai đều làm hỏng trải nghiệm ở đúng lúc người dùng dễ bực nhất.
         //
@@ -264,6 +293,7 @@ builder.Services.AddAuthentication(options =>
     };
 });
 builder.Services.AddAuthorization();
+builder.Services.AddSingleton<Zenith.Application.Common.ClosedSessions>();   // 🆕 (đợt 63) phiên vừa đăng xuất — xem LoginSession
 
 // 🆕 (2026-09-07, đợt 7) Cho phép gửi token chống CSRF qua HEADER.
 //

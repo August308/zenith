@@ -54,7 +54,6 @@
         <a class="btn btn-secondary btn-sm" href="/admin/exams/@de.Id/docx?key=false">Tải Word: chỉ đề</a>
         <a class="btn btn-secondary btn-sm" href="/admin/exams/@de.Id/print?key=true" target="_blank" rel="noopener">In mọi mã + đáp án</a>
     </div>
-    <p class="td-muted-note">Lưu PDF: mở trang in → “Lưu dưới dạng PDF” @Hint.Tip("Các mã đề được tính lại từ cùng một hạt giống mỗi lần mở, nên bản in hôm nay và bảng đáp án in tuần sau luôn khớp nhau.")</p>
 </section>
 
 @* ── MA TRẬN ĐÃ DÙNG ── *@
@@ -141,20 +140,20 @@
                     </select>
                 </label>
                 <label class="td-field">
-                    <span>Giờ mở <small>(giờ Việt Nam)</small></span>
+                    <span>Giờ mở</span>
                     <input type="datetime-local" name="opensAtLocal" class="td-input" required value="@moGoiY.ToString("yyyy-MM-ddTHH:mm", System.Globalization.CultureInfo.InvariantCulture)" />
                 </label>
                 <label class="td-field">
-                    <span>Giờ đóng <small>— cả phòng dừng lúc này</small></span>
+                    <span>Giờ đóng</span>
                     <input type="datetime-local" name="closesAtLocal" class="td-input" required value="@dongGoiY.ToString("yyyy-MM-ddTHH:mm", System.Globalization.CultureInfo.InvariantCulture)" />
                 </label>
                 <label class="td-field">
-                    <span>Thời gian làm bài của mỗi người (phút)</span>
+                    <span>Phút làm bài</span>
                     <input type="number" name="durationMinutes" class="td-input" value="@de.DurationMinutes" min="@ExamBlueprint.MinDurationMinutes" max="@ExamBlueprint.MaxDurationMinutes" required />
                 </label>
-                <label class="td-bank-check">
+                <label class="td-bank-check" title="Bỏ trống thì chỉ xem được sau khi ca đóng, tránh lộ đáp án cho người thi sau.">
                     <input type="checkbox" name="showResultImmediately" value="true" />
-                    <span>Cho xem điểm và đáp án ngay sau khi nộp <small>— bỏ trống thì chỉ xem được sau khi ca đóng (tránh lộ đáp án cho người thi sau)</small></span>
+                    <span>Cho xem điểm và đáp án ngay sau khi nộp</span>
                 </label>
             </div>
             <button type="submit" class="btn btn-primary btn-sm">Mở ca thi</button>
@@ -164,7 +163,7 @@
 
 @* ── ĐỀ GỐC ── *@
 <section class="td-panel td-mb">
-    <h2 class="td-h2">@Icon.Show("quiz") Đề gốc <small class="td-muted-note">— thứ tự trước khi trộn; phương án đúng được tô</small></h2>
+    <h2 class="td-h2">@Icon.Show("quiz") Đề gốc</h2>
     <ol class="td-de-items">
         @foreach (var cau in Model.Items)
         {

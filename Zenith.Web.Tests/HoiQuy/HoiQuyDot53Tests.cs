@@ -114,13 +114,13 @@ public class HoiQuyDot53Tests
             .Where(l => l.Action.StartsWith(FsrsPersonalization.ReviewActionPrefix))
             .GroupBy(l => l.UserId).Select(g => g.Count()).Max()));
         Assert.True(maxOn >= 151);
-        Assert.Contains($"<b>{maxOn}</b><small>lần ôn của người ôn nhiều nhất</small>", than);
-        Assert.Contains("Chọn một kiểu người học để chạy", than);   // chưa chọn ⇒ chưa chạy thí nghiệm
+        Assert.Contains($"<b>{maxOn}</b><small>lần ôn nhiều nhất</small>", than);
+        Assert.DoesNotContain("Lịch hẹn một thẻ mới", than);   // chưa chọn kiểu người học ⇒ chưa chạy thí nghiệm
     }
 
     [Theory]
-    [InlineData(1, 30, 8, "Từ chối — giữ lịch chung")]
-    [InlineData(0, 60, 12, "Nhận bộ riêng")]
+    [InlineData(1, 30, 8, "Giữ lịch chung")]
+    [InlineData(0, 60, 12, "Nhận lịch riêng")]
     public async Task QuanTri_PhongThuNghiem_ChayDungBoHuanLuyen(int hoSo, int soThe, int soLan, string kyVong)
     {
         var (ma, than) = await _app.DangNhapAdmin().GetTextAsync($"/admin/fsrs-lab?hoSo={hoSo}&the={soThe}&lan={soLan}&lanMp=0");
@@ -128,8 +128,11 @@ public class HoiQuyDot53Tests
         than = WebUtility.HtmlDecode(than);
         Assert.Contains(kyVong, than);
         Assert.Contains("Mô phỏng", than);
-        Assert.Contains("của mô phỏng", than);
-        Assert.Contains($"{soThe * soLan} lần ôn mô phỏng", than);
+        // 🔧 (2026-12-24, đợt 62) Trang chỉ còn một bảng; cỡ dữ liệu đã chạy đọc ở hai ô chọn, đáp án là một hàng của bảng.
+        Assert.Contains("Lịch hẹn một thẻ mới", than);
+        Assert.Contains("<th scope=\"row\">Đáp án</th>", than);
+        Assert.Contains($"<option value=\"{soThe}\" selected=\"selected\">", than);
+        Assert.Contains($"<option value=\"{soLan}\" selected=\"selected\">", than);
     }
 
     [Fact]
@@ -141,8 +144,7 @@ public class HoiQuyDot53Tests
         Assert.Equal(200, ma);
         than = WebUtility.HtmlDecode(than);
         Assert.Contains("cần tối thiểu", than);
-        Assert.DoesNotContain("Lịch ôn một thẻ mới", than);
-        Assert.Contains("40 lần ôn mô phỏng", than);
+        Assert.DoesNotContain("Lịch hẹn một thẻ mới", than);
     }
 
     [Fact]
@@ -151,7 +153,8 @@ public class HoiQuyDot53Tests
         var (ma, than) = await _app.DangNhapAdmin().GetTextAsync("/admin/fsrs-lab?hoSo=7&the=99999&lan=-1&lanMp=42");
         Assert.Equal(200, ma);
         than = WebUtility.HtmlDecode(than);
-        Assert.Contains("Chọn một kiểu người học để chạy", than);   // hồ sơ không tồn tại ⇒ không chạy
+        Assert.DoesNotContain("Lịch hẹn một thẻ mới", than);   // hồ sơ không tồn tại ⇒ không chạy
+        Assert.DoesNotContain("aria-pressed=\"true\"", than);
         Assert.Contains("<option value=\"60\" selected=\"selected\">60 thẻ</option>", than);
     }
 }

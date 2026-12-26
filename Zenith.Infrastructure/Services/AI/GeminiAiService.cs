@@ -104,7 +104,7 @@ public class GeminiAiService : IAiService
     ///    ra màn hình mà retry thì người dùng sẽ thấy câu trả lời bị lặp/nhảy lung tung — thà
     ///    hỏng dứt khoát để client tự lùi về đường không streaming (/chat/send).
     /// 3. "yield return" KHÔNG được nằm trong try/catch (C# cấm) — nên phần parse JSON tách ra
-    ///    hàm riêng TryReadDelta, còn vòng lặp ở đây không có try/catch nào.
+    ///    hàm riêng DocKhung, còn vòng lặp ở đây không có try/catch nào.
     /// </summary>
     public async IAsyncEnumerable<string> GenerateTextStreamAsync(
         string prompt,
@@ -144,6 +144,12 @@ public class GeminiAiService : IAiService
         // vòng lặp dừng giữa chừng — kể cả khi bên đọc dừng lấy chữ (dispose enumerator).
         AiUsage? soToken = null;
         long soKyTuTraLoi = 0;
+        // 🔧 (2026-12-24, đợt 63) Chỉ coi là TRẢ LỜI XONG khi mô hình nói là xong: có [DONE] hoặc finish_reason bình thường.
+        // Nhà cung cấp hỏng giữa chừng thì mã HTTP đã gửi đi là 200, nên lỗi tới dưới dạng một khung SSE mang "error" (kèm
+        // finish_reason = "error"), hoặc luồng đơn giản là đóng. Bản cũ bỏ qua cả hai ⇒ nửa câu được lưu, được kiểm chứng "bám
+        // nguồn" và đưa vào bộ nhớ đệm như câu hoàn chỉnh — hỏi lại vẫn ra nửa câu. Ném lỗi ở đây thì đường báo lỗi có sẵn
+        // (SendMessageStreamCommand) lo phần còn lại.
+        var daXong = false;
         try
         {
             while (true)
@@ -154,15 +160,26 @@ public class GeminiAiService : IAiService
 
                 var payload = line[5..].Trim();
                 if (payload.Length == 0) continue;
-                if (payload == "[DONE]") break;
+                if (payload == "[DONE]") { daXong = true; break; }
 
                 soToken = TryReadUsage(payload) ?? soToken;
-                var delta = TryReadDelta(payload);
-                if (!string.IsNullOrEmpty(delta))
+                var khung = DocKhung(payload);
+                if (!string.IsNullOrEmpty(khung.Chu))
                 {
-                    soKyTuTraLoi += delta.Length;
-                    yield return delta;
+                    soKyTuTraLoi += khung.Chu.Length;
+                    yield return khung.Chu;
                 }
+                if (khung.Loi is { } loi)
+                {
+                    _logger.LogWarning("OpenRouter báo lỗi giữa luồng sau {N} ký tự: {Loi}", soKyTuTraLoi, loi);
+                    throw new HttpRequestException("OpenRouter đứt giữa luồng trả lời");
+                }
+                daXong |= khung.KetThuc;
+            }
+            if (!daXong)
+            {
+                _logger.LogWarning("OpenRouter đóng luồng sau {N} ký tự mà không có [DONE]", soKyTuTraLoi);
+                throw new HttpRequestException("OpenRouter đóng luồng trước khi trả lời xong");
             }
         }
         finally
@@ -252,26 +269,48 @@ public class GeminiAiService : IAiService
         catch (Exception ex) { _logger.LogWarning(ex, "Không ghi được số token của lượt gọi AI"); }
     }
 
+    /// <summary>Nội dung có ích của một khung SSE. Loi khác null ⇒ nhà cung cấp hỏng giữa chừng.</summary>
+    private readonly record struct KhungSse(string? Chu, bool KetThuc, string? Loi);
+
     /// <summary>
-    /// Tách phần text mới từ 1 khung SSE. Trả null nếu khung đó không chứa text (vd khung chỉ
-    /// mang role/usage) hoặc JSON hỏng — bỏ qua khung đó chứ không làm đứt cả luồng.
+    /// Đọc một khung SSE: phần chữ mới, đã kết thúc bình thường chưa, có báo lỗi không. JSON hỏng hoặc khung chỉ mang
+    /// role/usage ⇒ khung rỗng — bỏ qua chứ không làm đứt cả luồng.
     /// </summary>
-    private static string? TryReadDelta(string payload)
+    private static KhungSse DocKhung(string payload)
     {
         try
         {
             using var doc = JsonDocument.Parse(payload);
-            if (!doc.RootElement.TryGetProperty("choices", out var choices)
+            var goc = doc.RootElement;
+            if (goc.ValueKind != JsonValueKind.Object) return default;
+            var loi = DocLoi(goc);
+            if (!goc.TryGetProperty("choices", out var choices)
                 || choices.ValueKind != JsonValueKind.Array
-                || choices.GetArrayLength() == 0) return null;
-            if (!choices[0].TryGetProperty("delta", out var delta)) return null;
-            if (!delta.TryGetProperty("content", out var content) || content.ValueKind != JsonValueKind.String) return null;
-            return content.GetString();
+                || choices.GetArrayLength() == 0) return new KhungSse(null, false, loi);
+            var dau = choices[0];
+            loi ??= DocLoi(dau);
+            var chu = dau.TryGetProperty("delta", out var delta) && delta.ValueKind == JsonValueKind.Object
+                      && delta.TryGetProperty("content", out var content) && content.ValueKind == JsonValueKind.String
+                ? content.GetString() : null;
+            var ketThuc = dau.TryGetProperty("finish_reason", out var fr) && fr.ValueKind == JsonValueKind.String && fr.GetString() != "error";
+            return new KhungSse(chu, ketThuc, loi);
         }
         catch (JsonException)
         {
-            return null;
+            return default;
         }
+    }
+
+    /// <summary>
+    /// Lỗi OpenRouter đặt TRONG một phản hồi HTTP 200: trường "error" hoặc finish_reason = "error". Trả phần mô tả để ghi nhật
+    /// ký (không bao giờ hiện cho người dùng); null khi không có lỗi.
+    /// </summary>
+    private static string? DocLoi(JsonElement e)
+    {
+        if (e.ValueKind != JsonValueKind.Object) return null;
+        if (e.TryGetProperty("error", out var err) && err.ValueKind is JsonValueKind.Object or JsonValueKind.String) return err.ToString();
+        return e.TryGetProperty("finish_reason", out var fr) && fr.ValueKind == JsonValueKind.String && fr.GetString() == "error"
+            ? "finish_reason = error" : null;
     }
 
     /// <summary>
@@ -349,8 +388,16 @@ public class GeminiAiService : IAiService
                 // thử chỉ được tính một.
                 await GhiSoTokenAsync(ReadUsage(doc.RootElement) ?? UocLuong(DoDaiPrompt(body), json.Length));
 
-                var text = doc.RootElement
-                    .GetProperty("choices")[0]
+                // 🔧 (2026-12-24, đợt 63) HTTP 200 vẫn có thể mang lỗi trong thân (nhà cung cấp hỏng khi đang viết) kèm nửa câu.
+                // Coi là một lần thử hỏng — đi vào vòng thử lại bên dưới — thay vì trả nửa câu đó như kết quả.
+                var luaChon = doc.RootElement.GetProperty("choices")[0];
+                if ((DocLoi(doc.RootElement) ?? DocLoi(luaChon)) is { } loiTrongThan)
+                {
+                    _logger.LogWarning("OpenRouter trả 200 nhưng báo lỗi trong thân: {Loi}", loiTrongThan);
+                    throw new HttpRequestException("OpenRouter báo lỗi trong phản hồi 200");
+                }
+
+                var text = luaChon
                     .GetProperty("message")
                     .GetProperty("content")
                     .GetString() ?? "";

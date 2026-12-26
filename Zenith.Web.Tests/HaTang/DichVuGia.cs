@@ -26,6 +26,12 @@ public class DichVuGia<T> : DispatchProxy where T : class
         NhatKyDichVu.Ghi($"{typeof(T).Name}.{phuongThuc!.Name}", chuoi);
 
         var kieuTra = phuongThuc.ReturnType;
+        // 🆕 (2026-12-24, đợt 63) Có kịch bản khớp ⇒ trả đúng nội dung đã soạn (xem KichBanDichVu); không thì vẫn lỗi như cũ.
+        if (KichBanDichVu.Tim(phuongThuc.Name, chuoi) is { } soan)
+        {
+            if (kieuTra == typeof(Task<string>)) return Task.FromResult(string.Concat(soan));
+            if (kieuTra == typeof(IAsyncEnumerable<string>)) return DongSoan(soan);
+        }
         var loi = new InvalidOperationException(ThongDiepLoi);
         if (kieuTra == typeof(Task)) return Task.FromException(loi);
         if (kieuTra.IsGenericType && kieuTra.GetGenericTypeDefinition() == typeof(Task<>))
@@ -47,7 +53,47 @@ public class DichVuGia<T> : DispatchProxy where T : class
 #pragma warning restore CS0162
     }
 
+    private static async IAsyncEnumerable<string> DongSoan(IReadOnlyList<string> manh)
+    {
+        foreach (var m in manh)
+        {
+            await Task.Yield();
+            if (m == KichBanDichVu.Dut) throw new InvalidOperationException(ThongDiepLoi);   // luồng đứt đúng chỗ này
+            yield return m;
+        }
+    }
+
     public static T Tao() => Create<T, DichVuGia<T>>();
+}
+
+/// <summary>
+/// 🆕 (2026-12-24, đợt 63) Câu trả lời soạn sẵn cho dịch vụ văn bản (AI) — cần khi lỗi chỉ lộ ra lúc mô hình trả lời THÀNH CÔNG
+/// (trả rỗng, trả JSON). Khớp theo một chuỗi có trong tham số: mỗi test dùng một chuỗi riêng (nhãn ngẫu nhiên trong chủ đề/tiêu
+/// đề) nên kịch bản không lọt sang test khác. Trả IDisposable để gỡ khi xong.
+/// </summary>
+public static class KichBanDichVu
+{
+    /// <summary>Mẩu đặc biệt trong kịch bản streaming: luồng đứt tại đây, sau khi các mẩu đứng trước đã được gửi.</summary>
+    public const string Dut = "\u0000DUT";
+
+    private static readonly ConcurrentDictionary<Guid, (string PhuongThuc, string Chua, string[] TraVe)> _ds = new();
+
+    public static IDisposable Dat(string phuongThuc, string thamSoChua, params string[] traVe)
+    {
+        var id = Guid.NewGuid();
+        _ds[id] = (phuongThuc, thamSoChua, traVe);
+        return new Go(id);
+    }
+
+    public static string[]? Tim(string phuongThuc, string thamSo)
+        => _ds.Values.Where(k => k.PhuongThuc == phuongThuc && thamSo.Contains(k.Chua, StringComparison.Ordinal)).Select(k => k.TraVe).FirstOrDefault();
+
+    private sealed class Go : IDisposable
+    {
+        private readonly Guid _id;
+        public Go(Guid id) => _id = id;
+        public void Dispose() => _ds.TryRemove(_id, out _);
+    }
 }
 
 /// <summary>Sổ ghi các lần gọi dịch vụ ngoài. Tĩnh vì DispatchProxy được tạo qua DI, không truyền tham số vào được.</summary>

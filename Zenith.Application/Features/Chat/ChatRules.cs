@@ -22,6 +22,12 @@ public static class ChatRules
 
     public const string TaiLieuKhongHopLe = "Không tìm thấy tài liệu này, hoặc bạn không có quyền hỏi về nó.";
 
+    /// <summary>
+    /// 🆕 (2026-12-24, đợt 63) Dòng ghi vào cuối câu trả lời khi AI đứt giữa chừng — chữ nghiêng Markdown. Không có nó thì thông
+    /// báo lỗi chỉ hiện vài giây, còn nửa câu trả lời nằm lại trong lịch sử như một câu hoàn chỉnh.
+    /// </summary>
+    public const string GhiChuBiNgat = "\n\n*Câu trả lời bị ngắt giữa chừng vì mất kết nối tới AI. Hãy hỏi lại câu này.*";
+
     /// <summary>Lỗi kiểm nội dung câu hỏi; null nếu hợp lệ.</summary>
     public static string? KiemCauHoi(string? noiDung)
     {

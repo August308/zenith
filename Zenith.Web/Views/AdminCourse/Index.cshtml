@@ -17,15 +17,8 @@
 @if (TempData["Success"] != null) { <div class="td-alert is-ok" role="status">@Icon.Show("check") @TempData["Success"]</div> }
 @if (TempData["Error"] != null) { <div class="td-alert is-err" role="alert">@Icon.Show("alert") @TempData["Error"]</div> }
 
-<div class="td-course-cols">
-    <form class="td-panel" method="post" action="/admin/course/create">
-        @Html.AntiForgeryToken()
-        <h2 class="td-h2">@Icon.Show("plus") Khoá học mới</h2>
-        <label class="td-field"><span>Tên khoá</span><input name="title" class="td-input" maxlength="150" required placeholder="VD: Cơ sở dữ liệu — HK1" /></label>
-        <label class="td-field"><span>Mô tả <small>(không bắt buộc)</small></span><textarea name="description" class="td-input" rows="3" maxlength="1000"></textarea></label>
-        <button type="submit" class="btn btn-primary">Tạo khoá</button>
-    </form>
-
+<div class="td-cols is-2-1">
+    @* 🔧 (2026-12-24, đợt 62) Đổi chỗ: bảng năm cột cần cột rộng, form hai ô thì không — trước đây bảng nằm ở cột hẹp nên bị cắt. *@
     <section class="td-panel td-table-wrap" tabindex="0" role="region" aria-label="Danh sách khoá học">
         <table class="td-table">
             <thead><tr><th>Khoá học</th><th>Trạng thái</th><th class="td-num">Tài liệu</th><th class="td-num">Quiz</th><th class="td-num">Học viên</th></tr></thead>
@@ -44,4 +37,12 @@
             </tbody>
         </table>
     </section>
+
+    <form class="td-panel" method="post" action="/admin/course/create">
+        @Html.AntiForgeryToken()
+        <h2 class="td-h2">@Icon.Show("plus") Khoá học mới</h2>
+        <label class="td-field"><span>Tên khoá</span><input name="title" class="td-input" maxlength="150" required placeholder="VD: Cơ sở dữ liệu — HK1" /></label>
+        <label class="td-field"><span>Mô tả</span><textarea name="description" class="td-input" rows="3" maxlength="1000"></textarea></label>
+        <button type="submit" class="btn btn-primary">Tạo khoá</button>
+    </form>
 </div>

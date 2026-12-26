@@ -32,7 +32,7 @@
 <div class="td-page-head">
     <div>
         <h1 class="td-h1">Token của bạn
-            @Hint.Tip("Mỗi lượt AI (hỏi đáp, sinh quiz, sinh thẻ, phân tích, xử lý tài liệu tải lên) trừ đúng số token mà mô hình báo về: phần câu hỏi gửi đi cộng phần câu trả lời. Câu trả lời lấy từ bộ nhớ đệm và tin nhắn bị bộ lọc chặn không tốn token.", "token")</h1>
+            @Hint.Tip("Mỗi lượt AI (hỏi đáp, sinh quiz, sinh thẻ, phân tích, xử lý tài liệu tải lên) trừ đúng số token mà mô hình báo về: phần câu hỏi gửi đi cộng phần câu trả lời. Câu trả lời lấy từ bộ nhớ đệm và tin nhắn bị bộ lọc chặn không tốn token." + $"\nPhần miễn phí trừ trước, token đã nạp trừ sau và không hết hạn. Phiên {s.WindowHours} giờ tính từ lượt AI đầu tiên; hạn mức tuần hồi lúc 00:00 thứ Hai, hết tuần thì phiên còn token cũng không dùng được phần miễn phí. Cần tối thiểu {TokenCatalog.Number(s.MinToStart)} token để bắt đầu một lượt.", "token")</h1>
     </div>
 </div>
 
@@ -51,11 +51,10 @@ else if (!s.CanStart)
     </section>
 }
 
-<section class="tk-meters u-mb-md" aria-label="Số token còn lại">
+<section class="tk-meters" aria-label="Số token còn lại">
     <article class="tk-meter is-total">
         <span class="tk-meter-label">Còn dùng được ngay</span>
         <b class="tk-meter-value">@TokenCatalog.Number(s.Available)</b>
-        <span class="tk-meter-note">= @TokenCatalog.Number(s.FreeAvailable) miễn phí + @TokenCatalog.Number(s.Paid) đã nạp</span>
     </article>
 
     <article class="tk-meter">
@@ -65,11 +64,7 @@ else if (!s.CanStart)
         <span class="tk-meter-note">
             @if (s.WindowResetsAtUtc is DateTime hoiPhien)
             {
-                <text>Hồi lại lúc @TokenCatalog.ResetLabel(hoiPhien, bayGio)</text>
-            }
-            else
-            {
-                <text>Phiên mới bắt đầu từ lượt AI tiếp theo</text>
+                <text>Hồi lúc @TokenCatalog.ResetLabel(hoiPhien, bayGio)</text>
             }
         </span>
     </article>
@@ -78,26 +73,26 @@ else if (!s.CanStart)
         <span class="tk-meter-label">Tuần này</span>
         <b class="tk-meter-value">@TokenCatalog.Number(s.WeekUsed)<small> / @TokenCatalog.Number(s.WeekLimit)</small></b>
         <div class="td-bar tk-bar @Muc(s.WeekPercentUsed)" role="progressbar" aria-label="Đã dùng trong tuần" aria-valuemin="0" aria-valuemax="100" aria-valuenow="@s.WeekPercentUsed"><i style="width:@(s.WeekPercentUsed)%"></i></div>
-        <span class="tk-meter-note">Hồi lại lúc @TokenCatalog.ResetLabel(s.WeekResetsAtUtc, bayGio)</span>
+        <span class="tk-meter-note">Hồi lúc @TokenCatalog.ResetLabel(s.WeekResetsAtUtc, bayGio)</span>
     </article>
 
     <article class="tk-meter">
         <span class="tk-meter-label">Token đã nạp</span>
         <b class="tk-meter-value">@TokenCatalog.Number(s.Paid)</b>
-        <span class="tk-meter-note">Không hết hạn</span>
     </article>
 </section>
 
-<div class="tk-cols">
+@* 🔧 (2026-12-24, đợt 62) Khối "Token được trừ thế nào" (bốn dòng luật) gộp vào nút "?" cạnh tiêu đề trang; chỗ của nó dành cho việc nạp token. *@
+<div class="td-cols is-flex">
     <section class="td-panel" aria-labelledby="tk-usage">
-        <h2 class="td-h2" id="tk-usage">@Icon.Show("activity") @d.PeriodDays ngày qua: @TokenCatalog.Number(d.UsedInPeriod) token</h2>
+        <h2 class="td-h2" id="tk-usage">@Icon.Show("activity") @d.PeriodDays ngày qua</h2>
         @if (d.Usage.Count == 0)
         {
-            <p class="td-muted-note">Bạn chưa dùng token nào trong @d.PeriodDays ngày qua.</p>
+            <p class="td-muted-note">Chưa dùng token nào.</p>
         }
         else
         {
-            <div class="td-table-wrap">
+            <div class="td-table-wrap" tabindex="0" role="region" aria-label="Token đã dùng theo chức năng">
                 <table class="td-table">
                     <thead><tr><th scope="col">Chức năng</th><th scope="col" class="td-num">Lượt AI</th><th scope="col" class="td-num">Token</th></tr></thead>
                     <tbody>
@@ -115,24 +110,13 @@ else if (!s.CanStart)
         }
     </section>
 
-    <section class="td-panel" aria-labelledby="tk-how">
-        <h2 class="td-h2" id="tk-how">@Icon.Show("info") Token được trừ thế nào</h2>
-        <ol class="tk-steps">
-            <li><b>Miễn phí trước, đã nạp sau.</b></li>
-            <li><b>Phiên @s.WindowHours giờ</b> tính từ lượt AI đầu tiên, hết giờ thì hồi đầy.</li>
-            <li><b>Hạn mức tuần</b> hồi lúc 00:00 thứ Hai. Hết tuần thì phiên còn token cũng không dùng được phần miễn phí.</li>
-            <li><b>Cần tối thiểu @TokenCatalog.Number(s.MinToStart) token</b> để bắt đầu một lượt AI.</li>
-        </ol>
-    </section>
-</div>
-
 @if (!Model.IsAdmin)
 {
-    <section class="td-panel u-mb-md" id="nap" aria-labelledby="tk-buy">
+    <section class="td-panel" id="nap" aria-labelledby="tk-buy">
         <h2 class="td-h2" id="tk-buy">@Icon.Show("plus") Nạp thêm token
             @if (Model.PaymentMode == "vnpay")
             {
-                <span class="td-state is-ok">VNPay</span>
+                <span class="td-state is-ok" title="Cổng VNPay môi trường thử nghiệm">VNPay thử nghiệm</span>
             }
             else if (Model.PaymentMode == "simulated")
             {
@@ -141,18 +125,10 @@ else if (!s.CanStart)
         </h2>
         @if (Model.PaymentMode == "off")
         {
-            <p class="td-muted-note">Chức năng nạp token đang tạm tắt. Nhắn Admin nếu bạn cần thêm token.</p>
+            <p class="td-muted-note">Đang tạm tắt. <a href="/support">Nhắn Admin</a></p>
         }
         else
         {
-            @if (Model.PaymentMode == "simulated")
-            {
-                <p class="td-muted-note u-mb-md">Chưa cấu hình cổng VNPay: nạp thử, không có tiền thật nào được chuyển.</p>
-            }
-            else
-            {
-                <p class="td-muted-note u-mb-md">Cổng VNPay môi trường thử nghiệm. Token được cộng khi VNPay xác nhận.</p>
-            }
             <div class="tk-packs">
                 @foreach (var p in d.Packages)
                 {
@@ -161,7 +137,6 @@ else if (!s.CanStart)
                         <input type="hidden" name="package" value="@p.Code" />
                         <span class="tk-pack-name">@p.Name</span>
                         <b class="tk-pack-tokens">@TokenCatalog.Number(p.Tokens)<small> token</small></b>
-                        <span class="tk-pack-price">@TokenCatalog.Money(p.AmountVnd)</span>
                         <button type="submit" class="btn btn-primary btn-sm">Nạp @TokenCatalog.Money(p.AmountVnd)</button>
                     </form>
                 }
@@ -169,16 +144,13 @@ else if (!s.CanStart)
         }
     </section>
 }
+</div>
 
+@if (d.Orders.Count > 0)
+{
 <section class="td-panel" aria-labelledby="tk-orders">
     <h2 class="td-h2" id="tk-orders">@Icon.Show("clipboard") Lịch sử nạp</h2>
-    @if (d.Orders.Count == 0)
-    {
-        <p class="td-muted-note">Chưa có đơn nạp nào.</p>
-    }
-    else
-    {
-        <div class="td-table-wrap">
+        <div class="td-table-wrap" tabindex="0" role="region" aria-label="Lịch sử nạp">
             <table class="td-table">
                 <thead>
                     <tr>
@@ -209,5 +181,5 @@ else if (!s.CanStart)
                 </tbody>
             </table>
         </div>
-    }
 </section>
+}

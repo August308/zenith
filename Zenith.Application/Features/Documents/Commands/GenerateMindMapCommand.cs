@@ -13,7 +13,7 @@ namespace Zenith.Application.Features.Documents.Commands;
 /// Thứ tự thử:
 ///   1. Đã có sơ đồ lưu sẵn và không yêu cầu dựng lại ⇒ trả luôn, không gọi AI.
 ///   2. Gọi AI dựng từ mẫu nội dung (DocumentSampler — cùng cách bản tóm lược lấy mẫu).
-///   3. AI hỏng / trả sơ đồ quá nghèo ⇒ dựng từ MỤC LỤC (DocumentOutline) nếu tài liệu có tiêu đề
+///   3. AI hỏng / trả sơ đồ quá nghèo ⇒ giữ nguyên bản AI đang có; chưa có thì dựng từ MỤC LỤC (DocumentOutline) nếu tài liệu có tiêu đề
 ///      đánh số. Không tốn lượt AI, không bịa — chỉ kém phong phú hơn.
 ///   4. Cả hai đều không được ⇒ báo lỗi để người dùng thử lại sau.
 ///
@@ -66,6 +66,11 @@ public class GenerateMindMapCommandHandler
         {
             _logger.LogWarning(ex, "Không gọi được AI để dựng sơ đồ tư duy cho tài liệu {Id} — thử dựng từ mục lục", doc.Id);
         }
+
+        // 🔧 (2026-12-24, đợt 63) AI hỏng lúc DỰNG LẠI mà bản đang có là bản AI ⇒ giữ nguyên bản đó. Trước đây bản dựng từ mục lục
+        // (nghèo hơn hẳn) được lưu đè lên: người học bấm "Dựng lại" để có bản tốt hơn, lại mất luôn bản tốt đang có.
+        if (soDo == null && MindMap.Deserialize(doc.MindMapJson) is { Source: MindMap.SourceAi })
+            return Result<MindMap.Map>.Failure("AI đang bận nên chưa dựng lại được — sơ đồ hiện tại được giữ nguyên. Thử lại sau ít phút nhé.");
 
         // ③ Mục lục.
         if (soDo == null)

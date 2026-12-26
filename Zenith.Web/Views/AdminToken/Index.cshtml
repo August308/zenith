@@ -18,75 +18,76 @@
 <div class="td-page-head">
     <div>
         <h1 class="td-h1">Token và thanh toán
-            @Hint.Tip("Mỗi lượt gọi mô hình trừ đúng số token OpenRouter báo về (prompt + completion) vào ví của người đang dùng. Miễn phí theo phiên và theo tuần; hết thì dùng token đã nạp qua VNPay. Admin không bị đếm.", "ví token")</h1>
+            @Hint.Tip("Mỗi lượt gọi mô hình trừ đúng số token OpenRouter báo về (prompt + completion) vào ví của người đang dùng. Miễn phí theo phiên và theo tuần; hết thì dùng token đã nạp qua VNPay. Admin không bị đếm." + $" Hạn mức mỗi người: {TokenCatalog.Number(cfg.Limits.WindowTokens)} token mỗi phiên {cfg.Limits.WindowHours} giờ, {TokenCatalog.Number(cfg.Limits.WeekTokens)} token mỗi tuần.", "ví token")</h1>
     </div>
+    @if (Model.PaymentMode == "vnpay") { <span class="td-state is-ok">VNPay</span> }
+    else if (Model.PaymentMode == "simulated") { <span class="td-state is-warn">Thanh toán mô phỏng</span> }
+    else { <span class="td-state is-bad">Nạp token đang tắt</span> }
 </div>
 
-<section class="td-panel u-mb-md" aria-labelledby="at-sum">
-    <h2 class="td-h2" id="at-sum">@Icon.Show("activity") Toàn hệ thống</h2>
-    <div class="td-kpis">
-        <div class="td-kpi"><b>@TokenCatalog.Compact(o.UsedToday)</b><small>token hôm nay</small></div>
-        <div class="td-kpi"><b>@TokenCatalog.Compact(o.UsedThisWeek)</b><small>token tuần này · @TokenCatalog.Number(o.CallsThisWeek) lượt AI</small></div>
-        <div class="td-kpi"><b>@TokenCatalog.Compact(o.PaidRevenueVnd)</b><small>đồng đã nạp qua VNPay</small></div>
-    </div>
-    <p class="td-muted-note">
-        Hạn mức mỗi người: @TokenCatalog.Number(cfg.Limits.WindowTokens) token / phiên @cfg.Limits.WindowHours giờ,
-        @TokenCatalog.Number(cfg.Limits.WeekTokens) token / tuần.
-    </p>
-    @if (o.UsageThisWeek.Count > 0)
-    {
-        <div class="td-table-wrap u-mt-sm">
-            <table class="td-table">
-                <thead><tr><th scope="col">Chức năng (tuần này)</th><th scope="col" class="td-num">Lượt AI</th><th scope="col" class="td-num">Token</th></tr></thead>
-                <tbody>
-                    @foreach (var r in o.UsageThisWeek)
-                    {
-                        <tr><td>@r.Label</td><td class="td-num">@TokenCatalog.Number(r.Calls)</td><td class="td-num">@TokenCatalog.Number(r.Tokens)</td></tr>
-                    }
-                </tbody>
-            </table>
-        </div>
-    }
-</section>
+@* 🔧 (2026-12-24, đợt 62) Trạng thái cổng thanh toán lên đầu trang; hạn mức nằm trong nút "?"; địa chỉ gọi lại chỉ hiện khi cổng CHƯA cấu hình. *@
+<div class="td-kpis">
+    <div class="td-kpi"><b>@TokenCatalog.Compact(o.UsedToday)</b><small>token hôm nay</small></div>
+    <div class="td-kpi"><b>@TokenCatalog.Compact(o.UsedThisWeek)</b><small>token tuần này</small></div>
+    <div class="td-kpi"><b>@TokenCatalog.Compact(o.PaidRevenueVnd)</b><small>đồng đã nạp</small></div>
+</div>
 
-<section class="td-panel u-mb-md" aria-labelledby="at-pay">
-    <h2 class="td-h2" id="at-pay">@Icon.Show("key") Cổng thanh toán
-        @if (Model.PaymentMode == "vnpay") { <span class="td-state is-ok">VNPay đã cấu hình</span> }
-        else if (Model.PaymentMode == "simulated") { <span class="td-state is-warn">Mô phỏng (chưa có khoá VNPay)</span> }
-        else { <span class="td-state is-bad">Đang tắt</span> }
-    </h2>
-    @* 🔧 (2026-12-24, đợt 61) Địa chỉ gọi lại và tên biến cấu hình chỉ cần một lần lúc cài đặt ⇒ gấp lại; trạng thái cổng vẫn hiện ở tiêu đề. *@
-    <details class="td-fold">
-        <summary>@Icon.Show("chevron-down") Cấu hình kỹ thuật</summary>
+<div class="td-cols is-2-1">
+    <section class="td-panel" aria-labelledby="at-sum">
+        <h2 class="td-h2" id="at-sum">@Icon.Show("activity") Theo chức năng tuần này</h2>
+        @if (o.UsageThisWeek.Count == 0)
+        {
+            <p class="td-muted-note">Chưa có lượt AI nào.</p>
+        }
+        else
+        {
+            <div class="td-table-wrap" tabindex="0" role="region" aria-label="Token theo chức năng tuần này">
+                <table class="td-table">
+                    <thead><tr><th scope="col">Chức năng</th><th scope="col" class="td-num">Lượt AI</th><th scope="col" class="td-num">Token</th></tr></thead>
+                    <tbody>
+                        @foreach (var r in o.UsageThisWeek)
+                        {
+                            <tr><td>@r.Label</td><td class="td-num">@TokenCatalog.Number(r.Calls)</td><td class="td-num">@TokenCatalog.Number(r.Tokens)</td></tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </section>
+
+    <section class="td-panel" aria-labelledby="at-grant">
+        <h2 class="td-h2" id="at-grant">@Icon.Show("plus") Tặng token</h2>
+        <form method="post" action="/admin/tokens/grant" class="td-stack-form">
+            @Html.AntiForgeryToken()
+            <label class="td-field"><span>Email</span><input class="td-input" type="email" name="email" required maxlength="200" autocomplete="off" /></label>
+            <label class="td-field"><span>Số token</span><input class="td-input" type="number" name="tokens" required min="1" max="@TokenService.MaxGrantTokens" step="1000" value="100000" /></label>
+            <label class="td-field"><span>Ghi chú</span><input class="td-input" type="text" name="note" maxlength="200" /></label>
+            <button type="submit" class="btn btn-primary">Tặng</button>
+        </form>
+    </section>
+</div>
+
+@if (Model.PaymentMode != "vnpay")
+{
+    <section class="td-panel td-mb" aria-labelledby="at-pay">
+        <h2 class="td-h2" id="at-pay">@Icon.Show("key") Cấu hình VNPay</h2>
         <dl class="tk-receipt">
             <div><dt>IPN URL</dt><dd><code>@Model.IpnUrl</code></dd></div>
             <div><dt>Return URL</dt><dd><code>@Model.ReturnUrl</code></dd></div>
-            <div><dt>Khoá cổng</dt><dd><code>Vnpay__TmnCode</code>, <code>Vnpay__HashSecret</code></dd></div>
-            <div><dt>Hạn mức</dt><dd><code>Tokens__WindowTokens</code>, <code>Tokens__WeekTokens</code></dd></div>
+            <div><dt>Khoá</dt><dd><code>Vnpay__TmnCode</code>, <code>Vnpay__HashSecret</code></dd></div>
         </dl>
-    </details>
-</section>
+    </section>
+}
 
-<section class="td-panel u-mb-md" aria-labelledby="at-grant">
-    <h2 class="td-h2" id="at-grant">@Icon.Show("plus") Tặng token</h2>
-    <form method="post" action="/admin/tokens/grant" class="td-inline-form">
-        @Html.AntiForgeryToken()
-        <label class="td-field"><span>Email</span><input class="td-input" type="email" name="email" required maxlength="200" autocomplete="off" /></label>
-        <label class="td-field"><span>Số token</span><input class="td-input" type="number" name="tokens" required min="1" max="@TokenService.MaxGrantTokens" step="1000" value="100000" /></label>
-        <label class="td-field"><span>Ghi chú</span><input class="td-input" type="text" name="note" maxlength="200" placeholder="Vì sao tặng" /></label>
-        <button type="submit" class="btn btn-primary btn-sm">Tặng</button>
-    </form>
-</section>
-
-<section class="td-panel u-mb-md" aria-labelledby="at-users">
-    <h2 class="td-h2" id="at-users">@Icon.Show("users") Người dùng theo token đã dùng tuần này</h2>
+<section class="td-panel td-mb" aria-labelledby="at-users">
+    <h2 class="td-h2" id="at-users">@Icon.Show("users") Người dùng</h2>
     @if (o.Users.Count == 0)
     {
         <p class="td-muted-note">Chưa có ai dùng token.</p>
     }
     else
     {
-        <div class="td-table-wrap">
+        <div class="td-table-wrap" tabindex="0" role="region" aria-label="Người dùng">
             <table class="td-table">
                 <thead>
                     <tr>
@@ -124,15 +125,11 @@
     }
 </section>
 
+@if (o.RecentOrders.Count > 0)
+{
 <section class="td-panel" aria-labelledby="at-orders">
-    <h2 class="td-h2" id="at-orders">@Icon.Show("clipboard") Đơn nạp 30 ngày qua</h2>
-    @if (o.RecentOrders.Count == 0)
-    {
-        <p class="td-muted-note">Chưa có đơn nào.</p>
-    }
-    else
-    {
-        <div class="td-table-wrap">
+    <h2 class="td-h2" id="at-orders">@Icon.Show("clipboard") Đơn nạp</h2>
+        <div class="td-table-wrap" tabindex="0" role="region" aria-label="Đơn nạp">
             <table class="td-table">
                 <thead>
                     <tr><th scope="col">Mã đơn</th><th scope="col">Người dùng</th><th scope="col">Gói</th><th scope="col" class="td-num">Số tiền</th><th scope="col" class="td-num">Token</th><th scope="col">Trạng thái</th><th scope="col">Lúc</th></tr>
@@ -153,5 +150,5 @@
                 </tbody>
             </table>
         </div>
-    }
 </section>
+}

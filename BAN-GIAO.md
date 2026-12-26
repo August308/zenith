@@ -1,7 +1,7 @@
 # 📋 BÀN GIAO — Dự án Zenith
 
 > **Dành cho phiên trò chuyện MỚI.** Đọc hết file này trước khi làm bất cứ việc gì.
-> Cập nhật: 24/12/2026 · Sau đợt 61 (mục 6zd.26) · Phiên bản service worker `zenith-v47-2026-12-24-dot61`
+> Cập nhật: 24/12/2026 · Sau đợt 64 (mục 6zd.29) · Phiên bản service worker `zenith-v49-2026-12-24-dot63`
 
 ---
 
@@ -2401,7 +2401,100 @@ tạo quiz từ tài liệu mẫu, bộ cũ một-quiz gieo lại ngay) · `chec
 `HoiQuyDot47Tests.cs`, `HUONG-DAN-DEPLOY-RENDER.md`, `BAN-GIAO.md`, `DAY-LEN-GITHUB.cmd` (sửa lỗi cắt cụt do chính Claude gây ra
 ngày 30/11 + chặn chạy khi tiến trình test khác còn giữ DLL).
 
-### 6zd.26 🆕 Đợt 61 — ẩn mục phụ, bỏ chữ thừa (24/12)
+### 6zd.29 🆕 Đợt 64 — bộ lọc tin nhắn bản 1.6.0: thêm câu tiếng Việt người thật gõ, thêm nhánh véc-tơ từ (24/12)
+
+August (24/12, 19:08): *"chạy thêm dữ liệu cho bộ lọc tin nhắn đi"*. **Bản 1.6.0 thay bản 1.4.0**; tám tiêu chí đặt trước, đo một lần, đạt cả tám.
+
+- **Dữ liệu:** 306.148 câu có nhãn (bản 1.4: 214.279). Phần thêm chủ yếu là bình luận mạng tiếng Việt, câu hỏi sinh viên, ngân hàng đề đại học, câu hỏi pháp luật. Bảng nguồn và giấy phép: README của `tools/ml/phan-loai-tin-nhan`.
+- **Nhánh thứ hai:** véc-tơ từ học từ 45 triệu âm tiết không nhãn (`hoc_vec_to.py` → `du-lieu/vec-tu.npz`, 1,4 MB). C#: `WordVectorBranch.cs`, trộn điểm trong `MessageIntentModel` **trước** softmax. JSON bản cũ (không có `vec_tu`) vẫn nạp được.
+- **Số chính trên tập khoá 8 (bản 1.4 → 1.6):** chặn nhầm câu học tiếng Việt 0,24% → 0,08%; chặn được tin rác tiếng Việt từ nguồn lạ 43,0% → 70,0%; chèn lệnh viết tay 39 → 40/45; 234 tin thật chặn nhầm 1.
+- **Điểm yếu phải nói thật:** câu tiếng Anh bị chặn nhầm nhiều hơn (1,40% → 2,30%); khách hỏi ngân hàng bắt kém hơn (61% → 50%); phần tăng nằm ở bình luận mạng; tập viết tay gần như không đổi (71 → 72/85).
+- Ngưỡng 0,94, chèn lệnh 0,75. Tốc độ C#: nạp 88–225 ms, 0,09 ms/tin thường, bộ nhớ thêm 35 MB. Tệp mô hình 5,4 MB.
+- **Vẫn chạy Bóng (Shadow).** Chưa bật chặn cho tới khi có tin thật của người dùng Zenith.
+- **Sửa test chập chờn làm hỏng lần đẩy 19:07 ngày 24/12** (`log-push.txt`: "test do", 283/284): `HoiQuyDot63TepQuaLonTests` dựng hai máy chủ thử trên cùng một `SqliteConnection` và hai máy khởi động chồng lên
+  nhau. Tái hiện được đúng ngăn xếp lỗi bằng hai luồng cùng tạo DbContext đầu tiên. Sửa ở `ZenithWebFactory.ChayToiKhiSanSang` (chờ từng máy khởi động xong). Lỗi của bộ test, không phải của web.
+- Tập khoá 6, 7, 8 đã mở ⇒ bản sau phải khoá tập MỚI trước khi thêm dữ liệu. `du-lieu/cong-khai-*.csv` và `that*` vẫn không commit.
+
+**Đã kiểm:** build Release 0 cảnh báo; 2.277 test đơn vị + 284 test tích hợp xanh; Python và C# lệch dưới 1e-9. Không migration, không đổi CSS/JS.
+
+### 6zd.28 Đợt 63 — sửa hết 17 lỗi trong báo cáo kiểm thử (24/12)
+
+August (24/12, 16:53) gửi "Báo cáo kiểm thử Zenith (Đợt 61)": *"đọc tất cả test này đi và sau đó chỉnh sửa hoàn chỉnh"*. Mỗi lỗi: viết test tái hiện (đỏ),
+tìm nguyên nhân, sửa, chạy lại (xanh). Đợt 62 chưa đẩy lên GitHub lúc làm đợt này nên lần đẩy tới mang cả hai.
+
+| # | Nguyên nhân | Sửa |
+|---|---|---|
+| 1 Ví token không trừ khi gửi biểu mẫu | `using var` người trả nằm trong khối if, `next()` của trang thường nằm ngoài khối | `ZenithControllerBase`: chạy action ngay trong khối. **20 action** từng miễn phí |
+| 2 Vòng chữa đúng 5/5 vẫn "Chưa đạt" | Lượt đầu dùng hết câu vận dụng, tiêu chí lại xét cả kho | Kho hết câu vận dụng thì soạn thêm; tiêu chí (vận dụng, hai dạng câu) chỉ xét câu của lượt đó |
+| 3 Câu trả lời cụt lưu như hoàn chỉnh | Bỏ qua khung `error`, `finish_reason = error` và luồng thiếu `[DONE]` | `GeminiAiService` ném lỗi; câu lưu có dòng "bị ngắt giữa chừng", không đệm, không gắn nhãn bám nguồn |
+| 4 Bom nén DOCX/PPTX | Chỉ đo dung lượng đã nén | `OpenXmlLimits`: tổng 100 MB, riêng XML 15 MB; chặn lúc tải lên và lúc rút chữ. Word đọc từng đoạn thay vì dựng cả cây |
+| 5 Tệp > 21 MB ra "Lỗi 0" | Tham số action không đọc được khi yêu cầu bị chặn | `Status` lấy mã từ RouteData, trang 413 riêng; `setFilePreview` kiểm ngay khi chọn tệp |
+| 6 AI trả rỗng | Lưu và đệm câu rỗng | Báo "AI đang bận", không lưu; trình duyệt tự thử lại một lần |
+| 7 Mã đăng nhập cũ sống 60 phút | JWT không thu hồi được | `LoginSession`: JWT mang dấu phiên và dấu mật khẩu, so với dòng Users đã nạp sẵn. **Không cần migration** |
+| 8 Thời gian đăng nhập lộ email | Bỏ qua BCrypt khi không có tài khoản | Luôn băm một lần |
+| 9 `schema.sql` thiếu bảng token | Quên sinh lại sau đợt 55 | Sinh lại, đủ 22 migration; test canh từ nay |
+| 10 Gói có cảnh báo bảo mật | EF Core kéo bản cũ | Ghim Azure.Identity 1.11.4, Microsoft.Identity.Client 4.61.3, System.Formats.Asn1 8.0.2; quét lại còn 0 |
+| 11 "Dựng lại" sơ đồ đè bản tốt | Đường dự phòng ghi đè | AI hỏng thì giữ bản đang có |
+| 12 Dữ liệu sai khuôn ra 500 | Thân null; khoá từ điển không phải GUID | `RequestShape.cs`: `RequiredBodyFilter` (400), `GuidAnswersBinder` (bỏ khoá rác) |
+| 13 Email, mật khẩu | Chỉ kiểm có @ và đủ 8 ký tự | `CredentialRules`, dùng cho đăng ký và đặt lại mật khẩu; đăng nhập không đổi |
+| 14 Khung thông báo vỡ cột | Chữ rời cạnh thẻ b trong khung flex | Bọc một span; số trong ô số liệu nằm cùng hàng ở mọi cỡ màn hình |
+| 15 "Ready" ở Ctrl+K | In mã enum | `DocumentStatus.Label()` dùng chung |
+| 16 Trợ năng | aria-label che con số; khung chỉ có chữ | Tên nút lấy từ chữ; tabindex + role cho khung cuộn |
+| 17 Ô ngày và danh sách ở Lịch ôn thi | Thiếu lớp | `td-input`, `form-label` |
+
+**Khác đề xuất trong báo cáo kiểm thử:**
+- Lỗi 4: trần 100 MB là chưa đủ. Đo thật: 100 MB XML dựng thành cây tốn 1,2–1,9 GB. Nên phần XML có trần riêng 15 MB, và Word được đọc từng phần tử
+  (14 MB XML còn khoảng 130–150 MB). Chữ rút từ chín tệp Word thật giống hệt bản cũ.
+- Lỗi 7: đăng nhập ở máy thứ hai vẫn không đá máy thứ nhất ra; đăng xuất ở một máy không đóng phiên máy kia.
+
+**Thấy thêm trong lúc sửa:** `/tutor/case/submit` và `/tutor/due` cũng ra 500 với khoá rác (cùng gốc lỗi 12). Ô "Nhớ đăng nhập" không nơi nào đọc và làm trang
+đăng nhập ra 500 khi nhận giá trị lạ ⇒ bỏ ô này; phiên vẫn kéo dài 7 ngày như trước.
+
+**Hệ quả cần biết:** từ nay tạo quiz, tạo thẻ, luyện chủ đề yếu, vòng chữa và tải tài liệu **trừ token thật**, sinh viên sẽ thấy ví vơi nhanh hơn trước.
+
+**Còn lại, chưa làm:** PDF cũng có thể chứa luồng nén lớn (PdfPig không có trần); trang Đăng ký vẫn nói "Email đã được sử dụng" nên vẫn dò được email, chỉ
+bị giới hạn 10 lần/phút.
+
+**Test mới:** `HoiQuyDot63*` (62 test), có một máy chủ Kestrel thật (`UngDungKestrelFixture`) vì TestServer bỏ qua giới hạn dung lượng.
+
+**Đã kiểm:** build Release 0 cảnh báo; 2.257 test đơn vị + 284 test tích hợp xanh; `check_all.sh` sạch; `smoke_test.py` qua hết; thử bằng Chrome câu AI bị ngắt, câu AI rỗng, tệp 21 MB,
+Ctrl+K, trọn một ca thi; axe (WCAG 2.1 A/AA) trên 45 lượt mở trang × sáng/tối × 1536/390px không còn lỗi. **Chưa kiểm được ở đây:** SQL Server thật (CI kiểm) và AI thật.
+Test `DuDoan_TinDaiToiDa_Nhanh` đo bằng đồng hồ nên từng đỏ khi máy bận ⇒ nay lấy lượt nhanh nhất trong năm lượt.
+`sw.js` v49. Không migration.
+
+### 6zd.27 Đợt 62 — cân lại tỷ lệ bố cục, bỏ chú thích ở mọi trang (24/12)
+
+August (24/12, 13:56), kèm hai ảnh trang Cá nhân hoá FSRS (dòng thông số lần chạy và đoạn giải thích job): *"hãy kiểm tra lại toàn bộ giao diện cần chỉnh tỷ lệ
+cho đẹp và các text giống vậy thì xoá hết đi, hãy kiểm tra các screen tương tự mà xoá"*. Đợt 61 đã được đẩy lên trước đó (commit `20c7014`).
+
+**Luật từ nay cho chữ trên trang:** chỉ in con số, nhãn và việc cần làm. Thông số lần chạy, cách tính, lý do chọn ngưỡng để trong nút "?" hoặc `title`.
+Trang rỗng thì bỏ cả khối, không in câu "chưa có…". Test `HoiQuyDot62Tests` đọc chữ nhìn thấy của trang (đã bỏ phần trong nút "?") để giữ luật này.
+
+**Bố cục:**
+
+| Trước | Nay |
+|---|---|
+| Nội dung rộng tối đa 1232px, thanh trên trải hết màn hình ⇒ hai mép lệch nhau | `--page-max: 1528px` (nội dung 1440px); thanh trên canh cùng hai mép (`--page-edge`) |
+| Chữ nhỏ 12–13px (Barlow Condensed hẹp nên đọc như ghi chú) | năm bậc nhỏ `--fs-*`, `--td-fs-*` lên khoảng 1px |
+| Bốn kiểu lưới hai cột (`.td-course-cols`, `.rc-grid`, `.analysis-layout`, `.tk-cols`), hai khối cạnh nhau cao thấp lệch nhau | một khuôn `.td-cols` (`.is-2-1`, `.is-2-3`, `.is-flex`, `.is-stack`), hai khối cao bằng nhau |
+| Tên hàng trong bảng in hoa giãn chữ như tiêu đề cột ⇒ bảng tràn khung | chữ thường cỡ thân bảng, được xuống dòng |
+| Tạo quiz: form 600px dồn mép trái, tuỳ chọn gập kín | hai cột: tài liệu + nút, tuỳ chọn luôn mở |
+| Phòng chờ thi: một khối hẹp bên trái | bốn con số trên cùng, dưới là Quy định và Vào thi cạnh nhau |
+| Số ở ba trang mô hình viết `0.864`, `214,279` | kiểu Việt: `0,864`, `214.279` |
+
+**Lỗi thấy trong lúc rà, đã sửa:**
+- Ảnh đại diện trang Hồ sơ chỉ 32px dù đặt lớp `avatar-72`: `.user-avatar` nằm sau trong tệp nên thắng.
+- Laptop 1110–1240px: mục cuối thanh trên bị cắt; thanh tab Quản trị rớt hàng. Điện thoại: mười tab chiếm bốn hàng ⇒ một hàng cuộn ngang, `zenith.js` cuộn tới tab đang mở.
+- Điện thoại: cột tên trong bảng bị ép mỗi dòng một chữ ⇒ cột đầu tối thiểu 140px rồi cuộn ngang; ba hoặc bốn con số không còn hở góc.
+- Tài liệu không có đề mục vẫn vẽ cột mục lục rỗng ⇒ bỏ cột, nhường chỗ cho phần đọc.
+- Ô số câu đề cuối khoá không có nhãn nhìn thấy được. Bảng cuộn ngang ở các trang Token và mô hình không vào được bằng bàn phím.
+
+**Test mới:** `HoiQuyDot62Tests` (8). Đã trả các view cũ về để thử chiều đỏ: 7/8 đỏ (test còn lại canh trang đã sạch từ đợt 61).
+
+**Đã kiểm:** build Release 0 cảnh báo; 2.257 test đơn vị + 222 test tích hợp xanh; `check_all.sh` sạch; `smoke_test.py` qua hết; đi trọn luồng thi (rút đề, mở ca, làm bài, nộp) trên máy chủ thử; axe (WCAG 2.1 A/AA) trên 32 trang × sáng/tối × 1536/390px không còn lỗi; không trang nào tràn ngang.
+`sw.js` v48. Không migration.
+
+### 6zd.26 Đợt 61 — ẩn mục phụ, bỏ chữ thừa (24/12)
 
 August (24/12, 12:47): *"giờ hệ thống chỗ nào text thừa thì hãy xoá hết đi và cải thiện lại hệ thống, cái nào không phải là mục chính thì ẩn hết"*.
 
@@ -3799,6 +3892,9 @@ Sau khi đổi CSS/JS nhớ **Ctrl + Shift + R** một lần (service worker gi�
 | 59 | **Bộ phân loại tin nhắn 1.4.0** (mục 6zd.23): 214.279 câu huấn luyện; ngưỡng riêng cho chèn lệnh; chặn nhầm câu học tiếng Việt 1,7% → 0,5%, tiếng Anh 4,1% → 1,5%, tiếng nước ngoài 3,3% → 0,4% trên câu mới; đạt cả 7 tiêu chí đặt trước ở lượt 2; vẫn chạy bóng. +4 test đơn vị, +1 test tích hợp. Không migration · kèm sửa AUC tràn số (mục 6zd.24) |
 | 60 | **Thêm dữ liệu cho hai mô hình** (mục 6zd.25): FSRS riêng kéo tham số về mức thường gặp của 3.852 người dùng Anki rồi học lại trên toàn bộ lịch sử, đo trên 11 người thật: lợi ích 0,0014 → 0,0089, nhận nhầm 21% → 6%; job hằng tuần gỡ bộ riêng khi nó kém rõ rệt; bộ lọc 1.5 thử hai lượt đều 6/7 nên giữ 1.4; lời đáp cho tin có dấu hiệu nguy hiểm tới bản thân. +16 test đơn vị, +5 test tích hợp. Không migration |
 | 61 | **Ẩn mục phụ, bỏ chữ thừa** (mục 6zd.26): công tắc `Features:Extras` (mặc định tắt) ẩn Gia sư theo phiên, Báo cáo tuần, Lịch học, sơ đồ tư duy, âm thanh, đề cương, thi thử, xuất Word/Anki, trang đo RAG; 30 trang còn lại 5.523 → 3.755 từ, trang chủ 995 → 355; toast không còn đè lên trang lúc vừa đăng nhập; ước lượng phút ôn thẻ thống nhất; kịch bản thử của CI theo công tắc mới. +9 + 6 test. Không migration |
+| 62 | **Cân lại bố cục, bỏ chú thích** (mục 6zd.27): khung nội dung 1440px canh thẳng thanh trên, chữ nhỏ tăng một bậc, một khuôn hai cột `.td-cols` cho mọi trang, bảng không còn tràn khung; mọi đoạn thông số và giải thích chuyển vào nút "?"; phòng chờ thi, tạo quiz, token, điểm yếu, ba trang mô hình sắp lại; tab Quản trị cuộn ngang trên điện thoại. +8 test. Không migration |
+| 63 | **Sửa 17 lỗi của báo cáo kiểm thử** (mục 6zd.28): ví token trừ cả khi gửi biểu mẫu, vòng chữa qua được ở lượt hai, câu AI bị ngắt không còn lưu như hoàn chỉnh, chặn tệp nén độc, trang 413, thu hồi mã đăng nhập ngay khi đăng xuất hoặc đổi mật khẩu, `schema.sql` đủ 22 migration, gói NuGet hết cảnh báo. +62 test. Không migration |
+| 64 | **Bộ lọc tin nhắn 1.6.0** (mục 6zd.29): 306.148 câu có nhãn + véc-tơ từ học từ 45 triệu âm tiết. Trên tập khoá: chặn nhầm câu học tiếng Việt 0,24% → 0,08%, chặn được tin rác tiếng Việt lạ 43% → 70%; câu tiếng Anh chặn nhầm 1,4% → 2,3%. +20 ca test. Không migration |
 | 54.1 | **Rà lỗi đợt 54:** bài thử thách còn lộ ở chuông (kể cả khi bật: thử thách hết hạn thành "quiz chưa làm"; 10 bài thử thách đẩy mất quiz thật), con số đếm Tổng quan/Hồ sơ, ⌘K, bộ chọn Lịch học/Lịch ôn thi/Ngân hàng/Khoá học; chữ XP ở thông báo làm lại và chế độ trình diễn. Một luật chung `DailyChallengeRules.HiddenFromLists`; 9 + 10 test mới (viết đỏ trước). Không migration. Xem 6zd.18 |
 | 32 | **Giao diện Aurora + tối ưu hiệu năng**: nền quầng tĩnh, bề mặt hơi trong, một gradient thương hiệu cho điểm nhấn, thang chữ mới, thẻ nổi bật viền gradient · quầng sáng theo chuột, gợn sóng khi bấm · nền sao canvas → CSS (Tổng quan ~30 → ~40 khung/giây khi CPU chậm 4×), chỉ hoạt cảnh transform/opacity, luồng chính giảm 10–49% (Tổng quan ≈ ngang) · máy chủ nén CSS/JS + cache dài hạn (~460 → ~120 KB lần đầu). Không migration. Chưa có `dotnet build` thật |
 | 18 | **21 lỗi từ ba lượt soi độc lập** — không thêm tính năng. Kế hoạch ôn tập chưa bao giờ chạy đúng · hai màn hình nói hai con số · ô tìm kiếm tài liệu làm mất cả danh sách · mọi lỗi 500 nền báo thành "lỗi kết nối" · 5 nơi vi phạm luật cận trên · lỗi tương phản màu đo được · **4 lỗi do chính đợt 17 tạo ra**, 2 lỗi do chính đợt 18 tạo ra |

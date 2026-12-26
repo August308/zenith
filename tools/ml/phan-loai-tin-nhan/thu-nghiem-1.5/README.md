@@ -1,6 +1,6 @@
 # Thử nghiệm bản 1.5 của bộ lọc tin nhắn (24/12/2026) — KHÔNG dùng trong web
 
-Web vẫn chạy **bản 1.4.0**. Thư mục này giữ lại những gì đã thử, để lần sau không làm lại từ đầu và để trả lời được câu "sao không thêm dữ liệu".
+Web khi đó vẫn chạy bản 1.4.0; nay là **bản 1.6.0** (xem README của thư mục cha), làm theo hướng véc-tơ từ nêu ở cuối tệp này nhưng tự học véc-tơ nên không cần khoá Cohere. Thư mục này giữ lại những gì đã thử, để lần sau không làm lại từ đầu và để trả lời được câu "sao không thêm dữ liệu".
 
 ## Đã làm gì
 

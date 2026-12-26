@@ -4,17 +4,17 @@
     var documents = ViewBag.Documents as List<Zenith.Application.Common.DTOs.Document.DocumentDto> ?? new();
 }
 
-<div class="maxw-600">
-    <div class="mb-20">
-        <a class="fs-13 u-muted td-none" href="/quiz">← Quay lại</a>
+@* 🔧 (2026-12-24, đợt 62) Hai cột: tài liệu + nút ở trái, tuỳ chọn ở phải (luôn mở). Trước đây form rộng 600px dồn sát mép trái, nửa phải
+   trang bỏ trống. Thứ tự trong mã vẫn là tài liệu → tuỳ chọn → nút, nên điện thoại và phím Tab đi đúng trình tự. *@
+<div class="td-page-head">
+    <div>
+        <div class="td-eyebrow"><a href="/quiz">← Quiz</a></div>
+        <h1 class="td-h1">Tạo quiz</h1>
     </div>
+</div>
 
-    <div class="page-header">
-        <h1>@Icon.Show("quiz") Tạo Quiz mới</h1>
-    </div>
-
-    <div class="card">
-        <form asp-action="Generate" method="post" id="create-quiz-form">
+        <form asp-action="Generate" method="post" id="create-quiz-form" class="qc-grid">
+        <section class="td-panel qc-main">
 
             <!-- Document select -->
             <div class="form-group">
@@ -49,14 +49,13 @@
                    (GenerateQuizCommandHandler.ChuanHoaTenQuiz → lấy tên tài liệu), nên bắt buộc gõ tên
                    chỉ thêm một bước và làm trình duyệt bật bong bóng "Please fill out this field" bằng
                    tiếng Anh. maxlength khớp MaxTitleLength để không gõ quá rồi bị cắt âm thầm. *@
-                <label class="form-label" for="quiz-title">Tên bài quiz <small class="form-hint">(không bắt buộc)</small></label>
+                <label class="form-label" for="quiz-title">Tên bài quiz</label>
                 <input type="text" id="quiz-title" name="Title" class="form-input" maxlength="@Zenith.Application.Features.Quizzes.Commands.GenerateQuizCommandHandler.MaxTitleLength" placeholder="Để trống sẽ lấy tên tài liệu" />
             </div>
 
-            @* 🔧 (2026-10-22, đợt 28) Số câu, loại câu hỏi và độ khó đều có mặc định tốt (10 câu · trắc nghiệm · trung bình),
-               nên thu vào một khối "Tuỳ chỉnh": người chỉ muốn một bài quiz nhanh thấy đúng ba thứ — tài liệu, tên, nút. *@
-            <details class="td-fold is-panel">
-                <summary>Tuỳ chỉnh <small>@Zenith.Application.Common.GenerationLimits.DefaultQuizQuestions câu · trắc nghiệm · trung bình</small>@Icon.Show("chevron-down")</summary>
+        </section>
+
+        <section class="td-panel qc-opts">
             <!-- Question count slider -->
             <div class="form-group">
                 <label class="form-label" for="count-slider">Số câu hỏi: <span class="u-accent fw-bold" id="count-display">@Zenith.Application.Common.GenerationLimits.DefaultQuizQuestions</span> câu</label>
@@ -68,24 +67,19 @@
                        value="@Zenith.Application.Common.GenerationLimits.DefaultQuizQuestions"
                       
                        data-mirror-text="count-display" />
-                <div class="d-flex jc-between fs-11 u-muted mt-4">
-                    <span>@Zenith.Application.Common.GenerationLimits.MinQuizQuestions câu</span>
-                    <span>@Zenith.Application.Common.GenerationLimits.MaxQuizQuestions câu</span>
-                </div>
             </div>
 
             <!-- Question type -->
             <div class="form-group">
                 <label class="form-label">Loại câu hỏi</label>
-                <div class="d-flex fd-col g-8">
-                    <label class="type-option pick-option">
+                <div class="type-picker">
+                    <label class="type-option">
                         <input class="ac-accent" type="radio" name="QuestionType" value="multiple_choice" checked />
                         <div>
-                            <div class="fs-13 fw-semi">Trắc nghiệm 4 lựa chọn</div>
-                            <div class="fs-12 u-muted">A / B / C / D</div>
+                            <div class="fs-13 fw-semi">Trắc nghiệm</div>
                         </div>
                     </label>
-                    <label class="type-option pick-option">
+                    <label class="type-option">
                         <input class="ac-accent" type="radio" name="QuestionType" value="true_false" />
                         <div>
                             <div class="fs-13 fw-semi">Đúng / Sai</div>
@@ -95,11 +89,10 @@
                        vui: trắc nghiệm đo khả năng NHẬN RA đáp án khi nhìn thấy nó, còn điền
                        khuyết bắt phải TỰ GỌI RA TỪ TRÍ NHỚ — đúng cơ chế mà flashcard dựa vào,
                        và đúng thứ phòng thi đòi hỏi. *@
-                    <label class="type-option pick-option">
+                    <label class="type-option">
                         <input class="ac-accent" type="radio" name="QuestionType" value="fill_blank" />
                         <div>
                             <div class="fs-13 fw-semi">Điền vào chỗ trống</div>
-                            <div class="fs-12 u-muted">Tự gõ đáp án</div>
                         </div>
                     </label>
                 </div>
@@ -130,10 +123,10 @@
                     </label>
                 </div>
             </div>
-            </details>
+        </section>
 
             <!-- Submit -->
-            <div class="mt-8 pt-16 bd-top">
+            <div class="qc-act">
                 <button type="submit" class="btn btn-primary btn-block p-13" id="generate-btn"
                         @(!documents.Any(d => d.Status == Zenith.Domain.Enums.DocumentStatus.Ready) ? "disabled" : "")>
                     <span id="btn-text">Sinh quiz với AI</span>
@@ -141,7 +134,6 @@
                         <span class="loading-spinner is-sm"></span> Đang sinh câu hỏi...
                     </span>
                 </button>
-                <p class="fs-12 u-muted u-center mt-8">Thường mất 10–30 giây</p>
 
                 @* 🆕 (2026-09-18, đợt 15) KHUNG XƯƠNG CHỜ.
                    Trước đây suốt 10–30 giây đó màn hình chỉ có một vòng xoay bé xíu trong nút,
@@ -154,8 +146,6 @@
                 </div>
             </div>
         </form>
-    </div>
-</div>
 
 @section Scripts {
 <script nonce="@CspNonce.Of(Context)">

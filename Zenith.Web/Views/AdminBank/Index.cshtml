@@ -18,7 +18,7 @@
         @* 🔧 (2026-12-07, đợt 49) Bỏ nhãn trên và câu dẫn — cùng luật đợt 47: chữ không giúp người dùng làm việc thì bỏ;
            phần giải thích cần thiết chuyển vào nút "?" cạnh tiêu đề. *@
         <h1 class="td-h1">Ngân hàng câu hỏi
-            @Hint.Tip("Câu phải được duyệt mới rút vào đề. Câu hỏi được phân theo chủ đề và mức độ nhận thức. Sửa một câu ở đây không làm đổi các đề đã ra — đề giữ bản chụp riêng.", "ngân hàng câu hỏi")</h1>
+            @Hint.Tip("Câu phải được duyệt mới rút vào đề; câu nhập từ quiz vào ở trạng thái chờ duyệt. Câu hỏi được phân theo chủ đề và mức độ nhận thức. Sửa một câu ở đây không làm đổi các đề đã ra — đề giữ bản chụp riêng.", "ngân hàng câu hỏi")</h1>
     </div>
     <form method="get" action="/admin/bank" class="td-search-inline">
         <select name="courseId" class="td-input" aria-label="Chọn ngân hàng" data-act-change="submitForm">
@@ -36,24 +36,24 @@
 @if (TempData["Success"] != null) { <div class="td-alert is-ok" role="status">@Icon.Show("check") @TempData["Success"]</div> }
 @if (TempData["Error"] != null) { <div class="td-alert is-err" role="alert">@Icon.Show("alert") @TempData["Error"]</div> }
 
-<section class="td-panel td-mb">
-    <div class="td-kpis">
-        <div class="td-kpi"><b>@Model.ApprovedCount</b><small>đã duyệt — rút được vào đề</small></div>
-        <div class="td-kpi"><b>@Model.DraftCount</b><small>chờ duyệt</small></div>
-        <div class="td-kpi"><b>@Model.RetiredCount</b><small>ngừng dùng</small></div>
-        <div class="td-kpi"><b>@Model.Topics.Count</b><small>chủ đề</small></div>
-    </div>
+<div class="td-kpis">
+    <div class="td-kpi"><b>@Model.ApprovedCount</b><small>đã duyệt</small></div>
+    <div class="td-kpi"><b>@Model.DraftCount</b><small>chờ duyệt</small></div>
+    <div class="td-kpi"><b>@Model.RetiredCount</b><small>ngừng dùng</small></div>
+    <div class="td-kpi"><b>@Model.Topics.Count</b><small>chủ đề</small></div>
+</div>
 
+<section class="td-panel td-mb">
     <div class="td-bank-actions">
         <a class="btn btn-primary btn-sm" href="/admin/bank/new@(thamSoPhamVi)">@Icon.Show("sparkle", "icon-sm") Soạn câu hỏi mới</a>
         <a class="btn btn-secondary btn-sm" href="/admin/exams/new@(thamSoPhamVi)">@Icon.Show("quiz", "icon-sm") Tạo đề từ ngân hàng này</a>
     </div>
 
     <details class="td-bank-import" open="@(Model.ApprovedCount + Model.DraftCount == 0)">
-        <summary>Nhập câu hỏi từ một bài quiz đã có</summary>
+        <summary>Nhập câu hỏi từ quiz</summary>
         @if (Model.ImportableQuizzes.Count == 0)
         {
-            <p class="td-muted-note">Bạn chưa có bài quiz nào để nhập. <a href="/quiz/create">Tạo quiz từ tài liệu</a></p>
+            <p class="td-muted-note"><a href="/quiz/create">Tạo quiz từ tài liệu</a></p>
         }
         else
         {
@@ -68,7 +68,6 @@
                 </select>
                 <button type="submit" class="btn btn-secondary btn-sm">Nhập vào ngân hàng</button>
             </form>
-            <p class="td-muted-note">Câu nhập vào ở trạng thái <b>chờ duyệt</b> @Hint.Tip("Mô hình có thể sinh câu sai, nên mỗi câu cần một người đọc lại trước khi vào đề. Câu đã nhập rồi sẽ tự được bỏ qua.")</p>
         }
     </details>
 </section>
@@ -107,7 +106,6 @@
                 </tbody>
             </table>
         </div>
-        <p class="td-muted-note">Ô ít câu ⇒ các mã đề dễ lặp câu @Hint.Tip("Mỗi ô là một kho câu hỏi thay thế được cho nhau. Ma trận đề quy định rút bao nhiêu câu từ mỗi ô — ô nào ít câu thì các mã đề và các kỳ thi sẽ lặp lại câu.")</p>
     </section>
 }
 
@@ -169,7 +167,7 @@
                 <button type="submit" name="act" value="draft" class="btn btn-ghost btn-sm">Về chờ duyệt</button>
                 <button type="submit" name="act" value="retire" class="btn btn-ghost btn-sm">Ngừng dùng</button>
                 <button type="submit" name="act" value="delete" class="btn btn-sm td-btn-danger">Xoá</button>
-                <span class="td-muted-note">@Model.TotalMatching câu · trang @Model.Page/@Model.TotalPages</span>
+                <span class="td-muted-note">@Model.TotalMatching câu</span>
             </div>
 
             <div class="td-bank-list">

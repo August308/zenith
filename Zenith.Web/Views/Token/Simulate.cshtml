@@ -7,9 +7,8 @@
 @* 🆕 (2026-12-17, đợt 55) Trang thay cho cổng VNPay khi máy chủ CHƯA cấu hình khoá VNPay (máy dev, bản demo không có khoá).
    Ghi rõ "mô phỏng" ở tiêu đề và cạnh nút: không ai được nhầm đây là một trang thanh toán thật. *@
 <section class="td-panel tk-result" aria-labelledby="tk-sim-title">
-    <div class="td-eyebrow">Thanh toán mô phỏng</div>
     <h1 class="td-h2" id="tk-sim-title">Xác nhận nạp @TokenCatalog.Number(o.Tokens) token</h1>
-    <p>Chưa kết nối cổng VNPay nên đây là thanh toán MÔ PHỎNG: bấm xác nhận là token được cộng ngay, không có tiền thật nào được chuyển.</p>
+    <p>Thanh toán MÔ PHỎNG, không có tiền thật nào được chuyển.</p>
     <dl class="tk-receipt">
         <div><dt>Mã đơn</dt><dd><code>@o.TxnRef</code></dd></div>
         <div><dt>Gói</dt><dd>@o.PackageName</dd></div>
@@ -18,7 +17,7 @@
     </dl>
     <form method="post" action="/token/simulate/@o.Id" class="tk-result-act">
         @Html.AntiForgeryToken()
-        <button type="submit" name="choice" value="pay" class="btn btn-primary btn-sm">@Icon.Show("check") Xác nhận thanh toán (mô phỏng)</button>
-        <button type="submit" name="choice" value="cancel" class="btn btn-secondary btn-sm">@Icon.Show("x") Huỷ giao dịch</button>
+        <button type="submit" name="choice" value="pay" class="btn btn-primary btn-sm">@Icon.Show("check") Xác nhận</button>
+        <button type="submit" name="choice" value="cancel" class="btn btn-secondary btn-sm">@Icon.Show("x") Huỷ</button>
     </form>
 </section>

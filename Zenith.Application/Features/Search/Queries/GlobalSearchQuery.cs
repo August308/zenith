@@ -1,3 +1,4 @@
+using Zenith.Application.Common.DTOs.Document;
 using Zenith.Application.Common.DTOs.Search;
 using Zenith.Domain.Interfaces;
 
@@ -36,7 +37,7 @@ public class GlobalSearchQueryHandler
             .Select(d => new SearchResultDto
             {
                 Type = "document", Icon = "📄", Title = d.Title,
-                Subtitle = d.Status.ToString(), Url = $"/document/detail/{d.Id}"
+                Subtitle = d.Status.Label(), Url = $"/document/detail/{d.Id}"
             }));
 
         var quizzes = await _uow.Quizzes.GetByUserIdAsync(query.UserId, ct);

@@ -28,6 +28,9 @@ public class UngDungFixture : IAsyncLifetime
     protected UngDungFixture(Zenith.Application.Features.Tokens.VnPayConfig vnpay)
         => Factory = new ZenithWebFactory { VnPay = vnpay };
 
+    // 🆕 (2026-12-24, đợt 63) Cho UngDungKestrelFixture mở thêm máy chủ Kestrel thật.
+    protected UngDungFixture(ZenithWebFactory factory) => Factory = factory;
+
     public ZenithWebFactory Factory { get; }
     public HttpClient Client { get; private set; } = null!;
     public DuLieuMau Mau { get; private set; } = null!;
@@ -153,4 +156,16 @@ public sealed class UngDungVnPayFixture : UngDungFixture
 public sealed class UngDungVnPayCollection : ICollectionFixture<UngDungVnPayFixture>
 {
     public const string Ten = "Ứng dụng Zenith, cổng VNPay khoá thử";
+}
+
+/// <summary>🆕 (2026-12-24, đợt 63) Ứng dụng nghe trên Kestrel thật — xem ZenithWebFactory.ChayKestrel.</summary>
+public sealed class UngDungKestrelFixture : UngDungFixture
+{
+    public UngDungKestrelFixture() : base(new ZenithWebFactory { ChayKestrel = true }) { }
+}
+
+[CollectionDefinition(Ten)]
+public sealed class UngDungKestrelCollection : ICollectionFixture<UngDungKestrelFixture>
+{
+    public const string Ten = "Ứng dụng Zenith trên Kestrel thật";
 }

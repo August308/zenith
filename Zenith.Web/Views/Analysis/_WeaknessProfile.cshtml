@@ -27,30 +27,29 @@
 <section class="wp" aria-labelledby="wp-title">
     @* ── ① Kết luận ── *@
     <div class="wp-hero">
-        <div class="td-eyebrow">Hồ sơ điểm yếu</div>
         <h2 class="wp-verdict" id="wp-title">@Model.Verdict</h2>
         @* 🔧 (2026-11-30, đợt 46) 7 yếu tố (thêm "thuộc đáp án"); số % là ƯỚC LƯỢNG đã trừ may rủi trên câu gặp LẦN ĐẦU —
            cùng con số với radar bên dưới (trước đây trang này dùng tỉ lệ thô của mọi lần trả lời). *@
         @* 🔧 (2026-12-02, đợt 47) Bỏ câu liệt kê 7 yếu tố — các yếu tố đã hiện ngay trong từng ca bên dưới. *@
         @* 🔧 (2026-12-24, đợt 61) Câu "chỉ tính là đã khắc phục sau 3 lần…" chuyển vào nút "?" của ô Khắc phục bền — đúng con số nó giải thích. *@
+        @* 🔧 (2026-12-24, đợt 62) Thanh tỉ trọng nằm CÙNG khối với câu kết luận: hai thứ nói một điều, tách ra thì khối trên cao 130px chỉ chứa một dòng. *@
+        @if (tiTrong.Count > 1)
+        {
+            @* Thanh xếp chồng "yếu vì đâu": mỗi đoạn có chữ (nhãn + %), màu chỉ là phụ; khoảng hở 2px giữa các đoạn. *@
+            <div class="wp-share" role="img" aria-label="Tỉ trọng nguyên nhân: @string.Join(", ", tiTrong.Select(t => WeaknessDiagnosis.Label(t.Factor) + " " + So(t.Share) + "%"))">
+                @foreach (var t in tiTrong)
+                {
+                    <span class="wp-share-seg @WeaknessDiagnosis.Css(t.Factor)" style="flex-grow:@t.Topics"></span>
+                }
+            </div>
+            <ul class="wp-share-legend">
+                @foreach (var t in tiTrong)
+                {
+                    <li><span class="wp-dot @WeaknessDiagnosis.Css(t.Factor)" aria-hidden="true"></span>@WeaknessDiagnosis.Label(t.Factor) <b>@So(t.Share)%</b></li>
+                }
+            </ul>
+        }
     </div>
-
-    @if (tiTrong.Count > 1)
-    {
-        @* Thanh xếp chồng "yếu vì đâu": mỗi đoạn có chữ (nhãn + %), màu chỉ là phụ; khoảng hở 2px giữa các đoạn. *@
-        <div class="wp-share" role="img" aria-label="Tỉ trọng nguyên nhân: @string.Join(", ", tiTrong.Select(t => WeaknessDiagnosis.Label(t.Factor) + " " + So(t.Share) + "%"))">
-            @foreach (var t in tiTrong)
-            {
-                <span class="wp-share-seg @WeaknessDiagnosis.Css(t.Factor)" style="flex-grow:@t.Topics"></span>
-            }
-        </div>
-        <ul class="wp-share-legend">
-            @foreach (var t in tiTrong)
-            {
-                <li><span class="wp-dot @WeaknessDiagnosis.Css(t.Factor)" aria-hidden="true"></span>@WeaknessDiagnosis.Label(t.Factor) <b>@So(t.Share)%</b> <span class="u-muted">(@t.Topics chủ đề)</span></li>
-            }
-        </ul>
-    }
 
     @if (Model.RelapsedNow > 0)
     {
@@ -69,7 +68,11 @@
         {
             <div class="wp-kpi"><span class="wp-kpi-v">0</span><span class="wp-kpi-l">Cần kiểm lại hôm nay</span></div>
         }
-        <div class="wp-kpi"><span class="wp-kpi-v">@(Model.DurableRate is double r ? So(r) + "%" : "—")</span><span class="wp-kpi-l">Khắc phục bền (@Model.Mastered.Count ca) @Hint.Tip("Chủ đề chỉ tính là đã khắc phục sau 3 lần kiểm lại bằng câu MỚI, cách nhau 1 · 3 · 7 ngày. Làm lại cùng bộ câu chỉ đo trí nhớ đáp án.", "khắc phục bền")</span></div>
+        @* 🔧 (đợt 62) Chưa có ca nào xong thì ô này là một dấu gạch — bỏ hẳn cho tới khi có số. *@
+        @if (Model.DurableRate is double r)
+        {
+            <div class="wp-kpi"><span class="wp-kpi-v">@So(r)%</span><span class="wp-kpi-l">Khắc phục bền @Hint.Tip("Chủ đề chỉ tính là đã khắc phục sau 3 lần kiểm lại bằng câu MỚI, cách nhau 1 · 3 · 7 ngày. Làm lại cùng bộ câu chỉ đo trí nhớ đáp án.", "khắc phục bền")</span></div>
+        }
     </div>
 
     @* ── ② Ưu tiên ── *@
@@ -84,7 +87,7 @@
                 <article class="wp-card @WeaknessDiagnosis.Css(f)">
                     <header class="wp-card-head">
                         <span class="wp-chip @WeaknessDiagnosis.Css(f)">@WeaknessDiagnosis.Label(f)</span>
-                        <span class="wp-pct" title="Ước lượng sau khi trừ phần đoán trúng, chỉ tính lần đầu gặp mỗi câu (khoảng @So(d.Lower)–@So(d.Upper)%)">~@So(d.Percent)% · đúng @d.Correct/@d.Answered câu mới@(d.RetentionPercent is double nho ? " · nhớ ~" + So(nho) + "%" : "")</span>
+                        <span class="wp-pct" title="Đúng @d.Correct/@d.Answered câu gặp lần đầu; đã trừ phần đoán trúng còn khoảng @So(d.Lower)–@So(d.Upper)%@(d.RetentionPercent is double nho ? "; còn nhớ khoảng " + So(nho) + "%" : "")">@So(d.Percent)%</span>
                     </header>
                     <h4 class="wp-topic">@d.Topic</h4>
                     <ul class="wp-evidence">
@@ -111,10 +114,6 @@
                 </article>
             }
         </div>
-        @if (yeu.Count > uuTien.Count)
-        {
-            <p class="td-muted-note">Còn @(yeu.Count - uuTien.Count) chủ đề yếu khác ở bản đồ bên dưới.</p>
-        }
     }
 
     @* ── Bản đồ yếu tố × chủ đề ── *@
@@ -139,7 +138,7 @@
                     {
                         var ca = CaCua(d.Topic);
                         <tr class="@(d.IsWeak ? "is-weak" : "is-ok")">
-                            <th scope="row"><span class="wp-heat-topic">@d.Topic</span><span class="wp-heat-pct" title="@d.Level">~@So(d.Percent)%</span></th>
+                            <th scope="row"><span class="wp-heat-topic">@d.Topic</span><span class="wp-heat-pct" title="@d.Level">@So(d.Percent)%</span></th>
                             @foreach (var f in cacYeuTo)
                             {
                                 var s = d.Factors.FirstOrDefault(x => x.Factor == f);

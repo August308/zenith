@@ -153,9 +153,11 @@
             {
             <div class="tk-wrap">
                 <button type="button" class="tk-pill" id="tk-pill" aria-haspopup="true" aria-expanded="false" aria-controls="tk-pop"
-                        data-open="@(tokenVuaChan ? "1" : "0")" aria-label="Token còn dùng được">
+                        data-open="@(tokenVuaChan ? "1" : "0")">
                     <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="6"/><path d="M18.09 10.37A6 6 0 1 1 10.34 18"/><path d="M7 6h1v4"/><path d="m16.71 13.88.7.71-2.82 2.82"/></svg>
-                    <span class="tk-pill-num" id="tk-pill-num">…</span>
+                    @* 🔧 (đợt 63) Tên của nút lấy từ chữ bên trong, không đặt aria-label: aria-label che mất con số khi nó chưa nạp hoặc nạp
+                       hỏng, và khác chữ đang thấy ("45k") nên người điều khiển bằng giọng nói đọc đúng chữ mà nút không nhận. *@
+                    <span class="u-sr-only">Token còn dùng được:</span> <span class="tk-pill-num" id="tk-pill-num">…</span>
                     <i class="tk-pill-bar" aria-hidden="true"><b id="tk-pill-bar"></b></i>
                 </button>
                 <section class="tk-pop" id="tk-pop" hidden aria-label="Token của bạn">

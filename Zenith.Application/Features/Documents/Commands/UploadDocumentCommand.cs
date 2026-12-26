@@ -45,7 +45,7 @@ public class UploadDocumentCommandHandler
         var laGoiOpenXml = ext == ".docx" || ext == ".pptx";
         if (ext != ".pdf" && !laGoiOpenXml)
             return Result<DocumentDto>.Failure("Chỉ chấp nhận tệp PDF, DOCX hoặc PPTX.");
-        if (command.FileSize > 20 * 1024 * 1024)
+        if (command.FileSize > MaxFileBytes)
             return Result<DocumentDto>.Failure("Tệp không được vượt quá 20MB.");
 
         // 🆕 (2026-09-18) KIỂM CHỮ KÝ TỆP, không chỉ tin cái đuôi.
@@ -79,6 +79,10 @@ public class UploadDocumentCommandHandler
             : LaDocx(kyTu, kyTuCuoi);
         if (!hopLe)
             return Result<DocumentDto>.Failure($"Nội dung tệp không phải {ext.TrimStart('.').ToUpperInvariant()} thật — hãy kiểm tra lại tệp.");
+
+        // 🆕 (2026-12-24, đợt 63) Bom nén: chặn ở đây, trước khi tốn dung lượng kho và một lượt xử lý nền — xem OpenXmlLimits.
+        if (laGoiOpenXml && OpenXmlLimits.Kiem(command.FileStream) is { } quaLon)
+            return Result<DocumentDto>.Failure(quaLon);
 
         string fileUrl;
         try { fileUrl = await _storage.UploadAsync(command.FileStream, command.FileName, "zenith/documents/" + command.UserId, ct); }
@@ -158,6 +162,9 @@ public class UploadDocumentCommandHandler
         if (ten.Length == 0) ten = "Tài liệu";
         return ten.Length <= MaxTitleLength ? ten : ten[..MaxTitleLength].TrimEnd();
     }
+
+    /// <summary>🆕 (đợt 63) Dung lượng tệp tối đa — trang Tài liệu đọc đúng hằng này để kiểm ngay khi chọn tệp.</summary>
+    public const long MaxFileBytes = 20L * 1024 * 1024;
 
     private const int SoByteSoi = 4096;
 

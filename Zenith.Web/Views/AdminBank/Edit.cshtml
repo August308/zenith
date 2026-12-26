@@ -52,7 +52,7 @@
 
     <div class="td-bank-two">
         <label class="td-field">
-            <span>Chủ đề / chương <small>— một trục của ma trận đề</small></span>
+            <span>Chủ đề</span>
             <input name="topic" class="td-input" list="bank-topics" value="@Model.Topic" maxlength="@BankRules.MaxTopicChars" required />
             <datalist id="bank-topics">
                 @foreach (var chuDe in Model.KnownTopics)
@@ -62,7 +62,7 @@
             </datalist>
         </label>
         <label class="td-field">
-            <span>Mức độ nhận thức <small>— trục còn lại</small></span>
+            <span>Mức độ</span>
             <select name="level" class="td-input">
                 @for (var muc = BankRules.MinLevel; muc <= BankRules.MaxLevel; muc++)
                 {
@@ -87,7 +87,7 @@
 
     @* ── Trắc nghiệm ── *@
     <fieldset class="td-field" data-bank-type="@((int)QuestionType.MultipleChoice)" hidden="@(loai != QuestionType.MultipleChoice)">
-        <legend>Phương án <small>— tick vào ô tròn của phương án ĐÚNG; để trống các ô không dùng (cần ít nhất @BankRules.MinOptions)</small></legend>
+        <legend>Phương án @Hint.Tip("Chọn ô tròn ở phương án đúng. Cần ít nhất " + BankRules.MinOptions + " phương án, ô không dùng để trống.", "phương án")</legend>
         <div class="td-bank-optrows">
             @for (var i = 0; i < cacO.Count; i++)
             {
@@ -99,7 +99,7 @@
         </div>
         <label class="td-bank-check">
             <input type="checkbox" name="fixedOptionOrder" value="true" checked="@Model.FixedOptionOrder" />
-            <span>Không đảo thứ tự phương án khi trộn mã đề <small>— hệ thống tự bật khi thấy phương án kiểu “Cả A và B”, “Tất cả các đáp án trên”</small></span>
+            <span>Không đảo thứ tự phương án khi trộn mã đề</span>
         </label>
     </fieldset>
 
@@ -114,12 +114,12 @@
 
     @* ── Điền khuyết ── *@
     <fieldset class="td-field" data-bank-type="@((int)QuestionType.FillInBlank)" hidden="@(loai != QuestionType.FillInBlank)">
-        <legend>Đáp án chấp nhận <small>— nhiều cách viết thì ngăn bằng dấu | (ví dụ: TCP|Transmission Control Protocol). Chấm không phân biệt hoa thường và dấu.</small></legend>
+        <legend>Đáp án chấp nhận @Hint.Tip("Nhiều cách viết thì ngăn bằng dấu |, ví dụ TCP|Transmission Control Protocol. Chấm không phân biệt hoa thường và dấu.", "đáp án chấp nhận")</legend>
         <input name="fillAnswer" class="td-input" aria-label="Đáp án chấp nhận" value="@(loai == QuestionType.FillInBlank ? Model.CorrectAnswer : "")" maxlength="@BankRules.MaxAnswerChars" />
     </fieldset>
 
     <label class="td-field">
-        <span>Giải thích <small>— không bắt buộc; hiện cho người thi khi xem lại bài</small></span>
+        <span>Giải thích</span>
         <textarea name="explanation" class="td-input" rows="2" maxlength="@BankRules.MaxExplanationChars">@Model.Explanation</textarea>
     </label>
 

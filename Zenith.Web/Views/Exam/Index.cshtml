@@ -26,7 +26,7 @@
 
 @if (Model.Sessions.Count == 0)
 {
-    @await Html.PartialAsync("_EmptyState", new Zenith.Web.Models.EmptyStateViewModel("📝", "Chưa có ca thi nào dành cho bạn", "Có mã vào thi thì gõ vào ô phía trên.", "Xem khoá học →", "/course"))
+    @await Html.PartialAsync("_EmptyState", new Zenith.Web.Models.EmptyStateViewModel("📝", "Chưa có ca thi nào dành cho bạn", "", "Xem khoá học →", "/course"))
 }
 else
 {

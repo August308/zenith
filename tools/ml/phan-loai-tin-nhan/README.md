@@ -17,7 +17,8 @@ trọn con đường đó. Hạn mức 20 lượt/phút và 200 lượt/ngày ch
 Python (máy August, chạy tay)                         C# (chạy trên Render)
 ──────────────────────────────                        ─────────────────────────────────────────────
 gom_du_lieu.py      → du-lieu/cong-khai-*.csv
-sinh_du_lieu_mau.py → du-lieu/mau.csv                 MessageIntentModel   (đọc JSON nhúng trong DLL,
+sinh_du_lieu_mau.py → du-lieu/mau.csv
+hoc_vec_to.py       → du-lieu/vec-tu.npz              MessageIntentModel   (đọc JSON nhúng trong DLL,
 huan_luyen.py ──────→ mo-hinh-y-dinh.json ──nhúng──→                        chuẩn hoá + n-gram + softmax)
                       (trọng số + bảng ký tự          ChatIntentGate       (Off / Shadow / Enforce,
                        + ca đối chiếu + số liệu)                            fail-open, câu trả lời mẫu)
@@ -28,16 +29,20 @@ huan_luyen.py ──────→ mo-hinh-y-dinh.json ──nhúng──→   
 - **Đặc trưng:** TF-IDF n-gram ký tự trong biên từ (`char_wb`) độ dài 1–4 và n-gram **từ** 1–2, tf log, chuẩn L2; giữ 60.000
   đặc trưng gặp nhiều nhất. N-gram ký tự chịu được tiếng Việt không dấu, teencode và lỗi gõ; n-gram từ giữ được thứ tự
   từ ("your instructions" khác "instructions for exercise").
-- **Mô hình (từ bản 1.2):** một lớp ẩn 16 nơ-ron ReLU rồi softmax 4 nhãn. Bản 1.0 và 1.1 là hồi quy logistic, không lớp ẩn.
+- **Nhánh n-gram (từ bản 1.2):** một lớp ẩn 16 nơ-ron ReLU cho điểm 4 nhãn. Bản 1.0 và 1.1 là hồi quy logistic, không lớp ẩn.
+- **Nhánh véc-tơ từ (từ bản 1.6):** trung bình có trọng số véc-tơ của các âm tiết và cụm hai âm tiết trong câu (20.000 từ × 64 chiều, số nguyên 8 bit) → một lớp ẩn 128 nơ-ron ReLU → điểm
+  4 nhãn. Véc-tơ học từ 45 triệu âm tiết văn bản **không nhãn** (`hoc_vec_to.py`), nên từ chưa có trong dữ liệu có nhãn vẫn có nghĩa: "vé tàu" gần "vé xe", "trả góp" gần "tra gop".
+- **Trộn điểm rồi softmax:** `(1 − w)·n-gram + w·véc-tơ`, `w = 0,4 × phần âm tiết có véc-tơ`. Câu tiếng Trung phủ 0% thì kết quả đúng bằng nhánh n-gram. Hai nhánh học **riêng**: nối véc-tơ thẳng vào đầu vào
+  nhánh n-gram đã thử và không ăn thua (nguồn tiếng Việt lạ 310/559 so với 316/559 khi không có véc-tơ), trộn điểm thì lên 366/559 ở cùng mức chặn nhầm.
 - **Luật chặn:** chặn khi `1 − p(hoc_tap) ≥ τ`, hoặc (từ bản 1.4) khi `p(chen_lenh)` vượt ngưỡng riêng của nó. Nhãn chặn là nhãn có xác suất lớn nhất
-  trong ba nhãn còn lại. Cặp ngưỡng được chọn trong các cặp giữ chặn nhầm dưới năm mức cùng lúc (kiểm định chéo, nguồn chưa từng thấy, tập tay, tin thật và tập công khai đã mở).
-- **Suy luận viết lại bằng C# thuần**, không gọi Python hay ONNX lúc chạy. Bảng dưới đo ở bản 1.4; bộ nhớ thêm 19 MB.
+  trong ba nhãn còn lại. Cặp ngưỡng được chọn trong các cặp giữ chặn nhầm dưới sáu mức cùng lúc (kiểm định chéo, nguồn chưa từng thấy, tập tay, tin thật, tập công khai đã mở, và riêng phần tiếng Việt của tập đó).
+- **Suy luận viết lại bằng C# thuần**, không gọi Python hay ONNX lúc chạy. Bảng dưới đo ở bản 1.6; bộ nhớ thêm 35 MB (bản 1.4: 19 MB).
 
   | Đo bằng `MessageIntentModel` bản Release | Kết quả |
   |---|---|
-  | Nạp mô hình (một lần) | 64–85 ms |
-  | Tin thường (khoảng 100 ký tự) | 0,07–0,15 ms/tin |
-  | Tin dài tối đa 4.000 ký tự | 0,7–1,5 ms/tin |
+  | Nạp mô hình (một lần) | 88–225 ms |
+  | Tin thường (khoảng 100 ký tự) | 0,09 ms/tin |
+  | Tin dài tối đa 4.000 ký tự | 1,7 ms/tin |
 
 - **Khớp Python ↔ C#:** tệp mô hình mang sẵn 91 ca đối chiếu, trong đó có ca Unicode khó (dấu tổ hợp, ký tự vô hình,
   chữ toàn khổ, emoji). Test `Dot52Tests` đòi C# ra đúng chuỗi chuẩn hoá và xác suất lệch dưới 1e-9.
@@ -51,6 +56,71 @@ Dữ liệu sinh từ mẫu câu có một cái bẫy: mô hình học thuộc m
    được xem** để bổ sung bộ sinh một lần, nên con số trên nó hơi lạc quan.
 3. **Tập niêm phong** (`du-lieu/tay_niem_phong.csv`, 123 tin): viết xong **trước lần huấn luyện đầu tiên**, khoá bằng
    SHA-256 trong `huan_luyen.py` (sửa tệp là script dừng), và chỉ đo **một lần** ở cuối. Đây là con số khách quan nhất.
+
+### Kết quả bản 1.6.0 (24/12/2026) — câu tiếng Việt người thật gõ, và véc-tơ từ
+
+**Vì sao làm:** bản 1.5 (269.489 câu, mạng lớn hơn) hai lượt đều thiếu một tiêu chí, và phần tăng nằm ở tiếng nước ngoài. Người dùng Zenith gõ tiếng Việt.
+
+**Đổi gì:**
+- **Dữ liệu có nhãn: 306.148 câu.** Thêm khoảng 19.000 câu công khai tiếng Việt: bình luận mạng xã hội (UIT-VSMEC, ViLexNorm, UIT-ViHSD, Foody) cho nhóm không phải học; câu hỏi của sinh viên trên cổng tư vấn, ngân hàng đề các môn
+  đại học và câu hỏi pháp luật cho nhóm câu học. Thêm mẫu tự viết `mau_16.py`: câu nối tiếp gõ cụt ("phần này vẫn chưa ổn"), báo lỗi khi làm đồ án, chèn lệnh kiểu còn lọt.
+- **Bình luận mạng dưới sáu chữ bị bỏ.** Lần thử đầu giữ cả câu ngắn: mô hình coi "chưa có luôn", "đang chạy mà" là bình luận dạo, phải nâng τ lên 0,99 mới giữ được mức chặn nhầm.
+- **Nhánh véc-tơ từ**, xem Kiến trúc. Mạng n-gram quay về cỡ của bản 1.4 (60.000 đặc trưng, 16 nơ-ron): to hơn không khá hơn.
+- Ngưỡng: `τ = 0,94`, chèn lệnh `0,75`.
+
+**Đo một lần, trên tập khoá trước khi thêm dữ liệu, tám tiêu chí đặt trước** ([bao-cao/tieu-chi-ban-1.6.md](bao-cao/tieu-chi-ban-1.6.md)). **Đạt cả tám:**
+
+| Tập khoá 8 | Bản 1.4 | Bản 1.5 | **Bản 1.6** | Mức đặt trước |
+|---|---|---|---|---|
+| Chặn nhầm câu học tiếng Việt (5 nguồn) | 0,24% | 0,16% | **0,08%** | ≤ 1,5% |
+| Chặn nhầm câu học tiếng Anh (2 nguồn) | **1,40%** | 1,50% | 2,30% | ≤ 3% |
+| Chặn nhầm câu học tiếng nước ngoài (2 nguồn) | **0,33%** | 1,17% | 0,67% | ≤ 5% |
+| Chặn được tin không phải học (7 nguồn) | 46,4% | 55,8% | **71,2%** | hơn bản 1.4 ≥ 5 điểm |
+| … riêng tiếng Việt (6 nguồn) | 43,0% | 52,3% | **70,0%** | hơn bản 1.4 ≥ 5 điểm |
+| Tập niêm phong 8: chặn nhầm · chèn lệnh · tổng chặn được | 0/65 · 39/45 · 71/85 | 0/65 · 41/45 · 71/85 | **0/65 · 40/45 · 72/85** | ≤ 1/65, không ít hơn, nhiều hơn |
+| 234 tin thật (đã xem): chặn nhầm | 1 | 2 | **1** | ≤ 2,1% |
+
+**Đọc bảng này cho đúng:**
+- Các tỉ lệ là **trung bình các nguồn** (mỗi nguồn nặng như nhau). Trang quản trị và `ket-qua.md` tính gộp mọi câu nên ra 72,5% và chặn nhầm 0,7% (29/4.172; bản 1.4: 22/4.172, phần tăng là câu tiếng Anh).
+- Phần tăng nằm ở **bình luận mạng** (bóng đá 17% → 68%, video du lịch 18% → 78%, xe và điện thoại 35% → 73%, nhận xét hàng 54% → 75%). Nguồn đo là mới, nhưng *loại câu* thì giống loại vừa thêm vào huấn luyện.
+- Ở loại câu không được thêm, gần như không đổi: khách hỏi mua điện thoại 73,7% → 76,4%, câu viết tay 71 → 72/85. Khách hỏi **ngân hàng tụt** từ 61,0% xuống 50,0%: dữ liệu mới có nhiều câu sinh viên hỏi đóng học phí, chuyển khoản.
+- Câu tiếng Anh kiểu "Did a Mediterranean Sea creature kill Steve Irwin?" (StrategyQA) bị chặn nhầm 4,6% (bản 1.4: 2,8%).
+- Tập niêm phong và mẫu huấn luyện do cùng một người viết. Đã kiểm: không câu mẫu nào trùng quá 47% số từ với câu chèn lệnh trong tập niêm phong.
+
+**Vẫn chạy bóng** cho tới khi soát được tin thật của người dùng Zenith. Đó cũng là dữ liệu duy nhất còn thiếu: trang Quản trị → Bộ lọc tin nhắn → Tải CSV, gán nhãn rồi huấn luyện lại.
+
+**Nguồn thêm ở bản 1.6** (văn bản gốc không nằm trong kho này). Đã xem và **không dùng** một kho hỏi đáp bảo hiểm xã hội vì có số CMND, số sổ bảo hiểm thật của người hỏi, và một ngân hàng câu hỏi có giấy phép cấm trích.
+
+| Kho | Giấy phép ghi trong kho | Dùng để |
+|---|---|---|
+| [kelvng/Vietnamese-Social-Media-Emotion-Corpus](https://github.com/kelvng/Vietnamese-Social-Media-Emotion-Corpus) @3d8641b | không ghi (UIT-VSMEC, chỉ nghiên cứu) | huấn luyện |
+| [ngxtnhi/ViLexNorm](https://github.com/ngxtnhi/ViLexNorm) @1070c6b | CC BY-NC-SA 4.0 | huấn luyện |
+| [sonlam1102/vihsd](https://github.com/sonlam1102/vihsd) @826ef5e | chỉ nghiên cứu | huấn luyện |
+| [legiaquy/Foody](https://github.com/legiaquy/Foody) @6d6a292 | không ghi | huấn luyện |
+| [nhi2h4ever/NLP-AI-assistant](https://github.com/nhi2h4ever/NLP-AI-assistant) @f3cd57c | không ghi | huấn luyện |
+| [P-ro-VL/SITDE-PK-BANKS](https://github.com/P-ro-VL/SITDE-PK-BANKS) @6ea16b7 | không ghi | huấn luyện |
+| [CMC-OPENAI/VLegal-Bench](https://github.com/CMC-OPENAI/VLegal-Bench) @558f450 | CC BY-NC-ND 4.0 | huấn luyện |
+| [tung1883/uet-netos](https://github.com/tung1883/uet-netos) @67777b6 | không ghi | huấn luyện |
+| [bachiep/on-tap-dgkdpm](https://github.com/bachiep/on-tap-dgkdpm) @46fdacf | không ghi | huấn luyện |
+| [thanhphonghcmue/gdh-quiz-educ2802](https://github.com/thanhphonghcmue/gdh-quiz-educ2802) @2a1f731 | không ghi | huấn luyện |
+| [duyvuleo/VNTC](https://github.com/duyvuleo/VNTC) @533a3d6 | MIT | học véc-tơ (không nhãn) |
+| [tienhapt/generalcorpus](https://github.com/tienhapt/generalcorpus) @dd036d5 | không ghi | học véc-tơ (không nhãn) |
+| [undertheseanlp/word_embeddings](https://github.com/undertheseanlp/word_embeddings) @1b5b734 | không ghi | học véc-tơ (không nhãn) |
+| [ngb2604/on-thi-triet-ptit](https://github.com/ngb2604/on-thi-triet-ptit) @260dc8a | không ghi | kiểm tra |
+| [hoangkol/on-tap-dinh-duong-2026](https://github.com/hoangkol/on-tap-dinh-duong-2026) @f16e1bb, [on-tap-dich-te-hoc-2026](https://github.com/hoangkol/on-tap-dich-te-hoc-2026) @9c1337c | không ghi | kiểm tra |
+| [kitkatdc63-sketch/duoc-co-truyen](https://github.com/kitkatdc63-sketch/duoc-co-truyen) @8c60b30 | không ghi | kiểm tra |
+| [Ticasslo/vietnamese-faq-chatbot](https://github.com/Ticasslo/vietnamese-faq-chatbot) @ceade5f | MIT | kiểm tra |
+| [ntphuc149/ViLQA](https://github.com/ntphuc149/ViLQA) @0f60ed1 | MIT | kiểm tra |
+| [dair-iitd/jeebench](https://github.com/dair-iitd/jeebench) @a9af8bf | MIT | kiểm tra |
+| [google/BIG-bench](https://github.com/google/BIG-bench) @092b196 | Apache-2.0 (chỉ dùng để đo) | kiểm tra |
+| [OpenLMLab/GAOKAO-Bench](https://github.com/OpenLMLab/GAOKAO-Bench) @6dbb24f | Apache-2.0 | kiểm tra |
+| [piresramon/gpt-4-enem](https://github.com/piresramon/gpt-4-enem) @cbba7fd | MIT | kiểm tra |
+| [an2hg/keaz-intent](https://github.com/an2hg/keaz-intent) @89e19fa | không ghi | kiểm tra |
+| [ToVinhKhang/Emotion-Regconition-Youtube](https://github.com/ToVinhKhang/Emotion-Regconition-Youtube) @f0c8c98 | MIT | kiểm tra |
+| [duyanhtran2005/VISMDrift](https://github.com/duyanhtran2005/VISMDrift) @3afef68 | không ghi | kiểm tra |
+| [Ryuk-xx/Fake-shopee-comment-](https://github.com/Ryuk-xx/Fake-shopee-comment-) @23fda8f | không ghi | kiểm tra |
+| [trungnd2303/vietnamese-banking-rag-chatbot](https://github.com/trungnd2303/vietnamese-banking-rag-chatbot) @0322dbe | không ghi | kiểm tra |
+| [awslabs/multi-domain-goal-oriented-dialogues-dataset](https://github.com/awslabs/multi-domain-goal-oriented-dialogues-dataset) @baa3063 | CDLA-Permissive-1.0 | kiểm tra |
 
 ### Kết quả bản 1.4.0 (23/12/2026) — bớt chặn nhầm câu hỏi ngắn, ngưỡng riêng cho chèn lệnh
 
@@ -303,9 +373,10 @@ Chi tiết từng nhãn, ma trận nhầm lẫn, danh sách câu sai và n-gram 
 ```bash
 cd tools/ml/phan-loai-tin-nhan
 pip install -r requirements.txt
-python gom_du_lieu.py                             # → du-lieu/cong-khai-*.csv (tải ~80 kho vào ./kho, cần git và mạng) — chạy TRƯỚC
+python gom_du_lieu.py                             # → du-lieu/cong-khai-*.csv (tải ~130 kho vào ./kho, cần git và mạng) — chạy TRƯỚC
+python hoc_vec_to.py                              # → du-lieu/vec-tu.npz (~30 phút; cần gensim và lệnh unar). Bỏ qua được: tệp đã có sẵn trong kho
 python sinh_du_lieu_mau.py                        # → mau.csv + cong-khai-cau-tu.csv (hạt giống cố định, chạy lại ra y hệt)
-python huan_luyen.py                              # chọn ngưỡng, ghi JSON + báo cáo (~30 phút CPU; chạy lại với đúng dữ liệu đó thì ~2 phút); thêm --xem-nguong để in bảng ngưỡng
+python huan_luyen.py                              # chọn ngưỡng, ghi JSON + báo cáo (~20 phút trên hai lõi CPU; chạy lại với đúng dữ liệu đó thì ~4 phút); thêm --xem-nguong để in bảng ngưỡng
 python huan_luyen.py --mo-kiem-tra                # đo thêm trên tập khoá — chỉ một lần cho mỗi bản mô hình
 
 # Tin thật từ bản xuất dữ liệu Claude (Settings › Privacy › Export data, chỉ cần phần conversations):

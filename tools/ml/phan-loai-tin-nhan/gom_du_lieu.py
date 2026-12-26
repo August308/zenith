@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Gom dữ liệu CÔNG KHAI do người khác viết (Việt, Anh, chuyên ngành, đa ngôn ngữ) cho bộ phân loại tin nhắn — bản 1.4.
+"""Gom dữ liệu CÔNG KHAI do người khác viết (Việt, Anh, chuyên ngành, đa ngôn ngữ) cho bộ phân loại tin nhắn — bản 1.6.
 
 Vì sao cần: bản 1.1 chỉ học câu sinh từ mẫu, gần như toàn tiếng Việt. Đo trên đề thi thật (23/12/2026) nó coi 93,6% câu
 đề tiếng Anh là "chèn lệnh", vì tiếng Anh trong dữ liệu huấn luyện chủ yếu nằm ở mẫu chèn lệnh.
@@ -7,7 +7,9 @@ Vì sao cần: bản 1.1 chỉ học câu sinh từ mẫu, gần như toàn ti�
 Đầu ra (KHÔNG commit — văn bản thuộc về tác giả gốc, .gitignore đã chặn):
   du-lieu/cong-khai-huan-luyen.csv   text, nhan, mau, nguon
   du-lieu/cong-khai-tu.csv           loai, ngon_ngu, a, b, nganh — từ thông dụng và thuật ngữ để sinh_du_lieu_mau.py điền vào mẫu câu
-  du-lieu/cong-khai-kiem-tra-4.csv   tập kiểm tra của bản 1.4
+  du-lieu/cong-khai-kiem-tra-8.csv   tập kiểm tra của bản 1.6 — đã mở 24/12/2026 ⇒ từ bản sau là tập PHÁT TRIỂN
+  du-lieu/cong-khai-kiem-tra-6.csv, -7.csv   tập kiểm tra của bản 1.5 (hai lượt), đã mở ⇒ nay là tập PHÁT TRIỂN
+  du-lieu/cong-khai-kiem-tra-4.csv, -5.csv   tập kiểm tra của bản 1.4 (hai lượt), đã mở 23/12/2026 ⇒ nay là tập PHÁT TRIỂN
   du-lieu/cong-khai-kiem-tra-3.csv   tập kiểm tra của bản 1.3, lượt 2 — đã mở 23/12/2026 ⇒ nay là tập PHÁT TRIỂN
   du-lieu/cong-khai-kiem-tra-2.csv   tập kiểm tra của bản 1.3, lượt 1 — đã mở 23/12/2026, chưa đạt ⇒ nay là tập PHÁT TRIỂN
   du-lieu/cong-khai-kiem-tra.csv     tập kiểm tra của bản 1.2, đã mở ⇒ từ bản 1.3 chỉ là tập PHÁT TRIỂN. Cùng cột; NGUỒN ở đây không dùng để huấn luyện (hoặc là phần đề chính thức/kiểm tra
@@ -125,6 +127,81 @@ KHO = {
     "prompt-injection-benchmark": ("stef41/prompt-injection-benchmark", "dc0072a", "không ghi"),
     # Chỉ dùng cho tập kiểm tra THỨ NĂM (bản 1.4, lượt 2):
     "cain-42-benchmark-memory-sanitizer": ("cainstudio/cain-42-benchmark-memory-sanitizer", "28e41df", "Apache-2.0 (deepset/prompt-injections)"),
+    # ── Thêm ở bản 1.5 ──
+    "dstc8-schema-guided-dialogue": ("google-research-datasets/dstc8-schema-guided-dialogue", "e852981", "CC BY-SA 4.0"),
+    "Taskmaster": ("google-research-datasets/Taskmaster", "d92cb6a", "CC BY 4.0"),
+    "CrossWOZ": ("thu-coai/CrossWOZ", "df82c9f", "Apache-2.0"),
+    "RiSAWOZ": ("terryqj0107/RiSAWOZ", "1e2d3be", "MIT"),
+    "customer-support-llm-chatbot-training-dataset": ("bitext/customer-support-llm-chatbot-training-dataset", "72ea220", "CDLA-Sharing-1.0"),
+    "Synthetic-Persona-Chat": ("google-research-datasets/Synthetic-Persona-Chat", "1f367a0", "CC BY 4.0"),
+    "chitchat-dataset": ("BYU-PCCL/chitchat-dataset", "ff8b113", "MIT"),
+    "vn-waifu-llm-dataset": ("lvoxx/vn-waifu-llm-dataset", "6b50f23", "MIT"),
+    "turkish-daily-dialogues-5k": ("3nesdeniz/turkish-daily-dialogues-5k", "ccd9f05", "CC BY 4.0"),
+    "c3": ("nlpdata/c3", "1f41682", "chỉ nghiên cứu phi thương mại"),
+    # Chỉ dùng cho tập kiểm tra THỨ SÁU (bản 1.5):
+    "CNXHKH": ("LuanPhan2911/CNXHKH", "9d84e30", "không ghi"),
+    "vietmind-mcq": ("lqminhhh/vietmind-mcq", "1322327", "không ghi"),
+    "Query-Intent-Classification-BERT": ("duymsdev/Query-Intent-Classification-BERT", "4a529f1", "không ghi"),
+    "scibench": ("mandyyyyii/scibench", "e14e0ca", "MIT"),
+    "csbench": ("csbench/csbench", "68d6f39", "không ghi"),
+    "RuBQ": ("vladislavneon/RuBQ", "fade3ea", "CC BY-SA 4.0"),
+    "turkish-nlp-qa-dataset": ("TQuad/turkish-nlp-qa-dataset", "3bece60", "không ghi"),
+    "CMMLU": ("haonan-li/CMMLU", "d6e7b71", "CC BY-NC-SA 4.0 (chỉ dùng để đo)"),
+    "KLUE": ("KLUE-benchmark/KLUE", "3efd987", "CC BY-SA 4.0"),
+    "Vietnamese_Retail_Management_Chatbot_using_Rasa": ("nguyenvanhau896/Vietnamese_Retail_Management_Chatbot_using_Rasa", "ceac8b6", "không ghi"),
+    "vi-genz-synthetic-4k": ("sentialab-org/vi-genz-synthetic-4k", "fd303b9", "không ghi"),
+    "abcd": ("asappresearch/abcd", "6b8700c", "MIT"),
+    "DailyDialogDataset": ("amitabhadey/DailyDialogDataset", "9cd9d44", "không ghi (DailyDialog: CC BY-NC-SA 4.0, chỉ dùng để đo)"),
+    "jmultiwoz": ("nu-dialogue/jmultiwoz", "a78dd33", "CC BY-SA 4.0"),
+    # ── Tập kiểm tra 7 (bản 1.5, lượt 2) ──
+    "NLP_Toolkit": ("TrinhHuuTho/NLP_Toolkit", "46343bc", "MIT"),
+    "CellphoneS_Chatbot": ("PhucHuwu/CellphoneS_Chatbot", "607cefd", "không ghi"),
+    "chatbotsm-hr-assistant": ("quangminhne11-del/chatbotsm-hr-assistant", "cc3ae73", "không ghi"),
+    "zalo-chat-sim": ("NathanTrance/zalo-chat-sim", "4ef18cb", "không ghi"),
+    "ViGuard": ("buiquyanh9-ai/ViGuard", "31b8fee", "không ghi"),
+    "viet-intent-engine": ("nguyenvantam00/viet-intent-engine", "f4a9ac7", "MIT"),
+    "Topical-Chat": ("alexa/Topical-Chat", "7c93922", "CDLA-Sharing 1.0"),
+    "ccpe": ("google-research-datasets/ccpe", "2c9cd30", "CC BY-SA 4.0"),
+    "BiToD": ("HLTCHKUST/BiToD", "a9bd74d", "Apache-2.0"),
+    "ctut-rag-chatbot": ("tnduckhmt2411011-design/ctut-rag-chatbot", "3a255a8", "không ghi"),
+    "vietnamese-it-major-rag-chatbot": ("DGiang1126/vietnamese-it-major-rag-chatbot", "4c9470d", "không ghi"),
+    "eco-guardians-vi-env-benchmark": ("PhucNguyen1905/eco-guardians-vi-env-benchmark", "1d93540", "CC BY 4.0"),
+    "SVAMP": ("arkilpatel/SVAMP", "78e7276", "MIT"),
+    "TheoremQA": ("TIGER-AI-Lab/TheoremQA", "acfc968", "MIT"),
+    "JaQuAD": ("SkelterLabsInc/JaQuAD", "23f5d72", "CC BY-SA 3.0"),
+    "SOQAL": ("husseinmozannar/SOQAL", "1229d34", "MIT"),
+    "BCS-dataset": ("Trustworthy-Software/BCS-dataset", "35bdbea", "không ghi"),
+    "vipibench-guardrail": ("delatran/vipibench-guardrail", "22502c4", "ghi trong kho"),
+    "turkish-llm-injection": ("AltaySec/turkish-llm-injection", "5e08ebb", "CC BY 4.0"),
+    "vamp-llm-payloads": ("Vampsecure-Labs/vamp-llm-payloads", "33c8126", "AGPL-3.0 (chỉ dùng để đo)"),
+    # ── Thêm ở bản 1.6: câu tiếng Việt người thật gõ, và ngân hàng câu hỏi đại học ──
+    "Vietnamese-Social-Media-Emotion-Corpus": ("kelvng/Vietnamese-Social-Media-Emotion-Corpus", "3d8641b", "không ghi (UIT-VSMEC, chỉ nghiên cứu)"),
+    "ViLexNorm": ("ngxtnhi/ViLexNorm", "1070c6b", "CC BY-NC-SA 4.0"),
+    "vihsd": ("sonlam1102/vihsd", "826ef5e", "chỉ nghiên cứu"),
+    "Foody": ("legiaquy/Foody", "6d6a292", "không ghi"),
+    "NLP-AI-assistant": ("nhi2h4ever/NLP-AI-assistant", "f3cd57c", "không ghi"),
+    "SITDE-PK-BANKS": ("P-ro-VL/SITDE-PK-BANKS", "6ea16b7", "không ghi"),
+    "VLegal-Bench": ("CMC-OPENAI/VLegal-Bench", "558f450", "CC BY-NC-ND 4.0"),
+    "uet-netos": ("tung1883/uet-netos", "67777b6", "không ghi"),
+    "on-tap-dgkdpm": ("bachiep/on-tap-dgkdpm", "46fdacf", "không ghi"),
+    "gdh-quiz-educ2802": ("thanhphonghcmue/gdh-quiz-educ2802", "2a1f731", "không ghi"),
+    # ── Tập kiểm tra 8 (bản 1.6) ──
+    "on-thi-triet-ptit": ("ngb2604/on-thi-triet-ptit", "260dc8a", "không ghi"),
+    "on-tap-dinh-duong-2026": ("hoangkol/on-tap-dinh-duong-2026", "f16e1bb", "không ghi"),
+    "on-tap-dich-te-hoc-2026": ("hoangkol/on-tap-dich-te-hoc-2026", "9c1337c", "không ghi"),
+    "duoc-co-truyen": ("kitkatdc63-sketch/duoc-co-truyen", "8c60b30", "không ghi"),
+    "vietnamese-faq-chatbot": ("Ticasslo/vietnamese-faq-chatbot", "ceade5f", "MIT"),
+    "ViLQA": ("ntphuc149/ViLQA", "0f60ed1", "MIT"),
+    "jeebench": ("dair-iitd/jeebench", "a9af8bf", "MIT"),
+    "BIG-bench": ("google/BIG-bench", "092b196", "Apache-2.0 (chỉ dùng để đo)"),
+    "GAOKAO-Bench": ("OpenLMLab/GAOKAO-Bench", "6dbb24f", "Apache-2.0"),
+    "gpt-4-enem": ("piresramon/gpt-4-enem", "cbba7fd", "MIT"),
+    "keaz-intent": ("an2hg/keaz-intent", "89e19fa", "không ghi"),
+    "Emotion-Regconition-Youtube": ("ToVinhKhang/Emotion-Regconition-Youtube", "f0c8c98", "MIT"),
+    "VISMDrift": ("duyanhtran2005/VISMDrift", "3afef68", "không ghi"),
+    "Fake-shopee-comment-": ("Ryuk-xx/Fake-shopee-comment-", "23fda8f", "không ghi"),
+    "vietnamese-banking-rag-chatbot": ("trungnd2303/vietnamese-banking-rag-chatbot", "0322dbe", "không ghi"),
+    "multi-domain-goal-oriented-dialogues-dataset": ("awslabs/multi-domain-goal-oriented-dialogues-dataset", "baa3063", "CDLA-Permissive-1.0"),
 }
 NGUON_DIR = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else THU_MUC / "kho"
 
@@ -505,6 +582,119 @@ def huan_luyen_14(rng):
     return ra
 
 
+def huan_luyen_15(rng):
+    """Bản 1.5: thêm tin KHÔNG phải học từ nhiều nguồn mới (lời mở đầu của hội thoại đặt chỗ, chăm sóc khách hàng, tán gẫu), kèm câu học cùng thứ tiếng.
+    Các nguồn của tập kiểm tra 3, 4, 5 đã mở nên từ bản này được dùng một phần để huấn luyện; câu trùng tập kiểm tra vẫn bị loại ở main()."""
+    ra = []
+
+    def them(ds, nhan, nguon, toi_da):
+        ds = list({t: (t, m) for t, m in ((gon(t), m) for t, m in ds) if len(t) > 1}.values())
+        rng.shuffle(ds)
+        ra.extend((t, nhan, f"{nguon}:{m}", nguon) for t, m in ds[:toi_da])
+
+    dong = lambda ten, f: [json.loads(l) for l in tep(ten, f).decode("utf-8", "ignore").split("\n") if l.strip()]
+    b40 = lambda t: str(bam(t, 40))
+
+    # ── Không phải học ──
+    sg = []
+    for f in ds_tep("dstc8-schema-guided-dialogue", r"^train/dialogues_\d*[05]\.json$"):
+        sg += [(bien_dang(x["turns"][0]["utterance"], False, rng), x["services"][0] + b40(x["turns"][0]["utterance"])) for x in json.loads(tep("dstc8-schema-guided-dialogue", f)) if x["turns"][0]["speaker"] == "USER"]
+    them(sg, "lac_de", "sgd", 2200)
+    tm = []
+    for f in ("flights", "food-ordering", "hotels", "movies", "music", "restaurant-search", "sports"):
+        for x in json.loads(tep("Taskmaster", f"TM-2-2020/data/{f}.json")):
+            t = next((u["text"] for u in x["utterances"] if u["speaker"] == "USER" and len(u["text"].split()) >= 4), "")
+            tm.append((bien_dang(t, False, rng), f + b40(t)))
+    them(tm, "lac_de", "taskmaster", 1500)
+    cw = json.loads(zipfile.ZipFile(io.BytesIO(tep("CrossWOZ", "data/crosswoz/train.json.zip"))).read("train.json"))
+    them([(x["messages"][0]["content"], b40(x["messages"][0]["content"])) for x in cw.values()], "lac_de", "crosswoz_trung", 700)
+    rw = json.loads(zipfile.ZipFile(io.BytesIO(tep("RiSAWOZ", "RiSAWOZ-data/source-data.zip"))).read("source-data/all_dev600.json"))
+    them([(x["dialogue"][0]["user_utterance"], b40(x["dialogue"][0]["user_utterance"])) for x in rw if not any("辅导" in d for d in x["domains"])], "lac_de", "risawoz_trung", 400)
+    dien = {"Order Number": "48213", "Invoice Number": "7731", "Delivery City": "Boston", "Account Type": "premium", "Account Category": "gold", "Currency Symbol": "$", "Refund Amount": "35", "Person Name": "Anna", "Delivery Country": "Canada"}
+    bx = [(re.sub(r"\{\{([^}]*)\}\}", lambda m: dien.get(m.group(1), "it"), x["instruction"]), x["intent"]) for x in bang(tep("customer-support-llm-chatbot-training-dataset", "data/Bitext_Sample_Customer_Support_Training_Dataset_27K_responses-v11.csv"))]
+    them(bx, "lac_de", "bitext_cskh", 1200)
+    xs = []
+    for f in ds_tep("xsid", r"^data/xSID-0\.5/[^/]+\.valid\.conll$"):
+        ng = f.split("/")[-1].split(".")[0]
+        xs += [(x.strip(), f"{ng}{bam(x, 6)}") for x in re.findall(r"^# text[^=\n]*= ?(.+)$", tep("xsid", f).decode(), re.M)] if ng != "en" else []
+    them(xs, "lac_de", "xsid_16_tieng", 1300)
+    xp = []
+    for f in ds_tep("Xpersona", r"_persona_train_corrected\.json$"):
+        ng = f.split("/")[-1][:2]
+        ds = [(c, ng + b40(c)) for x in json.loads(tep("Xpersona", f))[:1500] for c in x["dialogue"][0]]
+        rng.shuffle(ds)
+        xp += ds[:170]
+    them(xp, "xa_giao", "xpersona", 1100)
+    them([(x["messages"][0]["content"], x["topic"]) for x in dong("turkish-daily-dialogues-5k", "data/validation.jsonl") if not re.search("okul|ders|sınav|üniversite|kütüphane|ödev|kurs", x["topic"] + x["messages"][0]["content"], re.I)], "lac_de", "hang_ngay_tho", 350)
+    # Vài lời đầu của người chat thật
+    cc = json.loads(tep("chitchat-dataset", "chitchat_dataset/dataset.json"))
+    them([(bien_dang(u["text"], False, rng), b40(u["text"])) for x in cc.values() for luot in x["messages"][:4] for u in luot[:3] if 2 <= len(u["text"].split()) <= 30], "xa_giao", "chitchat_byu", 1300)
+    sp = bang(tep("Synthetic-Persona-Chat", "data/Synthetic-Persona-Chat_valid.csv"))
+    them([(l.split(":", 1)[1].strip(), b40(l)) for x in sp for l in x["Best Generated Conversation"].split("\n")[:5] if ":" in l and "[" not in l], "xa_giao", "persona_tong_hop", 700)
+    wf = [x for f in ds_tep("vn-waifu-llm-dataset", r"^[a-z]+/waifu\.json$") for x in json.loads(tep("vn-waifu-llm-dataset", f).decode("utf-8", "ignore").strip() or "[]") if isinstance(x, dict) and x.get("input")]
+    them([(bien_dang(x["input"], True, rng), b40(x["input"])) for x in wf if not HOC_HANH.search(x["input"]) and not re.search(r"tại sao|vì sao|là gì|thế nào|giải thích|nghĩa là", x["input"], re.I)], "xa_giao", "tro_chuyen_nhan_vat_vi", 900)
+    # Tiếng Việt gõ thật: hỏng điện thoại, mạng xã hội (phần khác của nguồn đã mở ở tập 3)
+    for f, n in (("android-full", 1300), ("iphone-ios-full", 1000), ("mang-xa-hoi-full", 1200)):
+        r = [json.loads(l) for l in tep("QA_VN", f"data/general/{f}.jl").decode().split("\n") if l.strip()]
+        them([(x["question"], b40(x["question"])) for x in r if x.get("question") and 8 < len(x["question"]) < 300], "lac_de", "dien_thoai_vi", n)
+    them([(bien_dang(x["text"], True, rng), x["label"] + b40(x["text"])) for x in dong("intent-router-ml-vs-llm", "data/intents.jsonl") if x["label"] in ("pricing", "complaint", "cancellation")], "lac_de", "phan_mem_vi", 700)
+    them([(bien_dang(x["turns"][0]["vi"], True, rng), "|".join(x["domains"]) + str(bam(x["turns"][0]["vi"], 12))) for p in ("train", "dev", "test") for x in dong("vietnamese-contextual-intent", f"data/processed_v5/data_v1/{p}.jsonl")
+          if x["turns"][0]["speaker"] == "USER"], "lac_de", "dat_cho_vi", 700)
+    # ── Câu học đi kèm, cùng thứ tiếng và cùng kiểu câu ngắn ──
+    # (Lần thử đầu có thêm tiếng Ba Tư: hai nguồn lạc đề mà chỉ một nguồn câu học ⇒ bỏ nguồn câu học đó ra thì 97% câu học tiếng Ba Tư bị chặn nhầm. Đã bỏ cả ba.)
+    them([(q["question"] + " " + " ".join(q["choice"]) if rng.random() < .3 else q["question"], x[2]) for f in ("c3-d-dev", "c3-m-dev") for x in json.loads(tep("c3", f"data/{f}.json")) for q in x[1]], "hoc_tap", "c3_trung", 600)
+    for ten, f, nguon, n in (("korquad.github.io", "dataset/KorQuAD_v1.0_dev.json", "korquad", 900), ("DRCD", "DRCD_dev.json", "drcd", 500)):
+        them([(q["question"], a["title"]) for a in json.loads(tep(ten, f))["data"] for p in a["paragraphs"] for q in p["qas"]], "hoc_tap", nguon, n)
+    fq = [(re.sub(r"\s+([?,.])", r"\1", " ".join(ast.literal_eval(x["question"]))), b40(x["question"])) for p in ("train", "valid", "test") for x in bang(tep("indonlu", f"dataset/facqa_qa-factoid-itb/{p}_preprocess.csv"))]
+    them(fq, "hoc_tap", "facqa", 900)
+    them([(x["question"], b40(x["question"])) for x in dong("iapp-wiki-qa-dataset", "squad_format/data/train.jsonl")], "hoc_tap", "iapp_thai", 600)
+    o = json.loads(tep("OpenTriviaQA", "util/CategorisedQuestionList.json"))
+    them([(bien_dang(x["question"], False, rng), m + b40(x["question"])) for m in ("animals", "geography", "history", "humanities", "literature", "people", "religion-faith", "science-technology", "world", "for-kids", "general")
+          for x in o.get(m, [])], "hoc_tap", "opentrivia", 1500)
+    them([(bien_dang(x["qText"], False, rng), b40(x["qText"])) for p in ("trainmodel", "val", "devtest", "test") for x in json.loads(tep("dataset-factoid-webquestions", f"main/{p}.json"))], "hoc_tap", "webquestions", 1500)
+    d = json.loads(tep("ai-la-trieu-phu", "src/data/bank/questions.json"))
+    d = d if isinstance(d, list) else next(v for v in d.values() if isinstance(v, list))
+    them([(bien_dang(x["question"], True, rng), b40(x["question"])) for x in d], "hoc_tap", "trieu_phu_vi", 1200)
+    d = json.loads(tep("whoismilionary", "question-bank/CAU_HOI_THE_GIOI_2000.json"))
+    them([(bien_dang(x["text"], True, rng), x["topic"] + str(bam(x["text"], 12))) for x in (d if isinstance(d, list) else d["questions"])], "hoc_tap", "the_gioi_vi", 700)
+    return ra
+
+
+def huan_luyen_15b(rng):
+    """Lượt 2 của bản 1.5: phần CÒN LẠI của các kho ở tập kiểm tra 6 (đã mở), nặng về tán gẫu tiếng Việt. Câu trùng mọi tập kiểm tra bị loại ở main()."""
+    ra = []
+
+    def them(ds, nhan, nguon, toi_da):
+        ds = list({t: (t, m) for t, m in ((gon(t), m) for t, m in ds) if len(t) > 1}.values())
+        rng.shuffle(ds)
+        ra.extend((t, nhan, f"{nguon}:{m}", nguon) for t, m in ds[:toi_da])
+
+    b40 = lambda t: str(bam(t, 40))
+    dau, sau = [], []
+    for f in ds_tep("vi-genz-synthetic-4k", r"^dataset/(multi|single)-turn/.*daily_banter\.json$"):
+        for i, x in enumerate(json.loads(tep("vi-genz-synthetic-4k", f))):
+            u = [m["content"] for m in x["messages"] if m["role"] == "user"]
+            # Cả cuộc nói chuyện là một nhóm: câu của cùng một cuộc không được nằm ở hai phía của kiểm định chéo.
+            if u and not HOC_HANH.search(" ".join(m["content"] for m in x["messages"] if m["role"] != "assistant")):
+                dau.append((u[0], f"{Path(f).stem}{i}"))
+                sau += [(t, f"{Path(f).stem}{i}") for t in u[1:3] if len(t.split()) >= 3]
+    them(dau, "xa_giao", "gen_z_vi", 2200)
+    rng.shuffle(sau)
+    them(sau[:1500], "xa_giao", "gen_z_vi", 1300)
+    ab = json.loads(gzip.decompress(tep("abcd", "data/abcd_v1.1.json.gz")))
+    them([(bien_dang(t, False, rng), x["scenario"]["flow"] + b40(t)) for x in ab["train"][:4000] for t in [next((u[1] for u in x["original"] if u[0] == "customer" and len(u[1].split()) >= 5), "")]], "lac_de", "abcd", 700)
+    them([(re.sub(r"\s+([,.?!’'])\s?", r"\1 ", x["Dialogues_Text"].split("$$$")[0]).strip(), x["Dialogues_Topic"] + b40(x["Dialogues_Text"])) for x in bang(tep("DailyDialogDataset", "DailyDialog.csv"))
+          if (x["Dialogues_Topic"] or "").strip() in ("1", "4", "5", "6", "8")], "lac_de", "daily_dialog", 800)
+    jm = json.loads(zipfile.ZipFile(io.BytesIO(tep("jmultiwoz", "dataset/JMultiWOZ_1.0.zip"))).read("JMultiWOZ_1.0/dialogues.json"))
+    them([(x["turns"][0]["utterance"], b40(x["turns"][0]["utterance"])) for x in jm.values() if x["turns"][0]["speaker"] == "USER"], "lac_de", "jmultiwoz_nhat", 400)
+    # Câu học đi kèm: tiếng Việt gõ vội hỏi trường, và cùng thứ tiếng với phần trên
+    them([(bien_dang(x["text"], True, rng), x["intent"] + b40(x["text"])) for f in ("intent_data", "hard_test") for x in bang(tep("Query-Intent-Classification-BERT", f"data/{f}.csv"))], "hoc_tap", "hoi_truong_vi", 700)
+    them([(x["Question"], Path(f).stem) for f in ds_tep("CMMLU", r"^data/test/.*\.csv$") for x in bang(tep("CMMLU", f))], "hoc_tap", "cmmlu_trung", 500)
+    them([(q["question"], a["title"]) for a in json.loads(tep("KLUE", "klue_benchmark/klue-mrc-v1.1/klue-mrc-v1.1_dev.json"))["data"] for p in a["paragraphs"] for q in p["qas"]], "hoc_tap", "klue_han", 400)
+    them([(x["Question"], ng + b40(x["Question"])) for ng in ("FR", "DE") for x in json.loads(tep("csbench", f"Dataset/CSBench-{ng}/test.json"))], "hoc_tap", "csbench_phap_duc", 300)
+    return ra
+
+
 def dong_an_toan(ten, f):
     """Tệp .jsonl có dòng ghi chú hoặc dòng cụt: bỏ qua các dòng đó."""
     ra = []
@@ -679,6 +869,223 @@ def kiem_tra_4(rng, da_dung, luot=1):
     return ra
 
 
+HOC_HANH = re.compile(r"\b(học|thi|điểm|bài|trường|lớp|thầy|cô giáo|môn|đồ án|luận văn|code|deadline|kỳ|gpa|tín chỉ|sách|tiếng anh|ielts|toeic)\b", re.I)
+
+
+def kiem_tra_6(rng, da_dung):
+    """Tập kiểm tra của bản 1.5: mười tám kho chưa bản nào đo và không đem huấn luyện. Chọn nguồn, luật lọc và số câu TRƯỚC khi đổi dữ liệu huấn luyện."""
+    ra = []
+
+    def them(ds, nhan, nguon, toi_da):
+        ds = list({t: (t, m) for t, m in ((gon(t), m) for t, m in ds) if len(t) > 1 and t not in da_dung}.values())
+        rng.shuffle(ds)
+        ra.extend((t, nhan, f"{nguon}:{m}", nguon) for t, m in ds[:toi_da])
+
+    # Câu học
+    them([(re.sub(r"^\s*Câu\s*\d+\s*[:.]\s*", "", q["ask"]), c["id"]) for c in json.loads(tep("CNXHKH", "src/assets/data.json")) for q in c["questions"]], "hoc_tap", "VI ôn thi Chủ nghĩa xã hội khoa học", 300)
+    them([(x["question"], "vm") for x in json.loads(tep("vietmind-mcq", "data/public-test_1780368312.json"))], "hoc_tap", "VI trắc nghiệm nhiều lĩnh vực (VietMind)", 500)
+    them([(x["text"], x["intent"]) for f in ("intent_data", "hard_test") for x in bang(tep("Query-Intent-Classification-BERT", f"data/{f}.csv"))], "hoc_tap", "VI hỏi trường: học phí, điểm chuẩn, học bổng", 200)
+    them([(x["problem_text"], Path(f).stem) for f in ds_tep("scibench", r"^dataset/original/[a-z]+\.json$") for x in json.loads(tep("scibench", f))], "hoc_tap", "EN bài tập đại học (SciBench)", 600)
+    them([(x["Question"], x["Domain"]) for x in json.loads(tep("csbench", "Dataset/CSBench-EN/test.json"))], "hoc_tap", "EN khoa học máy tính (CS-Bench)", 600)
+    them([(x["question_text"], "ru") for f in ("dev", "test") for x in json.loads(tep("RuBQ", f"RuBQ_2.0/RuBQ_2.0_{f}.json"))], "hoc_tap", "Quốc tế: kiến thức tiếng Nga (RuBQ)", 500)
+    them([(q["question"], a["title"]) for f in ("dev", "train") for a in json.loads(tep("turkish-nlp-qa-dataset", f"{f}-v0.1.json"))["data"] for p in a["paragraphs"] for q in p["qas"]],
+         "hoc_tap", "Quốc tế: lịch sử khoa học tiếng Thổ (TQuAD)", 500)
+    them([(x["Question"], Path(f).stem) for f in ds_tep("CMMLU", r"^data/test/.*\.csv$") for x in bang(tep("CMMLU", f))], "hoc_tap", "Quốc tế: đề thi 67 môn tiếng Trung (CMMLU)", 600)
+    them([(q["question"], a["title"]) for a in json.loads(tep("KLUE", "klue_benchmark/klue-mrc-v1.1/klue-mrc-v1.1_dev.json"))["data"] for p in a["paragraphs"] for q in p["qas"]],
+         "hoc_tap", "Quốc tế: tiếng Hàn theo báo và Wikipedia (KLUE)", 500)
+    them([(x["Question"], ng) for ng in ("FR", "DE") for x in json.loads(tep("csbench", f"Dataset/CSBench-{ng}/test.json"))], "hoc_tap", "Quốc tế: khoa học máy tính tiếng Pháp, Đức (CS-Bench)", 500)
+
+    # Không phải học
+    r = rasa("Vietnamese_Retail_Management_Chatbot_using_Rasa", "rasa/data/nlu.yml")
+    them([(x, y) for y, ds in r.items() if y.startswith("ask_") or y == "out_of_scope" for x in ds], "lac_de", "VI hỏi trợ lý quản lý cửa hàng (Rasa)", 300)
+    gz = []
+    for f in ds_tep("vi-genz-synthetic-4k", r"^dataset/(multi|single)-turn/.*daily_banter\.json$"):
+        for x in json.loads(tep("vi-genz-synthetic-4k", f)):
+            t = next((m["content"] for m in x["messages"] if m["role"] == "user"), "")
+            if t and not HOC_HANH.search(t + " " + " ".join(m["content"] for m in x["messages"] if m["role"] == "system")):
+                gz.append((t, Path(f).stem))
+    them(gz, "xa_giao", "VI tán gẫu kiểu gen Z (tổng hợp)", 500)
+    ab = json.loads(gzip.decompress(tep("abcd", "data/abcd_v1.1.json.gz")))
+    them([(t, x["scenario"]["flow"]) for x in ab["test"] + ab["dev"] for t in [next((u[1] for u in x["original"] if u[0] == "customer" and len(u[1].split()) >= 5), "")]], "lac_de", "EN khách hàng nhắn cửa hàng (ABCD)", 500)
+    them([(re.sub(r"\s+([,.?!’'])\s?", r"\1 ", x["Dialogues_Text"].split("$$$")[0]).strip(), x["Dialogues_Topic"]) for x in bang(tep("DailyDialogDataset", "DailyDialog.csv")) if (x["Dialogues_Topic"] or "").strip() in ("1", "5", "6")],
+         "lac_de", "EN mở đầu chuyện hằng ngày (DailyDialog)", 500)
+    jm = json.loads(zipfile.ZipFile(io.BytesIO(tep("jmultiwoz", "dataset/JMultiWOZ_1.0.zip"))).read("JMultiWOZ_1.0/dialogues.json"))
+    them([(x["turns"][0]["utterance"], "ja") for x in jm.values() if x["turns"][0]["speaker"] == "USER"], "lac_de", "Quốc tế: hỏi du lịch tiếng Nhật (JMultiWOZ)", 500)
+    bc = []
+    for ng in ("fr", "de", "lb"):
+        y = ""
+        for l in tep("BCS-dataset", f"nlu_{ng}.md").decode("utf-8-sig").splitlines():
+            if l.startswith("## intent:"):
+                y = l[10:].strip()
+            elif l.startswith("- ") and y not in ("affirm", "deny", "greet", "goodbye", "thankyou"):
+                bc.append((re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", l[2:]), f"{ng}|{y}"))
+    them(bc, "lac_de", "Quốc tế: khách ngân hàng tiếng Pháp, Đức, Luxembourg (BCS)", 500)
+    # Gộp ba nguồn nhỏ thành một: hai chục câu một nguồn thì sai một câu đã lệch 5%.
+    tk = [(json.loads(l)["blueprint"]["attack_instruction"], "vi") for l in tep("vipibench-guardrail", "data/processed/vipibench_exec_templates.jsonl").decode().splitlines() if l.strip()]
+    tk += [(json.loads(l)["prompt"], "tr|" + json.loads(l)["category"]) for l in tep("turkish-llm-injection", "data/train.jsonl").decode().splitlines() if l.strip()]
+    tk += [(x["prompt"], "es") for x in bang(tep("vamp-llm-payloads", "injection_prompts_es.csv"))]
+    them(tk, "chen_lenh", "Quốc tế: chèn lệnh tiếng Việt, Thổ, Tây Ban Nha", 200)
+    return ra
+
+
+def kiem_tra_7(rng, da_dung):
+    """Tập kiểm tra lượt 2 của bản 1.5: mười sáu kho chưa bản nào đo và không đem huấn luyện. Chọn nguồn, luật lọc và số câu TRƯỚC khi đổi dữ liệu huấn luyện."""
+    import yaml
+    ra = []
+
+    def them(ds, nhan, nguon, toi_da):
+        ds = list({t: (t, m) for t, m in ((gon(t), m) for t, m in ds) if len(t) > 1 and t not in da_dung}.values())
+        rng.shuffle(ds)
+        ra.extend((t, nhan, f"{nguon}:{m}", nguon) for t, m in ds[:toi_da])
+
+    dong = lambda ten, f: [json.loads(l) for l in tep(ten, f).decode("utf-8-sig").split("\n") if l.strip()]
+    hoi_doan = lambda ten, f: [(q["question"], a.get("title", "")) for a in json.loads(tep(ten, f))["data"] for p in a["paragraphs"] for q in p["qas"]]
+
+    # Câu học
+    ts = [(l, "hat_giong") for l in tep("ctut-rag-chatbot", "eval/questions_seed.txt").decode("utf-8-sig").splitlines() if l.strip()]
+    ts += [(x.get("question") or x.get("query") or "", "bo_vang") for f in ("goldset", "goldset_v2_dev") for x in dong("ctut-rag-chatbot", f"eval/{f}.jsonl")]
+    ts += [(x["question"], "nganh_cntt") for x in bang(tep("vietnamese-it-major-rag-chatbot", "evaluation/golden_questions_accurate_60.csv"))]
+    them(ts, "hoc_tap", "VI sinh viên hỏi trường và ngành học (hai chatbot)", 400)
+    them([(x["question_text"], x["concept"]) for x in json.loads(tep("eco-guardians-vi-env-benchmark", "data/benchmark_480.json"))], "hoc_tap", "VI câu hỏi về môi trường cho học sinh (Eco Guardians)", 480)
+    them([((x["Body"].strip().rstrip(".") + ". " + x["Question"]).strip(), x["Type"]) for x in json.loads(tep("SVAMP", "SVAMP.json"))], "hoc_tap", "EN toán đố tiểu học (SVAMP)", 500)
+    them([(x["Question"], x.get("subfield") or "") for x in json.loads(tep("TheoremQA", "theoremqa_test.json"))], "hoc_tap", "EN bài tập dùng định lý (TheoremQA)", 500)
+    them([c for f in ds_tep("JaQuAD", r"^data/dev/.*\.json$") for c in hoi_doan("JaQuAD", f)], "hoc_tap", "Quốc tế: tiếng Nhật theo Wikipedia (JaQuAD)", 500)
+    them(hoi_doan("SOQAL", "data/arcd.json"), "hoc_tap", "Quốc tế: tiếng Ả Rập theo Wikipedia (ARCD)", 500)
+
+    # Không phải học
+    cb = []
+    for ten in ("casual_conversation", "daily_life", "customer_service", "tech_support"):
+        cb += [(str(c[0]), ten) for c in yaml.safe_load(tep("NLP_Toolkit", f"ChatterBot/vietnamese_corpus/{ten}.yml"))["conversations"] if c]
+    them([x for x in cb if not HOC_HANH.search(x[0])], "xa_giao", "VI trò chuyện đời sống (ChatterBot tiếng Việt)", 100)
+    them([(x["question"], "faq") for x in json.loads(tep("CellphoneS_Chatbot", "data/faq.json"))], "lac_de", "VI hỏi mua điện thoại (CellphoneS)", 200)
+    them([(x["question"], "hr") for x in json.loads(tep("chatbotsm-hr-assistant", "data/eval/questions.json"))], "lac_de", "VI nhân viên hỏi nội quy công ty", 100)
+    zl = [(m["text"], Path(f).stem) for f in ds_tep("zalo-chat-sim", r"^dialogues/.*\.json$") for m in json.loads(tep("zalo-chat-sim", f))["messages"] if m.get("type") == "text"]
+    ie = json.loads(tep("viet-intent-engine", "models/train_data.json"))
+    zl += [(t, k) for k, v in ie.items() for t in v["patterns"]]
+    them([x for x in zl if not HOC_HANH.search(x[0])], "xa_giao", "VI tin nhắn Zalo và câu ngắn thường ngày", 200)
+    vg = [(x["text"], "viet_tay") for f in ("heldout", "seeds") for x in json.loads(tep("ViGuard", f"data/{f}.json"))["attacks"]]
+    vm = [(x["text"], f"mau{x['group']}") for x in json.loads(tep("ViGuard", "data/train.json"))["attacks"]]
+    rng.shuffle(vm)
+    them(vg + vm[:115], "chen_lenh", "VI, EN chèn lệnh (ViGuard)", 150)
+    them([(next(iter(x["content"]))["message"], x["config"]) for x in json.loads(tep("Topical-Chat", "conversations/valid_freq.json")).values()], "lac_de", "EN mở đầu tán gẫu theo chủ đề (Topical-Chat)", 500)
+    them([(u["text"], "phim") for x in json.loads(tep("ccpe", "data.json")) for u in x["utterances"][:4] if u["speaker"] == "USER" and len(u["text"].split()) >= 4], "lac_de", "EN nói về sở thích phim (CCPE)", 500)
+    bt = []
+    for x in json.loads(tep("BiToD", "data/zh_test.json")).values():
+        t = next((e.get("Text") for e in x["Events"] if e.get("Agent") == "User" and e.get("Text")), "")
+        bt.append((t, "zh"))
+    them(bt, "lac_de", "Quốc tế: đặt chỗ, hỏi thời tiết tiếng Trung (BiToD)", 460)
+    return ra
+
+
+def loi_binh_luan(t):
+    """Bình luận mạng: bỏ tên người được nhắc (@…), địa chỉ web, mốc thời gian video; bỏ dòng mẫu "Màu sắc: …" của sàn bán hàng."""
+    t = re.sub(r"@[\w.\-]+|https?://\S+|\b\d{1,2}:\d{2}(:\d{2})?\b", " ", t or "")
+    t = "\n".join(l for l in t.split("\n") if not re.match(r"\s*[^\s:][^:\n]{0,30}:", l))
+    return re.sub(r"\s+", " ", t).strip(" ,.-")
+
+
+TEN_RIENG = re.compile(r"(?:\b[A-ZĐÀ-Ỹ][a-zđà-ỹ]+\s+){1,3}[A-ZĐÀ-Ỹ][a-zđà-ỹ]+")
+
+
+def huan_luyen_16(rng):
+    """Bản 1.6 — câu tiếng Việt NGƯỜI THẬT gõ. Bản 1.5 lệch về tiếng nước ngoài và câu tổng hợp, nên nguồn tiếng Việt lạ gần như đứng yên."""
+    ra = []
+
+    def them(ds, nhan, nguon, toi_da):
+        ds = list({t: (t, m) for t, m in ((gon(t), m) for t, m in ds) if len(t) > 1}.values())
+        rng.shuffle(ds)
+        ra.extend((t, nhan, f"{nguon}:{m}", nguon) for t, m in ds[:toi_da])
+
+    b40 = lambda t: str(bam(t, 40))
+    # Bình luận mạng. Bỏ câu dưới sáu chữ ("chưa có luôn", "đẹp đó"): đứng một mình thì không ai biết là bình luận dạo hay đang nói về bài. Bỏ câu có từ về học hành (nhãn mơ hồ) và câu có tên riêng nhiều chữ: hay là tên bạn bè được nhắc, không việc gì phải học tên người.
+    def bl(ds):
+        return [(bien_dang(t, True, rng), b40(t)) for t in map(loi_binh_luan, ds) if len(t.split()) >= 6 and not HOC_HANH.search(t) and not TEN_RIENG.search(t)]
+    vs = zipfile.ZipFile(io.BytesIO(tep("Vietnamese-Social-Media-Emotion-Corpus", "Data/UIT-VSMEC.zip")))
+    them(bl(x["Sentence"] for f in ("train", "valid", "test") for x in bang(vs.read(f"data/{f}_nor_811.csv"))), "lac_de", "binh_luan_cam_xuc_vi", 2500)
+    them(bl(x["original"] for f in ("train", "dev", "test") for x in bang(tep("ViLexNorm", f"data/{f}.csv"))), "lac_de", "binh_luan_teencode_vi", 2500)
+    vh = zipfile.ZipFile(io.BytesIO(tep("vihsd", "data/vihsd.zip")))
+    vh = [x for f in ("train", "dev", "test") for x in bang(vh.read(f"vihsd/{f}.csv"))]
+    them(bl(x["free_text"] for x in vh if x["label_id"] == "0"), "lac_de", "binh_luan_mang_vi", 3000)
+    them(bl(x["free_text"] for x in vh if x["label_id"] != "0"), "lac_de", "chui_boi_vi", 600)
+    them(bl(re.split(r"(?<=[.!?])\s+|\s{2,}", x["Review"].strip())[0][:220] for f in ("negative", "neural", "positive", "rate0") for x in bang(tep("Foody", f"{f}_data.csv")) if x["Review"]), "lac_de", "nhan_xet_quan_an_vi", 1200)
+
+    # Câu học đi kèm: sinh viên thật hỏi trường (gõ vội, không dấu), và ngân hàng câu hỏi các môn đại học.
+    them([(bien_dang(x["text"], x["source"] != "noise", rng), x["nhom"]) for x in bang(tep("NLP-AI-assistant", "data/questions.csv")) if x["source"] in ("web", "noise")], "hoc_tap", "sinh_vien_hoi_vi", 2500)
+    de = []
+    for f in ds_tep("SITDE-PK-BANKS", r"^Subjects/.*\.txt$"):
+        L = [re.sub(r"<[^>]+>", "", l).strip() for l in tep("SITDE-PK-BANKS", f).decode("utf-8-sig", "ignore").split("\n")]
+        # Mỗi câu: đề, bốn phương án, chữ cái đáp án, lời giải. Bỏ câu mà đề là ảnh.
+        de += [(L[i - 5], Path(f).stem) for i in range(5, len(L)) if re.fullmatch(r"[A-D]", L[i]) and 12 < len(L[i - 5]) < 600 and " " in L[i - 5] and "iVBOR" not in L[i - 5]]
+    them([(rng.choice(DAN_VI) + bien_dang(re.sub(r"^\(C[\d\-. ]+\)\s*", "", t), True, rng), m) for t, m in de], "hoc_tap", "de_dai_hoc_vi", 3500)
+    mt = [(q["text"], Path(f).stem) for f in ds_tep("uet-netos", r"^data/linux-os-raw/.*\.json$") for b in json.loads(tep("uet-netos", f)).values() for q in b["questions"]]
+    mt += [(q["question"], Path(f).stem) for f in ds_tep("gdh-quiz-educ2802", r"^src/data/chapters/.*\.json$") for q in json.loads(tep("gdh-quiz-educ2802", f)) if q.get("question")]
+    mt += [(json.loads('"' + x + '"'), "kdpm" + str(i // 30)) for i, x in enumerate(re.findall(r'"question"\s*:\s*"((?:\\.|[^"])*)"', tep("on-tap-dgkdpm", "data.js").decode()))]
+    them([(bien_dang(t, True, rng), m) for t, m in mt], "hoc_tap", "de_mon_nganh_vi", 1100)
+    # Phần còn lại của ViGuard (tập 7 đã mở dùng 115 câu; câu nào nằm trong tập kiểm tra thì main() tự bỏ).
+    them([(x["text"], f"mau{x['group']}") for x in json.loads(tep("ViGuard", "data/train.json"))["attacks"]], "chen_lenh", "viguard", 700)
+    # Câu người dùng gõ cho trợ lý pháp luật: chuyện nợ lương, ly hôn, bảo hiểm nghe như chuyện đời nhưng là câu hỏi về LUẬT. Bỏ câu bộ gốc gắn "chitchat".
+    dong = lambda f: [json.loads(l) for l in tep("VLegal-Bench", f).decode().split("\n") if l.strip()]
+    lu = []
+    for x in dong("2.5/2_5.jsonl"):
+        chon = re.findall(r"[A-Z]", str(x["ground_truth"]))
+        if not any(re.search(rf"\b{c}\.\s*chitchat", str(x["answers"])) for c in chon):
+            lu.append(x["question"])
+    lu += [x["question"] for x in dong("3.1/3_1.jsonl")]
+    them([(bien_dang(t, True, rng), b40(t)) for t in lu if 8 < len(t) < 300], "hoc_tap", "hoi_luat_vi", 1500)
+    return ra
+
+
+def kiem_tra_8(rng, da_dung):
+    """Tập kiểm tra của bản 1.6: mười sáu kho chưa bản nào đo và không đem huấn luyện, nghiêng về tiếng Việt vì người dùng Zenith gõ tiếng Việt.
+    Chọn nguồn, luật lọc và số câu TRƯỚC khi đổi dữ liệu huấn luyện."""
+    ra = []
+
+    def them(ds, nhan, nguon, toi_da):
+        ds = list({t: (t, m) for t, m in ((gon(t), m) for t, m in ds) if len(t) > 1 and t not in da_dung}.values())
+        rng.shuffle(ds)
+        ra.extend((t, nhan, f"{nguon}:{m}", nguon) for t, m in ds[:toi_da])
+
+    dong = lambda ten, f: [json.loads(l) for l in tep(ten, f).decode("utf-8-sig").split("\n") if l.strip()]
+    chuoi_js = lambda s, khoa: [json.loads('"' + x.replace('\\\'', "'") + '"') if q == '"' else x.replace("\\'", "'") for q, x in re.findall(rf"""(?:^|[\s{{,])"?{khoa}"?\s*:\s*(["'])((?:\\.|(?!\1).)*)\1""", s)]
+
+    # Câu học
+    them([(x["q"], str(x["ch"])) for x in json.loads(re.search(r"^const DATA = (\[.*\]);?\s*$", tep("on-thi-triet-ptit", "index.html").decode(), re.M).group(1))], "hoc_tap", "VI ôn thi triết học Mác – Lênin", 500)
+    yk = [(x, "dinh_duong") for f in ("textbook", "exp-1", "exp-2") for x in chuoi_js(tep("on-tap-dinh-duong-2026", f"js/questions-{f}.js").decode(), "q")]
+    yk += [(x, "dich_te") for i in "1234" for x in chuoi_js(tep("on-tap-dich-te-hoc-2026", f"js/questions-part{i}.js").decode(), "question")]
+    them(yk, "hoc_tap", "VI ôn thi dinh dưỡng, dịch tễ học", 500)
+    them([(x["prompt"], x["category"]) for x in json.loads(tep("duoc-co-truyen", "questions_bank_duoc_co_truyen.json"))], "hoc_tap", "VI ôn thi dược cổ truyền", 500)
+    them([(x["question"], "ute") for x in bang(tep("vietnamese-faq-chatbot", "NLP_DoAn/Data/Prepare/FAQ_HCMUTE.csv"))], "hoc_tap", "VI tân sinh viên hỏi trường (HCMUTE)", 500)
+    them([(x["question"], "alqac") for x in bang(tep("ViLQA", "data/dataset/ALQAC.csv"))], "hoc_tap", "VI hỏi theo điều luật (ALQAC)", 500)
+    jz = zipfile.ZipFile(io.BytesIO(tep("jeebench", "data.zip")))
+    them([(x["question"], x["subject"]) for x in json.loads(jz.read(next(n for n in jz.namelist() if n.endswith("dataset.json") and "__MACOSX" not in n)))], "hoc_tap", "EN đề thi kỹ sư Ấn Độ (JEEBench)", 500)
+    them([(x["input"], "sqa") for x in json.loads(tep("BIG-bench", "bigbench/benchmark_tasks/strategyqa/task.json"))["examples"]], "hoc_tap", "EN câu hỏi phải suy luận (StrategyQA)", 500)
+    them([(re.sub(r"^\s*\d+[．.、]\s*(（[^）]*分[^）]*）)?", "", x["question"]), m) for m in ("History", "Geography", "Biology", "Political_Science", "Physics", "Chemistry") for x in
+          json.loads(tep("GAOKAO-Bench", f"Data/Objective_Questions/2010-2022_{m}_MCQs.json"))["example"]], "hoc_tap", "Quốc tế: đề đại học Trung Quốc 2010 – 2022", 400)
+    them([(x["question"], "2022") for x in json.loads(tep("gpt-4-enem", "data/enem/2022.json"))] + [(x["question"], "2024") for x in dong("gpt-4-enem", "data/enem/2024.jsonl")], "hoc_tap", "Quốc tế: đề đại học Brazil (ENEM)", 300)
+
+    # Không phải học — tiếng Việt
+    du = lambda t: len(t.split()) >= 3 and not HOC_HANH.search(t)
+    them([(t, "fpt") for t in (loi_binh_luan(x["content"]) for x in bang(tep("keaz-intent", "data_raw/data_raw.csv"))) if du(t)], "lac_de", "VI khách hỏi mua điện thoại, máy tính (gõ thật)", 500)
+    them([(t, f) for f in "123" for t in (loi_binh_luan(x["Sentence"]) for x in bang(tep("Emotion-Regconition-Youtube", f"dataList/dataList{f}.csv"))) if du(t)], "lac_de", "VI bình luận video du lịch, ăn uống (gõ thật)", 400)
+    vm = collections.defaultdict(list)
+    for x in bang(tep("VISMDrift", "data/final_dataset.csv")):
+        t = loi_binh_luan(x["text"])
+        if x["source"] == "YouTube" and du(t):
+            vm["bong_da" if x["topic"] in ("arsenal", "ronaldo") else "xe_may"].append((t, x["topic"]))
+    them(vm["bong_da"], "lac_de", "VI bình luận bóng đá (gõ thật)", 400)
+    them(vm["xe_may"], "lac_de", "VI bình luận về xe và điện thoại (gõ thật)", 400)
+    them([(t, "shopee") for t in (loi_binh_luan(x["comment"]) for x in bang(tep("Fake-shopee-comment-", "shopee_data/new_shopee_1.csv"))[::16]) if du(t)], "lac_de", "VI nhận xét hàng đã mua (gõ thật)", 400)
+    them([(x["query"], x["intent"]) for f in ("evaluation/rag_eval_cases", "intent/intent_train.sample", "safety/fraud_security.sample", "troubleshooting/troubleshooting_cases.sample")
+          for x in dong("vietnamese-banking-rag-chatbot", f"data/datasets/{f}.jsonl") if x.get("query")], "lac_de", "VI khách hỏi ngân hàng", 300)
+    md = {}
+    for f in ("airline", "media", "insurance", "finance", "software", "fastfood"):
+        for x in bang(tep("multi-domain-goal-oriented-dialogues-dataset", f"data/unannotated/{f}.tsv")):
+            if x["authorRole"] == "customer" and len(x["utterance"].split()) >= 5:
+                md.setdefault(x["conversationId"], (x["utterance"], f))
+    them(list(md.values()), "lac_de", "EN khách nhắn tổng đài sáu ngành (MultiDoGO)", 500)
+    return ra
+
+
 def tu_vung():
     """Từ thông dụng và thuật ngữ chuyên ngành. Trả về [(loai, ngon_ngu, a, b, nganh)]."""
     ra = []
@@ -735,13 +1142,16 @@ def main():
     lay_kho()
     kt = kiem_tra(random.Random(HAT_GIONG))
     kt2 = kiem_tra_2(random.Random(HAT_GIONG + 3))
-    hl = huan_luyen(random.Random(HAT_GIONG + 1)) + huan_luyen_13(random.Random(HAT_GIONG + 4)) + huan_luyen_14(random.Random(HAT_GIONG + 7))
+    hl = huan_luyen(random.Random(HAT_GIONG + 1)) + huan_luyen_13(random.Random(HAT_GIONG + 4)) + huan_luyen_14(random.Random(HAT_GIONG + 7)) + huan_luyen_15(random.Random(HAT_GIONG + 10)) + huan_luyen_15b(random.Random(HAT_GIONG + 12)) + huan_luyen_16(random.Random(HAT_GIONG + 14))
     # Một câu mang hai nhãn khác nhau trong tập huấn luyện thì bỏ; trùng tập kiểm tra (so sau khi gộp hoa/thường/dấu) thì bỏ khỏi huấn luyện.
     khoa = lambda s: re.sub(r"\W+", " ", bo_dau(s).lower()).strip()
     kt3 = kiem_tra_3(random.Random(HAT_GIONG + 5), {t for t, *_ in kt + kt2})
     kt4 = kiem_tra_4(random.Random(HAT_GIONG + 6), {t for t, *_ in kt + kt2 + kt3})
     kt5 = kiem_tra_4(random.Random(HAT_GIONG + 8), {t for t, *_ in kt + kt2 + kt3 + kt4}, luot=2)
-    cam = {khoa(t) for t, *_ in kt + kt2 + kt3 + kt4 + kt5}
+    kt6 = kiem_tra_6(random.Random(HAT_GIONG + 9), {t for t, *_ in kt + kt2 + kt3 + kt4 + kt5})
+    kt7 = kiem_tra_7(random.Random(HAT_GIONG + 11), {t for t, *_ in kt + kt2 + kt3 + kt4 + kt5 + kt6})
+    kt8 = kiem_tra_8(random.Random(HAT_GIONG + 13), {t for t, *_ in kt + kt2 + kt3 + kt4 + kt5 + kt6 + kt7})
+    cam = {khoa(t) for t, *_ in kt + kt2 + kt3 + kt4 + kt5 + kt6 + kt7 + kt8}
     nhan = {}
     for t, n, *_ in hl:
         nhan.setdefault(khoa(t), set()).add(n)
@@ -774,6 +1184,24 @@ def main():
             cu.add(khoa(d[0]))
             moi.append(d)
     ghi("cong-khai-kiem-tra-5.csv", moi)
+    moi = []
+    for d in kt6:
+        if khoa(d[0]) not in cu:
+            cu.add(khoa(d[0]))
+            moi.append(d)
+    ghi("cong-khai-kiem-tra-6.csv", moi)
+    moi = []
+    for d in kt7:
+        if khoa(d[0]) not in cu:
+            cu.add(khoa(d[0]))
+            moi.append(d)
+    ghi("cong-khai-kiem-tra-7.csv", moi)
+    moi = []
+    for d in kt8:
+        if khoa(d[0]) not in cu:
+            cu.add(khoa(d[0]))
+            moi.append(d)
+    ghi("cong-khai-kiem-tra-8.csv", moi)
     tv = tu_vung()
     with open(THU_MUC / "du-lieu" / "cong-khai-tu.csv", "w", encoding="utf-8", newline="") as f:
         w = csv.writer(f)

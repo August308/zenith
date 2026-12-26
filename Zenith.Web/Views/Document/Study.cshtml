@@ -14,7 +14,7 @@
    • Màn < 1180px bỏ cột mục lục (vẫn còn ô "Tới đoạn"); < 900px thành hai tab Đọc / Hỏi như trước.
    • Bỏ khối <style> riêng: khung toàn màn nay do zenith-ui.css nhận ra (.page-container:has(> .td-study)). *@
 
-<div class="td-study" id="study-root"
+<div class="td-study @(Model.Toc.Count == 0 ? "is-no-toc" : "")" id="study-root"
      data-doc="@Model.DocumentId" data-total-pages="@Model.TotalPages" data-per-page="@Model.ChunksPerPage"
      data-total-chunks="@Model.TotalChunks" data-focus="@Model.FocusChunk" data-pane="read">
 
@@ -38,14 +38,11 @@
         </div>
     </header>
 
+    @* 🔧 (2026-12-24, đợt 62) Tài liệu không có đề mục thì bỏ hẳn cột mục lục, nhường chỗ cho phần đọc. *@
+    @if (Model.Toc.Count > 0)
+    {
     <nav class="td-study-toc" aria-label="Mục lục tài liệu">
         <div class="td-study-toc-head">Mục lục</div>
-        @if (Model.Toc.Count == 0)
-        {
-            <p class="td-muted-note">Tài liệu này không có tiêu đề mục — dùng ô "Tới đoạn" phía trên.</p>
-        }
-        else
-        {
             <ol>
                 @foreach (var muc in Model.Toc)
                 {
@@ -53,16 +50,16 @@
                     <li class="is-d@(Math.Min(muc.Depth, 2))"><a href="#chunk-@muc.ChunkIndex" data-study-chunk="@muc.ChunkIndex" title="@muc.Title">@muc.Title</a></li>
                 }
             </ol>
-        }
     </nav>
+    }
 
-    <section class="td-study-read" id="study-read" role="tabpanel" aria-labelledby="study-tab-read">
+    <section class="td-study-read" id="study-read" role="tabpanel" tabindex="0" aria-labelledby="study-tab-read">
         <button type="button" class="btn btn-ghost btn-sm td-study-more" id="study-prev" hidden>↑ Tải phần trước</button>
         <div class="reader td-study-body" id="study-body" aria-live="polite">
             <p class="td-muted-note td-study-loading" id="study-loading">Đang tải tài liệu…</p>
         </div>
         <div class="td-study-sentinel" id="study-next" aria-hidden="true"></div>
-        <p class="td-muted-note td-study-end" id="study-end" hidden>— Hết tài liệu —</p>
+        <p class="td-muted-note td-study-end" id="study-end" hidden>Hết</p>
         @* Hiện khi người học bôi đen ≥ 20 ký tự trong nửa đọc — đổ đoạn đó vào ô hỏi (study.js). *@
         <button type="button" class="btn btn-primary btn-sm td-study-askbtn" id="study-askbtn" hidden>@Icon.Show("chat", "icon-sm") Hỏi về đoạn này</button>
     </section>

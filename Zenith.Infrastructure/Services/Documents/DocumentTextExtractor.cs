@@ -60,6 +60,12 @@ public class DocumentTextExtractor : IDocumentTextExtractor
     {
         var ketQua = new DocumentExtraction(string.Empty, 0);
 
+        // 🆕 (2026-12-24, đợt 63) Chặn bom nén TRƯỚC khi thư viện Open XML mở gói. Cửa tải lên đã chặn rồi; kiểm lại ở đây vì tệp
+        // cũ trong kho và việc nền chạy lại (Hangfire giữ việc trong CSDL qua lần khởi động) không đi qua cửa đó.
+        if ((string.Equals(fileType, "docx", StringComparison.OrdinalIgnoreCase) || string.Equals(fileType, "pptx", StringComparison.OrdinalIgnoreCase))
+            && OpenXmlLimits.Kiem(fileStream) is { } quaLon)
+            throw new InvalidDataException(quaLon);
+
         if (string.Equals(fileType, "docx", StringComparison.OrdinalIgnoreCase))
             ketQua = new DocumentExtraction(DocTuDocx(fileStream), 0);
         else if (string.Equals(fileType, "pdf", StringComparison.OrdinalIgnoreCase))
@@ -239,8 +245,7 @@ public class DocumentTextExtractor : IDocumentTextExtractor
     private static string DocTuDocx(Stream fileStream)
     {
         using var wordDoc = WordprocessingDocument.Open(fileStream, false);
-        var body = wordDoc.MainDocumentPart?.Document?.Body;
-        if (body == null) return string.Empty;
+        if (wordDoc.MainDocumentPart is not { } phanChinh) return string.Empty;
 
         // 🔧 (2026-10-25, đợt 29) ĐI THEO THỨ TỰ TÀI LIỆU, PHÂN BIỆT ĐOẠN VĂN / BẢNG / SƠ ĐỒ.
         // Bản đợt 11 lấy body.Descendants<Paragraph>() rồi InnerText từng đoạn. Ba chỗ hỏng (ảnh August 25/10):
@@ -251,8 +256,25 @@ public class DocumentTextExtractor : IDocumentTextExtractor
         //   • NormalizeLine gộp khoảng trắng MỌI dòng ⇒ sơ đồ vẽ bằng ┌─┐│ mất căn lề. Nay dòng sơ đồ giữ nguyên.
         // Đi đệ quy qua cả w:sdt (mục lục tự động của Word nằm trong một content control).
         var donVi = new List<TextCleanup.DocUnit>();
-        DiQua(body, donVi, DocKieuTieuDe(wordDoc));
+        var kieu = DocKieuTieuDe(wordDoc);
+        foreach (var phanTu in PhanTuCuaThan(phanChinh)) DiQuaMot(phanTu, donVi, kieu);
         return TextCleanup.ComposeStructured(donVi);
+    }
+
+    /// <summary>
+    /// 🔧 (2026-12-24, đợt 63) Đọc thân tài liệu TỪNG PHẦN TỬ (đoạn văn, bảng…) thay vì dựng cả cây document.xml trong bộ nhớ: cây
+    /// đó tốn gấp 10–20 lần dung lượng chữ, trên máy chủ 512 MB vài tệp dài xử lý cùng lúc là hết chỗ. Kết quả rút ra y như cũ.
+    /// </summary>
+    private static IEnumerable<DocumentFormat.OpenXml.OpenXmlElement> PhanTuCuaThan(MainDocumentPart phanChinh)
+    {
+        using var doc = DocumentFormat.OpenXml.OpenXmlReader.Create(phanChinh);
+        while (doc.Read() && doc.ElementType != typeof(Body)) { }
+        if (doc.EOF || !doc.ReadFirstChild()) yield break;
+        do
+        {
+            if (doc.LoadCurrentElement() is { } phanTu) yield return phanTu;
+        }
+        while (doc.ReadNextSibling());
     }
 
     // ── 🆕 (2026-12-02, đợt 47) GIỮ TIÊU ĐỀ CỦA WORD ─────────────────────────────────────────────────────────────────
@@ -311,32 +333,34 @@ public class DocumentTextExtractor : IDocumentTextExtractor
 
     private static void DiQua(DocumentFormat.OpenXml.OpenXmlElement cha, List<TextCleanup.DocUnit> ra, KieuTieuDe kieu)
     {
-        foreach (var con in cha.ChildElements)
+        foreach (var con in cha.ChildElements) DiQuaMot(con, ra, kieu);
+    }
+
+    private static void DiQuaMot(DocumentFormat.OpenXml.OpenXmlElement con, List<TextCleanup.DocUnit> ra, KieuTieuDe kieu)
+    {
+        switch (con)
         {
-            switch (con)
-            {
-                case Paragraph p:
-                    var chu = ChuCuaDoan(p);
-                    if (chu.Length == 0) break;
-                    var cap = CapTieuDe(p, chu, kieu);
-                    ra.Add(new TextCleanup.DocUnit(cap == 1 ? "# " + chu : cap == 2 ? "## " + chu : chu, false));
-                    break;
-                case Table bang:
-                    var hang = bang.Elements<TableRow>()
-                        .Select(r => r.Elements<TableCell>().Select(c => string.Join(" ", c.Descendants<Paragraph>().Select(ChuCuaDoan))).ToList())
-                        .Where(o => o.Any(x => x.Trim().Length > 0))
-                        .ToList();
-                    if (hang.Count == 0) break;
-                    // Bảng một cột (thường là khung tô màu để nhấn mạnh một đoạn) thì đọc như đoạn văn, không dựng bảng.
-                    if (hang.All(o => o.Count == 1))
-                        foreach (var o in hang) ra.Add(new TextCleanup.DocUnit(o[0], false));
-                    else
-                        ra.Add(new TextCleanup.DocUnit(string.Join("\n", hang.Select(TextCleanup.TableRow)), true));
-                    break;
-                default:
-                    DiQua(con, ra, kieu);   // w:sdt, w:customXml, w:sdtContent… — đi tiếp vào trong
-                    break;
-            }
+            case Paragraph p:
+                var chu = ChuCuaDoan(p);
+                if (chu.Length == 0) break;
+                var cap = CapTieuDe(p, chu, kieu);
+                ra.Add(new TextCleanup.DocUnit(cap == 1 ? "# " + chu : cap == 2 ? "## " + chu : chu, false));
+                break;
+            case Table bang:
+                var hang = bang.Elements<TableRow>()
+                    .Select(r => r.Elements<TableCell>().Select(c => string.Join(" ", c.Descendants<Paragraph>().Select(ChuCuaDoan))).ToList())
+                    .Where(o => o.Any(x => x.Trim().Length > 0))
+                    .ToList();
+                if (hang.Count == 0) break;
+                // Bảng một cột (thường là khung tô màu để nhấn mạnh một đoạn) thì đọc như đoạn văn, không dựng bảng.
+                if (hang.All(o => o.Count == 1))
+                    foreach (var o in hang) ra.Add(new TextCleanup.DocUnit(o[0], false));
+                else
+                    ra.Add(new TextCleanup.DocUnit(string.Join("\n", hang.Select(TextCleanup.TableRow)), true));
+                break;
+            default:
+                DiQua(con, ra, kieu);   // w:sdt, w:customXml, w:sdtContent… — đi tiếp vào trong
+                break;
         }
     }
 

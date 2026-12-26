@@ -51,11 +51,11 @@ else
             <h2 class="td-h2">① Thông tin đề</h2>
             <div class="td-bank-two">
                 <label class="td-field">
-                    <span>Tên đề <small>— in ở đầu trang</small></span>
+                    <span>Tên đề</span>
                     <input name="title" class="td-input" maxlength="200" required value="@Model.Title" placeholder="Kiểm tra giữa kỳ — Mạng máy tính" />
                 </label>
                 <label class="td-field">
-                    <span>Môn / học phần <small>— không bắt buộc</small></span>
+                    <span>Môn / học phần</span>
                     <input name="subject" class="td-input" maxlength="200" value="@Model.Subject" />
                 </label>
                 <label class="td-field">
@@ -67,8 +67,6 @@ else
 
         <section class="td-panel td-mb">
             <h2 class="td-h2">② Ma trận đề <span class="td-chip" id="bp-total">0 câu</span></h2>
-            <p class="td-muted-note">Nhập số câu muốn rút ở từng ô.</p>
-
             <div class="td-table-wrap" tabindex="0" role="region" aria-label="Ma trận đề — số câu theo chủ đề và mức">
                 <table class="td-table td-de-matrix">
                     <thead>
@@ -114,7 +112,7 @@ else
                             <th class="td-num"><span id="bp-grand">0</span></th>
                         </tr>
                         <tr>
-                            <th>Điểm mỗi câu <small>(tương đối — đề luôn quy về thang 10)</small></th>
+                            <th>Điểm mỗi câu</th>
                             @for (var muc = BankRules.MinLevel; muc <= BankRules.MaxLevel; muc++)
                             {
                                 <th class="td-num"><input type="number" name="pointsLevel@(muc)" class="td-input td-de-cell" value="@Model.Points[muc - 1].ToString("0.##", batBien)" min="@ExamBlueprint.MinPoints.ToString(batBien)" max="@ExamBlueprint.MaxPoints.ToString(batBien)" step="0.25" aria-label="Điểm mỗi câu mức @BankRules.LevelLabel(muc)" /></th>
@@ -130,7 +128,7 @@ else
             <h2 class="td-h2">③ Trộn mã đề</h2>
             <div class="td-bank-two">
                 <label class="td-field">
-                    <span>Số mã đề <small>— mã đầu tiên là @ExamShuffler.FirstCode</small></span>
+                    <span>Số mã đề</span>
                     <input type="number" name="versionCount" class="td-input" value="@Model.VersionCount" min="@ExamShuffler.MinVersions" max="@ExamShuffler.MaxVersions" required />
                 </label>
                 <label class="td-bank-check">
@@ -139,7 +137,7 @@ else
                 </label>
                 <label class="td-bank-check">
                     <input type="checkbox" name="shuffleOptions" value="true" checked="@Model.ShuffleOptions" />
-                    <span>Đảo thứ tự phương án <small>— trừ câu Đúng/Sai và câu đã khoá thứ tự</small></span>
+                    <span>Đảo thứ tự phương án</span>
                 </label>
             </div>
             <div class="td-bank-actions">
